@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     # Folder with the pages. The API serves it at "/" when it exists (online: one address for page and API).
     # Empty = the repository's frontend folder.
     frontend_dir: str = ""
+    # The React app (built by Vite). Served under /next/ while the old pages still live at "/".
+    # Empty = web/dist in the repository.
+    web_dir: str = ""
     # Photos: "local" (a folder, development), "database" (inside the app database, no extra account),
     # or "s3" (Cloudflare R2 or any S3-compatible bucket).
     storage_backend: str = "local"
