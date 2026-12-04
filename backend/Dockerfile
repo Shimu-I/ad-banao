@@ -1,4 +1,4 @@
-# Builds the AdBanao API image. Build from the repository root:  docker build -f backend/Dockerfile -t adbanao-api backend
+# Builds the AdBanao image (API + pages). Build from the repository root:  docker build -f backend/Dockerfile -t adbanao .
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -12,19 +12,22 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Exact, hash-checked packages only (see requirements.in and docs/29-deploying-the-api.md).
-COPY requirements.txt .
+COPY backend/requirements.txt .
 RUN pip install --require-hashes -r requirements.txt
 
-COPY alembic.ini .
-COPY alembic ./alembic
-COPY app ./app
-COPY docker-entrypoint.sh .
+COPY backend/alembic.ini .
+COPY backend/alembic ./alembic
+COPY backend/app ./app
+COPY backend/docker-entrypoint.sh .
+# The pages are served by the API itself, so the page and the API share one address (and the cookie just works).
+COPY frontend ./frontend
 
 # Run as a normal user, never root. /data is where uploaded photos go until object storage (P5).
 RUN useradd --system --uid 10001 --home-dir /app adbanao \
     && mkdir -p /data/uploads && chown -R adbanao /data \
     && chmod +x docker-entrypoint.sh
-ENV UPLOAD_DIR=/data/uploads
+ENV UPLOAD_DIR=/data/uploads \
+    FRONTEND_DIR=/app/frontend
 USER adbanao
 
 EXPOSE 8000

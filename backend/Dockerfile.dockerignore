@@ -1,0 +1,10 @@
+# Read when the build context is the repository root (docker build -f backend/Dockerfile .)
+**
+!backend/requirements.txt
+!backend/alembic.ini
+!backend/alembic
+!backend/app
+!backend/docker-entrypoint.sh
+!frontend
+**/__pycache__
+**/*.pyc

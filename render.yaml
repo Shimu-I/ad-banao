@@ -1,0 +1,23 @@
+# Tells Render how to run AdBanao. Render reads this file when you create a "Blueprint" (see docs/30-first-deployment.md).
+# Free plan: the service sleeps after 15 minutes without visitors and takes about a minute to wake.
+services:
+  - type: web
+    name: adbanao
+    runtime: docker
+    plan: free
+    region: singapore           # next to the Neon database
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass   # deploy a merge only when its CI checks pass (goal P7)
+    envVars:
+      - key: DATABASE_URL       # the Neon connection string; you type it in Render, it is never in git
+        sync: false
+      - key: FRONTEND_ORIGIN    # this service's own https address, e.g. https://adbanao.onrender.com
+        sync: false
+      - key: STORAGE_BACKEND
+        value: database         # photos live in the database until a bucket is possible
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

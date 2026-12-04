@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # PostgreSQL is the default everywhere. Locally: `docker compose up -d db` (the start script does it).
     database_url: str = "postgresql://adbanao:adbanao@localhost:5432/adbanao"
     frontend_origin: str = "http://localhost:5173"
+    # Folder with the pages. The API serves it at "/" when it exists (online: one address for page and API).
+    # Empty = the repository's frontend folder.
+    frontend_dir: str = ""
     # Photos: "local" (a folder, development), "database" (inside the app database, no extra account),
     # or "s3" (Cloudflare R2 or any S3-compatible bucket).
     storage_backend: str = "local"

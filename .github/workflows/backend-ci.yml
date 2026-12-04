@@ -116,6 +116,8 @@ jobs:
           python scripts/seed_demo.py http://localhost:8000
       - name: Browser test of sign up, sign in, profile, sign out
         run: python scripts/e2e_auth.py
+      - name: Same browser test with one address (the API serves the pages, as online)
+        run: python scripts/e2e_auth.py http://localhost:8000
       - name: "Admin checks (privileges, suspend, activity log, CSV)"
         run: python scripts/e2e_admin.py http://localhost:8000
       - name: Browser test of the admin page
@@ -196,7 +198,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the image
-        run: docker build -t adbanao-api backend
+        run: docker build -f backend/Dockerfile -t adbanao-api .
       - name: Run it (production settings) against PostgreSQL
         run: |
           docker run -d --name api --network host \
@@ -209,6 +211,8 @@ jobs:
       - name: Checks
         run: |
           set -e
+          curl -fs http://localhost:8000/ | grep -qi '<html'
+          curl -fs http://localhost:8000/admin-login.html | grep -qi '<html'
           curl -fs http://localhost:8000/health | tee /dev/stderr | grep '"environment":"production"'
           curl -fs http://localhost:8000/health/db
           echo

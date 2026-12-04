@@ -70,6 +70,11 @@ def _app_with_test_routes():
     def boom():
         raise RuntimeError("secret internal detail")
 
+    # The pages are mounted at "/" and match everything, so routes added later must go in front of them.
+    added = [r for r in test_app.router.routes if getattr(r, "path", "") in ("/_named", "/_boom")]
+    for route in added:
+        test_app.router.routes.remove(route)
+    test_app.router.routes[0:0] = added
     return test_app
 
 

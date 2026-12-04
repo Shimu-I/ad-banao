@@ -1,10 +1,12 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import admin, auth, brands, health, products
-from app.core.config import check_production_settings, get_settings
+from app.core.config import ENV_FILE, check_production_settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestIdMiddleware
@@ -48,6 +50,10 @@ def create_app() -> FastAPI:
     app.include_router(health.router)  # /health stays at the root: hosting services and monitors probe it
     for router in (auth.router, admin.router, brands.router, products.router):
         app.include_router(router, prefix=API_PREFIX)
+    pages = Path(settings.frontend_dir) if settings.frontend_dir else ENV_FILE.parent / "frontend"
+    if pages.is_dir():
+        # Last, so every API route above wins. Unknown API paths still answer with the JSON error body.
+        app.mount("/", StaticFiles(directory=pages, html=True), name="pages")
     return app
 
 
