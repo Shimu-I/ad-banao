@@ -4,6 +4,8 @@
 Needs the API on :8000 and the pages on :5173 (see docs/20-test-on-your-pc.md), and Playwright:
     pip install playwright && playwright install chromium
     python scripts/e2e_auth.py
+To test the one-address setup used online (the API serves the pages), pass its address:
+    python scripts/e2e_auth.py http://localhost:8000
 """
 
 import sys
@@ -11,7 +13,8 @@ import time
 
 from playwright.sync_api import sync_playwright
 
-WEB = "http://localhost:5173"
+WEB = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:5173").rstrip("/")
+API = "http://localhost:8000" if len(sys.argv) < 2 else WEB
 email = f"e2e{int(time.time())}@example.com"
 password = "blue-River-42"
 failures: list[str] = []
@@ -48,7 +51,7 @@ with sync_playwright() as p:
     # The home page leaves the sign-up screen when someone is already signed in,
     # so sign out first and only then open the sign-up screen again.
     page.goto(f"{WEB}/index.html", wait_until="domcontentloaded")
-    page.evaluate("fetch('http://localhost:8000/api/v1/auth/logout',{method:'POST',credentials:'include'})")
+    page.evaluate("fetch('" + API + "/api/v1/auth/logout',{method:'POST',credentials:'include'})")
     page.goto(f"{WEB}/index.html#signup", wait_until="domcontentloaded")
     page.reload()
     page.wait_for_load_state("networkidle")  # let the sign-in frame finish loading before typing into it

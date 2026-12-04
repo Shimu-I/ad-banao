@@ -1,12 +1,12 @@
 # Deploying the API (goal P4)
 
-The API ships as a Docker image built from `backend/Dockerfile`. Nothing here needs a hosting account to try: you can run the image on your own PC.
+The API ships as a Docker image built from `backend/Dockerfile` (build from the repository root, because the image also contains the pages in `frontend/`). Nothing here needs a hosting account to try: you can run the image on your own PC.
 
 ## Run the image on your PC
 
 ```bash
 docker compose up -d db                      # the development PostgreSQL
-docker build -t adbanao-api backend
+docker build -f backend/Dockerfile -t adbanao-api .
 docker run --rm --network host \
   -e DATABASE_URL=postgresql://adbanao:CHANGE-ME@localhost:5432/adbanao \
   -e FRONTEND_ORIGIN=https://app.example.com \
@@ -21,7 +21,8 @@ The image starts in production mode, so it refuses the development database pass
 |---|---|---|
 | `APP_ENV` | set to `production` by the image | Production mode: secure cookie, no bootstrap admins, tables only by migrations |
 | `DATABASE_URL` | yes | PostgreSQL address (Neon gives one) |
-| `FRONTEND_ORIGIN` | yes | Exact address of the page, `https://...`. Only this origin may call the API with the cookie |
+| `FRONTEND_ORIGIN` | yes | The page's address, `https://...`. With the one-address setup (below) this is the service's own address |
+| `FRONTEND_DIR` | no | Folder with the pages. The image sets `/app/frontend` |
 | `COOKIE_DOMAIN` | when page and API are on subdomains | e.g. `example.com`, so `app.` and `api.` share the sign-in cookie. Empty locally |
 | `GEMINI_API_KEY`, `GROQ_API_KEY` | for AI features | Free keys |
 | `GEMINI_MODEL`, `GROQ_MODEL` | no | Model names (providers retire models) |
@@ -62,3 +63,9 @@ The database keeps a key such as `products/<sha256>.jpg`; `app/storage` turns it
 - `database` (the plan while there is no card for a bucket): photos are rows in the table `stored_files`. Free, no account. Each photo is at most 5 MB and the free Neon database holds 1 GB for everything, so it suits a demo with a few dozen photos. Photos also count toward Neon's storage and make backups bigger.
 - `s3`: Cloudflare R2 or any S3 bucket. Better for many photos. Cloudflare asks for a payment method before R2 can be used (checked 2026-12-03), even though the free allowance is $0.
 - Changing later: a small script copies the rows to the bucket under the same keys; the database references do not change.
+
+## One address for page and API
+
+The API serves the pages in `frontend/` at `/` (after all API routes, so `/api/v1/...` and `/health` always win). Online there is therefore one address, for example `https://adbanao.onrender.com`: no second host, no CORS, and the sign-in cookie is first-party, so no domain is needed. The pages choose the API address themselves: on the development port 5173 they call `http://<host>:8000`; anywhere else they call their own address. `window.ADBANAO_API` still overrides both.
+
+`render.yaml` (repository root) describes the Render service: Docker image, free plan, Singapore, health check `/health`, deploy only after CI passes. Steps to use it: [30-first-deployment.md](30-first-deployment.md).

@@ -7,11 +7,12 @@
 (function () {
   "use strict";
 
-  // Set window.ADBANAO_API before this script to point at another server.
+  // On the development port 5173 the API is at :8000. Anywhere else (online) the API serves the pages too,
+  // so the address is the page's own. Set window.ADBANAO_API before this script to override both.
   // Same host name as the page (localhost or 127.0.0.1), so the sign-in cookie is sent back.
   var host = (window.location && window.location.hostname) || "localhost";
   if (!/^[\w.\-]+$/.test(host)) host = "localhost";
-  var API = (window.ADBANAO_API || "http://" + host + ":8000").replace(/\/$/, "") + "/api/v1";
+  var API = (window.ADBANAO_API != null ? window.ADBANAO_API : (window.location.port === "5173" ? "http://" + host + ":8000" : "")).replace(/\/$/, "") + "/api/v1";
 
   function message(body, status) {
     // FastAPI sends {detail: "text"} or, for validation, {detail: [{msg: "..."}]}.
