@@ -12,6 +12,15 @@ from app.storage.keys import check_key
 
 def _backends(tmp_path):
     yield "local", LocalStorage(tmp_path)
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app.db.models import StoredFile
+    from app.storage import DatabaseStorage
+
+    engine = create_engine(f"sqlite:///{tmp_path}/files.db")
+    StoredFile.__table__.create(engine)
+    yield "database", DatabaseStorage(sessionmaker(bind=engine, expire_on_commit=False))
     if os.environ.get("S3_TEST_ENDPOINT"):
         yield (
             "s3",
@@ -25,7 +34,7 @@ def _backends(tmp_path):
         )
 
 
-@pytest.fixture(params=["local", "s3"])
+@pytest.fixture(params=["local", "database", "s3"])
 def storage(request, tmp_path):
     found = dict(_backends(tmp_path))
     if request.param not in found:
@@ -69,8 +78,18 @@ def test_unsafe_keys_are_refused(bad):
         check_key(bad)
 
 
+def test_putting_the_same_key_again_replaces_the_bytes(storage):
+    k = key()
+    storage.put(k, b"one", "image/jpeg")
+    storage.put(k, b"two", "image/jpeg")
+    assert storage.get(k) == b"two"
+
+
 def test_settings_choose_the_backend(tmp_path):
     assert isinstance(build_storage(Settings(_env_file=None, upload_dir=str(tmp_path))), LocalStorage)
+    from app.storage import DatabaseStorage
+
+    assert isinstance(build_storage(Settings(_env_file=None, storage_backend="database")), DatabaseStorage)
 
 
 def test_production_requires_a_bucket():
@@ -81,6 +100,7 @@ def test_production_requires_a_bucket():
         database_url="postgresql://u:strong@db.example.com/x",
     )
     assert any("STORAGE_BACKEND" in p for p in Settings(_env_file=None, **base).production_problems())
+    assert Settings(_env_file=None, storage_backend="database", **base).production_problems() == []
     s3 = Settings(_env_file=None, storage_backend="s3", **base)
     assert any("S3_BUCKET" in p for p in s3.production_problems())
     full = Settings(

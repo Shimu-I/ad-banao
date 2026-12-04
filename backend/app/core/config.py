@@ -16,7 +16,8 @@ class Settings(BaseSettings):
     # PostgreSQL is the default everywhere. Locally: `docker compose up -d db` (the start script does it).
     database_url: str = "postgresql://adbanao:adbanao@localhost:5432/adbanao"
     frontend_origin: str = "http://localhost:5173"
-    # Photos: "local" (a folder, development) or "s3" (Cloudflare R2 or any S3-compatible bucket, online).
+    # Photos: "local" (a folder, development), "database" (inside the app database, no extra account),
+    # or "s3" (Cloudflare R2 or any S3-compatible bucket).
     storage_backend: str = "local"
     upload_dir: str = "./uploads"
     s3_bucket: str = ""
@@ -49,9 +50,13 @@ class Settings(BaseSettings):
             problems.append("DATABASE_URL must be a PostgreSQL address.")
         if "adbanao:adbanao@" in self.database_url:
             problems.append("DATABASE_URL still uses the development password.")
-        if self.storage_backend != "s3":
-            problems.append("STORAGE_BACKEND must be s3 online (a container's disk is erased on every deploy).")
-        elif not (self.s3_bucket and self.s3_access_key_id and self.s3_secret_access_key):
+        if self.storage_backend not in ("s3", "database"):
+            problems.append(
+                "STORAGE_BACKEND must be database or s3 online (a container's disk is erased on every deploy)."
+            )
+        elif self.storage_backend == "s3" and not (
+            self.s3_bucket and self.s3_access_key_id and self.s3_secret_access_key
+        ):
             problems.append(
                 "S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required with STORAGE_BACKEND=s3."
             )

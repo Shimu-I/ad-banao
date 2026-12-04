@@ -1,0 +1,49 @@
+from datetime import UTC, datetime
+
+from app.storage.keys import check_key
+
+
+class DatabaseStorage:
+    """Keeps files in the application database (table ``stored_files``). No extra account is needed.
+
+    Fine for a demo with a few dozen photos (the free Neon database holds 1 GB for everything).
+    Switch to a bucket (STORAGE_BACKEND=s3) when there are many photos.
+    """
+
+    def __init__(self, session_factory) -> None:
+        self._session = session_factory
+
+    def put(self, key: str, data: bytes, content_type: str = "application/octet-stream") -> None:
+        from app.db.models import StoredFile
+
+        check_key(key)
+        with self._session() as db:
+            row = db.get(StoredFile, key)
+            if row is None:
+                db.add(StoredFile(key=key, content_type=content_type, data=data, size_bytes=len(data)))
+            else:
+                row.content_type, row.data, row.size_bytes = content_type, data, len(data)
+                row.created_at = datetime.now(UTC)
+            db.commit()
+
+    def get(self, key: str) -> bytes | None:
+        from app.db.models import StoredFile
+
+        with self._session() as db:
+            row = db.get(StoredFile, check_key(key))
+            return bytes(row.data) if row else None
+
+    def exists(self, key: str) -> bool:
+        from app.db.models import StoredFile
+
+        with self._session() as db:
+            return db.get(StoredFile, check_key(key)) is not None
+
+    def delete(self, key: str) -> None:
+        from app.db.models import StoredFile
+
+        with self._session() as db:
+            row = db.get(StoredFile, check_key(key))
+            if row is not None:
+                db.delete(row)
+                db.commit()

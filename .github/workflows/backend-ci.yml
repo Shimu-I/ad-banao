@@ -202,7 +202,7 @@ jobs:
           docker run -d --name api --network host \
             -e DATABASE_URL=postgresql://adbanao:ci-only-password@localhost:5432/adbanao \
             -e FRONTEND_ORIGIN=https://app.example.com \
-            -e STORAGE_BACKEND=s3 -e S3_BUCKET=ci -e S3_ACCESS_KEY_ID=ci -e S3_SECRET_ACCESS_KEY=ci \
+            -e STORAGE_BACKEND=database \
             -e PORT=8000 adbanao-api
           for i in $(seq 1 30); do curl -fs http://localhost:8000/health >/dev/null && break; sleep 1; done
           docker logs api
@@ -217,10 +217,27 @@ jobs:
           grep -q '"request_id"' body.json && grep -qi '^x-request-id:' headers.txt
           test "$(docker exec api id -u)" != 0
           docker logs api 2>&1 | grep -q "Applying database migrations"
+      - name: A photo upload is kept in the database
+        run: |
+          set -e
+          python3 - <<'PY'
+          import struct, zlib
+          w = h = 100
+          raw = b"".join(b"\x00" + b"\xc8\x32\x32" * w for _ in range(h))
+          def chunk(t, d):
+              return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
+          png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+          open("logo.png", "wb").write(png)
+          PY
+          B=http://localhost:8000/api/v1
+          curl -fs -c jar.txt -H 'Content-Type: application/json' -d '{"email":"ci@example.com","password":"ci-Password-123","display_name":"CI"}' $B/auth/signup >/dev/null
+          brand=$(curl -fs -b jar.txt -H 'Content-Type: application/json' -d '{"name":"CI Brand"}' $B/brands | python3 -c "import json,sys;print(json.load(sys.stdin)['id'])")
+          curl -fs -b jar.txt -F "file=@logo.png;type=image/png" $B/brands/$brand/logo | grep -q 'brands/'
+          test "$(psql postgresql://adbanao:ci-only-password@localhost:5432/adbanao -tAc 'select count(*) from stored_files')" = 1
       - name: Unsafe production settings stop the container
         run: |
           if docker run --rm -e RUN_MIGRATIONS=false -e FRONTEND_ORIGIN=http://app.example.com \
-              -e STORAGE_BACKEND=s3 -e S3_BUCKET=ci -e S3_ACCESS_KEY_ID=ci -e S3_SECRET_ACCESS_KEY=ci \
+              -e STORAGE_BACKEND=database \
               -e DATABASE_URL=postgresql://adbanao:ci-only-password@localhost:5432/adbanao adbanao-api; then
             echo "::error::the container started with an http:// FRONTEND_ORIGIN"; exit 1
           fi
