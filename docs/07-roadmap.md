@@ -31,7 +31,7 @@ Added 2026-11-25 after the faculty asked for React, PostgreSQL and early deploym
 | P5 | Object storage for photos | Storage interface with local, database and S3-compatible (R2) implementations; uploads survive a restart | ✅ code and moto (fake S3) test ([29](29-deploying-the-api.md)); photos in the database online until a bucket is possible (no card for R2, 2026-12-03) |
 | P6 | First live deployment | Neon, the API container and Cloudflare Pages online with today's features; sign up, sign in, profile and admin work on the live address | 🟡 Live at https://adbanao.onrender.com on Render (Docker) with Neon (2026-12-04): the home page loads for the owner. Sign-up, sign-in, profile, photo upload and admin on the live address are not yet tried. No Cloudflare Pages: the API serves the pages |
 | P7 | Automatic deployment | Merge to the deploy branch migrates, deploys and smoke-tests the live address; rollback tried once | ⬜ Configured (`autoDeployTrigger: checksPass` in `render.yaml`, CI now also runs on the deploy branch), but no merge has gone live by itself yet, and there is no smoke test after deploy |
-| P9 | Move the pages to React | Sign in, profile, home, dashboard, create page with guide, admin, one pull request each; old HTML removed; browser tests moved | ⬜ |
+| P9 | Move the pages to React | Sign in, profile, home, dashboard, create page with guide, admin, one pull request each; old HTML removed; browser tests moved | 🟡 Home page done (2026-12-04, served at `/next/`); the interactive demo, sign in, profile, dashboard, create, admin are not moved yet |
 | P10 | Production hardening | Rate limits, password reset by email, security headers, Sentry, request ids, dependency audits, nightly backup with a tried restore | ⬜ |
 | P11 | Staging and tagged releases | Second environment and version tags, started when real users exist | ⬜ |
 
@@ -75,7 +75,7 @@ Approach decided 2026-11-24 ([ADR 0007](adr/0007-ad-engine-ai-designer.md)): Pil
 
 | ID | Goal | Done when | Status |
 | --- | --- | --- | --- |
-| U1 | Frontend scaffold (scheduled as P8, after P7) | Vite, React, TypeScript, Tailwind, shadcn/ui, routing, light and dark theme, English and Bangla switch, generated API client, CI job | ⬜ |
+| U1 | Frontend scaffold (scheduled as P8, after P7) | Vite, React, TypeScript, Tailwind, shadcn/ui, routing, light and dark theme, English and Bangla switch, generated API client, CI job | 🟡 Scaffold merged-ready 2026-12-04 (React 19, TypeScript 7, Vite 8, Tailwind 4, TanStack Router, i18n, tests, CI job, `/next/`); generated API client and shadcn components still to add. See [32-tech-stack.md](32-tech-stack.md) |
 | U2 | **Engaging home page** | Hero with live demo, before and after editing slider, how-it-works, features, trust section, call to action. Fast and accessible (details in section 14) | 🟡 Page added as static HTML in `frontend/index.html` (owner's design, images moved to files). Still to do: speed and accessibility audit, move to React |
 | U3 | Sign-in screens and app shell | Sign up, sign in, dashboard with brands and products | 🟡 Sign-in and sign-up screens work against the real API, plus a profile page. Dashboard not started |
 | U4 | Screen 1: Details | Guided form with examples, draft saving, photo upload, missing-data guidance | ⬜ |
