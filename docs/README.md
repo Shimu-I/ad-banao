@@ -16,6 +16,8 @@ Read in this order if you are new. Each file covers one topic.
 | File | What it answers |
 | --- | --- |
 | [03-tech-stack.md](03-tech-stack.md) | Which tools, and why? |
+| [32-tech-stack.md](32-tech-stack.md) | Exact versions in use today (React 19, TypeScript 7, Vite 8, PostgreSQL 19) |
+| [33-ad-tools.md](33-ad-tools.md) | Free tools for background removal, editing, fonts, stock photos and AI. Licence of each checked, what is safe for a free public product, where it plugs in |
 | [04-architecture.md](04-architecture.md) | How do the pieces fit together? (diagrams) |
 | [05-system-design.md](05-system-design.md) | Data model, ad layer format, text generation, API rules |
 | [06-folder-structure.md](06-folder-structure.md) | Where does everything live? |
