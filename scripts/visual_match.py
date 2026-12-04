@@ -125,6 +125,19 @@ def compare(old_png: Path, new_png: Path, diff_png: Path) -> tuple[bool, str]:
                 cols.append((n, x))
         cols.sort(reverse=True)
         note += "; in that band, columns x=" + ", ".join(f"{x} ({n}px)" for n, x in cols[:6])
+    if different and different < 3000:
+        # Print the differing area of both pages as small pictures (base64 PNG) so it can be looked at from the log.
+        import base64
+        import io
+        box = mask.getbbox()
+        pad = 6
+        box = (max(box[0] - pad, 0), max(box[1] - pad, 0), min(box[2] + pad, a.size[0]), min(box[3] + pad, a.size[1]))
+        for label, im in (("old", a), ("new", b)):
+            crop = im.crop(box)
+            crop = crop.resize((crop.size[0] * 4, crop.size[1] * 4), Image.NEAREST)
+            buf = io.BytesIO()
+            crop.save(buf, "PNG")
+            print(f"CROP {diff_png.stem} {label} {box} " + base64.b64encode(buf.getvalue()).decode())
     return share <= MAX_DIFFERENT_SHARE, note
 
 
