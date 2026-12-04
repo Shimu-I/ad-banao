@@ -114,6 +114,15 @@ def compare(old_png: Path, new_png: Path, diff_png: Path) -> tuple[bool, str]:
                 bands.append((n, y))
         bands.sort(reverse=True)
         note += "; most in bands starting at y=" + ", ".join(f"{y} ({n}px)" for n, y in bands[:6])
+        # Which 40px-wide columns of the top band hold the differences
+        top = bands[0][1] if bands else 0
+        cols = []
+        for x in range(0, a.size[0], 40):
+            n = mask.crop((x, top, min(x + 40, a.size[0]), min(top + 200, a.size[1]))).histogram()[255]
+            if n:
+                cols.append((n, x))
+        cols.sort(reverse=True)
+        note += "; in that band, columns x=" + ", ".join(f"{x} ({n}px)" for n, x in cols[:6])
     return share <= MAX_DIFFERENT_SHARE, note
 
 
@@ -136,7 +145,7 @@ def main() -> int:
             shoot(browser, f"{base}/next/", width, height, theme, new_png)
             ok, note = compare(old_png, new_png, diff_png)
             print(("MATCH  " if ok else "DIFFERS"), tag, "-", note)
-            if not ok:
+            if "differ" in note and not note.startswith("0 of"):
                 explain(probe(browser, f"{base}/index.html", width, theme), probe(browser, f"{base}/next/", width, theme))
             failed += 0 if ok else 1
         browser.close()
