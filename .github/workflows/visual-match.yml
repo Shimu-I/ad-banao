@@ -1,0 +1,39 @@
+name: Home page pixel check
+
+# The React home page must look exactly like the old one. This runs on pull requests only, so a pixel
+# check that wobbles (fonts loading at slightly different moments) can never block a live deploy:
+# Render deploys after the main CI jobs pass on the deploy branch.
+on:
+  pull_request:
+
+jobs:
+  visual-match:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Build the React app
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install Playwright and Pillow
+        run: |
+          python -m pip install --upgrade pip
+          pip install --require-hashes -r backend/requirements-dev.txt
+          playwright install --with-deps chromium
+      - name: Compare old and new pages pixel by pixel
+        run: python scripts/visual_match.py
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-match
+          path: visual-out/
