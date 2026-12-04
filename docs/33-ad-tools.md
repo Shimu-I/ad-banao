@@ -29,6 +29,8 @@ Legend: ✅ use · 🟡 only under the stated condition · ❌ do not use in pro
 | Stock photos | Optional, through Unsplash or Pexels with their rules | Making them a requirement |
 | Ad text AI | The free Gemini and Groq tiers already planned ([ADR 0007](adr/0007-ad-engine-ai-designer.md)) | Hosting our own model |
 | Generated images | Not now. If ever: FLUX.1 schnell or Stable Diffusion on a separate paid-by-nobody setup | ComfyUI on free hosting, FLUX.1 dev |
+| Same photo? / text in photo / colours | imagehash (BSD), Tesseract.js (Apache-2.0), Color Thief (MIT): see [section 8](#8-more-free-tools-the-notes-missed) | |
+| Export | jsPDF (MIT) in the browser, WeasyPrint (BSD) on the server | |
 | Hosting | Render + Neon (live now) | GitHub Pages (forbids commercial services) |
 
 ## Two modes, one rule
@@ -136,6 +138,41 @@ You need these only for lifestyle scenes, artistic backgrounds, lighting and 3D-
 | [Cloudflare Pages](https://pages.cloudflare.com/) | Free plan: 500 builds a month, 20,000 files, 25 MiB per file, 100 projects, no bandwidth limit listed | ✅ possible later for the React app. Not needed now: Render serves it at the same address as the API. Cloudflare R2 asked us for a card, so check before adding any other Cloudflare product |
 | [GitHub Pages](https://pages.github.com/) | 1 GB site, 100 GB a month (soft). **Not allowed as free hosting for online businesses or commercial software as a service** | ❌ for the app. Fine for documentation only |
 
+## 8. More free tools the notes missed
+
+Added 2026-12-05. Licence, activity and stars come from each project's GitHub record read on that date; "not detected" means GitHub could not read the licence file, so open the file before relying on it.
+
+| Need | Tool | Licence | Free for production? | Where it plugs in |
+| --- | --- | --- | --- | --- |
+| Background removal on the server (simplest) | [rembg](https://github.com/danielgatis/rembg) | **MIT**, very active, 26k stars | ✅ code. It downloads model files (U2-Net and others) with their own licences: record each one here before use. Needs memory and CPU, so not on Render's free instance | Alternative to BiRefNet-lite when the browser route is too slow |
+| In-browser segmentation of the product | [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Image Segmenter) | **Apache-2.0**, very active | ✅ code; check the licence of each model file | Cheaper cut-out of simple products on phones |
+| Bangla text shaping | [HarfBuzz](https://github.com/harfbuzz/harfbuzz) (used by Raqm and Pillow) | Not detected (HarfBuzz publishes a short MIT-style licence; confirm in the file) | ✅ | Goal A2: Bangla conjunct letters must render correctly in the exported PNG |
+| Font inspection and subsetting | [fontTools](https://github.com/fonttools/fonttools) | **MIT** | ✅ | Check that a font really has the Bangla glyphs; shrink bundled fonts |
+| Server image resizing and formats (Node) | [sharp](https://github.com/lovell/sharp) | **Apache-2.0** | ✅ | Only if a Node service is ever added. The Python backend already has Pillow |
+| Pillow (renderer) | [Pillow](https://github.com/python-pillow/Pillow) | Not detected by GitHub (long-standing permissive HPND-style licence; read `LICENSE`) | ✅ | Goal A3 |
+| Same photo? (replaced-photo check) | [imagehash](https://github.com/JohannesBuchner/imagehash) | **BSD-2-Clause** | ✅ | Goal A7 and the verification goals: compare the photo in the ad with the product photo (perceptual hash) |
+| Read text printed in a photo | [Tesseract.js](https://github.com/naptha/tesseract.js) (browser) or Tesseract (server) | **Apache-2.0** | ✅ | Verification: spot a price or claim printed on the product photo that disagrees with the ad. Slow and imperfect: use as a warning, never as proof |
+| Colour palette from the product photo | [Color Thief](https://github.com/lokesh/color-thief) | **MIT** | ✅ | Suggest background and text colours from the product (the "colour recommendation" idea in the notes) |
+| Colour picker in the editor | [react-colorful](https://github.com/omgovich/react-colorful) | **MIT**, 3 KB | ✅ | Goal U6 toolbar |
+| Undo and redo of edits | [Immer](https://github.com/immerjs/immer) | **MIT** | ✅ | Goal A6/U6: each edit is a new scene version; Immer keeps old versions cheap |
+| Icons (interface and ad badges) | [Phosphor](https://github.com/phosphor-icons/core), [Tabler](https://github.com/tabler/tabler-icons), [Heroicons](https://github.com/tailwindlabs/heroicons) | All **MIT** | ✅ keep the licence file; same "notice in copies" care as Lucide | Choose one pack for the app. For icons baked into exported ads, prefer our own SVG shapes |
+| PDF export of an ad (browser) | [jsPDF](https://github.com/parallax/jsPDF) | **MIT** | ✅ | Goal U8: "download the report" and print-ready ad |
+| PDF export (server) | [WeasyPrint](https://github.com/Kozea/WeasyPrint) | **BSD-3-Clause** | ✅ | Verification report as PDF from HTML and CSS |
+| Image from an HTML block (browser) | [html-to-image](https://github.com/bubkoo/html-to-image) | **MIT** | ✅ | Only for quick previews; the real export stays the Pillow renderer so the PNG matches the scene |
+| HTML and CSS to SVG | [Satori](https://github.com/vercel/satori) | **MPL-2.0** (file-level copyleft: changes to Satori's own files must be shared) | 🟡 fine unmodified | Alternative renderer idea; not needed while Pillow works |
+| SVG to PNG | [resvg-js](https://github.com/thx/resvg-js) | **MPL-2.0**, last push 2026-06 | 🟡 fine unmodified | Only if we render SVG on a Node service |
+| QR code on an ad (shop link) | [python-qrcode](https://github.com/lincolnloop/python-qrcode) | Not detected (it is a permissive BSD-style licence; read `LICENSE`) | ✅ expected | Optional layer: shop or WhatsApp link |
+
+### Free sources that are not tools (check each licence)
+
+| Source | What it is | Note |
+| --- | --- | --- |
+| Pixabay, Openverse, Wikimedia Commons | Stock photos and openly licensed images | Not checked in this pass. Pixabay has its own licence; Openverse and Wikimedia mix licences per image, some of which require credit. Use only when the licence is shown on the image, and keep the credit |
+| unDraw, Open Peeps, Hero Patterns | Illustrations and patterns | Not checked. Their licences differ (some need credit). Our own SVG shapes avoid the question |
+| Bangla fonts on Google Fonts (Hind Siliguri, Noto Sans and Serif Bengali, Anek Bangla, Baloo Da 2, Tiro Bangla) | More Bangla type for templates | Believed OFL; the Google pages could not be read today, so read each font's `OFL.txt` before bundling |
+| Gemini and Groq free tiers | Text AI | Already planned. Free tiers change; keep AI optional |
+| LanguageTool, nspell | Spelling and grammar checks of the ad text | Not checked: LanguageTool is LGPL and heavy to host; nspell is small. Only if the verification goals need it |
+
 ## Corrections to the ChatGPT notes
 
 1. **IMG.LY is AGPL**, not a plain free library. The notes listed it without a licence.
@@ -173,7 +210,7 @@ You need these only for lifestyle scenes, artistic backgrounds, lighting and 3D-
 
 ## Not verified in this check
 
-- Pillow, ONNX Runtime, OpenCV licences (known to be permissive; not re-read today).
+- ONNX Runtime and OpenCV licences (known to be permissive; the repository lookup failed or was not run). Pillow, HarfBuzz and python-qrcode: GitHub could not detect the licence file.
 - Google Fonts licence pages (the fetched pages did not state the terms); the OFL status of the four fonts we use is from our own earlier knowledge.
 - Terms of the Unsplash and Pexels APIs, of CSS Gradient, and whether Cloudflare Pages needs a card.
 - Weights files of LaMa and Real-ESRGAN, and community ONNX copies of BiRefNet-lite.
