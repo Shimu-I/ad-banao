@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { runLegacyHome } from "./home";
 import html from "./home.html?raw";
 import "./home.css";
+import "./compat.css";
 
 let started = false;
 
