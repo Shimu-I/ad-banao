@@ -41,11 +41,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 
 PROBE = """() => {
+  const all = Array.from(getComputedStyle(document.body));
   const props = ['display','position','fontSize','lineHeight','fontFamily','fontWeight','marginTop','marginBottom','paddingTop','paddingBottom',
                  'borderTopWidth','borderBottomWidth','borderTopColor','height','width','listStyleType','verticalAlign','cursor','color'];
   return Array.from(document.querySelectorAll('header *, main *, footer *')).filter(e => !e.closest('svg') || e.tagName === 'svg').map((e, i) => {
     const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
-    const st = {}; props.forEach(k => { st[k] = cs[k]; });
+    const st = {}; (e.closest('header') ? all : props).forEach(k => { st[k] = cs[k] || cs.getPropertyValue(k); });
     return { i, tag: e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : ''),
              top: Math.round((r.top + scrollY) * 10) / 10, h: Math.round(r.height * 10) / 10, w: Math.round(r.width * 10) / 10, st };
   });
@@ -74,6 +75,7 @@ def explain(old: list, new: list) -> None:
             return
         styles = {k: (a["st"][k], b["st"][k]) for k in a["st"] if a["st"][k] != b["st"][k] and k not in ("height", "width")}
         if abs(a["h"] - b["h"]) > 0.5 or abs(a["w"] - b["w"]) > 0.5 or styles:
+            styles = {k: v for k, v in list(styles.items())[:10]}
             print(f"    {a['tag']} at y={a['top']}: size old {a['w']}x{a['h']} new {b['w']}x{b['h']}; style differences: {styles}")
             shown += 1
             if shown >= 8:
