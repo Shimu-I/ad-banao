@@ -248,3 +248,32 @@ jobs:
       - name: Logs on failure
         if: failure()
         run: docker logs api
+
+  web:
+    # The React app: lock file check, lint, type check, tests, production build.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Lock file (prints a new one in the log when it is missing, so it can be committed)
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts
+            echo "=====BEGIN package-lock.json"; cat package-lock.json; echo "=====END package-lock.json"
+            echo "::error::web/package-lock.json is missing. Commit the one printed in this log."
+            exit 1
+          fi
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build

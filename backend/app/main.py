@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.v1 import admin, auth, brands, health, products
 from app.core.config import ENV_FILE, check_production_settings, get_settings
@@ -21,6 +22,19 @@ async def lifespan(app: FastAPI):
     if get_settings().app_env != "production":
         Base.metadata.create_all(bind=engine)
     yield
+
+
+class SPAStaticFiles(StaticFiles):
+    """Serves the built React app. A path with no file (a page route such as /next/profile) gets index.html,
+    so the app's router can handle it. A missing asset (a path with a file extension) is still a real 404."""
+
+    async def get_response(self, path, scope):
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            if exc.status_code == 404 and "." not in Path(path).name:
+                return await super().get_response("index.html", scope)
+            raise
 
 
 API_PREFIX = "/api/v1"  # change this, never the individual routes, when the API gets a version 2
@@ -50,6 +64,9 @@ def create_app() -> FastAPI:
     app.include_router(health.router)  # /health stays at the root: hosting services and monitors probe it
     for router in (auth.router, admin.router, brands.router, products.router):
         app.include_router(router, prefix=API_PREFIX)
+    web = Path(settings.web_dir) if settings.web_dir else ENV_FILE.parent / "web" / "dist"
+    if (web / "index.html").is_file():
+        app.mount("/next", SPAStaticFiles(directory=web, html=True), name="web")
     pages = Path(settings.frontend_dir) if settings.frontend_dir else ENV_FILE.parent / "frontend"
     if pages.is_dir():
         # Last, so every API route above wins. Unknown API paths still answer with the JSON error body.

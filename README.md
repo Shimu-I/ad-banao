@@ -36,10 +36,10 @@ AdBanao turns the details and photo a business enters once into a finished **ima
 | Database | PostgreSQL 19 (Docker locally; Neon or similar online). SQLite is an optional no-Docker quick start |
 | Ad rendering and checks | Pillow, Tesseract OCR, OpenCV |
 | AI writing | Gemini and Groq free tiers, with a basic-text fallback |
-| Frontend (planned) | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, Konva |
+| Frontend | React 19, TypeScript 7, Vite 8, Tailwind CSS 4, TanStack Router (in `web/`, moving over page by page; old pages still in `frontend/`) |
 | Tooling | pytest, Ruff, GitHub Actions, Docker |
 
-Reasons for each choice: [docs/03-tech-stack.md](docs/03-tech-stack.md).
+Reasons for each choice: [docs/32-tech-stack.md](docs/32-tech-stack.md).
 
 ## Status
 

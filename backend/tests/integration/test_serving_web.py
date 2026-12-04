@@ -1,0 +1,48 @@
+"""The built React app is served under /next/, with index.html for page routes, next to the old pages at /."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.config import get_settings
+from app.main import create_app
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("<!doctype html><html><body>REACT-APP</body></html>")
+    (tmp_path / "assets" / "app.js").write_text("console.log(1)")
+    monkeypatch.setenv("WEB_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    with TestClient(create_app()) as c:
+        yield c
+    get_settings.cache_clear()
+
+
+def test_the_app_is_served_at_next(client):
+    r = client.get("/next/")
+    assert r.status_code == 200 and "REACT-APP" in r.text
+
+
+def test_a_page_route_gets_index_html_so_the_router_can_handle_it(client):
+    r = client.get("/next/profile/settings")
+    assert r.status_code == 200 and "REACT-APP" in r.text
+
+
+def test_assets_are_served_and_missing_assets_are_404(client):
+    assert client.get("/next/assets/app.js").status_code == 200
+    assert client.get("/next/assets/missing.js").status_code == 404
+
+
+def test_the_old_pages_and_the_api_still_work(client):
+    assert "<html" in client.get("/").text.lower() and "REACT-APP" not in client.get("/").text
+    assert client.get("/health").json()["status"] == "ok"
+    assert client.get("/api/v1/users/me").status_code == 401
+
+
+def test_without_a_build_there_is_no_next_route(tmp_path, monkeypatch):
+    monkeypatch.setenv("WEB_DIR", str(tmp_path))  # an empty folder: no index.html
+    get_settings.cache_clear()
+    with TestClient(create_app()) as c:
+        assert c.get("/next/").status_code == 404
+    get_settings.cache_clear()

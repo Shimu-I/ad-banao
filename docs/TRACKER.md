@@ -13,20 +13,20 @@ The first working version (MVP) is done when one person can: fill one form, get 
 ## Scoreboard
 
 <!-- scoreboard:start -->
-**50 goals in total: 10 done, 7 partly done, 33 not started. About 27% by goal count.**
+**50 goals in total: 10 done, 9 partly done, 31 not started. About 29% by goal count.**
 
 | Milestone | Done | Partly | Not started | Goals |
 | --- | --- | --- | --- | --- |
 | M0 Foundation | 7 | 2 | 0 | 9 |
-| M5 Production base | 3 | 1 | 6 | 10 |
+| M5 Production base | 3 | 2 | 5 | 10 |
 | M6 Faculty review on 17 Dec 2026 | 0 | 1 | 3 | 4 |
 | M1 Ad engine | 0 | 0 | 7 | 7 |
 | M2 Verification | 0 | 0 | 6 | 6 |
-| M3 Interface | 0 | 3 | 8 | 11 |
+| M3 Interface | 0 | 4 | 7 | 11 |
 | M4 Ship | 0 | 0 | 3 | 3 |
 
 Done: F1, F2, F3, F4, F7, F8, F9, P3, P4, P5
-Partly done: F5, F6, P6, T1, U2, U3, U11
+Partly done: F5, F6, P6, P9, T1, U1, U2, U3, U11
 <!-- scoreboard:end -->
 
 Goals are not equal in size. The goals still ahead (ad engine, verification, the screens) are the largest, so the real share finished is smaller than the percentage suggests.

@@ -6,5 +6,8 @@
 !backend/app
 !backend/docker-entrypoint.sh
 !frontend
+!web
+web/node_modules
+web/dist
 **/__pycache__
 **/*.pyc
