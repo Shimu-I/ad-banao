@@ -14,7 +14,7 @@ import enum
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Numeric, String, Text
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Integer, LargeBinary, Numeric, String, Text
 from sqlalchemy import false as sa_false
 from sqlalchemy import true as sa_true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -254,3 +254,15 @@ class VerificationCheck(Base):
     evidence: Mapped[dict | None] = mapped_column(JSON)  # e.g. expected vs found values
 
     report: Mapped[VerificationReport] = relationship(back_populates="checks")
+
+
+class StoredFile(Base):
+    """An uploaded photo kept in the database (STORAGE_BACKEND=database). The key is e.g. products/<sha256>.jpg."""
+
+    __tablename__ = "stored_files"
+
+    key: Mapped[str] = mapped_column(String(500), primary_key=True)
+    content_type: Mapped[str] = mapped_column(String(100))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))

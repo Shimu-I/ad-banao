@@ -29,14 +29,14 @@ The image starts in production mode, so it refuses the development database pass
 | `PORT` | no (hosts set it) | Port to listen on, default 8000 |
 | `WEB_CONCURRENCY` | no | Worker processes, default 1 |
 | `RUN_MIGRATIONS` | no | `false` to skip migrations at start |
-| `STORAGE_BACKEND` | `s3` online | `local` (folder `UPLOAD_DIR`, development) or `s3` (bucket). A container's disk is erased on each deploy, so online it must be `s3` |
+| `STORAGE_BACKEND` | `database` or `s3` online | `local` (folder `UPLOAD_DIR`, development), `database` (photos inside the PostgreSQL database, no extra account) or `s3` (bucket). A container's disk is erased on each deploy, so online it must not be `local` |
 | `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | with `s3` | Bucket name and its keys (Cloudflare R2: create an API token limited to that bucket) |
 | `S3_ENDPOINT_URL`, `S3_REGION` | R2: yes / `auto` | R2: `https://<account id>.r2.cloudflarestorage.com`. Empty for AWS S3 |
 | `UPLOAD_DIR` | with `local` | Folder for photos in development |
 
 ## Safety checks at start
 
-With `APP_ENV=production` the API refuses to start (and says why) if `FRONTEND_ORIGIN` is not `https://`, `DATABASE_URL` is not PostgreSQL or still has the development password, or `STORAGE_BACKEND` is not `s3` (or its bucket settings are missing), or `ADMIN_EMAILS` is set.
+With `APP_ENV=production` the API refuses to start (and says why) if `FRONTEND_ORIGIN` is not `https://`, `DATABASE_URL` is not PostgreSQL or still has the development password, or `STORAGE_BACKEND` is `local` (or `s3` without its bucket settings), or `ADMIN_EMAILS` is set.
 
 ## Migrations
 
@@ -56,3 +56,9 @@ CI job `docker-image` builds the image and runs it on PostgreSQL 16: migrations 
 ## Photo storage
 
 The database keeps a key such as `products/<sha256>.jpg`; `app/storage` turns it into a file or a bucket object, so moving from disk to a bucket changes no database rows. There is no route that serves photos back yet (goal A5, the ad renderer, reads them through the same storage).
+
+### Which photo storage to use
+
+- `database` (the plan while there is no card for a bucket): photos are rows in the table `stored_files`. Free, no account. Each photo is at most 5 MB and the free Neon database holds 1 GB for everything, so it suits a demo with a few dozen photos. Photos also count toward Neon's storage and make backups bigger.
+- `s3`: Cloudflare R2 or any S3 bucket. Better for many photos. Cloudflare asks for a payment method before R2 can be used (checked 2026-12-03), even though the free allowance is $0.
+- Changing later: a small script copies the rows to the bucket under the same keys; the database references do not change.

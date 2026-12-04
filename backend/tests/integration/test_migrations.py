@@ -159,3 +159,12 @@ def test_0003_keeps_existing_users_and_logs_their_signup(db_url):
     assert "role" not in cols and "is_active" not in cols
     assert "activity_events" not in inspect(engine).get_table_names()
     engine.dispose()
+
+
+def test_0005_adds_and_removes_the_stored_files_table(db_url):
+    command.upgrade(_config(db_url), "head")
+    engine = create_engine(db_url)
+    assert "stored_files" in inspect(engine).get_table_names()
+    command.downgrade(_config(db_url), "0004")
+    assert "stored_files" not in inspect(engine).get_table_names()
+    engine.dispose()

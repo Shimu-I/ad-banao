@@ -188,6 +188,14 @@ Secrets (database URL, API keys, deploy tokens) live only in GitHub Actions secr
 
 ## 9. What I need from the owner
 
+**Decided 2026-12-03/04 (owner has no domain and no card, wants free only):**
+- D3: API on Render free, run from our Docker image.
+- D5: no domain, so one address: the API also serves the pages (same origin, the cookie works). Cloudflare Pages with a proxy stays an option for the React app.
+- D4: Neon free PostgreSQL, created (Singapore, Postgres 18).
+- D6: Cloudflare R2 needs a payment method (checked at sign-up), so photos are stored in the database (`STORAGE_BACKEND=database`) until a bucket is possible.
+
+Still open from the list below: D7 and D8.
+
 Decisions (each has a recommendation above):
 
 1. D3: start the API on Render free, or do you have a card for Fly.io, or will you pay for an always-on instance now (price to be checked)?

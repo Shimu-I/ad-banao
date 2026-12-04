@@ -1,4 +1,4 @@
-"""Where uploaded files live: local disk for development, an S3-compatible bucket (Cloudflare R2) online.
+"""Where uploaded files live: local disk (development), the app database (no extra account) or an S3 bucket.
 
 The database stores only a *key* such as ``products/<sha256>.jpg``. The same key works with both backends,
 so moving from disk to a bucket changes no database rows.
@@ -8,6 +8,7 @@ from functools import lru_cache
 from typing import Protocol
 
 from app.core.config import get_settings
+from app.storage.database import DatabaseStorage
 from app.storage.local import LocalStorage
 from app.storage.s3 import S3Storage
 
@@ -31,6 +32,10 @@ def build_storage(settings) -> Storage:
             secret_key=settings.s3_secret_access_key,
             region=settings.s3_region,
         )
+    if settings.storage_backend == "database":
+        from app.db.session import SessionLocal
+
+        return DatabaseStorage(SessionLocal)
     return LocalStorage(settings.upload_dir)
 
 
