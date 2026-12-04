@@ -2,7 +2,7 @@
 # Use in .env:  DATABASE_URL=postgresql://adbanao:adbanao@localhost:5432/adbanao
 services:
   db:
-    image: postgres:16
+    image: postgres:19
     environment:
       POSTGRES_USER: adbanao
       POSTGRES_PASSWORD: adbanao
@@ -10,7 +10,9 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - dbdata:/var/lib/postgresql/data
+      # PostgreSQL 18 and newer keep their data under /var/lib/postgresql (a folder per major version).
+      # The volume has a new name on purpose: the old one holds PostgreSQL 16 files that 19 cannot open.
+      - pg19data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U adbanao"]
       interval: 5s
@@ -25,4 +27,4 @@ services:
     depends_on:
       - db
 volumes:
-  dbdata:
+  pg19data:

@@ -54,7 +54,7 @@ The faculty wants about **50% of the work** shown on 17 December and wants to se
 | Requirement | State | Evidence |
 | --- | --- | --- |
 | Repository setup | Done | GitHub repo, short README, `docs/`, CI, templates, every change a merged pull request |
-| Database setup | Done | 8 tables, migrations 0001 to 0004. PostgreSQL 16 is the default, and CI runs everything on it (and on SQLite). The owner has not yet run the new default on their PC |
+| Database setup | Done | 8 tables, migrations 0001 to 0004. PostgreSQL 19 is the default (since 2026-12-04), and CI runs everything on it (and on SQLite). The owner has not yet run the new default on their PC |
 | User sign-up, sign-in and profile | Done | Pages, API and database, passed on the owner's PC (2026-11-22) and in GitHub Actions |
 | Project management setup | **Half done** | 38 goals and 5 milestones on GitHub. Jira board and GitHub Projects board not created, teammates not added |
 
@@ -64,7 +64,7 @@ The faculty wants about **50% of the work** shown on 17 December and wants to se
 | --- | --- | --- | --- |
 | Backend logic and API (366 tests) | Passes | Passed 2026-11-22 (before the admin work) | |
 | Migrations 0001 to 0002 on PostgreSQL | | Passed 2026-11-22 | |
-| Migrations 0003 and 0004 (admin) | Pass on SQLite and PostgreSQL 16 in CI | Not run on the owner PC yet | PostgreSQL |
+| Migrations 0003 and 0004 (admin) | Pass on SQLite and PostgreSQL in CI | Not run on the owner PC yet | PostgreSQL |
 | Sign-up, sign-in, profile in a real browser | Passes | Passed 2026-11-22 | Phones, Safari, Firefox |
 | Admin console and admin sign-in (API and browser) | Pass | **Not run yet** | |
 | Gemini or Groq with a real key | | | **Never tried** |

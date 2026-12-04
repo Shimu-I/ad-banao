@@ -7,7 +7,7 @@ on:
 
 jobs:
   test:
-    # The whole suite runs twice: on SQLite (quick) and on a real PostgreSQL 16 (what production uses).
+    # The whole suite runs twice: on SQLite (quick) and on a real PostgreSQL 19 (the current version, what production uses).
     name: test (${{ matrix.database }})
     runs-on: ubuntu-latest
     strategy:
@@ -16,7 +16,7 @@ jobs:
         database: [sqlite, postgres]
     services:
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_USER: adbanao
           POSTGRES_PASSWORD: adbanao
@@ -70,7 +70,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_USER: adbanao
           POSTGRES_PASSWORD: adbanao
@@ -183,7 +183,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:19
         env:
           POSTGRES_USER: adbanao
           POSTGRES_PASSWORD: ci-only-password

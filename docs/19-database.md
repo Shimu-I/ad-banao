@@ -6,7 +6,7 @@ How the database is designed, how it is built, and how to change it. Everything 
 
 | Question | Answer |
 | --- | --- |
-| Which database? | PostgreSQL everywhere: Docker on your machine, Neon or similar online, and a PostgreSQL 16 in every CI run. SQLite is an optional no-Docker quick start and runs the quick half of the tests |
+| Which database? | PostgreSQL everywhere: Docker on your machine, Neon or similar online, and a PostgreSQL 19 in every CI run. SQLite is an optional no-Docker quick start and runs the quick half of the tests |
 | How is it accessed? | SQLAlchemy 2 (the models), never hand-written SQL in routes |
 | How is the schema created? | Alembic migrations (`make migrate`). In development and tests, the app also creates missing tables at startup. In production it does not |
 | How many tables? | 8 |
