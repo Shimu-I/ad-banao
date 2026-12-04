@@ -40,6 +40,46 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return str(OLD_DIR / path.lstrip("/"))
 
 
+PROBE = """() => {
+  const props = ['display','position','fontSize','lineHeight','fontFamily','fontWeight','marginTop','marginBottom','paddingTop','paddingBottom',
+                 'borderTopWidth','borderBottomWidth','borderTopColor','height','width','listStyleType','verticalAlign','cursor','color'];
+  return Array.from(document.querySelectorAll('header *, main *, footer *')).filter(e => !e.closest('svg') || e.tagName === 'svg').map((e, i) => {
+    const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+    const st = {}; props.forEach(k => { st[k] = cs[k]; });
+    return { i, tag: e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : ''),
+             top: Math.round((r.top + scrollY) * 10) / 10, h: Math.round(r.height * 10) / 10, w: Math.round(r.width * 10) / 10, st };
+  });
+}"""
+
+
+def probe(browser, url: str, width: int, theme: str) -> list:
+    ctx = browser.new_context(viewport={"width": width, "height": 900}, reduced_motion="reduce")
+    page = ctx.new_page()
+    page.add_init_script("try{localStorage.setItem('adbanao-theme','%s')}catch(e){}" % theme)
+    page.goto(url, wait_until="networkidle")
+    page.wait_for_timeout(1000)
+    data = page.evaluate(PROBE)
+    ctx.close()
+    return data
+
+
+def explain(old: list, new: list) -> None:
+    """Print the first elements whose size or style differs, to show what to fix."""
+    if len(old) != len(new):
+        print(f"    element count differs: old {len(old)}, new {len(new)}")
+    shown = 0
+    for a, b in zip(old, new):
+        if a["tag"] != b["tag"]:
+            print(f"    structure differs at element {a['i']}: old {a['tag']} / new {b['tag']}")
+            return
+        styles = {k: (a["st"][k], b["st"][k]) for k in a["st"] if a["st"][k] != b["st"][k] and k not in ("height", "width")}
+        if abs(a["h"] - b["h"]) > 0.5 or abs(a["w"] - b["w"]) > 0.5 or styles:
+            print(f"    {a['tag']} at y={a['top']}: size old {a['w']}x{a['h']} new {b['w']}x{b['h']}; style differences: {styles}")
+            shown += 1
+            if shown >= 8:
+                return
+
+
 def shoot(browser, url: str, width: int, height: int, theme: str, out: Path) -> None:
     ctx = browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce", color_scheme="light")
     page = ctx.new_page()
@@ -96,6 +136,8 @@ def main() -> int:
             shoot(browser, f"{base}/next/", width, height, theme, new_png)
             ok, note = compare(old_png, new_png, diff_png)
             print(("MATCH  " if ok else "DIFFERS"), tag, "-", note)
+            if not ok:
+                explain(probe(browser, f"{base}/index.html", width, theme), probe(browser, f"{base}/next/", width, theme))
             failed += 0 if ok else 1
         browser.close()
     server.shutdown()
