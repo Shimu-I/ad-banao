@@ -43,3 +43,4 @@ my-test-report.txt
 *.bak
 .env.bak.*
 .run-logs-start.txt
+visual-out/

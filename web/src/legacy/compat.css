@@ -1,0 +1,19 @@
+/* The old home page was styled on top of Tailwind 3's reset. The React app uses Tailwind 4, whose reset
+   differs in a few places. These rules put the Tailwind 3 behaviour back, so the page stays identical. */
+body {
+  line-height: inherit;
+}
+*,
+::before,
+::after {
+  border-color: #e5e7eb;
+}
+button,
+[role="button"] {
+  cursor: pointer;
+}
+input::placeholder,
+textarea::placeholder {
+  opacity: 1;
+  color: #9ca3af;
+}
