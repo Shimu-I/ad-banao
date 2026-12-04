@@ -17,7 +17,11 @@ Add every new suggestion here before work on it starts. Each one gets a goal ID 
 
 | Date | Suggestion | Raised by | Decision (accept, change, decline) | Goal ID | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 2026-11-25 | "Use a production ready framework like React and PostgreSQL, not SQL or JavaScript, and deploy it early so when I do new work it is updated in production too" | Owner (from faculty) | Accept | P1 to P11 | React with TypeScript replaces the plain pages, PostgreSQL becomes the default, deployment is automatic on merge. Plan: [27-production-plan.md](27-production-plan.md) |
+| 2026-11-25 | "Use a production ready framework like React and PostgreSQL, not SQL or JavaScript, and deploy it early so when I do new work it is updated in production too" | Owner (from faculty) | Accept | P1 to P11 | PostgreSQL is the default and live (done, P3). Docker deployment is live (P4, P6). **React with TypeScript is not started**: it is goals P8 (U1) and P9, after the first live deployment. Plan: [27-production-plan.md](27-production-plan.md) |
+| 2026-12-04 | "Get 50% of the work done by 17 December" | Owner (from faculty) | Accept | M6 | Date: 17 Dec 2026. Open question for the faculty: 50% of which list (the 46 goals, or the first version of the product)? Today about 27% by goal count, and the ad itself is not built yet. Plan and options in [TRACKER.md](TRACKER.md) |
+| 2026-12-04 | "If I ask, show the testing: unit testing, integration testing (optional), API testing, Selenium testing, Postman" | Owner (from faculty) | Accept | T1 to T4 | Unit, integration and API tests exist (424 in CI) and browser tests exist, but with Playwright, not Selenium. Postman and Selenium are new goals. Map: [31-testing.md](31-testing.md) |
+| 2026-12-04 | "Host the app using Docker" | Owner (from faculty) | Accept | P4, P6 | Done: one Docker image, running live on Render (free) at https://adbanao.onrender.com |
+| 2026-12-04 | "When you update anything it should directly get updated to the live one" | Owner (from faculty) | Accept | P7 | Configured, not yet proven by a real merge. Render deploys the deploy branch after CI passes |
 | | | | | | |
 
 ## Process

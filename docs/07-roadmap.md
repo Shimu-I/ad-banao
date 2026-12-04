@@ -28,12 +28,23 @@ Added 2026-11-25 after the faculty asked for React, PostgreSQL and early deploym
 | P2 | Default branch `main`, protected | Branch renamed, pull requests required, CI must pass (owner only) | ⬜ |
 | P3 | PostgreSQL everywhere | CI runs the whole suite on a PostgreSQL service, Compose is the default developer database, migrations proven on PostgreSQL | ✅ (PRs #72 and the default-database PR: suite, migrations, browser tests and start script all pass on PostgreSQL 16 in CI. Not yet run by the owner on their PC) |
 | P4 | Make the API deployable | Dockerfile, pinned dependencies with a lock file, settings for the API address and origin, migrations as a release step, production admin command documented, health check | ✅ ([29](29-deploying-the-api.md)); production admin command still to document |
-| P5 | Object storage for photos | Storage interface with local and S3-compatible (R2) implementations; uploads survive a restart | ✅ code and MinIO test ([29](29-deploying-the-api.md)); photos in the database online until a bucket is possible (no card for R2, 2026-12-03) |
-| P6 | First live deployment | Neon, the API container and Cloudflare Pages online with today's features; sign up, sign in, profile and admin work on the live address | ⬜ |
-| P7 | Automatic deployment | Merge to `main` migrates, deploys, publishes and smoke-tests the live address; pull request previews; rollback tried once | ⬜ |
+| P5 | Object storage for photos | Storage interface with local, database and S3-compatible (R2) implementations; uploads survive a restart | ✅ code and moto (fake S3) test ([29](29-deploying-the-api.md)); photos in the database online until a bucket is possible (no card for R2, 2026-12-03) |
+| P6 | First live deployment | Neon, the API container and Cloudflare Pages online with today's features; sign up, sign in, profile and admin work on the live address | 🟡 Live at https://adbanao.onrender.com on Render (Docker) with Neon (2026-12-04): the home page loads for the owner. Sign-up, sign-in, profile, photo upload and admin on the live address are not yet tried. No Cloudflare Pages: the API serves the pages |
+| P7 | Automatic deployment | Merge to the deploy branch migrates, deploys and smoke-tests the live address; rollback tried once | ⬜ Configured (`autoDeployTrigger: checksPass` in `render.yaml`, CI now also runs on the deploy branch), but no merge has gone live by itself yet, and there is no smoke test after deploy |
 | P9 | Move the pages to React | Sign in, profile, home, dashboard, create page with guide, admin, one pull request each; old HTML removed; browser tests moved | ⬜ |
 | P10 | Production hardening | Rate limits, password reset by email, security headers, Sentry, request ids, dependency audits, nightly backup with a tried restore | ⬜ |
 | P11 | Staging and tagged releases | Second environment and version tags, started when real users exist | ⬜ |
+
+## Milestone M6: Faculty review on 17 Dec 2026 (T)
+
+Added 2026-12-04. The faculty wants about half of the work shown on **17 December 2026** and wants to see testing on request: unit, integration (optional), API, Selenium and Postman. Details and the evidence map: [31-testing.md](31-testing.md). What "50%" means is still to be agreed with the faculty (see [FACULTY_SUGGESTIONS.md](FACULTY_SUGGESTIONS.md)).
+
+| ID | Goal | Done when | Status |
+| --- | --- | --- | --- |
+| T1 | Testing guide and live evidence | `docs/31-testing.md` maps every test type to what exists, how to run it and where CI runs it; one command prints a test report | 🟡 Guide written 2026-12-04 from what exists; the one-command report is not built |
+| T2 | Postman collection | A Postman collection of the API (sign up, sign in, brands, products, errors, health) that runs in CI with Newman and can be pointed at the live address | ⬜ |
+| T3 | Selenium browser tests | Sign-up, sign-in, profile and sign-out run with Selenium in CI (the existing Playwright tests stay) | ⬜ |
+| T4 | Live smoke test after each deploy | After a deploy, a script checks the live address (health, pages, sign-up and sign-in with a throwaway user) and fails loudly | ⬜ |
 
 ## Milestone M1: Ad engine (A)
 
