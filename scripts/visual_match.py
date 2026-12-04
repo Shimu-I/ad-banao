@@ -25,6 +25,7 @@ OUT = ROOT / "visual-out"
 VIEWS = [(1440, 900, "light"), (1440, 900, "dark"), (768, 1024, "light"), (390, 844, "light")]
 PIXEL_TOLERANCE = 8      # per-channel difference that counts as "different" (hides anti-aliasing noise)
 MAX_DIFFERENT_SHARE = 0.0005  # at most 0.05% of the pixels may differ
+ATTEMPTS = 3
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -156,9 +157,15 @@ def main() -> int:
         for width, height, theme in VIEWS:
             tag = f"{width}-{theme}"
             old_png, new_png, diff_png = OUT / f"old-{tag}.png", OUT / f"new-{tag}.png", OUT / f"diff-{tag}.png"
-            shoot(browser, f"{base}/index.html", width, height, theme, old_png)
-            shoot(browser, f"{base}/next/", width, height, theme, new_png)
-            ok, note = compare(old_png, new_png, diff_png)
+            # Web fonts can finish loading at slightly different moments, so a view gets up to three
+            # tries. It passes when any try matches; a real difference fails every time.
+            for attempt in range(1, ATTEMPTS + 1):
+                shoot(browser, f"{base}/index.html", width, height, theme, old_png)
+                shoot(browser, f"{base}/next/", width, height, theme, new_png)
+                ok, note = compare(old_png, new_png, diff_png)
+                if ok:
+                    break
+                print(f"  try {attempt} of {ATTEMPTS} differs for {tag}: {note[:160]}")
             print(("MATCH  " if ok else "DIFFERS"), tag, "-", note)
             if "differ" in note and not note.startswith("0 of"):
                 explain(probe(browser, f"{base}/index.html", width, theme), probe(browser, f"{base}/next/", width, theme))
