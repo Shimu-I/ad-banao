@@ -1,18 +1,6 @@
 import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
 
-import { Footer } from "@/components/Footer";
-import { Header } from "@/components/Header";
-import { Home } from "@/pages/Home";
-
-function Layout() {
-  return (
-    <>
-      <Header />
-      <Outlet />
-      <Footer />
-    </>
-  );
-}
+import { LegacyHome } from "@/legacy/LegacyHome";
 
 function NotFound() {
   return (
@@ -26,8 +14,8 @@ function NotFound() {
   );
 }
 
-const rootRoute = createRootRoute({ component: Layout, notFoundComponent: NotFound });
-const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home });
+const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
+const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: LegacyHome });
 
 const routeTree = rootRoute.addChildren([homeRoute]);
 
