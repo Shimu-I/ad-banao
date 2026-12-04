@@ -2,7 +2,7 @@
 
 The one-page view: what we are building, how far we are, what is next, what Claude can do alone and what needs a person. The detailed log, test reports and decisions are in [PROGRESS.md](PROGRESS.md). The goals themselves are in [07-roadmap.md](07-roadmap.md). Who does what in the team: [23-team-roles.md](23-team-roles.md).
 
-Last updated: 2026-11-26 (Asia/Dhaka)
+Last updated: 2026-12-04 (Asia/Dhaka)
 
 ## Mission
 
@@ -13,24 +13,41 @@ The first working version (MVP) is done when one person can: fill one form, get 
 ## Scoreboard
 
 <!-- scoreboard:start -->
-**46 goals in total: 10 done, 5 partly done, 31 not started. About 27% by goal count.**
+**50 goals in total: 10 done, 7 partly done, 33 not started. About 27% by goal count.**
 
 | Milestone | Done | Partly | Not started | Goals |
 | --- | --- | --- | --- | --- |
 | M0 Foundation | 7 | 2 | 0 | 9 |
-| M5 Production base | 3 | 0 | 7 | 10 |
+| M5 Production base | 3 | 1 | 6 | 10 |
+| M6 Faculty review on 17 Dec 2026 | 0 | 1 | 3 | 4 |
 | M1 Ad engine | 0 | 0 | 7 | 7 |
 | M2 Verification | 0 | 0 | 6 | 6 |
 | M3 Interface | 0 | 3 | 8 | 11 |
 | M4 Ship | 0 | 0 | 3 | 3 |
 
 Done: F1, F2, F3, F4, F7, F8, F9, P3, P4, P5
-Partly done: F5, F6, U2, U3, U11
+Partly done: F5, F6, P6, T1, U2, U3, U11
 <!-- scoreboard:end -->
 
 Goals are not equal in size. The goals still ahead (ad engine, verification, the screens) are the largest, so the real share finished is smaller than the percentage suggests.
 
+**Live now:** https://adbanao.onrender.com (Render free plan, Docker, Neon PostgreSQL in Singapore, deployed 2026-12-04). It sleeps after 15 minutes idle and takes about a minute to wake. The owner confirmed the home page loads; sign-up, sign-in and the rest on the live address are not yet tried.
+
 **What a user can do today:** create an account, sign in and out, edit a profile on real pages (home, sign in and sign up, profile). An admin can sign in on a separate page and see users and activity. Brands and products exist in the API only. **No ad can be made yet.**
+
+## Faculty deadline: 17 December 2026
+
+The faculty wants about **50% of the work** shown on 17 December and wants to see testing on request (unit, integration, API, Selenium, Postman), hosting with Docker, and every update going live by itself. Each is recorded in [FACULTY_SUGGESTIONS.md](FACULTY_SUGGESTIONS.md) and the testing map is [31-testing.md](31-testing.md).
+
+| Ask | State on 2026-12-04 |
+| --- | --- |
+| Hosted with Docker | **Done.** One Docker image runs live on Render |
+| Update goes live by itself | **Set up, not proven.** Render deploys the deploy branch after CI passes; the next merge will show whether it works |
+| React and the latest framework | **Not started.** The pages are still plain HTML, CSS and JavaScript. React is goals P8 and P9 |
+| PostgreSQL | **Done**, locally and live (Neon) |
+| Unit, integration, API tests | **Exist** (424 in CI) |
+| Selenium, Postman | **Not built** (goals T3, T2). Browser tests exist with Playwright |
+| 50% of the work | **About 27% by goal count.** The ad itself (ad engine, verification, editor) is not built. What 50% means must be agreed with the faculty |
 
 ## The first update (what the faculty asked for)
 
@@ -68,7 +85,8 @@ This is the record of every request to run something or decide something. "Pendi
 | 2026-11-24 | Provide free Groq and Gemini keys | **Pending** (needed only for the real-key check, F8.1) |
 | 2026-11-25 | Answer the five decisions in [27-production-plan.md](27-production-plan.md) section 9 | Decided 2026-11-26: keep the default branch as it is (no rename, no protection); use Docker for PostgreSQL. **Pending:** API host (Render free or paid), domain, Cloudflare Pages + Neon + R2, automatic deploy on every merge |
 | 2026-11-26 | On your Ubuntu PC: `git pull`, `./apply-fix.sh --postgres`, `./start-adbanao.sh`, `make seed`, two `curl` checks, sign in as Karim, open the admin login. Send errors or say "works" | **Pending** |
-| Not yet asked | Create the hosting accounts (Cloudflare, Neon, Render or Fly.io) and the domain | Needed from P6 |
+| 2026-12-03 | Create the Neon, Cloudflare R2 and Render accounts | Neon and Render done. R2 asks for a payment method and the owner has no card, so photos are stored in the database instead. No domain: one address for page and API |
+| 2026-12-04 | Deploy the Blueprint on Render with the Neon string | Done. Live at https://adbanao.onrender.com; owner confirmed the home page loads. **Pending:** `/health` and `/health/db`, a sign-up on the live site |
 | Not yet asked | Jira and GitHub Projects boards, teammates as collaborators | Owner and project manager. Still not done |
 
 ## Next up, in order

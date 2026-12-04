@@ -3,7 +3,7 @@ name: backend-ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, step-01-repo-setup]  # the deploy branch: Render waits for these checks (autoDeployTrigger: checksPass)
 
 jobs:
   test:
