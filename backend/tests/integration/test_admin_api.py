@@ -1,3 +1,4 @@
+import uuid
 import pytest
 
 pytest.importorskip("fastapi")
@@ -48,9 +49,10 @@ def admin():
 def member():
     """A normal user with a brand and a product, so the counts have something to show."""
     with _client() as c:
-        email = f"m{id(c)}@example.com"
+        tag = uuid.uuid4().hex[:12]  # id(c) gets reused by Python, and the test database lives across tests
+        email = f"m{tag}@example.com"
         user = _signup(c, email, "Mina Member")
-        b = c.post("/api/v1/brands", json={"name": f"B{id(c)}"}).json()
+        b = c.post("/api/v1/brands", json={"name": f"B{tag}"}).json()
         c.post("/api/v1/products", json={"brand_id": b["id"], "name": "Thing", "price": "10"})
         c.user = user
         yield c
