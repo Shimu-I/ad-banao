@@ -88,6 +88,8 @@ def shoot(browser, url: str, width: int, height: int, theme: str, out: Path) -> 
     page = ctx.new_page()
     page.add_init_script("try{localStorage.setItem('adbanao-theme','%s')}catch(e){}" % theme)
     page.goto(url, wait_until="networkidle")
+    # The footer waves drift slowly even for reduced-motion, so hold them still for the picture.
+    page.add_style_tag(content=".cta-ground .wv{animation:none!important;transform:none!important}")
     page.evaluate("document.fonts.ready")
     page.wait_for_timeout(1500)
     page.screenshot(path=str(out), full_page=True)

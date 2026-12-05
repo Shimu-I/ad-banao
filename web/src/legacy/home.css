@@ -369,7 +369,7 @@
   @keyframes fcIn { from { opacity: 0; transform: translate3d(0, 26px, 0); } to { opacity: 1; transform: none; } }
   .fstack.pre .fc { opacity: 0; }
   .fstack.in .fc { animation: fcIn .9s var(--e) backwards; animation-delay: calc(var(--i, 0) * 120ms); }
-  @media (prefers-reduced-motion: reduce) { .fc, .fc * { transition: none !important; animation: none !important; } .fstack.pre .fc { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .fc * { transition: none !important; animation: none !important; } .fc { animation: none !important; transition-duration: .2s !important; } .fstack.pre .fc { opacity: 1; } }
 
   /* desktop: the staircase */
   @media (min-width: 960px) {
@@ -564,7 +564,9 @@
   .cta-ground .wv2 { opacity: .5; animation-duration: 11s; animation-direction: reverse; }
   .cta-ground .wv3 { animation-duration: 7s; }
   @keyframes waveFlow { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-  @media (prefers-reduced-motion: reduce) { .cta-ground .wv { animation: none; } }
+  /* Slower on phones (the wave is narrower there, so the same time looks faster) and gentler, not off, for reduced-motion: it is a slow ambient drift. */
+  @media (max-width: 600px) { .cta-ground .wv1 { animation-duration: 40s; } .cta-ground .wv2 { animation-duration: 28s; } .cta-ground .wv3 { animation-duration: 18s; } }
+  @media (prefers-reduced-motion: reduce) { .cta-ground .wv1 { animation-duration: 48s; } .cta-ground .wv2 { animation-duration: 34s; } .cta-ground .wv3 { animation-duration: 22s; } }
   .foot { padding-block: 1.2rem 1.6rem; text-align: center; font-size: .85rem; color: var(--fg); background: var(--sky-hill); }
 
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem); transform: translate(-50%, 12px); max-width: min(32rem, calc(100vw - 2rem)); background: var(--fg); color: var(--bg); padding: .8rem 1.2rem; border-radius: .9rem; font: 500 .95rem var(--ff-sans); opacity: 0; visibility: hidden; transition: opacity .2s, transform .2s, visibility .2s; z-index: 50; text-align: center; }
