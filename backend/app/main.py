@@ -14,7 +14,8 @@ from app.core.logging import configure_logging
 from app.core.middleware import RequestIdMiddleware
 from app.core.request_context import REQUEST_ID_HEADER
 from app.db import models  # noqa: F401  (importing registers the tables on Base)
-from app.db.session import Base, engine
+from app.db.session import Base, SessionLocal, engine
+from app.demo import seed_demo
 
 
 @asynccontextmanager
@@ -22,6 +23,9 @@ async def lifespan(app: FastAPI):
     # Development and tests build tables directly. Production uses `alembic upgrade head`.
     if get_settings().app_env != "production":
         Base.metadata.create_all(bind=engine)
+    if get_settings().seed_demo:
+        with SessionLocal() as db:
+            seed_demo(db)
     yield
 
 

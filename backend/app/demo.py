@@ -1,0 +1,129 @@
+"""Demo accounts that stay in the database, with some history, for showing AdBanao.
+
+Switched on with SEED_DEMO=true. It runs when the API starts and is safe to repeat: an account
+that already exists is left alone (nothing is added twice, nothing is reset). The passwords are
+public on purpose (see docs/35-demo-accounts.md), so never use them anywhere real.
+"""
+
+from datetime import timedelta
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db.models import ActivityEvent, Brand, Product, User, utcnow
+from app.domain import events
+from app.domain.roles import ROLE_ADMIN
+from app.domain.security import hash_password
+
+DEMO_PASSWORD = "Demo-pass-123"
+DEMO_ADMIN_SECRET_WORD = "banao-demo-secret"
+DEMO_ADMIN_EMAIL = "admin@demo.adbanao.test"
+
+# (email, name, business, phone, language, brand, [(product, price, unit, features)], story)
+_USERS = [
+    ("rina@demo.adbanao.test", "Rina Akter", "Rina's Pickles", "01711000001", "bn", "Rina's Pickles",
+     [("Mango Pickle 500g", "350", "500g", ["Homemade", "No preservatives"]),
+      ("Olive Pickle 250g", "220", "250g", ["Sweet and sour", "Small batch"])], "active"),
+    ("karim@demo.adbanao.test", "Karim Hossain", "Karim Fashion House", "01711000002", "en", "Karim Fashion House",
+     [("Classic Panjabi", "1299", None, ["Premium cotton", "Regular fit"]),
+      ("Eid Panjabi", "1899", None, ["Embroidered collar", "Soft fabric"])], "active"),
+    ("nusrat@demo.adbanao.test", "Nusrat Jahan", "Nusrat Beauty Corner", "01711000003", "en", "Nusrat Beauty Corner",
+     [("Rose Face Lotion", "650", "200ml", ["Light on skin", "Rose scent"])], "newcomer"),
+    ("sabbir@demo.adbanao.test", "Sabbir Ahmed", "Sabbir Gadgets", "01711000004", "en", "Sabbir Gadgets",
+     [("Wireless Earbuds", "1450", None, ["20 hour battery"])], "suspended"),
+]
+
+
+def _ev(db: Session, kind: str, user: User, days_ago: float, detail: str | None = None, actor: User | None = None) -> None:
+    db.add(
+        ActivityEvent(
+            user_id=user.id,
+            actor_id=actor.id if actor else None,
+            event_type=kind,
+            detail=events.clean_detail(detail),
+            created_at=utcnow() - timedelta(days=days_ago),
+        )
+    )
+
+
+def _make_user(db: Session, email: str, name: str, business: str | None, phone: str | None, language: str, days_ago: float) -> User:
+    user = User(
+        email=email,
+        password_hash=hash_password(DEMO_PASSWORD),
+        display_name=name,
+        business_name=business,
+        phone=phone,
+        language=language,
+        created_at=utcnow() - timedelta(days=days_ago),
+    )
+    db.add(user)
+    db.flush()
+    _ev(db, events.SIGNUP, user, days_ago)
+    return user
+
+
+def seed_demo(db: Session) -> int:
+    """Creates the demo accounts that are missing. Returns how many were created."""
+    created = 0
+    existing = set(db.scalars(select(User.email)))
+
+    for email, name, business, phone, language, brand_name, products, story in _USERS:
+        if email in existing:
+            continue
+        days = {"active": 12, "newcomer": 2, "suspended": 9}[story]
+        user = _make_user(db, email, name, business, phone, language, days)
+        created += 1
+
+        brand = Brand(user_id=user.id, name=brand_name, created_at=utcnow() - timedelta(days=days - 0.1))
+        db.add(brand)
+        db.flush()
+        _ev(db, events.BRAND_CREATED, user, days - 0.1, brand_name)
+        made = []
+        for i, (pname, price, unit, features) in enumerate(products):
+            product = Product(
+                brand_id=brand.id, name=pname, price=Decimal(price), unit=unit, key_features=features,
+                created_at=utcnow() - timedelta(days=days - 0.2 - i * 0.3),
+            )
+            db.add(product)
+            made.append(product)
+            _ev(db, events.PRODUCT_CREATED, user, days - 0.2 - i * 0.3, pname)
+        db.flush()
+
+        if story == "active":
+            for d in (days - 1, days - 3, days - 5, 2, 1, 0.2):
+                _ev(db, events.LOGIN, user, max(d, 0.05))
+            _ev(db, events.LOGIN_FAILED, user, days - 2, "wrong password")
+            _ev(db, events.PROFILE_UPDATED, user, days - 1.2, "phone, business name")
+            _ev(db, events.PRODUCT_UPDATED, user, days - 4, made[0].name)
+            _ev(db, events.LOGOUT, user, days - 1.1)
+            if len(made) > 1:
+                made[1].is_archived = True
+                _ev(db, events.PRODUCT_ARCHIVED, user, 3, made[1].name)
+                made[1].is_archived = False
+                _ev(db, events.PRODUCT_RESTORED, user, 2.9, made[1].name)
+            if email.startswith("karim"):
+                _ev(db, events.PASSWORD_CHANGED, user, 6)
+                _ev(db, events.BRAND_UPDATED, user, 5, "tone notes")
+        elif story == "newcomer":
+            _ev(db, events.LOGIN, user, 1.5)
+            _ev(db, events.PROFILE_UPDATED, user, 1.4, "phone")
+        elif story == "suspended":
+            _ev(db, events.LOGIN, user, days - 1)
+            user.is_active = False
+            _ev(db, events.ADMIN_SUSPENDED, user, 4, "demo: shows what a suspended user cannot do")
+            _ev(db, events.LOGIN_BLOCKED, user, 3, "right password, account suspended")
+            _ev(db, events.LOGIN_BLOCKED, user, 1, "right password, account suspended")
+
+    if DEMO_ADMIN_EMAIL not in existing:
+        admin = _make_user(db, DEMO_ADMIN_EMAIL, "Demo Admin", "AdBanao", None, "en", 14)
+        admin.role = ROLE_ADMIN
+        admin.admin_secret_hash = hash_password(DEMO_ADMIN_SECRET_WORD)
+        _ev(db, events.ADMIN_ROLE_CHANGED, admin, 14, "user -> admin (demo setup)")
+        for d in (7, 3, 1):
+            _ev(db, events.ADMIN_LOGIN, admin, d)
+        _ev(db, events.ADMIN_LOGIN_FAILED, admin, 8, "wrong secret word")
+        created += 1
+
+    db.commit()
+    return created
