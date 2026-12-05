@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     # The React app (built by Vite). Served under /next/ while the old pages still live at "/".
     # Empty = web/dist in the repository.
     web_dir: str = ""
+    # SEED_DEMO=true creates the public demo accounts (with some history) at start-up, once. See app/demo.py.
+    seed_demo: bool = False
     # Photos: "local" (a folder, development), "database" (inside the app database, no extra account),
     # or "s3" (Cloudflare R2 or any S3-compatible bucket).
     storage_backend: str = "local"

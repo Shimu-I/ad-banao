@@ -1,0 +1,71 @@
+"""The public demo accounts: created once, with history, safe to run again."""
+
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("sqlalchemy")
+pytest.importorskip("pydantic_settings")
+
+from sqlalchemy import create_engine, func, select  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
+
+from app.db import models  # noqa: E402
+from app.db.session import Base  # noqa: E402
+from app.demo import DEMO_ADMIN_EMAIL, DEMO_ADMIN_SECRET_WORD, DEMO_PASSWORD, seed_demo  # noqa: E402
+from app.domain import events  # noqa: E402
+from app.domain.security import verify_password  # noqa: E402
+
+
+@pytest.fixture()
+def db():
+    # Its own throwaway database, so the demo users never mix with the other tests' data.
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        yield session
+
+
+def _count(db, model):
+    return db.scalar(select(func.count()).select_from(model))
+
+
+def test_creates_three_users_a_suspended_user_and_an_admin(db):
+    assert seed_demo(db) == 5
+    assert _count(db, models.User) == 5
+    assert _count(db, models.Brand) == 4 and _count(db, models.Product) >= 5
+    admin = db.scalar(select(models.User).where(models.User.email == DEMO_ADMIN_EMAIL))
+    assert admin.role == "admin" and verify_password(DEMO_ADMIN_SECRET_WORD, admin.admin_secret_hash)
+    assert verify_password(DEMO_PASSWORD, admin.password_hash)
+    suspended = db.scalar(select(models.User).where(models.User.email == "sabbir@demo.adbanao.test"))
+    assert suspended.is_active is False
+    rina = db.scalar(select(models.User).where(models.User.email == "rina@demo.adbanao.test"))
+    assert rina.is_active and verify_password(DEMO_PASSWORD, rina.password_hash)
+
+
+def test_running_it_again_adds_nothing(db):
+    seed_demo(db)
+    users, events_n = _count(db, models.User), _count(db, models.ActivityEvent)
+    assert seed_demo(db) == 0
+    assert _count(db, models.User) == users and _count(db, models.ActivityEvent) == events_n
+
+
+def test_there_is_history_to_show(db):
+    seed_demo(db)
+    kinds = set(db.scalars(select(models.ActivityEvent.event_type)))
+    for needed in (events.SIGNUP, events.LOGIN, events.LOGIN_FAILED, events.LOGIN_BLOCKED, events.BRAND_CREATED,
+                   events.PRODUCT_CREATED, events.PRODUCT_ARCHIVED, events.PROFILE_UPDATED, events.ADMIN_LOGIN):
+        assert needed in kinds, needed
+    oldest = db.scalar(select(func.min(models.ActivityEvent.created_at)))
+    newest = db.scalar(select(func.max(models.ActivityEvent.created_at)))
+    assert (newest - oldest).days >= 7  # spread over days, not all at one moment
+
+
+def test_an_existing_account_is_left_alone(db):
+    seed_demo(db)
+    rina = db.scalar(select(models.User).where(models.User.email == "rina@demo.adbanao.test"))
+    rina.display_name = "Changed by someone"
+    db.commit()
+    seed_demo(db)
+    db.refresh(rina)
+    assert rina.display_name == "Changed by someone"
