@@ -1,0 +1,41 @@
+import type { ReactElement } from "react";
+import { render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { LegacyAdmin, LegacyAdminLogin, LegacyCreate, LegacyDashboard, LegacyProfile } from "./pages";
+import adminHtml from "./pages/admin.html?raw";
+import adminLoginHtml from "./pages/admin-login.html?raw";
+import createHtml from "./pages/create.html?raw";
+import dashboardHtml from "./pages/dashboard.html?raw";
+import profileHtml from "./pages/profile.html?raw";
+
+vi.mock("./pages/profile", () => ({ run: vi.fn() }));
+vi.mock("./pages/dashboard", () => ({ run: vi.fn() }));
+vi.mock("./pages/create", () => ({ run: vi.fn() }));
+vi.mock("./pages/admin", () => ({ run: vi.fn() }));
+vi.mock("./pages/admin-login", () => ({ run: vi.fn() }));
+
+describe("the old pages inside React", () => {
+  it("each page renders its markup", () => {
+    const cases: Array<[() => ReactElement, string]> = [
+      [LegacyProfile, "#avatarBtn"],
+      [LegacyDashboard, "#dashBtn"],
+      [LegacyCreate, "#toast"],
+      [LegacyAdmin, "#signOutBtn"],
+      [LegacyAdminLogin, "#email"],
+    ];
+    for (const [Page, selector] of cases) {
+      const { container, unmount } = render(<Page />);
+      expect(container.querySelector(selector), selector).not.toBeNull();
+      unmount();
+    }
+  });
+
+  it("links point at the React routes, not at the old .html files", () => {
+    for (const html of [profileHtml, dashboardHtml, createHtml, adminHtml, adminLoginHtml]) {
+      expect(html).not.toMatch(/(?:href|src)="(?:index|profile|create|dashboard|admin|admin-login)\.html/);
+      expect(html).not.toMatch(/(?:href|src)="(?:assets|auth)\//);
+    }
+    expect(profileHtml).toContain('href="/next/');
+  });
+});
