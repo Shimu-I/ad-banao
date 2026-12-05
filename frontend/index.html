@@ -567,11 +567,17 @@
   .faq p { margin: 0; padding: 0 .2rem 1.1rem; color: var(--fg-soft); line-height: 1.6; }
 
   /* ---------- Closing band ---------- */
-  .cta { position: relative; overflow: hidden; margin-top: 1.5rem; padding-block: 5.2rem 5.4rem; text-align: center; background: linear-gradient(180deg, var(--cta-a), var(--cta-b)); }
+  .cta { position: relative; overflow: hidden; margin-top: 1.5rem; padding-block: 5.2rem 6.6rem; text-align: center; background: linear-gradient(180deg, var(--cta-a), var(--cta-b)); }
   .cta .wave { position: absolute; left: 0; right: 0; top: -1px; width: 100%; height: 54px; display: block; color: var(--bg); }
   .cta-copy { position: relative; z-index: 2; display: grid; justify-items: center; gap: 1rem; }
   .cta-leaf, .cta-sky { display: none; }
-  .cta-ground { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 54px; display: block; pointer-events: none; z-index: 1; }
+  .cta-ground { position: absolute; left: 0; right: 0; bottom: -1px; height: 90px; pointer-events: none; z-index: 1; overflow: hidden; }
+  .cta-ground .wv { position: absolute; left: 0; bottom: 0; width: 200%; height: 100%; display: block; animation: waveFlow 9s linear infinite; will-change: transform; }
+  .cta-ground .wv1 { opacity: .55; animation-duration: 16s; }
+  .cta-ground .wv2 { opacity: .5; animation-duration: 11s; animation-direction: reverse; }
+  .cta-ground .wv3 { animation-duration: 7s; }
+  @keyframes waveFlow { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) { .cta-ground .wv { animation: none; } }
   .foot { padding-block: 1.2rem 1.6rem; text-align: center; font-size: .85rem; color: var(--fg); background: var(--sky-hill); }
 
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem); transform: translate(-50%, 12px); max-width: min(32rem, calc(100vw - 2rem)); background: var(--fg); color: var(--bg); padding: .8rem 1.2rem; border-radius: .9rem; font: 500 .95rem var(--ff-sans); opacity: 0; visibility: hidden; transition: opacity .2s, transform .2s, visibility .2s; z-index: 50; text-align: center; }
@@ -875,7 +881,7 @@
       <path d="M-10 276C60 262 140 292 240 276S400 268 540 284V310H-10Z" fill="var(--sky-hill)"/>
     </svg>
 
-    <svg class="cta-ground" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26C220 6 440 44 720 24S1180 8 1440 28V60H0Z" fill="var(--sky-hill)"/></svg>
+    <div class="cta-ground" aria-hidden="true"><svg class="wv wv1" viewBox="0 0 2880 90" preserveAspectRatio="none"><path d="M0 52Q240 18 480 52T960 52T1440 52T1920 52T2400 52T2880 52V90H0Z" fill="var(--sage-2)"/></svg><svg class="wv wv2" viewBox="0 0 2880 90" preserveAspectRatio="none"><path d="M0 58Q180 28 360 58T720 58T1080 58T1440 58T1800 58T2160 58T2520 58T2880 58V90H0Z" fill="var(--sky-line)"/></svg><svg class="wv wv3" viewBox="0 0 2880 90" preserveAspectRatio="none"><path d="M0 66Q144 42 288 66T576 66T864 66T1152 66T1440 66T1728 66T2016 66T2304 66T2592 66T2880 66V90H0Z" fill="var(--sky-hill)"/></svg></div>
 
     <div class="wrap">
       <div class="cta-copy">

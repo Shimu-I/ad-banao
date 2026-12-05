@@ -554,11 +554,17 @@
   .faq p { margin: 0; padding: 0 .2rem 1.1rem; color: var(--fg-soft); line-height: 1.6; }
 
   /* ---------- Closing band ---------- */
-  .cta { position: relative; overflow: hidden; margin-top: 1.5rem; padding-block: 5.2rem 5.4rem; text-align: center; background: linear-gradient(180deg, var(--cta-a), var(--cta-b)); }
+  .cta { position: relative; overflow: hidden; margin-top: 1.5rem; padding-block: 5.2rem 6.6rem; text-align: center; background: linear-gradient(180deg, var(--cta-a), var(--cta-b)); }
   .cta .wave { position: absolute; left: 0; right: 0; top: -1px; width: 100%; height: 54px; display: block; color: var(--bg); }
   .cta-copy { position: relative; z-index: 2; display: grid; justify-items: center; gap: 1rem; }
   .cta-leaf, .cta-sky { display: none; }
-  .cta-ground { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 54px; display: block; pointer-events: none; z-index: 1; }
+  .cta-ground { position: absolute; left: 0; right: 0; bottom: -1px; height: 90px; pointer-events: none; z-index: 1; overflow: hidden; }
+  .cta-ground .wv { position: absolute; left: 0; bottom: 0; width: 200%; height: 100%; display: block; animation: waveFlow 9s linear infinite; will-change: transform; }
+  .cta-ground .wv1 { opacity: .55; animation-duration: 16s; }
+  .cta-ground .wv2 { opacity: .5; animation-duration: 11s; animation-direction: reverse; }
+  .cta-ground .wv3 { animation-duration: 7s; }
+  @keyframes waveFlow { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) { .cta-ground .wv { animation: none; } }
   .foot { padding-block: 1.2rem 1.6rem; text-align: center; font-size: .85rem; color: var(--fg); background: var(--sky-hill); }
 
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem); transform: translate(-50%, 12px); max-width: min(32rem, calc(100vw - 2rem)); background: var(--fg); color: var(--bg); padding: .8rem 1.2rem; border-radius: .9rem; font: 500 .95rem var(--ff-sans); opacity: 0; visibility: hidden; transition: opacity .2s, transform .2s, visibility .2s; z-index: 50; text-align: center; }
