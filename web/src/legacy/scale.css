@@ -1,0 +1,17 @@
+/* Big screens show the pages larger (125% or 110%), the same way on every page. --z is that zoom, so
+   rules that use the window height can divide by it (calc(100vh / var(--z, 1))). */
+html {
+  --z: 1;
+}
+@media (min-width: 1400px) and (min-height: 740px) {
+  html {
+    --z: 1.1;
+    zoom: 1.1;
+  }
+}
+@media (min-width: 1700px) and (min-height: 920px) {
+  html {
+    --z: 1.25;
+    zoom: 1.25;
+  }
+}

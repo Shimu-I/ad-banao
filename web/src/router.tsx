@@ -1,6 +1,8 @@
+import type { ComponentType } from "react";
 import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
 
 import { LegacyHome } from "@/legacy/LegacyHome";
+import { LegacyAdmin, LegacyAdminLogin, LegacyCreate, LegacyDashboard, LegacyProfile } from "@/legacy/pages";
 
 function NotFound() {
   return (
@@ -17,7 +19,16 @@ function NotFound() {
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: LegacyHome });
 
-const routeTree = rootRoute.addChildren([homeRoute]);
+const page = (path: string, component: ComponentType) => createRoute({ getParentRoute: () => rootRoute, path, component });
+
+const routeTree = rootRoute.addChildren([
+  homeRoute,
+  page("/profile", LegacyProfile),
+  page("/dashboard", LegacyDashboard),
+  page("/create", LegacyCreate),
+  page("/admin-login", LegacyAdminLogin),
+  page("/admin", LegacyAdmin),
+]);
 
 export const router = createRouter({ routeTree, basepath: "/next" });
 
