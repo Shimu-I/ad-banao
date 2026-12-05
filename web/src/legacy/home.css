@@ -505,6 +505,36 @@
     .sh-others { grid-column: 5 / 13; grid-row: 2; margin-top: -3.6rem; }
   }
 
+  /* ---------- Big screens: show the page larger, and make each section fit one screen ----------
+     --z is the page zoom. Tall + wide screens get 125%, medium ones 110%. Each section is then
+     compacted so it fits the window height without being cut off. */
+  html { --z: 1; }
+  @media (min-width: 1400px) and (min-height: 740px) { html { --z: 1.1; zoom: 1.1; } }
+  @media (min-width: 1700px) and (min-height: 920px) { html { --z: 1.25; zoom: 1.25; } }
+  @media (min-width: 960px) {
+    .hero { min-height: min(46rem, calc(100svh / var(--z) - 5.6rem)); }
+    #features { min-height: 0; padding-block: .6rem; }
+    #features .sect-head { margin-bottom: 1.1rem; }
+    #how.sect { padding-block: 2.2rem; }
+    .showcase { padding-block: 1.4rem 2rem; }
+    .sh-head { margin-bottom: 1rem; }
+    .sh-frame { aspect-ratio: 2 / 1; }
+    .sh-info { padding-bottom: 2rem; }
+    #faq.sect { padding-block: 2.4rem; }
+  }
+  /* The examples section is the tallest, so it gets a small extra shrink that depends on the window height. */
+  @media (min-width: 960px) { .showcase { zoom: .8; } }
+  @media (min-width: 960px) and (min-height: 700px) { .showcase { zoom: .9; } }
+  @media (min-width: 960px) and (min-height: 760px) { .showcase { zoom: .96; } }
+  @media (min-width: 960px) and (min-height: 820px) { .showcase { zoom: 1; } }
+  @media (min-width: 1400px) and (min-height: 740px) { .showcase { zoom: .83; } }
+  @media (min-width: 1400px) and (min-height: 800px) { .showcase { zoom: .9; } }
+  @media (min-width: 1400px) and (min-height: 860px) { .showcase { zoom: .96; } }
+  @media (min-width: 1400px) and (min-height: 920px) { .showcase { zoom: 1; } }
+  @media (min-width: 1700px) and (min-height: 920px) { .showcase { zoom: .92; } }
+  @media (min-width: 1700px) and (min-height: 960px) { .showcase { zoom: .97; } }
+  @media (min-width: 1700px) and (min-height: 1000px) { .showcase { zoom: 1; } }
+
   /* ---------- Closing statement band ---------- */
   .assure { --e: cubic-bezier(.22, 1, .36, 1); position: relative; overflow: hidden; background: var(--banner); color: #fff; }
   .assure-in { position: relative; display: grid; gap: 1.8rem; padding-block: 3.4rem 3.8rem; }
