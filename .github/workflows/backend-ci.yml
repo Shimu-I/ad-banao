@@ -211,8 +211,9 @@ jobs:
       - name: Checks
         run: |
           set -e
-          curl -fs http://localhost:8000/ | grep -qi '<html'
-          curl -fs http://localhost:8000/admin-login.html | grep -qi '<html'
+          curl -fsL http://localhost:8000/ | grep -qi '<html'
+          curl -fsL http://localhost:8000/admin-login.html | grep -qi '<html'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/profile.html)" = 307
           curl -fs http://localhost:8000/health | tee /dev/stderr | grep '"environment":"production"'
           curl -fs http://localhost:8000/health/db
           echo

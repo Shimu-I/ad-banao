@@ -19,7 +19,7 @@ describe("LegacyHome (the old home page inside React)", () => {
   it("links to the old pages and pictures by absolute path, so they work under /next/", () => {
     expect(html).not.toMatch(/(?:href|src)="(?:assets|auth)\//);
     expect(html).not.toMatch(/href="(?:dashboard|create|profile|admin)\.html"/);
-    expect(html).toContain('href="/dashboard.html"');
+    expect(html).toContain('href="/next/dashboard"');
     expect(html).toContain('src="/assets/img/');
   });
 });
