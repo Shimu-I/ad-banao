@@ -45,6 +45,8 @@ Reasons for each choice: [docs/32-tech-stack.md](docs/32-tech-stack.md).
 
 Early development. Sign-up, sign-in, profile and admin pages work, and an ad creation page exists as a clickable prototype with sample data. No ad can be generated yet. To run it: [docs/26-run-adbanao.md](docs/26-run-adbanao.md). What is done and tested: [docs/PROGRESS.md](docs/PROGRESS.md).
 
+**New team member? Start with [FOR_TEAM_MEMBER.md](FOR_TEAM_MEMBER.md):** install, get the code, run, test, pick a feature branch, deploy, and a table of every tool we use (Linux and Windows).
+
 ## Quick start (Linux)
 
 ```bash

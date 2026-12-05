@@ -26,6 +26,8 @@ git checkout main && git pull
 
 ## Branches and commits
 
+**Feature branches (2026-12-05).** Each ad-generation goal has its own ready-made branch, `feature/<goal-id>-short-name` (for example `feature/a1-scene-schema`), so members can work in parallel. The list and the daily routine are in [FOR_TEAM_MEMBER.md](../FOR_TEAM_MEMBER.md). Pull requests go into `step-01-repo-setup`, the branch the team builds and deploys from. Older text below that says `main` means that branch.
+
 - `main` always holds working code. No direct pushes: use a pull request.
 - Branch names: `feat/<goal-id>-short-name`, or `fix/`, `docs/`, `chore/` for small work. Example: `feat/f6-run-for-real`.
 - Commit messages: short, imperative, with a type prefix: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`, `ci:`.
