@@ -1,4 +1,4 @@
-"""The built React app is served under /next/, with index.html for page routes, next to the old pages at /."""
+"""The built React app is served under /next/, with index.html for page routes. The old page addresses lead to it."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -34,15 +34,38 @@ def test_assets_are_served_and_missing_assets_are_404(client):
     assert client.get("/next/assets/missing.js").status_code == 404
 
 
-def test_the_old_pages_and_the_api_still_work(client):
-    assert "<html" in client.get("/").text.lower() and "REACT-APP" not in client.get("/").text
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("/", "/next/"),
+        ("/index.html", "/next/"),
+        ("/profile.html", "/next/profile"),
+        ("/dashboard.html", "/next/dashboard"),
+        ("/create.html", "/next/create"),
+        ("/admin.html", "/next/admin"),
+        ("/admin-login.html", "/next/admin-login"),
+    ],
+)
+def test_the_old_page_addresses_lead_to_the_react_app(client, old, new):
+    r = client.get(old, follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"] == new
+    assert "REACT-APP" in client.get(old).text
+
+
+def test_a_redirect_keeps_the_query(client):
+    assert client.get("/index.html?lang=bn", follow_redirects=False).headers["location"] == "/next/?lang=bn"
+
+
+def test_the_old_assets_and_the_api_still_work(client):
+    assert client.get("/auth/auth.js").status_code == 200
     assert client.get("/health").json()["status"] == "ok"
     assert client.get("/api/v1/users/me").status_code == 401
 
 
-def test_without_a_build_there_is_no_next_route(tmp_path, monkeypatch):
+def test_without_a_build_there_is_no_next_route_and_the_old_pages_stay(tmp_path, monkeypatch):
     monkeypatch.setenv("WEB_DIR", str(tmp_path))  # an empty folder: no index.html
     get_settings.cache_clear()
     with TestClient(create_app()) as c:
         assert c.get("/next/").status_code == 404
+        assert "<html" in c.get("/", follow_redirects=False).text.lower()
     get_settings.cache_clear()

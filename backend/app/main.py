@@ -1,8 +1,9 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -37,6 +38,26 @@ class SPAStaticFiles(StaticFiles):
             raise
 
 
+# When the React app is built, the old page addresses lead to it. The hash (#signin) is kept by the browser.
+LEGACY_PAGE_REDIRECTS = {
+    "/": "/next/",
+    "/index.html": "/next/",
+    "/profile.html": "/next/profile",
+    "/dashboard.html": "/next/dashboard",
+    "/create.html": "/next/create",
+    "/admin.html": "/next/admin",
+    "/admin-login.html": "/next/admin-login",
+}
+
+
+def _redirect_to(target: str):
+    def go(request: Request) -> RedirectResponse:
+        query = request.url.query
+        return RedirectResponse(target + (f"?{query}" if query else ""), status_code=307)
+
+    return go
+
+
 API_PREFIX = "/api/v1"  # change this, never the individual routes, when the API gets a version 2
 
 
@@ -66,6 +87,8 @@ def create_app() -> FastAPI:
         app.include_router(router, prefix=API_PREFIX)
     web = Path(settings.web_dir) if settings.web_dir else ENV_FILE.parent / "web" / "dist"
     if (web / "index.html").is_file():
+        for old, new in LEGACY_PAGE_REDIRECTS.items():
+            app.add_api_route(old, _redirect_to(new), methods=["GET", "HEAD"], include_in_schema=False)
         app.mount("/next", SPAStaticFiles(directory=web, html=True), name="web")
     pages = Path(settings.frontend_dir) if settings.frontend_dir else ENV_FILE.parent / "frontend"
     if pages.is_dir():

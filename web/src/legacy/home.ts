@@ -502,7 +502,7 @@ export function runLegacyHome(): void {
   $('#seeHow').addEventListener('click', tour);
   $('#trySample').addEventListener('click', () => {
     if (!window.AdBanaoAuth) { location.hash = '#signin'; return; }
-    AdBanaoAuth.me().then(() => { location.href = '/create.html'; }).catch(() => { location.hash = '#signin'; });
+    AdBanaoAuth.me().then(() => { location.href = '/next/create'; }).catch(() => { location.hash = '#signin'; });
   });
   $('#learnBtn').addEventListener('click', () => scrollToEl($('#faq')));
 
@@ -901,7 +901,7 @@ export function runLegacyHome(): void {
     var old=$('mobAcct'); if(old) old.remove();
     if(!on) return;
     var box=document.createElement('div'); box.id='mobAcct';
-    box.innerHTML='<a href="/dashboard.html" class="no-sm" data-d></a><a href="/profile.html" data-p></a><a href="/admin.html" data-a hidden></a><button type="button" data-o></button>';
+    box.innerHTML='<a href="/next/dashboard" class="no-sm" data-d></a><a href="/next/profile" data-p></a><a href="/next/admin" data-a hidden></a><button type="button" data-o></button>';
     $('mobileNav').appendChild(box); box.style.display='contents';
     box.querySelector('[data-o]').onclick=signout;
   }
