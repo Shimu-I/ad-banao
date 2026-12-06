@@ -1,0 +1,51 @@
+name: Page pictures
+
+# Opens every React page at four window sizes (signed in as the demo users) and keeps the pictures,
+# so zoom and fit problems can be seen without a person checking each page. Report only: it never blocks a merge.
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  page-shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Build the React app
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install the API and Playwright
+        run: |
+          python -m pip install --upgrade pip
+          pip install --require-hashes -r backend/requirements-dev.txt
+          playwright install --with-deps chromium
+      - name: Start the API with the demo accounts
+        working-directory: backend
+        env:
+          DATABASE_URL: sqlite:///./shots.db
+          APP_ENV: development
+          SEED_DEMO: "true"
+        run: |
+          nohup python -m uvicorn app.main:app --port 8000 > ../api.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://localhost:8000/health >/dev/null && break; sleep 1; done
+      - name: Open every page
+        run: python scripts/page_shots.py | tee page-shots.txt
+      - name: Keep the pictures and the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: page-shots
+          path: |
+            page-shots/
+            page-shots.txt
+            api.log
