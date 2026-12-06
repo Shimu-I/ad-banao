@@ -84,3 +84,30 @@ def test_unknown_size_or_template_is_refused():
         scene(size="poster")
     with pytest.raises(ValueError):
         scene(template="neon")
+
+
+def _busy_right_photo() -> bytes:
+    """Plain grey, except a striped patch at the far right (the 'product')."""
+    from PIL import ImageDraw
+
+    img = Image.new("RGB", (1600, 800), (200, 200, 200))
+    d = ImageDraw.Draw(img)
+    for x in range(1250, 1600, 20):
+        d.rectangle((x, 100, x + 9, 700), fill=(180, 20, 20))
+    out = io.BytesIO()
+    img.save(out, format="PNG")
+    return out.getvalue()
+
+
+def test_the_crop_keeps_the_busy_part_of_the_photo():
+    from app.rendering.render import _cover
+
+    crop = _cover(_busy_right_photo(), 528, 630)
+    reds = sum(1 for px in crop.getdata() if px[0] > 150 and px[1] < 60)
+    assert reds > 2000  # a plain middle crop would show none of the stripes
+
+
+def test_a_photo_that_already_fits_is_not_shifted():
+    from app.rendering.render import _focus_offset
+
+    assert _focus_offset(Image.new("RGB", (100, 100)), 0, True) == 0
