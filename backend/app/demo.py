@@ -5,6 +5,7 @@ that already exists is left alone (nothing is added twice, nothing is reset). Th
 public on purpose (see docs/35-demo-accounts.md), so never use them anywhere real.
 """
 
+import secrets
 from datetime import timedelta
 from decimal import Decimal
 
@@ -17,8 +18,6 @@ from app.domain.roles import ROLE_ADMIN
 from app.domain.security import hash_password
 
 DEMO_PASSWORD = "Demo-pass-123"
-DEMO_ADMIN_SECRET_WORD = "banao-demo-secret"
-DEMO_ADMIN_EMAIL = "admin@demo.adbanao.test"
 
 # (email, name, business, phone, language, brand, [(product, price, unit, features)], story)
 _USERS = [
@@ -115,15 +114,11 @@ def seed_demo(db: Session) -> int:
             _ev(db, events.LOGIN_BLOCKED, user, 3, "right password, account suspended")
             _ev(db, events.LOGIN_BLOCKED, user, 1, "right password, account suspended")
 
-    if DEMO_ADMIN_EMAIL not in existing:
-        admin = _make_user(db, DEMO_ADMIN_EMAIL, "Demo Admin", "AdBanao", None, "en", 14)
-        admin.role = ROLE_ADMIN
-        admin.admin_secret_hash = hash_password(DEMO_ADMIN_SECRET_WORD)
-        _ev(db, events.ADMIN_ROLE_CHANGED, admin, 14, "user -> admin (demo setup)")
-        for d in (7, 3, 1):
-            _ev(db, events.ADMIN_LOGIN, admin, d)
-        _ev(db, events.ADMIN_LOGIN_FAILED, admin, 8, "wrong secret word")
-        created += 1
+    # An earlier version made a public demo admin. Switch that account off if it is still there.
+    old = db.scalar(select(User).where(User.email == "admin@demo.adbanao.test"))
+    if old is not None and (old.role == ROLE_ADMIN or old.is_active):
+        old.role, old.is_active, old.admin_secret_hash = "user", False, None
+        old.password_hash = hash_password(secrets.token_urlsafe(24))
 
     db.commit()
     return created

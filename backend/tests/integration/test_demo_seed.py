@@ -12,7 +12,7 @@ from sqlalchemy.pool import StaticPool  # noqa: E402
 
 from app.db import models  # noqa: E402
 from app.db.session import Base  # noqa: E402
-from app.demo import DEMO_ADMIN_EMAIL, DEMO_ADMIN_SECRET_WORD, DEMO_PASSWORD, seed_demo  # noqa: E402
+from app.demo import DEMO_PASSWORD, seed_demo  # noqa: E402
 from app.domain import events  # noqa: E402
 from app.domain.security import verify_password  # noqa: E402
 
@@ -30,13 +30,11 @@ def _count(db, model):
     return db.scalar(select(func.count()).select_from(model))
 
 
-def test_creates_three_users_a_suspended_user_and_an_admin(db):
-    assert seed_demo(db) == 5
-    assert _count(db, models.User) == 5
+def test_creates_three_users_and_a_suspended_user_but_no_admin(db):
+    assert seed_demo(db) == 4
+    assert _count(db, models.User) == 4
     assert _count(db, models.Brand) == 4 and _count(db, models.Product) >= 5
-    admin = db.scalar(select(models.User).where(models.User.email == DEMO_ADMIN_EMAIL))
-    assert admin.role == "admin" and verify_password(DEMO_ADMIN_SECRET_WORD, admin.admin_secret_hash)
-    assert verify_password(DEMO_PASSWORD, admin.password_hash)
+    assert db.scalar(select(func.count()).select_from(models.User).where(models.User.role == "admin")) == 0
     suspended = db.scalar(select(models.User).where(models.User.email == "sabbir@demo.adbanao.test"))
     assert suspended.is_active is False
     rina = db.scalar(select(models.User).where(models.User.email == "rina@demo.adbanao.test"))
@@ -69,3 +67,15 @@ def test_an_existing_account_is_left_alone(db):
     seed_demo(db)
     db.refresh(rina)
     assert rina.display_name == "Changed by someone"
+
+
+def test_an_old_public_demo_admin_is_switched_off(db):
+    from app.domain.security import hash_password
+
+    db.add(models.User(email="admin@demo.adbanao.test", display_name="Demo Admin", language="en", role="admin",
+                       password_hash=hash_password("Demo-pass-123"), admin_secret_hash=hash_password("banao-demo-secret")))
+    db.commit()
+    seed_demo(db)
+    old = db.scalar(select(models.User).where(models.User.email == "admin@demo.adbanao.test"))
+    assert old.role == "user" and old.is_active is False and old.admin_secret_hash is None
+    assert not verify_password("Demo-pass-123", old.password_hash)

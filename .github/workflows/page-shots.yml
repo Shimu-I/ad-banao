@@ -35,10 +35,17 @@ jobs:
           DATABASE_URL: sqlite:///./shots.db
           APP_ENV: development
           SEED_DEMO: "true"
+          ADMIN_BOOTSTRAP_EMAIL: shots-admin@example.test
+          ADMIN_BOOTSTRAP_PASSWORD: ci-only-admin-pass
+          ADMIN_BOOTSTRAP_SECRET_WORD: ci-only-secret-word
         run: |
           nohup python -m uvicorn app.main:app --port 8000 > ../api.log 2>&1 &
           for i in $(seq 1 30); do curl -fs http://localhost:8000/health >/dev/null && break; sleep 1; done
       - name: Open every page
+        env:
+          SHOTS_ADMIN_EMAIL: shots-admin@example.test
+          SHOTS_ADMIN_PASSWORD: ci-only-admin-pass
+          SHOTS_ADMIN_SECRET: ci-only-secret-word
         run: python scripts/page_shots.py | tee page-shots.txt
       - name: Keep the pictures and the report
         if: always()

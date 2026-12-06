@@ -206,6 +206,9 @@ jobs:
             -e FRONTEND_ORIGIN=https://app.example.com \
             -e STORAGE_BACKEND=database \
             -e SEED_DEMO=true \
+            -e ADMIN_BOOTSTRAP_EMAIL=ci-admin@example.test \
+            -e ADMIN_BOOTSTRAP_PASSWORD=ci-only-admin-pass \
+            -e ADMIN_BOOTSTRAP_SECRET_WORD=ci-only-secret-word \
             -e PORT=8000 adbanao-api
           for i in $(seq 1 30); do curl -fs http://localhost:8000/health >/dev/null && break; sleep 1; done
           docker logs api
@@ -223,12 +226,12 @@ jobs:
           grep -q '"request_id"' body.json && grep -qi '^x-request-id:' headers.txt
           test "$(docker exec api id -u)" != 0
           docker logs api 2>&1 | grep -q "Applying database migrations"
-      - name: The public demo accounts exist and behave (user, admin, suspended user)
+      - name: The demo accounts and the settings-made admin behave (user, admin, suspended user)
         run: |
           set -e
           B=http://localhost:8000/api/v1
           curl -fs -H 'Content-Type: application/json' -d '{"email":"rina@demo.adbanao.test","password":"Demo-pass-123"}' $B/auth/login | grep -q '"role":"user"'
-          curl -fs -c adm.txt -H 'Content-Type: application/json' -d '{"email":"admin@demo.adbanao.test","password":"Demo-pass-123","secret_word":"banao-demo-secret"}' $B/auth/admin-login | grep -q '"role":"admin"'
+          curl -fs -c adm.txt -H 'Content-Type: application/json' -d '{"email":"ci-admin@example.test","password":"ci-only-admin-pass","secret_word":"ci-only-secret-word"}' $B/auth/admin-login | grep -q '"role":"admin"'
           curl -fs -b adm.txt "$B/admin/activity?page_size=5" | grep -q 'login'
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"email":"sabbir@demo.adbanao.test","password":"Demo-pass-123"}' $B/auth/login)" = 403
       - name: A photo upload is kept in the database
