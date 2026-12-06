@@ -13,7 +13,9 @@ from app.rendering.scene import SIZES, TEMPLATES, AdScene  # noqa: E402
 
 
 def scene(**kw) -> AdScene:
-    base = dict(headline="Pure mustard oil", tagline="Cold pressed.", cta="Order now", price="৳285", brand_name="Shonar Gram")
+    base = dict(
+        headline="Pure mustard oil", tagline="Cold pressed.", cta="Order now", price="৳285", brand_name="Shonar Gram"
+    )
     return AdScene(**{**base, **kw})
 
 
@@ -70,7 +72,9 @@ def test_a_very_long_headline_stays_inside_the_picture():
 
 
 def test_same_input_gives_the_same_bytes():
-    assert render_ad(scene(original_price="৳350", unit="500 g")) == render_ad(scene(original_price="৳350", unit="500 g"))
+    assert render_ad(scene(original_price="৳350", unit="500 g")) == render_ad(
+        scene(original_price="৳350", unit="500 g")
+    )
 
 
 def test_the_taka_sign_is_written_as_text_the_font_can_draw():
@@ -111,3 +115,20 @@ def test_a_photo_that_already_fits_is_not_shifted():
     from app.rendering.render import _focus_offset
 
     assert _focus_offset(Image.new("RGB", (100, 100)), 0, True) == 0
+
+
+def test_a_background_image_shows_behind_the_ad_and_the_words_get_a_panel():
+    bg = Image.new("RGB", (300, 200), (250, 200, 120))
+    buf = io.BytesIO()
+    bg.save(buf, "PNG")
+    png = render_ad(scene(photo=solid_png((20, 40, 90)), background=buf.getvalue()))
+    img = decode(png)
+    assert img.size == SIZES["fb"][:2]
+    assert img.getpixel((1180, 5)) != (250, 200, 120)  # the panel covers the text side
+    plain = decode(render_ad(scene(photo=solid_png((20, 40, 90)))))
+    assert img.getpixel((1180, 5)) != plain.getpixel((1180, 5)) or img.tobytes() != plain.tobytes()
+
+
+def test_no_background_keeps_the_plain_template_colour():
+    img = decode(render_ad(scene(photo=solid_png((20, 40, 90)))))
+    assert img.getpixel((SIZES["fb"][0] - 5, 5)) == (0x1D, 0x4A, 0x37)

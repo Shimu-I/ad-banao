@@ -26,10 +26,38 @@ TEMPLATES: dict[str, tuple[str, str, str]] = {
 
 # Each entry is (x%, y%, width%) of the picture; the photo is (x%, y%, width%, height%).
 LAYOUTS: dict[str, dict[str, tuple]] = {
-    "fb": {"photo": (0, 0, 44, 100), "logo": (50, 8), "headline": (50, 22, 46), "tagline": (50, 55, 46), "price": (50, 70), "button": (74, 74)},
-    "ig": {"photo": (0, 0, 100, 56), "logo": (6, 4), "headline": (6, 60, 88), "tagline": (6, 75, 88), "price": (6, 85), "button": (62, 86)},
-    "story": {"photo": (0, 0, 100, 50), "logo": (8, 3), "headline": (8, 54, 84), "tagline": (8, 69, 84), "price": (8, 80), "button": (8, 90)},
-    "banner": {"photo": (0, 0, 24, 100), "logo": (27, 10), "headline": (27, 28, 42), "tagline": (27, 64, 42), "price": (74, 18), "button": (74, 60)},
+    "fb": {
+        "photo": (0, 0, 44, 100),
+        "logo": (50, 8),
+        "headline": (50, 22, 46),
+        "tagline": (50, 55, 46),
+        "price": (50, 70),
+        "button": (74, 74),
+    },
+    "ig": {
+        "photo": (0, 0, 100, 56),
+        "logo": (6, 4),
+        "headline": (6, 60, 88),
+        "tagline": (6, 75, 88),
+        "price": (6, 85),
+        "button": (62, 86),
+    },
+    "story": {
+        "photo": (0, 0, 100, 50),
+        "logo": (8, 3),
+        "headline": (8, 54, 84),
+        "tagline": (8, 69, 84),
+        "price": (8, 80),
+        "button": (8, 90),
+    },
+    "banner": {
+        "photo": (0, 0, 24, 100),
+        "logo": (27, 10),
+        "headline": (27, 28, 42),
+        "tagline": (27, 64, 42),
+        "price": (74, 18),
+        "button": (74, 60),
+    },
 }
 
 # Font size of each piece, as a percent of the picture width.
@@ -53,6 +81,7 @@ class AdScene:
     size: str = "fb"
     template: str = "forest"
     photo: bytes | None = None  # the user's original bytes; they are only cropped for display, never changed
+    background: bytes | None = None  # an image used behind the whole ad instead of the plain template colour
 
     def __post_init__(self) -> None:
         if self.size not in SIZES:
