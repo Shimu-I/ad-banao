@@ -103,7 +103,7 @@ export function run(): void {
   function render() {
     var title = user ? t('hi', { name: esc(firstName()) }) : t('hiPlain');
     $('#db').innerHTML =
-      '<h1>' + title + '</h1><p class="sub">' + t('sub') + '</p>' +
+      '<h1>' + title + '</h1><p class="sub">' + t('sub') + '</p>' + stats() +
       '<div class="tabs" role="tablist">' + [['ads', '▣'], ['prods', '◧'], ['brands', '◈']].map(function (x) {
         return '<button class="tab" role="tab" data-tab="' + x[0] + '" aria-selected="' + (tab === x[0]) + '">' + x[1] + ' ' + t('tab.' + x[0]) + '</button>';
       }).join('') + '</div>' +
@@ -112,6 +112,16 @@ export function run(): void {
       '<div id="g"></div>' +
       '<div class="foot"><span>' + t(tab === 'ads' ? 'foot.ads' : 'foot.live') + '</span><span>' + t('foot.links') + '</span></div>';
     grid();
+  }
+
+  function stats() {
+    var n = function (f) { return ADS.filter(f).length; };
+    var tile = function (cls, icon, num, label) { return '<div class="stat ' + cls + '"><span class="ic" aria-hidden="true">' + icon + '</span><b>' + nf(num) + '</b><span>' + label + '</span></div>'; };
+    return '<div class="stats">' +
+      tile('s-all', '▣', ADS.length, t('tab.ads')) +
+      tile('s-ok', '✓', n(function (a) { return a.s === 'ok' || a.s === 'ver'; }), t('s.ok')) +
+      tile('s-fix', '⚑', n(function (a) { return a.s === 'fix'; }), t('s.fix')) +
+      tile('s-dr', '○', n(function (a) { return a.s === 'dr'; }), t('s.dr')) + '</div>';
   }
 
   function match(s) { return String(s).toLowerCase().indexOf(q.toLowerCase()) !== -1; }

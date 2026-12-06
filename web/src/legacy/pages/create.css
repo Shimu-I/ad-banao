@@ -50,3 +50,10 @@ body { background-image: radial-gradient(ellipse at top right, rgba(214,210,140,
   .gd-chk input { width: 1.25rem; height: 1.25rem; accent-color: #1d4a37; }
   .gd-btns { display: flex; gap: .6rem; margin-left: auto; }
   @media (max-width: 520px) { .gd-dlg { padding: 1.2rem 1rem 1rem; } .gd-btns { width: 100%; } .gd-btns .btn { flex: 1; } }
+
+/* Gradient line under the fixed header, so it is easy to see that the bar stays in place */
+header::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:4px; pointer-events:none;
+  background:linear-gradient(90deg,#14402B 0%,#2F7A4F 24%,#8CC9A2 46%,#D6D28C 58%,#2F7A4F 78%,#14402B 100%);
+  box-shadow:0 8px 18px -6px rgba(20,64,43,.5); }
+:root[data-theme="dark"] header::after, .dark header::after { background:linear-gradient(90deg,#1E5A3A 0%,#3E9A63 26%,#8FE0A8 48%,#D6D28C 60%,#3E9A63 80%,#1E5A3A 100%); box-shadow:0 8px 18px -6px rgba(0,0,0,.7); }
+header { border-bottom-width: 0; }

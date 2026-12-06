@@ -1,46 +1,46 @@
 /* oxlint-disable */
 // @ts-nocheck
-/* The behaviour of the old profile.html page, copied unchanged. It is replaced piece by piece with React components. */
+/* The behaviour of the profile page. It is replaced piece by piece with React components. */
 export function run(): void {
 
-  tailwind.config = {
-    darkMode: 'class',
-    theme: { extend: {
-      fontFamily: { sans: ['"DM Sans"', 'sans-serif'], serif: ['"Source Serif 4"', 'Georgia', 'serif'] },
-      colors: { cream: '#f6f0e4', forest: '#1d4a37', sage: '#8cc9a2', ink: '#12221b' }
-    } }
-  }
-  // apply saved theme before paint
-  try { if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}
-
-
   const $ = id => document.getElementById(id);
+  const root = document.documentElement;
+  const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 
-  // profile menu
-  const btn = $('avatarBtn'), menu = $('menu');
-  btn.addEventListener('click', e => {
-    e.stopPropagation();
-    const open = menu.classList.toggle('hidden') === false;
-    btn.setAttribute('aria-expanded', open);
+  // theme: the same saved choice as the home page and the dashboard
+  root.dataset.theme = (store.get('adbanao-theme') || store.get('theme')) === 'dark' ? 'dark' : 'light';
+  const themeBtn = $('themeBtn');
+  const syncTheme = () => { themeBtn.dataset.mode = root.dataset.theme === 'dark' ? 'dark' : 'light'; };
+  themeBtn.addEventListener('click', () => {
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next; store.set('adbanao-theme', next); store.set('theme', next); syncTheme();
   });
-  document.addEventListener('click', e => { if (!$('menuWrap').contains(e.target)) { menu.classList.add('hidden'); btn.setAttribute('aria-expanded', false); } });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.classList.add('hidden'); });
+  syncTheme();
 
-  // theme toggle
-  $('themeBtn').addEventListener('click', () => {
-    const dark = document.documentElement.classList.toggle('dark');
-    try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
-  });
+  // account menu and the small-screen menu
+  const btn = $('avatarBtn'), menu = $('avatarMenu');
+  const closeMenu = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); });
+  document.addEventListener('click', e => { if (!$('avatarWrap').contains(e.target)) closeMenu(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+  const menuBtn = $('menuBtn'), mobileNav = $('mobileNav');
+  const setMenu = open => {
+    mobileNav.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open));
+    $('menuIcon').innerHTML = open ? '<path d="M6 6l12 12M18 6L6 18"/>' : '<path d="M4 7h16M4 12h16M4 17h16"/>';
+  };
+  menuBtn.addEventListener('click', () => setMenu(mobileNav.hidden));
+  mobileNav.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
 
-  const show = (el, t, ok) => { el.textContent = t; el.className = 'msg mt-3 rounded-xl px-4 py-2 text-sm ' + (ok ? 'ok bg-sage/30' : 'err bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300'); };
-  const busy = (b, on) => { b.disabled = on; b.classList.toggle('opacity-60', on); };
+  const show = (el, t, ok) => { el.textContent = t; el.className = 'msg ' + (ok ? 'ok' : 'err'); };
+  const busy = (b, on) => { b.disabled = on; };
 
   function fill(u) {
     $('who').textContent = 'Signed in as ' + u.email;
-    $('menuName').textContent = u.display_name || u.email;
-    $('menuEmail').textContent = u.email;
     const ch = (Array.from(u.display_name || u.email)[0] || 'U').toUpperCase();
-    $('navInitial').textContent = ch; $('bigInitial').textContent = ch;
+    btn.textContent = ch; $('bigInitial').textContent = ch;
+    $('avName').textContent = u.display_name || u.email; $('avEmail').textContent = u.email;
+    $('avatarWrap').classList.add('on'); $('dashBtn').classList.add('on');
+    if (u.role === 'admin') { $('avAdmin').hidden = false; $('mobAdmin').hidden = false; $('roleChip').hidden = false; }
     [['email','email'],['name','display_name'],['biz','business_name'],['phone','phone'],['lang','language']]
       .forEach(([id, k]) => { $(id).value = u[k] || (k === 'language' ? 'en' : ''); });
   }
@@ -72,16 +72,15 @@ export function run(): void {
       .finally(() => busy(b, false));
   });
 
-  $('logout').addEventListener('click', () => {
-    AdBanaoAuth.logout().catch(() => {}).finally(() => { window.location.href = '/next/#signin'; });
-  });
+  const signOut = () => AdBanaoAuth.logout().catch(() => {}).finally(() => { window.location.href = '/next/#signin'; });
+  $('avOut').addEventListener('click', signOut);
+  $('mobOut').addEventListener('click', signOut);
 
   // photo preview only (no upload endpoint yet)
   $('photo').addEventListener('change', e => {
     const f = e.target.files[0]; if (!f || !f.type.startsWith('image/')) return;
     const url = URL.createObjectURL(f);
-    ['navAvatar', 'bigAvatar'].forEach(id => { $(id).src = url; $(id).classList.remove('hidden'); });
-    $('navInitial').classList.add('hidden'); $('bigInitial').classList.add('hidden');
+    $('bigAvatar').src = url; $('bigAvatar').classList.remove('hidden'); $('bigInitial').classList.add('hidden');
   });
 
 }

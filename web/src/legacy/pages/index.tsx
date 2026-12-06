@@ -24,9 +24,7 @@ export function LegacyProfile() {
       html={profileHtml}
       css={profileCss}
       run={profileRun}
-      fonts={["https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap"]}
-      tailwind
-      bodyClass="bg-cream text-ink font-sans antialiased dark:bg-[#0c1511] dark:text-[#e8efe9]"
+      fonts={["https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap"]}
       htmlAttrs={{"lang": "en"}}
     />
   );

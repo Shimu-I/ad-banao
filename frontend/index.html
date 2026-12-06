@@ -96,6 +96,12 @@
   /* The nav bar stays in the same place while scrolling, like on the profile and create pages */
   html { scroll-padding-top: 5.5rem; }
   body > header { position: sticky; top: 0; z-index: 40; background: var(--bg); }
+  /* The navbar stays on top while you scroll. A green gradient line and a soft shadow make that easy to see. */
+  header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 4px; pointer-events: none;
+    background: linear-gradient(90deg, #14402B 0%, #2F7A4F 24%, #8CC9A2 46%, #D6D28C 58%, #2F7A4F 78%, #14402B 100%);
+    box-shadow: 0 8px 18px -6px rgba(20, 64, 43, .5); }
+  :root[data-theme="dark"] header::after { background: linear-gradient(90deg, #1E5A3A 0%, #3E9A63 26%, #8FE0A8 48%, #D6D28C 60%, #3E9A63 80%, #1E5A3A 100%); box-shadow: 0 8px 18px -6px rgba(0, 0, 0, .7); }
+  header .hdr { border-bottom: 0; }
   .hdr { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; padding-block: 1rem; border-bottom: 1px solid var(--line); position: relative; z-index: 5; }
   .brand-link { display: inline-flex; align-items: center; gap: .55rem; min-width: 0; }
   .logo { display: grid; place-items: center; width: 2.35rem; height: 2.35rem; border-radius: .6rem; background: var(--brand); color: #fff; font: 700 1.3rem/1 var(--ff-sans); padding-bottom: .12rem; flex: none; }
