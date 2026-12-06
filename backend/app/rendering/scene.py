@@ -82,7 +82,6 @@ class AdScene:
     template: str = "forest"
     photo: bytes | None = None  # the user's original bytes; they are only cropped for display, never changed
     background: bytes | None = None  # an image used behind the whole ad instead of the plain template colour
-    remove_background: bool = False  # cut the plain backdrop out of the photo (basic cut-out, plain backgrounds only)
 
     def __post_init__(self) -> None:
         if self.size not in SIZES:

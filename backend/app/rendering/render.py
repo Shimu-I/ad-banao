@@ -11,7 +11,6 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-from app.rendering.cutout import remove_plain_background
 from app.rendering.scene import FONT_PCT, LAYOUTS, SIZES, TEMPLATES, AdScene
 
 FONT_FILE = Path(__file__).parent / "fonts" / "DMSans-Variable.ttf"
@@ -99,15 +98,10 @@ def _focus_offset(img: Image.Image, excess: int, horizontal: bool) -> int:
     return min(round(best / (cells - window) * excess) if cells > window else 0, excess)
 
 
-def _cover(photo: bytes, box_w: int, box_h: int, cut_out: bool = False) -> Image.Image:
-    """Scale to fill the box and crop, keeping the busiest part. This is the displayed copy, not the stored original.
-
-    With cut_out the plain backdrop is removed first and the result is RGBA."""
-    if cut_out:
-        img = remove_plain_background(photo)
-    else:
-        with Image.open(io.BytesIO(photo)) as src:
-            img = ImageOps.exif_transpose(src).convert("RGB")
+def _cover(photo: bytes, box_w: int, box_h: int) -> Image.Image:
+    """Scale to fill the box and crop, keeping the busiest part. This is the displayed copy, not the stored original."""
+    with Image.open(io.BytesIO(photo)) as src:
+        img = ImageOps.exif_transpose(src).convert("RGB")
     ratio = max(box_w / img.width, box_h / img.height)
     img = img.resize((max(round(img.width * ratio), 1), max(round(img.height * ratio), 1)), Image.LANCZOS)
     horizontal = img.width > box_w
@@ -155,12 +149,11 @@ def render_ad(scene: AdScene) -> bytes:
             img.paste(panel, (x0, y0), panel)
         except Exception:
             pass
-    cut = bool(scene.remove_background and scene.photo)
     try:
-        art = _cover(scene.photo, box[2], box[3], cut_out=cut) if scene.photo else _placeholder(box[2], box[3])
+        art = _cover(scene.photo, box[2], box[3]) if scene.photo else _placeholder(box[2], box[3])
     except Exception:  # an unreadable photo must not stop the ad; the upload check already vets real photos
-        art, cut = _placeholder(box[2], box[3]), False
-    img.paste(art, (box[0], box[1]), art if cut else None)
+        art = _placeholder(box[2], box[3])
+    img.paste(art, (box[0], box[1]))
 
     # brand tag
     lx, ly = at("logo")
