@@ -222,4 +222,9 @@
   .cut-prev img { width: 100%; max-height: 16rem; object-fit: contain; border-radius: .7rem; border: 1px solid var(--line);
     background-color: #fff; background-image: conic-gradient(#d9d9d9 25%, transparent 0 50%, #d9d9d9 0 75%, transparent 0); background-size: 16px 16px; }
   .cut-actions { display: flex; gap: .5rem; }
-
+  .cr-bg { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; margin: .2rem 0 .7rem; }
+  .cr-bg .lbl { margin: 0; }
+  .bgs { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .bg-opt { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .8rem .3rem .3rem; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: var(--fg); font: 500 .85rem var(--ff-sans); }
+  .bg-opt[aria-pressed="true"] { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand); }
+  .bg-sw { width: 1.7rem; height: 1.7rem; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); flex: none; }
