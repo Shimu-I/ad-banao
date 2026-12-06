@@ -14,6 +14,7 @@ Every user has a **role**: `user` (default) or `admin`. The role lives only in t
 
 | How | Where it works | Notes |
 | --- | --- | --- |
+| `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD`, `ADMIN_BOOTSTRAP_SECRET_WORD` | Online (and anywhere) | Make this account an admin with this password and secret word at start-up. Set them as private settings on the host, never in the repo. See `docs/35-demo-accounts.md` |
 | `ADMIN_EMAILS` in `.env` | Development and tests only | Comma-separated `email=secretword` entries, for example `admin@demo.adbanao.test=banao-demo-secret`. The person becomes an admin, with that secret word, the next time they sign up or sign in. **Ignored when `APP_ENV=production`** |
 | `make admin EMAIL=someone@example.com` | Everywhere, including production | Runs `python -m app.cli make-admin`. Asks for the secret word (typing hidden, so it stays out of shell history). The person must have signed up. Also `set-secret`, `remove-admin` and `list-admins` |
 | Another admin, from the Users panel | Everywhere | "Make admin" and "Remove admin" with a confirmation. A person made admin this way has **no secret word yet**, so they cannot open the admin area until the server owner runs `make admin EMAIL=...`. Removing admin access also deletes their secret word |

@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     log_json: bool = False  # set LOG_JSON=true online so a log service can read the lines
     # Comma-separated emails that become admins at sign-up or sign-in. Development and test only.
     admin_emails: str = ""
+    # The first admin for an online site. Set all three as private settings on the host (never in the repo):
+    # ADMIN_BOOTSTRAP_EMAIL, ADMIN_BOOTSTRAP_PASSWORD, ADMIN_BOOTSTRAP_SECRET_WORD. See app/bootstrap_admin.py.
+    admin_bootstrap_email: str = ""
+    admin_bootstrap_password: str = ""
+    admin_bootstrap_secret_word: str = ""
     # Online, the page (app.example.com) and the API (api.example.com) share one site, so the sign-in cookie
     # is sent with both. Set COOKIE_DOMAIN=example.com (leave empty locally).
     cookie_domain: str = ""

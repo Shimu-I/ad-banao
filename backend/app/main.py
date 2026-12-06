@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.v1 import admin, auth, brands, health, products
+from app.bootstrap_admin import ensure_admin
 from app.core.config import ENV_FILE, check_production_settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
@@ -26,6 +27,10 @@ async def lifespan(app: FastAPI):
     if get_settings().seed_demo:
         with SessionLocal() as db:
             seed_demo(db)
+    cfg = get_settings()
+    if cfg.admin_bootstrap_email:
+        with SessionLocal() as db:
+            ensure_admin(db, cfg.admin_bootstrap_email, cfg.admin_bootstrap_password, cfg.admin_bootstrap_secret_word)
     yield
 
 

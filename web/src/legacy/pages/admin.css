@@ -104,7 +104,7 @@ input[type=date], select, input[type=search] { background: var(--field); border:
 .svgbox { width: 100%; } .svgbox svg { width: 100%; height: auto; display: block; overflow: visible; }
 .axis text { fill: var(--fg-soft); font-size: 11px; font-family: var(--ff-sans); } .gridline { stroke: var(--grid); stroke-width: 1; } .baseline { stroke: var(--line); }
 .mark { fill: var(--bar); } .hit:hover + .mark, .hit.on + .mark { fill: var(--bar-hover); }
-.line { fill: none; stroke: var(--bar); stroke-width: 2; stroke-linejoin: round; } .dot { fill: var(--bar); stroke: var(--panel); stroke-width: 2; }
+.line { fill: none; stroke: var(--bar); stroke-width: 2; stroke-linejoin: round; } .pt { fill: var(--bar); stroke: var(--panel); stroke-width: 2; }
 .hit { fill: transparent; }
 .mini-table { width: 100%; border-collapse: collapse; font-size: 13px; } .mini-table th, .mini-table td { padding: 5px 4px; border-bottom: 1px solid var(--line); text-align: left; } .mini-table td:last-child, .mini-table th:last-child { text-align: right; }
 .table-scroll { max-height: 230px; overflow: auto; }
@@ -184,3 +184,6 @@ dialog { border: 1px solid var(--line); border-radius: var(--r); background: var
   .pager { justify-content: center; } .pager .sum { margin: 0 0 4px; width: 100%; text-align: center; }
   .tools { gap: 8px; } .theme { width: 64px; } .theme[aria-checked="true"] .knob { transform: translateX(30px); }
 }
+
+/* The home page styles a .dot and a header line; keep them off the admin page */
+header.top::after { display: none !important; }

@@ -7,13 +7,15 @@ fits the window (no scrolling) and whether any script error appeared. Saves a pi
 Needs the API on :8000 started with SEED_DEMO=true and the React app built (web/dist).
 """
 
+import os
 import pathlib
 import sys
 
 from playwright.sync_api import sync_playwright
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000").rstrip("/")
-PW, SECRET = "Demo-pass-123", "banao-demo-secret"
+PW = "Demo-pass-123"
+ADMIN = (os.environ.get("SHOTS_ADMIN_EMAIL", ""), os.environ.get("SHOTS_ADMIN_PASSWORD", ""), os.environ.get("SHOTS_ADMIN_SECRET", ""))
 OUT = pathlib.Path("page-shots")
 SIZES = [(1920, 935), (1536, 730), (1366, 650), (390, 844)]
 # name, path, who is signed in, must fit one window on a desktop screen
@@ -31,7 +33,7 @@ PAGES = [
 
 def sign_in(ctx, who):
     if who == "admin":
-        r = ctx.request.post(f"{BASE}/api/v1/auth/admin-login", data={"email": "admin@demo.adbanao.test", "password": PW, "secret_word": SECRET})
+        r = ctx.request.post(f"{BASE}/api/v1/auth/admin-login", data={"email": ADMIN[0], "password": ADMIN[1], "secret_word": ADMIN[2]})
     else:
         r = ctx.request.post(f"{BASE}/api/v1/auth/login", data={"email": who, "password": PW})
     assert r.ok, f"sign-in as {who} failed: {r.status}"

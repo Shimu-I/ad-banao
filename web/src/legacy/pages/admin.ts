@@ -291,7 +291,7 @@ export function run(): void {
       marks.appendChild(s("polyline", { "class": "line", points: pts.map(function (q) { return q[0] + "," + q[1]; }).join(" ") }));
       points.forEach(function (p, idx) {
         var hit = s("circle", { "class": "hit", cx: pts[idx][0], cy: pts[idx][1], r: 16, tabindex: "0" });
-        marks.appendChild(hit); marks.appendChild(s("circle", { "class": "dot", cx: pts[idx][0], cy: pts[idx][1], r: 4.5 }));
+        marks.appendChild(hit); marks.appendChild(s("circle", { "class": "pt", cx: pts[idx][0], cy: pts[idx][1], r: 4.5 }));
         tip(hit, fmtDay(p.date, true) + ": " + nf(p.count));
       });
     }
