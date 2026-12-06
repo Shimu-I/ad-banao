@@ -11,6 +11,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
+from app.rendering.cutout import remove_plain_background
 from app.rendering.scene import FONT_PCT, LAYOUTS, SIZES, TEMPLATES, AdScene
 
 FONT_FILE = Path(__file__).parent / "fonts" / "DMSans-Variable.ttf"
@@ -48,7 +49,9 @@ def _lines(text: str, font: ImageFont.FreeTypeFont, width: float) -> list[str]:
     return lines
 
 
-def _fit(text: str, px: int, weight: int, width: float, height: float, leading: float) -> tuple[ImageFont.FreeTypeFont, list[str], float]:
+def _fit(
+    text: str, px: int, weight: int, width: float, height: float, leading: float
+) -> tuple[ImageFont.FreeTypeFont, list[str], float]:
     """The biggest size, down to a floor, at which the wrapped text fits the box."""
     size = float(px)
     while True:
@@ -96,10 +99,15 @@ def _focus_offset(img: Image.Image, excess: int, horizontal: bool) -> int:
     return min(round(best / (cells - window) * excess) if cells > window else 0, excess)
 
 
-def _cover(photo: bytes, box_w: int, box_h: int) -> Image.Image:
-    """Scale to fill the box and crop, keeping the busiest part. This is the displayed copy, not the stored original."""
-    with Image.open(io.BytesIO(photo)) as src:
-        img = ImageOps.exif_transpose(src).convert("RGB")
+def _cover(photo: bytes, box_w: int, box_h: int, cut_out: bool = False) -> Image.Image:
+    """Scale to fill the box and crop, keeping the busiest part. This is the displayed copy, not the stored original.
+
+    With cut_out the plain backdrop is removed first and the result is RGBA."""
+    if cut_out:
+        img = remove_plain_background(photo)
+    else:
+        with Image.open(io.BytesIO(photo)) as src:
+            img = ImageOps.exif_transpose(src).convert("RGB")
     ratio = max(box_w / img.width, box_h / img.height)
     img = img.resize((max(round(img.width * ratio), 1), max(round(img.height * ratio), 1)), Image.LANCZOS)
     horizontal = img.width > box_w
@@ -137,11 +145,22 @@ def render_ad(scene: AdScene) -> bytes:
     # photo
     pl, pt, pw, ph = lay["photo"]
     box = (round(pl / 100 * W), round(pt / 100 * H), round(pw / 100 * W), round(ph / 100 * H))
+    if scene.background:
+        try:
+            full = _cover(scene.background, W, H)
+            img.paste(full, (0, 0))
+            # a soft panel of the template colour behind the words, so they stay readable on any picture
+            x0, y0 = (box[0] + box[2], 0) if pw < 100 else (0, box[1] + box[3])
+            panel = Image.new("RGBA", (W - x0, H - y0), bg + "e0" if len(bg) == 7 else bg)
+            img.paste(panel, (x0, y0), panel)
+        except Exception:
+            pass
+    cut = bool(scene.remove_background and scene.photo)
     try:
-        art = _cover(scene.photo, box[2], box[3]) if scene.photo else _placeholder(box[2], box[3])
+        art = _cover(scene.photo, box[2], box[3], cut_out=cut) if scene.photo else _placeholder(box[2], box[3])
     except Exception:  # an unreadable photo must not stop the ad; the upload check already vets real photos
-        art = _placeholder(box[2], box[3])
-    img.paste(art, (box[0], box[1]))
+        art, cut = _placeholder(box[2], box[3]), False
+    img.paste(art, (box[0], box[1]), art if cut else None)
 
     # brand tag
     lx, ly = at("logo")
@@ -151,7 +170,11 @@ def render_ad(scene: AdScene) -> bytes:
     tag_w = f.getlength("a.") + em * 0.9
     pad = em * 0.3
     text_w = f.getlength(name)
-    d.rounded_rectangle((lx, ly, lx + pad + tag_w + em * 0.4 + text_w + em * 0.6, ly + em * 1.7), radius=em * 0.6, fill=bg if bg != accent else fg)
+    d.rounded_rectangle(
+        (lx, ly, lx + pad + tag_w + em * 0.4 + text_w + em * 0.6, ly + em * 1.7),
+        radius=em * 0.6,
+        fill=bg if bg != accent else fg,
+    )
     d.rounded_rectangle((lx + pad, ly + pad, lx + pad + tag_w, ly + em * 1.7 - pad), radius=em * 0.4, fill=accent)
     d.text((lx + pad + tag_w / 2, ly + em * 0.85), "a.", font=f, fill=bg, anchor="mm")
     d.text((lx + pad + tag_w + em * 0.4, ly + em * 0.85), name, font=f, fill=fg, anchor="lm")
@@ -177,7 +200,11 @@ def render_ad(scene: AdScene) -> bytes:
     em = px("price")
     padx, pady = em * 0.7, em * 0.3
     old_f = _font(round(em * 0.6), 400)
-    parts_w = (old_f.getlength(old) + em * 0.4 if old else 0) + pf.getlength(amount) + ((unit_f.getlength(scene.unit) + em * 0.4) if scene.unit else 0)
+    parts_w = (
+        (old_f.getlength(old) + em * 0.4 if old else 0)
+        + pf.getlength(amount)
+        + ((unit_f.getlength(scene.unit) + em * 0.4) if scene.unit else 0)
+    )
     x = min(x, W * 0.97 - (parts_w + padx * 2))  # keep the price inside the picture
     price_box = (x, y, x + parts_w + padx * 2, y + em * 1.3 + pady)
     d.rounded_rectangle(price_box, radius=em * 0.5, fill=accent)
@@ -197,7 +224,12 @@ def render_ad(scene: AdScene) -> bytes:
     label = _safe(scene.cta)
     gap = W * 0.015
     btn_w, btn_h = bf.getlength(label) + em * 2.2, em * 2.0
-    overlaps = x < price_box[2] + gap and x + btn_w > price_box[0] - gap and y < price_box[3] + gap and y + btn_h > price_box[1] - gap
+    overlaps = (
+        x < price_box[2] + gap
+        and x + btn_w > price_box[0] - gap
+        and y < price_box[3] + gap
+        and y + btn_h > price_box[1] - gap
+    )
     if overlaps:  # a long price pushes the button under it instead of on top of it
         x, y = price_box[0], price_box[3] + H * 0.02
     x = min(x, W * 0.97 - btn_w)

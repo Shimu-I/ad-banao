@@ -6,14 +6,16 @@ import pytest
 
 pytest.importorskip("PIL")
 
-from PIL import Image  # noqa: E402
+from PIL import Image, ImageDraw  # noqa: E402
 
 from app.rendering.render import render_ad  # noqa: E402
 from app.rendering.scene import SIZES, TEMPLATES, AdScene  # noqa: E402
 
 
 def scene(**kw) -> AdScene:
-    base = dict(headline="Pure mustard oil", tagline="Cold pressed.", cta="Order now", price="৳285", brand_name="Shonar Gram")
+    base = dict(
+        headline="Pure mustard oil", tagline="Cold pressed.", cta="Order now", price="৳285", brand_name="Shonar Gram"
+    )
     return AdScene(**{**base, **kw})
 
 
@@ -70,7 +72,9 @@ def test_a_very_long_headline_stays_inside_the_picture():
 
 
 def test_same_input_gives_the_same_bytes():
-    assert render_ad(scene(original_price="৳350", unit="500 g")) == render_ad(scene(original_price="৳350", unit="500 g"))
+    assert render_ad(scene(original_price="৳350", unit="500 g")) == render_ad(
+        scene(original_price="৳350", unit="500 g")
+    )
 
 
 def test_the_taka_sign_is_written_as_text_the_font_can_draw():
@@ -111,3 +115,32 @@ def test_a_photo_that_already_fits_is_not_shifted():
     from app.rendering.render import _focus_offset
 
     assert _focus_offset(Image.new("RGB", (100, 100)), 0, True) == 0
+
+
+def _flat_photo() -> bytes:
+    """A plain light backdrop with a dark square in the middle."""
+    img = Image.new("RGB", (200, 200), (235, 235, 235))
+    ImageDraw.Draw(img).rectangle((70, 70, 130, 130), fill=(20, 40, 90))
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_cutout_removes_plain_backdrop_and_keeps_subject():
+    from app.rendering.cutout import remove_plain_background
+
+    out = remove_plain_background(_flat_photo())
+    assert out.mode == "RGBA"
+    assert out.getpixel((5, 5))[3] < 20  # backdrop gone
+    assert out.getpixel((100, 100))[3] > 235  # subject kept
+
+
+def test_ad_with_background_image_and_cutout_renders():
+    bg = Image.new("RGB", (300, 200), (250, 200, 120))
+    buf = io.BytesIO()
+    bg.save(buf, "PNG")
+    scene = AdScene(
+        "Hi", "there", "Buy", "৳10", "Shop", photo=_flat_photo(), background=buf.getvalue(), remove_background=True
+    )
+    png = render_ad(scene)
+    assert Image.open(io.BytesIO(png)).size == (1200, 630)
