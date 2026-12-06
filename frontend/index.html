@@ -687,7 +687,7 @@
 </header>
 <!-- ===== Sign in / Sign up: shown under the home nav bar; visitors can skip it ===== -->
 <div id="authView" hidden role="region" aria-label="Sign in or create an account" style="background:var(--bg)">
-  <iframe id="authFrame" title="Sign in or create an account" style="border:0;width:100%;height:calc(100vh - var(--hdrH,70px));height:calc(100svh - var(--hdrH,70px));min-height:520px;display:block;background:var(--bg)"></iframe>
+  <iframe id="authFrame" title="Sign in or create an account" style="border:0;width:100%;height:calc(100vh / var(--z,1) - var(--hdrH,70px));height:calc(100svh / var(--z,1) - var(--hdrH,70px));min-height:520px;display:block;background:var(--bg)"></iframe>
 </div>
 
 
@@ -1769,6 +1769,11 @@ body{margin:0;background:var(--bg);color:var(--fg);font:1rem/1.45 var(--ser);-we
 button,input{font:inherit;color:inherit}button{cursor:pointer}a{color:inherit}
 :focus-visible{outline:3px solid #E8B84A;outline-offset:2px}
 .page{min-height:100svh;display:grid;place-items:center;padding:12px 16px}
+/* Short windows: shrink the card so the whole sign-in / sign-up form shows without scrolling. */
+@media (min-width:900px) and (max-height:800px){.shell{zoom:.9}}
+@media (min-width:900px) and (max-height:720px){.shell{zoom:.82}}
+@media (min-width:900px) and (max-height:650px){.shell{zoom:.74}}
+@media (min-width:900px) and (max-height:600px){.shell{zoom:.7}}
 .shell{width:100%;max-width:880px;background:var(--shell);border:1px solid var(--line);border-radius:1.25rem;overflow:hidden;box-shadow:var(--sh)}
 .top{display:flex;align-items:center;gap:12px;padding:10px 22px}
 .brand{display:flex;align-items:center;gap:.55rem;text-decoration:none;font:600 1.6rem/1 var(--ser);letter-spacing:-.01em}
