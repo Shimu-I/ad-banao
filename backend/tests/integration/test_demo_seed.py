@@ -52,7 +52,7 @@ def test_there_is_history_to_show(db):
     seed_demo(db)
     kinds = set(db.scalars(select(models.ActivityEvent.event_type)))
     for needed in (events.SIGNUP, events.LOGIN, events.LOGIN_FAILED, events.LOGIN_BLOCKED, events.BRAND_CREATED,
-                   events.PRODUCT_CREATED, events.PRODUCT_ARCHIVED, events.PROFILE_UPDATED, events.ADMIN_LOGIN):
+                   events.PRODUCT_CREATED, events.PRODUCT_ARCHIVED, events.PROFILE_UPDATED, events.ADMIN_SUSPENDED):
         assert needed in kinds, needed
     oldest = db.scalar(select(func.min(models.ActivityEvent.created_at)))
     newest = db.scalar(select(func.max(models.ActivityEvent.created_at)))
