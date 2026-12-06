@@ -1,0 +1,179 @@
+"""Draws an AdScene as a PNG with Pillow.
+
+The picture is drawn at twice the size and scaled down, which keeps the edges of shapes smooth. The user's
+photo is only cropped to fit its box here; the original bytes are never changed. Text that is too long for
+its space is made smaller, and shortened with "..." only as a last resort, so nothing runs off the picture.
+"""
+
+import io
+from functools import lru_cache
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+from app.rendering.scene import FONT_PCT, LAYOUTS, SIZES, TEMPLATES, AdScene
+
+FONT_FILE = Path(__file__).parent / "fonts" / "DMSans-Variable.ttf"
+SCALE = 2
+MIN_SHRINK = 0.55
+# The bundled font has no taka sign yet (Bangla fonts come later), so it is written as "Tk" instead of drawing a box.
+GLYPH_FALLBACKS = {"৳": "Tk "}
+
+
+@lru_cache(maxsize=64)
+def _font(px: int, weight: int) -> ImageFont.FreeTypeFont:
+    font = ImageFont.truetype(str(FONT_FILE), max(px, 1))
+    font.set_variation_by_axes([min(max(px / SCALE * 0.5, 9), 40), weight])
+    return font
+
+
+def _safe(text: str) -> str:
+    for char, plain in GLYPH_FALLBACKS.items():
+        text = text.replace(char, plain)
+    return text.strip()
+
+
+def _lines(text: str, font: ImageFont.FreeTypeFont, width: float) -> list[str]:
+    lines: list[str] = []
+    line = ""
+    for word in text.split():
+        trial = f"{line} {word}".strip()
+        if font.getlength(trial) <= width or not line:
+            line = trial
+        else:
+            lines.append(line)
+            line = word
+    if line:
+        lines.append(line)
+    return lines
+
+
+def _fit(text: str, px: int, weight: int, width: float, height: float, leading: float) -> tuple[ImageFont.FreeTypeFont, list[str], float]:
+    """The biggest size, down to a floor, at which the wrapped text fits the box."""
+    size = float(px)
+    while True:
+        font = _font(round(size), weight)
+        lines = _lines(text, font, width)
+        line_h = round(size) * leading
+        if len(lines) * line_h <= height or size <= px * MIN_SHRINK:
+            break
+        size *= 0.94
+    max_lines = max(int(height // line_h), 1)
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        last = lines[-1]
+        while last and font.getlength(last + "...") > width:
+            last = last[:-1].rstrip()
+        lines[-1] = last + "..."
+    return font, lines, line_h
+
+
+def _cover(photo: bytes, box_w: int, box_h: int) -> Image.Image:
+    """Scale to fill the box and crop the middle. This is the displayed copy, not the stored original."""
+    with Image.open(io.BytesIO(photo)) as src:
+        img = ImageOps.exif_transpose(src).convert("RGB")
+    ratio = max(box_w / img.width, box_h / img.height)
+    img = img.resize((max(round(img.width * ratio), 1), max(round(img.height * ratio), 1)), Image.LANCZOS)
+    left, top = (img.width - box_w) // 2, (img.height - box_h) // 2
+    return img.crop((left, top, left + box_w, top + box_h))
+
+
+def _placeholder(box_w: int, box_h: int) -> Image.Image:
+    img = Image.new("RGB", (box_w, box_h), "#e9dfc4")
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, round(box_h * 0.68), box_w, box_h), fill="#cdb98a")
+    bw, bh = round(box_w * 0.2), round(box_h * 0.5)
+    x, y = (box_w - bw) // 2, round(box_h * 0.68) - bh
+    d.rounded_rectangle((x, y, x + bw, y + bh), radius=bw // 6, fill="#c8821c")
+    d.rounded_rectangle((x + bw // 4, y - bh // 6, x + bw * 3 // 4, y + 2), radius=bw // 12, fill="#8a5a14")
+    return img
+
+
+def render_ad(scene: AdScene) -> bytes:
+    """The finished ad as PNG bytes."""
+    width, height, _ = SIZES[scene.size]
+    bg, fg, accent = TEMPLATES[scene.template]
+    lay, pct = LAYOUTS[scene.size], FONT_PCT[scene.size]
+    W, H = width * SCALE, height * SCALE
+    img = Image.new("RGB", (W, H), bg)
+    d = ImageDraw.Draw(img)
+
+    def px(key: str) -> int:
+        return round(pct[key] / 100 * W)
+
+    def at(key: str) -> tuple[int, int]:
+        return round(lay[key][0] / 100 * W), round(lay[key][1] / 100 * H)
+
+    # photo
+    pl, pt, pw, ph = lay["photo"]
+    box = (round(pl / 100 * W), round(pt / 100 * H), round(pw / 100 * W), round(ph / 100 * H))
+    try:
+        art = _cover(scene.photo, box[2], box[3]) if scene.photo else _placeholder(box[2], box[3])
+    except Exception:  # an unreadable photo must not stop the ad; the upload check already vets real photos
+        art = _placeholder(box[2], box[3])
+    img.paste(art, (box[0], box[1]))
+
+    # brand tag
+    lx, ly = at("logo")
+    f = _font(px("logo"), 700)
+    name = _safe(scene.brand_name)
+    em = px("logo")
+    tag_w = f.getlength("a.") + em * 0.9
+    pad = em * 0.3
+    text_w = f.getlength(name)
+    d.rounded_rectangle((lx, ly, lx + pad + tag_w + em * 0.4 + text_w + em * 0.6, ly + em * 1.7), radius=em * 0.6, fill=bg if bg != accent else fg)
+    d.rounded_rectangle((lx + pad, ly + pad, lx + pad + tag_w, ly + em * 1.7 - pad), radius=em * 0.4, fill=accent)
+    d.text((lx + pad + tag_w / 2, ly + em * 0.85), "a.", font=f, fill=bg, anchor="mm")
+    d.text((lx + pad + tag_w + em * 0.4, ly + em * 0.85), name, font=f, fill=fg, anchor="lm")
+
+    # headline and tagline
+    def block(key: str, weight: int, leading: float, bottom: float) -> None:
+        x, y = at(key)
+        w = lay[key][2] / 100 * W
+        font, lines, line_h = _fit(_safe(getattr(scene, key)), px(key), weight, w, bottom - y, leading)
+        for i, line in enumerate(lines):
+            d.text((x, y + i * line_h), line, font=font, fill=fg)
+
+    price_y = at("price")[1]
+    block("headline", 700, 1.15, at("tagline")[1] - H * 0.02)
+    tag_right = lay["tagline"][0] + lay["tagline"][2]
+    block("tagline", 400, 1.3, price_y - H * 0.02 if lay["price"][0] < tag_right else H * 0.95)
+
+    # price
+    x, y = at("price")
+    pf, unit_f = _font(px("price"), 700), _font(round(px("price") * 0.5), 500)
+    amount = _safe(scene.price)
+    old = _safe(scene.original_price)
+    em = px("price")
+    padx, pady = em * 0.7, em * 0.3
+    old_f = _font(round(em * 0.6), 400)
+    parts_w = (old_f.getlength(old) + em * 0.4 if old else 0) + pf.getlength(amount) + ((unit_f.getlength(scene.unit) + em * 0.4) if scene.unit else 0)
+    x = min(x, W * 0.97 - (parts_w + padx * 2))  # keep the price inside the picture
+    price_box = (x, y, x + parts_w + padx * 2, y + em * 1.3 + pady)
+    d.rounded_rectangle(price_box, radius=em * 0.5, fill=accent)
+    cx, cy = x + padx, y + (em * 1.3 + pady) / 2
+    if old:
+        d.text((cx, cy), old, font=old_f, fill=bg, anchor="lm")
+        d.line((cx, cy, cx + old_f.getlength(old), cy), fill=bg, width=max(em // 18, 2))
+        cx += old_f.getlength(old) + em * 0.4
+    d.text((cx, cy), amount, font=pf, fill=bg, anchor="lm")
+    cx += pf.getlength(amount)
+    if scene.unit:
+        d.text((cx + em * 0.4, cy), _safe(scene.unit), font=unit_f, fill=bg, anchor="lm")
+
+    # button
+    x, y = at("button")
+    bf, em = _font(px("button"), 700), px("button")
+    label = _safe(scene.cta)
+    gap = W * 0.015
+    btn_w, btn_h = bf.getlength(label) + em * 2.2, em * 2.0
+    overlaps = x < price_box[2] + gap and x + btn_w > price_box[0] - gap and y < price_box[3] + gap and y + btn_h > price_box[1] - gap
+    if overlaps:  # a long price pushes the button under it instead of on top of it
+        x, y = price_box[0], price_box[3] + H * 0.02
+    x = min(x, W * 0.97 - btn_w)
+    d.rounded_rectangle((x, y, x + btn_w, y + btn_h), radius=em * 0.6, fill=accent)
+    d.text((x + em * 1.1, y + em), label, font=bf, fill=bg, anchor="lm")
+
+    out = io.BytesIO()
+    img.resize((width, height), Image.LANCZOS).save(out, format="PNG")
+    return out.getvalue()
