@@ -61,3 +61,4 @@ label{display:block;font-family:var(--san);font-weight:600;font-size:.85rem;marg
 @media (min-width: 900px) { .shell { zoom: .8; } }
 @media (min-width: 1400px) and (min-height: 740px) { .shell { zoom: .82; } }
 @media (min-width: 1700px) and (min-height: 920px) { .shell { zoom: .88; } }
+@media (min-width: 900px) and (max-height: 700px) { .shell { zoom: .74; } }
