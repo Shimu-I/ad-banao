@@ -9,7 +9,7 @@ import io
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 from app.rendering.scene import FONT_PCT, LAYOUTS, SIZES, TEMPLATES, AdScene
 
@@ -68,13 +68,43 @@ def _fit(text: str, px: int, weight: int, width: float, height: float, leading: 
     return font, lines, line_h
 
 
+def _focus_offset(img: Image.Image, excess: int, horizontal: bool) -> int:
+    """Where to cut when the photo is larger than its box: keep the busiest part (the product or the person).
+
+    A plain studio background has few edges, so the strip with the most edges is where the subject is. A small
+    pull towards the middle stops odd picks on very flat photos."""
+    if excess <= 0:
+        return 0
+    small = ImageOps.grayscale(img).resize((64, 64)).filter(ImageFilter.FIND_EDGES)
+    px = list(small.getdata())
+    cells = 64
+    profile = []
+    for i in range(cells):
+        if horizontal:
+            profile.append(sum(px[r * 64 + i] for r in range(64)))
+        else:
+            profile.append(sum(px[i * 64 + c] for c in range(64)))
+    total_len = img.width if horizontal else img.height
+    window = max(round((total_len - excess) / total_len * cells), 1)
+    best, best_score = 0, -1.0
+    for start in range(0, cells - window + 1):
+        score = sum(profile[start : start + window])
+        middle = abs((start + window / 2) - cells / 2) / (cells / 2)
+        score *= 1 - 0.08 * middle
+        if score > best_score:
+            best, best_score = start, score
+    return min(round(best / (cells - window) * excess) if cells > window else 0, excess)
+
+
 def _cover(photo: bytes, box_w: int, box_h: int) -> Image.Image:
-    """Scale to fill the box and crop the middle. This is the displayed copy, not the stored original."""
+    """Scale to fill the box and crop, keeping the busiest part. This is the displayed copy, not the stored original."""
     with Image.open(io.BytesIO(photo)) as src:
         img = ImageOps.exif_transpose(src).convert("RGB")
     ratio = max(box_w / img.width, box_h / img.height)
     img = img.resize((max(round(img.width * ratio), 1), max(round(img.height * ratio), 1)), Image.LANCZOS)
-    left, top = (img.width - box_w) // 2, (img.height - box_h) // 2
+    horizontal = img.width > box_w
+    left = _focus_offset(img, img.width - box_w, True) if horizontal else 0
+    top = 0 if horizontal else _focus_offset(img, img.height - box_h, False)
     return img.crop((left, top, left + box_w, top + box_h))
 
 
