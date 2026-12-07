@@ -1,0 +1,195 @@
+"""Ads: a draft is made from a product, saved to the user's account, drawn again after an edit, and private to its owner."""
+
+import io
+
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("sqlalchemy")
+pytest.importorskip("pydantic_settings")
+pytest.importorskip("httpx")
+try:
+    import python_multipart  # noqa: F401
+except ImportError:
+    pytest.importorskip("multipart")
+
+from fastapi.testclient import TestClient  # noqa: E402
+from PIL import Image  # noqa: E402
+
+from app.db.session import Base, engine  # noqa: E402
+from app.main import app  # noqa: E402
+
+
+def _sign_up(name):
+    c = TestClient(app)
+    r = c.post(
+        "/api/v1/auth/signup",
+        json={"email": f"{name}@example.com", "password": "blue-River-42", "display_name": name},
+    )
+    assert r.status_code == 201, r.text
+    return c
+
+
+@pytest.fixture()
+def people(monkeypatch):
+    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [])  # basic text, no AI calls
+    Base.metadata.create_all(bind=engine)
+    with TestClient(app):
+        rina, karim = _sign_up("rina"), _sign_up("karim")
+        yield rina, karim
+        rina.close()
+        karim.close()
+    Base.metadata.drop_all(bind=engine)
+
+
+def _png(color=(10, 120, 60)):
+    buf = io.BytesIO()
+    Image.new("RGB", (900, 900), color).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def _product(client, photo=True):
+    brand = client.post("/api/v1/brands", json={"name": "Shonar Gram"}).json()
+    product = client.post(
+        "/api/v1/products",
+        json={
+            "brand_id": brand["id"],
+            "name": "Mustard Oil",
+            "price": "285",
+            "unit": "500 g",
+            "key_features": ["Cold pressed", "No added colour"],
+        },
+    ).json()
+    if photo:
+        r = client.post(f"/api/v1/products/{product['id']}/image", files={"file": ("p.png", _png(), "image/png")})
+        assert r.status_code == 200, r.text
+    return product
+
+
+def _size(client, ad):
+    r = client.get(ad["image_url"])
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    assert r.content[:8] == b"\x89PNG\r\n\x1a\n"
+    return Image.open(io.BytesIO(r.content)).size, r.content
+
+
+def test_an_ad_is_saved_as_a_draft_with_text_and_a_picture(people):
+    rina, _ = people
+    product = _product(rina)
+    r = rina.post(f"/api/v1/products/{product['id']}/ads", json={})
+    assert r.status_code == 201, r.text
+    ad = r.json()
+    assert ad["status"] == "draft" and ad["approved"] is False
+    assert ad["copy_source"] == "basic"
+    assert ad["headline"] and ad["tagline"] and ad["cta"] and ad["description"]
+    assert ad["size"] == "fb" and ad["background"] is None
+    assert _size(rina, ad)[0] == (1200, 630)
+    # it shows up in the owner's list and can be fetched again (this is what the dashboard reads)
+    assert [a["id"] for a in rina.get("/api/v1/ads").json()] == [ad["id"]]
+    assert rina.get(f"/api/v1/ads/{ad['id']}").json()["headline"] == ad["headline"]
+    assert [a["id"] for a in rina.get(f"/api/v1/ads?product_id={product['id']}").json()] == [ad["id"]]
+
+
+def test_the_user_can_choose_the_size_colours_background_and_words(people):
+    rina, _ = people
+    product = _product(rina)
+    r = rina.post(
+        f"/api/v1/products/{product['id']}/ads",
+        json={
+            "size": "story",
+            "template": "sunrise",
+            "background": "teal-wash",
+            "headline": "My own headline",
+            "tagline": "My tagline",
+            "cta": "Buy",
+            "description": "My description",
+        },
+    )
+    assert r.status_code == 201, r.text
+    ad = r.json()
+    assert (ad["size"], ad["template"], ad["background"]) == ("story", "sunrise", "teal-wash")
+    assert (ad["headline"], ad["tagline"], ad["cta"], ad["description"]) == (
+        "My own headline",
+        "My tagline",
+        "Buy",
+        "My description",
+    )
+    assert ad["copy_source"] == "you"
+    assert _size(rina, ad)[0] == (1080, 1920)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [{"size": "huge"}, {"template": "neon"}, {"background": "../../etc/passwd"}, {"language": "fr"}, {"price": "1"}],
+)
+def test_bad_choices_are_refused(people, body):
+    rina, _ = people
+    product = _product(rina)
+    assert rina.post(f"/api/v1/products/{product['id']}/ads", json=body).status_code == 422
+    assert rina.get("/api/v1/ads").json() == []
+
+
+def test_a_product_without_a_photo_cannot_make_an_ad(people):
+    rina, _ = people
+    product = _product(rina, photo=False)
+    r = rina.post(f"/api/v1/products/{product['id']}/ads", json={})
+    assert r.status_code == 422
+    assert "issues" in r.json()["detail"] or "issues" in str(r.json())
+
+
+def test_editing_draws_the_ad_again_and_changes_the_hash(people):
+    rina, _ = people
+    product = _product(rina)
+    ad = rina.post(f"/api/v1/products/{product['id']}/ads", json={}).json()
+    before = _size(rina, ad)[1]
+    r = rina.patch(
+        f"/api/v1/ads/{ad['id']}", json={"headline": "A new headline", "background": "autumn-leaves", "size": "ig"}
+    )
+    assert r.status_code == 200, r.text
+    edited = r.json()
+    assert edited["headline"] == "A new headline" and edited["background"] == "autumn-leaves" and edited["size"] == "ig"
+    assert edited["copy_source"] == "you"
+    size, after = _size(rina, edited)
+    assert size == (1080, 1080) and after != before
+    # going back to the plain colour
+    assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"background": None}).json()["background"] is None
+    # an empty change changes nothing
+    assert rina.patch(f"/api/v1/ads/{ad['id']}", json={}).status_code == 200
+    for bad in ({"headline": None}, {"size": "huge"}, {"background": "nope"}):
+        assert rina.patch(f"/api/v1/ads/{ad['id']}", json=bad).status_code == 422
+
+
+def test_an_edit_cancels_an_approval(people):
+    rina, _ = people
+    from app.db.models import Ad, AdStatus
+    from app.db.session import SessionLocal
+
+    product = _product(rina)
+    ad = rina.post(f"/api/v1/products/{product['id']}/ads", json={}).json()
+    with SessionLocal() as db:  # approval is built in a later step; here it is set directly
+        row = db.get(Ad, ad["id"])
+        row.status, row.approved_content_hash = AdStatus.APPROVED, row.content_hash
+        db.commit()
+    assert rina.get(f"/api/v1/ads/{ad['id']}").json()["approved"] is True
+    edited = rina.patch(f"/api/v1/ads/{ad['id']}", json={"tagline": "Changed after approval"}).json()
+    assert edited["approved"] is False and edited["status"] == "draft"
+
+
+def test_nobody_else_can_see_or_change_the_ad(people):
+    rina, karim = people
+    product = _product(rina)
+    ad = rina.post(f"/api/v1/products/{product['id']}/ads", json={}).json()
+    assert karim.get("/api/v1/ads").json() == []
+    assert karim.get(f"/api/v1/ads/{ad['id']}").status_code == 404
+    assert karim.get(ad["image_url"]).status_code == 404
+    assert karim.patch(f"/api/v1/ads/{ad['id']}", json={"headline": "x"}).status_code == 404
+    assert karim.post(f"/api/v1/products/{product['id']}/ads", json={}).status_code == 404
+    assert rina.get(f"/api/v1/ads/{ad['id']}").status_code == 200
+
+
+def test_signed_out_visitors_are_turned_away(people):
+    anonymous = TestClient(app)
+    for method, path in (("get", "/api/v1/ads"), ("get", "/api/v1/ads/1"), ("get", "/api/v1/ads/1/image")):
+        assert getattr(anonymous, method)(path).status_code == 401
+    assert anonymous.post("/api/v1/products/1/ads", json={}).status_code == 401
+    assert anonymous.patch("/api/v1/ads/1", json={}).status_code == 401

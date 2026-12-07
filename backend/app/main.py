@@ -7,7 +7,7 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api.v1 import admin, auth, brands, health, products
+from app.api.v1 import admin, ads, auth, brands, health, products
 from app.bootstrap_admin import ensure_admin
 from app.core.config import ENV_FILE, check_production_settings, get_settings
 from app.core.errors import install_error_handlers
@@ -92,7 +92,7 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestIdMiddleware)  # added last = outermost, so even preflight answers carry an id
     install_error_handlers(app)
     app.include_router(health.router)  # /health stays at the root: hosting services and monitors probe it
-    for router in (auth.router, admin.router, brands.router, products.router):
+    for router in (auth.router, admin.router, brands.router, products.router, ads.router):
         app.include_router(router, prefix=API_PREFIX)
     web = Path(settings.web_dir) if settings.web_dir else ENV_FILE.parent / "web" / "dist"
     if (web / "index.html").is_file():

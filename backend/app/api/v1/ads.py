@@ -1,0 +1,221 @@
+"""Ads: create a draft from a product, read it, change it, and fetch its picture.
+
+A draft belongs to the user who owns the product's brand. Others get 404, as if it did not exist. Every change
+draws the ad again and gives it a new content hash, so an earlier approval stops being valid."""
+
+from dataclasses import asdict
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.v1.deps import get_current_user
+from app.core.config import get_settings
+from app.db import activity
+from app.db.models import Ad, AdStatus, Brand, Product, User
+from app.db.session import get_db
+from app.domain import events
+from app.domain.ads import (
+    TEXT_FIELDS,
+    SceneError,
+    build_scene,
+    check_choices,
+    content_hash,
+    render_scene,
+    store_png,
+)
+from app.domain.generation import generate_copy
+from app.domain.grounding import facts_from_product
+from app.domain.profile_checks import blocked_for, check_product
+from app.providers.llm import providers_from_settings
+from app.schemas.ads import AdCreate, AdRead, AdUpdate
+from app.storage import get_storage
+
+router = APIRouter(tags=["ads"])
+
+
+def _get_product(db: Session, user: User, product_id: int) -> Product:
+    product = db.get(Product, product_id)
+    if product is None or product.brand.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Product not found")
+    return product
+
+
+def _get_ad(db: Session, user: User, ad_id: int) -> Ad:
+    ad = db.get(Ad, ad_id)
+    if ad is None or ad.product.brand.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Ad not found")
+    return ad
+
+
+def _read(ad: Ad) -> AdRead:
+    scene = ad.scene or {}
+    return AdRead(
+        id=ad.id,
+        product_id=ad.product_id,
+        product_name=ad.product.name,
+        status=ad.status.value,
+        headline=ad.headline,
+        tagline=ad.caption,
+        cta=scene.get("cta"),
+        description=ad.description,
+        language=ad.language,
+        size=scene.get("size", "fb"),
+        template=ad.template_name or scene.get("template", "forest"),
+        background=scene.get("background"),
+        copy_source=scene.get("copy_source", "basic"),
+        image_url=f"/api/v1/ads/{ad.id}/image",
+        approved=ad.approval_is_valid,
+        created_at=ad.created_at,
+        updated_at=ad.updated_at,
+    )
+
+
+def _draw(ad: Ad, scene: dict) -> None:
+    """Draw the scene, keep the picture, and copy the scene's values onto the ad. The caller commits."""
+    storage = get_storage()
+    try:
+        png = render_scene(scene, storage)
+    except SceneError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    ad.scene = scene
+    ad.headline = scene["headline"]
+    ad.caption = scene["tagline"]
+    ad.description = scene["description"]
+    ad.language = scene["language"]
+    ad.template_name = scene["template"]
+    ad.rendered_image_path = store_png(storage, png)
+    ad.content_hash = content_hash(scene, png)
+
+
+@router.post("/products/{product_id}/ads", response_model=AdRead, status_code=201)
+def create_ad(
+    product_id: int,
+    payload: AdCreate | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Write the ad text from the product's facts (unless the user gave it), draw the ad and save it as a draft."""
+    payload = payload or AdCreate()
+    product = _get_product(db, user, product_id)
+    issues = check_product(product, product.brand)
+    if blocked_for(issues, "rendering"):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "The product is not ready for an ad.",
+                "issues": [asdict(i) for i in issues if i.blocks in ("generation", "rendering")],
+            },
+        )
+    try:
+        check_choices(payload.size, payload.template, payload.background)
+    except SceneError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    given = {name: getattr(payload, name) for name in TEXT_FIELDS if getattr(payload, name)}
+    texts, source = dict(given), "you"
+    if len(given) < len(TEXT_FIELDS):
+        copy = generate_copy(
+            facts_from_product(product, product.brand), providers_from_settings(get_settings()), payload.language
+        )
+        for name, value in copy.fields().items():
+            texts.setdefault(name, value)
+        source = copy.source
+
+    scene = build_scene(
+        product,
+        product.brand,
+        size=payload.size,
+        template=payload.template,
+        background=payload.background,
+        language=payload.language,
+        texts=texts,
+        copy_source=source,
+    )
+    ad = Ad(product_id=product.id, status=AdStatus.DRAFT)
+    _draw(ad, scene)
+    db.add(ad)
+    activity.record(db, events.AD_CREATED, user.id, detail=product.name)
+    db.commit()
+    db.refresh(ad)
+    return _read(ad)
+
+
+@router.get("/ads", response_model=list[AdRead])
+def list_ads(
+    product_id: int | None = None,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The signed-in user's ads, newest first."""
+    stmt = (
+        select(Ad)
+        .join(Product, Ad.product_id == Product.id)
+        .join(Brand, Product.brand_id == Brand.id)
+        .where(Brand.user_id == user.id)
+        .order_by(Ad.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    if product_id is not None:
+        stmt = stmt.where(Ad.product_id == product_id)
+    return [_read(ad) for ad in db.scalars(stmt)]
+
+
+@router.get("/ads/{ad_id}", response_model=AdRead)
+def get_ad(ad_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return _read(_get_ad(db, user, ad_id))
+
+
+@router.get("/ads/{ad_id}/image")
+def get_ad_image(ad_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    ad = _get_ad(db, user, ad_id)
+    png = get_storage().get(ad.rendered_image_path) if ad.rendered_image_path else None
+    if png is None:
+        raise HTTPException(status_code=404, detail="The picture of this ad is missing")
+    return Response(
+        content=png,
+        media_type="image/png",
+        headers={"Cache-Control": "private, no-cache", "ETag": f'"{ad.content_hash}"'},
+    )
+
+
+@router.patch("/ads/{ad_id}", response_model=AdRead)
+def update_ad(
+    ad_id: int,
+    payload: AdUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Change the words or the choices and draw the ad again. An approved ad goes back to draft."""
+    ad = _get_ad(db, user, ad_id)
+    if ad.scene is None:
+        raise HTTPException(status_code=409, detail="This ad has no saved design and cannot be edited")
+    changes = payload.model_dump(exclude_unset=True)
+    for name in TEXT_FIELDS:
+        if name in changes and changes[name] is None:
+            raise HTTPException(status_code=422, detail=f"{name} cannot be empty")
+    for name in ("size", "template", "language"):
+        if name in changes and changes[name] is None:
+            raise HTTPException(status_code=422, detail=f"{name} cannot be empty")
+    if not changes:
+        return _read(ad)
+
+    scene = {**ad.scene, **changes}
+    if any(name in changes for name in TEXT_FIELDS):
+        scene["copy_source"] = "you"  # the user changed the words, so they are no longer purely AI or basic text
+    try:
+        check_choices(scene["size"], scene["template"], scene.get("background"))
+    except SceneError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    _draw(ad, scene)
+    ad.status = AdStatus.DRAFT  # any edit cancels an approval and asks for a new check
+    ad.approved_content_hash = None
+    ad.approved_at = None
+    activity.record(db, events.AD_UPDATED, user.id, detail=ad.product.name)
+    db.commit()
+    db.refresh(ad)
+    return _read(ad)
