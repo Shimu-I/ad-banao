@@ -185,6 +185,8 @@ class Ad(Base):
     language: Mapped[str] = mapped_column(String(10), default="en")
     template_name: Mapped[str | None] = mapped_column(String(100))
     rendered_image_path: Mapped[str | None] = mapped_column(String(500))
+    # Everything needed to draw the ad again: words, size, colour set, background, price text, photo key.
+    scene: Mapped[dict | None] = mapped_column(JSON)
     status: Mapped[AdStatus] = mapped_column(_enum(AdStatus), default=AdStatus.DRAFT)
     # Hash of the ad's text and rendered image; changes whenever the ad is edited.
     content_hash: Mapped[str | None] = mapped_column(String(64))
