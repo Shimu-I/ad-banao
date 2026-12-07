@@ -1,6 +1,8 @@
 /* oxlint-disable */
 // @ts-nocheck
 /* The behaviour of the old create.html page, copied unchanged. It is replaced piece by piece with React components. */
+import { cutoutSupported, removeBackground } from './cutout';
+
 export function run(): void {
 
   const root = document.documentElement;
@@ -63,6 +65,7 @@ const DEMOS = [['empty','Empty'],['generating','Generating'],['ready','Ready'],[
 
 /* ---------- state ---------- */
 let lang='en', size='fb', tpl=0, sel=null, phase='done', hasPhoto=true, photoUrl=null, approved=false, aiLimit=false, ocrAck=false, demoName='attention';
+let photoFile = null, cutKept = null, cutPend = null, cutBusy = false;  // the original file is never changed; a cut-out is a separate picture
 let txt = {}, els = {}, hist = [], hi = -1, prog = null, progStep = 0, altIdx = {};
 const feat = ['Cold pressed','No added colour','500 g bottle','Glass bottle'], claims = ['Cold pressed','No added colour'];
 
@@ -71,7 +74,7 @@ const digits = s => lang === 'bn' ? String(s).replace(/\d/g, d => '০১২৩�
 const priceStr = () => SYM[$('cur').value] + digits($('price').value.trim());
 function initEls(){ const l=L[size], s=S[size]; els={photo:{x:l.photo[0],y:l.photo[1],w:l.photo[2],h:l.photo[3]}};
   ['logo','headline','tagline','price','button'].forEach(k => els[k]={x:l[k][0],y:l[k][1],w:l[k][2]||null,fs:s[k]}); }
-const photoSVG = () => photoUrl ? `<img src="${photoUrl}" alt="Your product photo" style="width:100%;height:100%;object-fit:cover">` :
+const photoSVG = () => photoUrl ? `<img src="${cutKept || photoUrl}" alt="Your product photo" style="width:100%;height:100%;object-fit:cover">` :
   `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%" role="img" aria-label="Product photo placeholder"><rect width="100" height="100" fill="#e9dfc4"/><rect y="68" width="100" height="32" fill="#cdb98a"/><rect x="40" y="26" width="20" height="46" rx="6" fill="#c8841a"/><rect x="45" y="14" width="10" height="14" rx="2" fill="#8a5a10"/><rect x="42" y="42" width="16" height="18" rx="2" fill="#f6f0e4"/><ellipse cx="50" cy="74" rx="16" ry="3" fill="rgba(0,0,0,.15)"/></svg>`;
 
 /* ---------- history ---------- */
@@ -204,9 +207,30 @@ $('createBtn').onclick = () => { if(!hasPhoto){ toast('Add a product photo first
   phase='generating'; approved=false; sel=null; demoName=''; startProgress(); renderAll(); // TODO: POST /products/{id}/generate
   setTimeout(() => { clearInterval(prog); $('progress').hidden=true; phase='done'; txt=defaults(lang,true); ocrAck=false; initEls(); hist=[]; hi=-1; renderAll(); commit(); toast('Your ad is ready to check.'); }, 2600); };
 
+/* ---------- remove background (BiRefNet-lite in the browser; only when the user presses the button) ---------- */
+function dropCut(){ if(cutKept) URL.revokeObjectURL(cutKept); if(cutPend) URL.revokeObjectURL(cutPend.url); cutKept=null; cutPend=null; cutBusy=false; }
+function renderCut(){
+  const box=$('cut'); box.hidden = !cutoutSupported() || !hasPhoto || !photoFile;
+  $('rmBg').hidden = !!(cutPend || cutKept); $('rmBg').disabled = cutBusy;
+  $('cutPrev').hidden = !cutPend; if(cutPend) $('cutImg').src = cutPend.url;
+  $('cutKept').hidden = !cutKept;
+}
+function cutMsg(m){ $('cutMsg').textContent = m || ''; }
+$('rmBg').onclick = async () => { if(!photoFile||cutBusy) return; cutBusy=true; renderCut(); cutMsg('Getting ready… the first time can take a while.');
+  const file=photoFile;
+  try { const blob = await removeBackground(file, cutMsg); if(file!==photoFile) return;  // the user picked another photo meanwhile
+    cutPend = { blob, url: URL.createObjectURL(blob) }; cutMsg('Is this the product you want to keep?'); }
+  catch(e){ console.warn(e); cutMsg('Could not remove the background on this device. Your photo is unchanged.'); }
+  cutBusy=false; renderCut(); };
+$('cutKeep').onclick = () => { if(!cutPend) return; if(cutKept) URL.revokeObjectURL(cutKept); cutKept=cutPend.url; cutPend=null; cutMsg('Background removed. You can undo this.');
+  setThumb(); if(phase==='done'){ edited(); } renderCanvas(); renderCut(); };
+$('cutUndo').onclick = () => { if(!cutPend) return; URL.revokeObjectURL(cutPend.url); cutPend=null; cutMsg('Nothing changed.'); renderCut(); };
+$('cutRevert').onclick = () => { if(!cutKept) return; URL.revokeObjectURL(cutKept); cutKept=null; cutMsg('Back to your original photo.');
+  setThumb(); if(phase==='done'){ edited(); } renderCanvas(); renderCut(); };
+
 /* ---------- form ---------- */
 function setThumb(){ $('thumb').innerHTML = hasPhoto ? photoSVG() : `<svg class="m-auto mt-5 h-6 w-6 opacity-60" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 16V5M7 9l5-5 5 5M5 19h14"/></svg>`; }
-function takeFile(f){ if(!f||!f.type.startsWith('image/')) return; photoUrl=URL.createObjectURL(f); hasPhoto=true; setThumb(); if(phase==='done'){ edited(); } renderCanvas(); /* TODO: POST /products/{id}/photo */ }
+function takeFile(f){ if(!f||!f.type.startsWith('image/')) return; dropCut(); photoFile=f; photoUrl=URL.createObjectURL(f); hasPhoto=true; setThumb(); renderCut(); if(phase==='done'){ edited(); } renderCanvas(); /* TODO: POST /products/{id}/photo */ }
 $('photo').onchange = e => takeFile(e.target.files[0]);
 ['dragover','drop'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); if(ev==='drop') takeFile(e.dataTransfer.files[0]); }));
 $('form').addEventListener('input', e => { if(['price','cur','orig','unit','brand','pname'].includes(e.target.id)){ edited(); renderCanvas(); } });

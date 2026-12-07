@@ -65,6 +65,18 @@
             <span class="drop-t"><b>Add a photo</b><small>Drop it here or click. JPG or PNG.</small></span>
             <input id="photo" type="file" accept="image/*" class="sr-only" aria-labelledby="lPhoto">
           </label>
+          <div id="cut" class="cut" hidden>
+            <button type="button" id="rmBg" class="btn-line sm">Remove background</button>
+            <div id="cutPrev" class="cut-prev" hidden>
+              <img id="cutImg" alt="Your photo with the background removed">
+              <div class="cut-actions">
+                <button type="button" id="cutKeep" class="btn sm">Keep</button>
+                <button type="button" id="cutUndo" class="btn-line sm">Undo</button>
+              </div>
+            </div>
+            <button type="button" id="cutRevert" class="btn-line sm" hidden>Undo remove background</button>
+            <p id="cutMsg" class="sec-t" aria-live="polite"></p>
+          </div>
         </div>
         <div class="field"><label class="lbl" for="pname">Product name</label><input id="pname" class="inp" value="Pure Mustard Oil"></div>
         <div class="row2">

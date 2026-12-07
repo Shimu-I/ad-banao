@@ -38,4 +38,13 @@ describe("the old pages inside React", () => {
     }
     expect(profileHtml).toContain('href="/next/');
   });
+
+  it("the create page has Remove background with Keep and Undo, all hidden until they are needed", () => {
+    const { container, unmount } = render(<LegacyCreate />);
+    for (const id of ["cut", "cutPrev", "cutRevert"]) {
+      expect(container.querySelector(`#${id}`), id).toHaveAttribute("hidden");
+    }
+    for (const id of ["rmBg", "cutKeep", "cutUndo"]) expect(container.querySelector(`#${id}`), id).not.toBeNull();
+    unmount();
+  });
 });
