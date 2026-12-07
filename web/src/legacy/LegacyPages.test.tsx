@@ -47,4 +47,11 @@ describe("the old pages inside React", () => {
     for (const id of ["rmBg", "cutKeep", "cutUndo"]) expect(container.querySelector(`#${id}`), id).not.toBeNull();
     unmount();
   });
+
+  it("the create page has a background picker the user fills in, with nothing chosen for them", () => {
+    const { container, unmount } = render(<LegacyCreate />);
+    expect(container.querySelector("#bgs")).not.toBeNull();
+    expect(container.querySelector("#bgs")?.children.length).toBe(0); // the buttons are drawn by the page script
+    unmount();
+  });
 });

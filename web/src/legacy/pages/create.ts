@@ -2,6 +2,10 @@
 // @ts-nocheck
 /* The behaviour of the old create.html page, copied unchanged. It is replaced piece by piece with React components. */
 import { cutoutSupported, removeBackground } from './cutout';
+import bgGingko from './backgrounds/gingko-autumn.jpg';
+import bgTeal from './backgrounds/teal-wash.jpg';
+import bgTricolour from './backgrounds/tricolour-brush.jpg';
+import bgGreenYellow from './backgrounds/green-yellow-wash.jpg';
 
 export function run(): void {
 
@@ -65,6 +69,9 @@ const DEMOS = [['empty','Empty'],['generating','Generating'],['ready','Ready'],[
 
 /* ---------- state ---------- */
 let lang='en', size='fb', tpl=0, sel=null, phase='done', hasPhoto=true, photoUrl=null, approved=false, aiLimit=false, ocrAck=false, demoName='attention';
+/* backgrounds the user can choose; -1 means the plain colour of the chosen colour set. Nothing is picked for them. */
+const BGS = [ {n:'Autumn leaves',u:bgGingko}, {n:'Teal wash',u:bgTeal}, {n:'Tricolour brush',u:bgTricolour}, {n:'Green and yellow',u:bgGreenYellow} ];
+let bg = -1;
 let photoFile = null, cutKept = null, cutPend = null, cutBusy = false;  // the original file is never changed; a cut-out is a separate picture
 let txt = {}, els = {}, hist = [], hi = -1, prog = null, progStep = 0, altIdx = {};
 const feat = ['Cold pressed','No added colour','500 g bottle','Glass bottle'], claims = ['Cold pressed','No added colour'];
@@ -78,9 +85,9 @@ const photoSVG = () => photoUrl ? `<img src="${cutKept || photoUrl}" alt="Your p
   `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%" role="img" aria-label="Product photo placeholder"><rect width="100" height="100" fill="#e9dfc4"/><rect y="68" width="100" height="32" fill="#cdb98a"/><rect x="40" y="26" width="20" height="46" rx="6" fill="#c8841a"/><rect x="45" y="14" width="10" height="14" rx="2" fill="#8a5a10"/><rect x="42" y="42" width="16" height="18" rx="2" fill="#f6f0e4"/><ellipse cx="50" cy="74" rx="16" ry="3" fill="rgba(0,0,0,.15)"/></svg>`;
 
 /* ---------- history ---------- */
-const snap = () => JSON.stringify({els, txt, size, tpl});
+const snap = () => JSON.stringify({els, txt, size, tpl, bg});
 function commit(){ hist = hist.slice(0, hi+1); hist.push(snap()); hi = hist.length-1; renderTools(); }
-function restore(i){ const s = JSON.parse(hist[i]); els=s.els; txt=s.txt; size=s.size; tpl=s.tpl; hi=i; edited(true); renderAll(); }
+function restore(i){ const s = JSON.parse(hist[i]); els=s.els; txt=s.txt; size=s.size; tpl=s.tpl; bg=s.bg ?? -1; hi=i; edited(true); renderAll(); }
 $('undo').onclick = () => hi>0 && restore(hi-1);
 $('redo').onclick = () => hi<hist.length-1 && restore(hi+1);
 function renderTools(){ $('undo').disabled = hi<=0; $('redo').disabled = hi>=hist.length-1; }
@@ -94,7 +101,9 @@ function renderCanvas(){
   const p = els.photo, box = (k, inner, st='') => { const e=els[k], on=sel===k, tx=['headline','tagline','button'].includes(k);
     return `<div data-el="${k}" tabindex="0" role="button" aria-label="${k}${tx?', '+esc(txt[k]):''}. Arrow keys move it." style="left:${e.x}%;top:${e.y}%;width:${e.w?e.w+'%':'max-content'};font-size:${e.fs}cqw;${st}${on?`outline:2px dashed ${t.ac};outline-offset:5px;`:''}">${inner}${on?`<i class="hd" style="left:-7px;top:-7px"></i><i class="hd" style="right:-7px;top:-7px"></i><i class="hd" style="left:-7px;bottom:-7px"></i>${e.w?`<i class="hd" data-h="1" style="right:-7px;bottom:-7px;pointer-events:auto;cursor:nwse-resize"></i>`:`<i class="hd" style="right:-7px;bottom:-7px"></i>`}`:''}</div>`; };
   const col = k => els[k].color || t.fg, fnt = k => els[k].font ? `font-family:'${els[k].font}';` : '';
-  c.innerHTML = `<div style="position:absolute;inset:0;background:${t.bg}"></div>
+  // with a picture behind the ad, a soft panel of the colour keeps the words readable (same rule as the server renderer)
+  const wide = p.w < 100, panel = bg < 0 ? '' : `<div style="position:absolute;left:${wide ? p.x+p.w : 0}%;top:${wide ? 0 : p.y+p.h}%;right:0;bottom:0;background:${t.bg}e0"></div>`;
+  c.innerHTML = `<div style="position:absolute;inset:0;background:${bg < 0 ? t.bg : `url('${BGS[bg].u}') center/cover, ${t.bg}`}"></div>${panel}
     <div style="position:absolute;left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;overflow:hidden">${photoSVG()}</div>` +
     box('logo', `<span style="display:inline-flex;align-items:center;gap:.4em;background:${t.bg};color:${t.fg};padding:.3em .6em .3em .3em;border-radius:.6em;font-weight:700"><b style="background:${t.ac};color:${t.bg};border-radius:.4em;padding:.1em .45em">a.</b>${esc($('brand').value)}</span>`) +
     box('headline', esc(txt.headline), `color:${col('headline')};${fnt('headline')}font-weight:700;line-height:1.15;`) +
@@ -133,7 +142,11 @@ $('canvas').addEventListener('keydown', e => { const el=e.target.closest('[data-
 function renderPickers(){
   $('tpls').innerHTML = TPL.map((t,i) => `<button type="button" data-t="${i}" aria-pressed="${i===tpl}" aria-label="${t.n} colors" title="${t.n}" style="background:${t.bg}"><b style="background:${t.ac}"></b></button>`).join('');
   $('sizes').innerHTML = Object.entries(SZ).map(([k,s]) => `<button type="button" class="chip-btn" data-s="${k}" aria-pressed="${k===size}" title="${s.w}×${s.h}">${SHORT[k]}</button>`).join(''); }
-$('tpls').onclick = e => { const b=e.target.closest('[data-t]'); if(!b) return; tpl=+b.dataset.t; Object.values(els).forEach(x=>delete x.color); edited(); renderPickers(); renderCanvas(); commit(); };
+function renderBgs(){
+  $('bgs').innerHTML = `<button type="button" class="bg-opt" data-b="-1" aria-pressed="${bg<0}" title="Plain colour"><span class="bg-sw" style="background:${TPL[tpl].bg}"></span>Colour</button>` +
+    BGS.map((b,i) => `<button type="button" class="bg-opt" data-b="${i}" aria-pressed="${i===bg}" title="${b.n}"><span class="bg-sw" style="background:url('${b.u}') center/cover"></span>${b.n}</button>`).join(''); }
+$('bgs').onclick = e => { const b=e.target.closest('[data-b]'); if(!b||phase==='empty'||phase==='generating') return; const n=+b.dataset.b; if(n===bg) return; bg=n; edited(); renderBgs(); renderCanvas(); commit(); };
+$('tpls').onclick = e => { const b=e.target.closest('[data-t]'); if(!b) return; tpl=+b.dataset.t; renderBgs(); Object.values(els).forEach(x=>delete x.color); edited(); renderPickers(); renderCanvas(); commit(); };
 $('sizes').onclick = e => { const b=e.target.closest('[data-s]'); if(!b) return; size=b.dataset.s; initEls(); sel=null; edited(); renderPickers(); renderCanvas(); commit(); };
 
 /* ---------- checks ---------- */
@@ -246,7 +259,7 @@ chips('claims', claims, 20, 'clIn', () => { if(phase==='done') edited(); });
 
 /* ---------- tabs, toast, boot ---------- */
 let tt; function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(tt); tt=setTimeout(() => t.classList.remove('on'), 2600); }
-function renderAll(){ renderStepper(); renderStatus(); renderBanners(); renderPickers(); renderCanvas(); renderChecks(); syncFields(); renderApprove(); renderTools(); setThumb();
+function renderAll(){ renderBgs(); renderStepper(); renderStatus(); renderBanners(); renderPickers(); renderCanvas(); renderChecks(); syncFields(); renderApprove(); renderTools(); setThumb();
   document.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', b.dataset.d===demoName)); }
 initEls(); txt=defaults(lang,true); renderAll(); commit();
 
