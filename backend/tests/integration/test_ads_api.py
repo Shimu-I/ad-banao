@@ -250,3 +250,40 @@ def test_resending_the_same_words_does_not_make_them_edited_by_you(people):
     changed = rina.patch(f"/api/v1/ads/{ad['id']}", json={"headline": "My own line"}).json()
     assert changed["copy_source"] == "you"
 
+
+
+def test_a_clean_ad_is_verified_and_an_edit_makes_the_report_old(people):
+    rina, karim = people
+    ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
+    assert rina.get(f"/api/v1/ads/{ad['id']}/verification").status_code == 404  # not checked yet
+    r = rina.post(f"/api/v1/ads/{ad['id']}/verify")
+    assert r.status_code == 200, r.text
+    report = r.json()
+    assert report["result"] == "verified" and report["current"] is True
+    assert {c["module"] for c in report["checks"]} == {"price", "claims", "brand", "integrity"}
+    assert report["not_checked"]  # we say what is not checked
+    assert rina.get(f"/api/v1/ads/{ad['id']}").json()["status"] == "verified"
+    # editing the words means the old check no longer covers this ad
+    rina.patch(f"/api/v1/ads/{ad['id']}", json={"headline": "My own line"})
+    assert rina.get(f"/api/v1/ads/{ad['id']}/verification").json()["current"] is False
+    assert rina.get(f"/api/v1/ads/{ad['id']}").json()["status"] == "draft"
+    assert karim.post(f"/api/v1/ads/{ad['id']}/verify").status_code == 404
+
+
+def test_an_ad_with_an_unsupported_claim_needs_a_fix(people):
+    rina, _ = people
+    ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={"headline": "The best oil, guaranteed"}).json()
+    report = rina.post(f"/api/v1/ads/{ad['id']}/verify").json()
+    assert report["result"] == "issue_found"
+    assert any(c["module"] == "claims" and c["result"] == "issue_found" for c in report["checks"])
+    assert rina.get(f"/api/v1/ads/{ad['id']}").json()["status"] == "needs_fix"
+
+
+def test_a_price_changed_after_the_ad_was_made_is_caught(people):
+    rina, _ = people
+    product = _product(rina)
+    ad = rina.post(f"/api/v1/products/{product['id']}/ads", json={}).json()
+    assert rina.patch(f"/api/v1/products/{product['id']}", json={"price": "300"}).status_code == 200
+    report = rina.post(f"/api/v1/ads/{ad['id']}/verify").json()
+    price = next(c for c in report["checks"] if c["module"] == "price")
+    assert price["result"] == "issue_found" and report["result"] == "issue_found"
