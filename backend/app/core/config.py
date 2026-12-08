@@ -39,8 +39,12 @@ class Settings(BaseSettings):
     # Defaults were taken from the providers' pages on 2026-11-26 and not yet tried with a real key.
     gemini_model: str = "gemini-3.5-flash-lite"
     groq_model: str = "llama-3.3-70b-versatile"
-    # Email (free Brevo account: 300 a day). BREVO_API_KEY is a private setting on the host. MAIL_FROM_EMAIL must be a
-    # sender you confirmed in Brevo. With no key, email is off: nobody is asked to confirm an address.
+    # Email, through a free web-API mail service (Render's free plan blocks SMTP, so Gmail/SMTP cannot work).
+    # Either Mailjet (MAILJET_API_KEY + MAILJET_SECRET_KEY, free 6000 a month) or Brevo (BREVO_API_KEY, 300 a day),
+    # plus MAIL_FROM_EMAIL: a sender address you confirmed with that service. The keys are private settings on the
+    # host. With none set, email is off: nobody is asked to confirm an address.
+    mailjet_api_key: str = ""
+    mailjet_secret_key: str = ""
     brevo_api_key: str = ""
     mail_from_email: str = ""
     mail_from_name: str = "AdBanao"
@@ -59,7 +63,7 @@ class Settings(BaseSettings):
 
     @property
     def email_enabled(self) -> bool:
-        return bool(self.brevo_api_key and self.mail_from_email)
+        return bool(self.mail_from_email and (self.brevo_api_key or (self.mailjet_api_key and self.mailjet_secret_key)))
 
     def production_problems(self) -> list[str]:
         """Settings that must not stay at their development values online. Empty list = fine."""

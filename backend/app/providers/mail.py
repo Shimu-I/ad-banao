@@ -1,4 +1,4 @@
-"""Sends email through Brevo's web API (free plan). Only this module talks to the mail service.
+"""Sends email through Mailjet's or Brevo's web API (both have a free plan). Only this module talks to a mail service.
 
 It must stay a web (HTTPS) API: Render's free plan blocks outgoing SMTP ports, so Gmail/SMTP cannot work there."""
 
@@ -7,29 +7,49 @@ class MailError(Exception):
     """The email could not be sent. The message is safe to log."""
 
 
-def send_mail(settings, to: str, subject: str, text: str) -> None:
-    if not settings.email_enabled:
-        raise MailError("email is not set up on this server")
+def _post(url: str, to_error: str, **kwargs):
     try:
         import httpx
     except ImportError as exc:  # pragma: no cover
         raise MailError("the httpx package is not installed") from exc
+    try:
+        response = httpx.post(url, timeout=20.0, **kwargs)
+    except httpx.HTTPError as exc:
+        raise MailError(f"network problem ({type(exc).__name__})") from exc
+    if response.status_code in (401, 403):
+        raise MailError(f"{to_error} rejected the key or the sender address")
+    if response.status_code >= 400:
+        raise MailError(f"{to_error} returned {response.status_code}")
+    return response
+
+
+def _send_mailjet(settings, to: str, subject: str, text: str) -> None:
+    body = {
+        "Messages": [
+            {
+                "From": {"Email": settings.mail_from_email, "Name": settings.mail_from_name},
+                "To": [{"Email": to}],
+                "Subject": subject,
+                "TextPart": text,
+            }
+        ]
+    }
+    _post("https://api.mailjet.com/v3.1/send", "Mailjet", auth=(settings.mailjet_api_key, settings.mailjet_secret_key), json=body)
+
+
+def _send_brevo(settings, to: str, subject: str, text: str) -> None:
     body = {
         "sender": {"name": settings.mail_from_name, "email": settings.mail_from_email},
         "to": [{"email": to}],
         "subject": subject,
         "textContent": text,
     }
-    try:
-        response = httpx.post(
-            "https://api.brevo.com/v3/smtp/email",
-            headers={"api-key": settings.brevo_api_key, "accept": "application/json"},
-            json=body,
-            timeout=20.0,
-        )
-    except httpx.HTTPError as exc:
-        raise MailError(f"network problem ({type(exc).__name__})") from exc
-    if response.status_code in (401, 403):
-        raise MailError("the mail key or sender was rejected")
-    if response.status_code >= 400:
-        raise MailError(f"the mail service returned {response.status_code}")
+    _post("https://api.brevo.com/v3/smtp/email", "Brevo", headers={"api-key": settings.brevo_api_key, "accept": "application/json"}, json=body)
+
+
+def send_mail(settings, to: str, subject: str, text: str) -> None:
+    if not settings.email_enabled:
+        raise MailError("email is not set up on this server")
+    if settings.mailjet_api_key and settings.mailjet_secret_key:
+        return _send_mailjet(settings, to, subject, text)
+    return _send_brevo(settings, to, subject, text)
