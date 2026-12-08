@@ -42,10 +42,6 @@ class Settings(BaseSettings):
     # Email (free Brevo account: 300 a day). BREVO_API_KEY is a private setting on the host. MAIL_FROM_EMAIL must be a
     # sender you confirmed in Brevo. With no key, email is off: nobody is asked to confirm an address.
     brevo_api_key: str = ""
-    # Or Gmail (free): turn on 2-step verification on a Gmail account, make an "app password" (16 letters),
-    # and set GMAIL_ADDRESS and GMAIL_APP_PASSWORD. Gmail sends up to about 500 a day.
-    gmail_address: str = ""
-    gmail_app_password: str = ""
     mail_from_email: str = ""
     mail_from_name: str = "AdBanao"
     log_level: str = "INFO"
@@ -63,7 +59,7 @@ class Settings(BaseSettings):
 
     @property
     def email_enabled(self) -> bool:
-        return bool(self.gmail_address and self.gmail_app_password) or bool(self.brevo_api_key and self.mail_from_email)
+        return bool(self.brevo_api_key and self.mail_from_email)
 
     def production_problems(self) -> list[str]:
         """Settings that must not stay at their development values online. Empty list = fine."""
