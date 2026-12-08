@@ -1,5 +1,6 @@
 /* oxlint-disable */
 // @ts-nocheck
+import { showEmailGate } from './emailGate';
 /* The behaviour of the old dashboard.html page, copied unchanged. It is replaced piece by piece with React components. */
 export function run(): void {
 
@@ -246,6 +247,7 @@ export function run(): void {
   applyLang();  /* paints the page shell and text right away */
   AdBanaoAuth.requireUser('/next/#signin').then(function (u) {
     user = u;
+    if (u.needs_email_verification) showEmailGate(u, { onDone: function () { location.reload(); }, onSignOut: signout });
     var ch = (Array.from(u.display_name || u.email || '?')[0] || '?').toUpperCase();
     $('#avatarBtn').textContent = ch; $('#avatarBtn').title = (u.display_name || '') + ' (' + u.email + ')';
     $('#avName').textContent = u.display_name || u.email; $('#avEmail').textContent = u.email;
