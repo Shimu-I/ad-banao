@@ -73,3 +73,21 @@ class AdRead(BaseModel):
     approved: bool  # True only while the approval still matches the ad as it is now
     created_at: datetime
     updated_at: datetime
+
+
+class CheckRead(BaseModel):
+    module: str  # price, claims, brand, integrity
+    result: str  # verified, issue_found, cannot_verify
+    severity: str | None
+    message: str
+    suggestion: str | None
+    evidence: dict | None
+
+
+class VerificationRead(BaseModel):
+    ad_id: int
+    result: str  # worst result of the checks
+    current: bool  # False if the ad was edited after this check, so it must be run again
+    checked_at: datetime
+    checks: list[CheckRead]
+    not_checked: list[str]  # what we do not check yet, said plainly

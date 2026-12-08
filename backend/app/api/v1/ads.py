@@ -12,7 +12,18 @@ from sqlalchemy.orm import Session
 from app.api.v1.deps import get_current_user
 from app.core.config import get_settings
 from app.db import activity
-from app.db.models import Ad, AdStatus, Brand, Product, User
+from app.db.models import (
+    Ad,
+    AdStatus,
+    Brand,
+    CheckModule,
+    CheckResult,
+    Product,
+    Severity,
+    User,
+    VerificationCheck,
+    VerificationReport,
+)
 from app.db.session import get_db
 from app.domain import events
 from app.domain.ads import (
@@ -28,8 +39,9 @@ from app.domain.generation import generate_copy
 from app.domain.grounding import facts_from_product
 from app.domain.profile_checks import blocked_for, check_product
 from app.providers.llm import providers_from_settings
-from app.schemas.ads import AdCreate, AdRead, AdRewrite, AdUpdate
+from app.schemas.ads import AdCreate, AdRead, AdRewrite, AdUpdate, CheckRead, VerificationRead
 from app.storage import get_storage
+from app.verification.ads import overall, verify_ad
 
 router = APIRouter(tags=["ads"])
 
@@ -257,3 +269,70 @@ def rewrite_ad_text(
     db.commit()
     db.refresh(ad)
     return _read(ad)
+
+
+NOT_CHECKED = ["Reading the words back out of the finished picture (OCR) is not built yet."]
+
+
+def _report_read(ad: Ad, report: VerificationReport) -> VerificationRead:
+    return VerificationRead(
+        ad_id=ad.id,
+        result=report.overall_result.value,
+        current=report.content_hash == ad.content_hash,
+        checked_at=report.created_at,
+        checks=[
+            CheckRead(
+                module=c.module.value,
+                result=c.result.value,
+                severity=c.severity.value if c.severity else None,
+                message=c.message,
+                suggestion=c.suggestion,
+                evidence=c.evidence,
+            )
+            for c in report.checks
+        ],
+        not_checked=NOT_CHECKED,
+    )
+
+
+@router.post("/ads/{ad_id}/verify", response_model=VerificationRead)
+def verify_ad_route(ad_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Check the ad against the product's details. Problems mark it "needs_fix"; a clean result marks it "verified"."""
+    ad = _get_ad(db, user, ad_id)
+    if ad.scene is None:
+        raise HTTPException(status_code=409, detail="This ad has no saved design and cannot be checked")
+    product = ad.product
+    key = ad.scene.get("photo_key")
+    outcomes = verify_ad(ad.scene, product, product.brand, photo_is_stored=bool(key and get_storage().get(key)))
+    report = VerificationReport(ad_id=ad.id, content_hash=ad.content_hash)
+    report.checks = [
+        VerificationCheck(
+            module=CheckModule(o.module),
+            result=CheckResult(o.result),
+            severity=Severity(o.severity) if o.severity else None,
+            message=o.message,
+            suggestion=o.suggestion,
+            evidence=o.evidence or None,
+        )
+        for o in outcomes
+    ]
+    db.add(report)
+    result = overall(outcomes)
+    if ad.status != AdStatus.APPROVED or result != "verified":
+        ad.status = {"issue_found": AdStatus.NEEDS_FIX, "verified": AdStatus.VERIFIED}.get(result, AdStatus.DRAFT)
+    if result != "verified":
+        ad.approved_content_hash = None
+        ad.approved_at = None
+    activity.record(db, events.AD_VERIFIED, user.id, detail=f"{product.name}: {result}")
+    db.commit()
+    db.refresh(report)
+    return _report_read(ad, report)
+
+
+@router.get("/ads/{ad_id}/verification", response_model=VerificationRead)
+def get_verification(ad_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The latest check of this ad. "current" is False once the ad has been edited since."""
+    ad = _get_ad(db, user, ad_id)
+    if not ad.reports:
+        raise HTTPException(status_code=404, detail="This ad has not been checked yet")
+    return _report_read(ad, ad.reports[-1])
