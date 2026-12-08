@@ -228,3 +228,6 @@
   .bg-opt { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .8rem .3rem .3rem; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: var(--fg); font: 500 .85rem var(--ff-sans); }
   .bg-opt[aria-pressed="true"] { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand); }
   .bg-sw { width: 1.7rem; height: 1.7rem; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); flex: none; }
+  .save-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin: .5rem 0 0; min-height: 2rem; }
+  .save-row p { margin: 0; }
+

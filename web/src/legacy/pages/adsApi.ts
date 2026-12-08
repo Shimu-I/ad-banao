@@ -1,0 +1,168 @@
+/* The create page's calls to the server: brand, product, photo and ad. Kept apart from the page script so it can be tested.
+
+Everything here is a plain request with the sign-in cookie. Nothing is invented on the way: the server writes the ad text,
+draws the picture and saves the draft. */
+
+export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
+
+export type Brand = { id: number; name: string; is_archived: boolean };
+export type Product = {
+  id: number;
+  brand_id: number;
+  name: string;
+  price: string | null;
+  original_price: string | null;
+  currency: string;
+  unit: string | null;
+  key_features: string[];
+  allowed_claims: string[];
+  image_path: string | null;
+};
+export type Ad = {
+  id: number;
+  product_id: number;
+  product_name: string;
+  status: "draft" | "needs_fix" | "verified" | "approved";
+  headline: string | null;
+  tagline: string | null;
+  cta: string | null;
+  description: string | null;
+  language: "en" | "bn";
+  size: string;
+  template: string;
+  background: string | null;
+  copy_source: string;
+  image_url: string;
+  approved: boolean;
+  created_at: string;
+  updated_at: string;
+};
+export type ProductInput = {
+  name: string;
+  price: string;
+  currency: string;
+  unit: string;
+  original_price: string;
+  key_features: string[];
+  allowed_claims: string[];
+};
+export type AdChoices = {
+  size: string;
+  template: string;
+  background: string | null;
+  language: "en" | "bn";
+};
+export type AdText = { headline?: string; tagline?: string; cta?: string; description?: string };
+
+export class ApiError extends Error {
+  status: number;
+  detail: unknown;
+
+  constructor(status: number, detail: unknown) {
+    super(typeof detail === "string" ? detail : `HTTP ${status}`);
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+/** Same rule as the dashboard: the page's own host, or port 8000 when the page runs on the Vite dev port. */
+export function apiBase(loc: Pick<Location, "hostname" | "port"> = window.location): string {
+  const host = /^[\w.-]+$/.test(loc.hostname) ? loc.hostname : "localhost";
+  return (loc.port === "5173" ? `http://${host}:8000` : "") + "/api/v1";
+}
+
+/** A sentence a person can read, from whatever shape the server's error took. */
+export function errorText(error: unknown): string {
+  if (!(error instanceof ApiError)) return "Something went wrong. Check your connection and try again.";
+  const d = error.detail;
+  if (typeof d === "string" && d) return d;
+  if (Array.isArray(d)) {
+    const first = d[0] as { msg?: string; loc?: unknown[] } | undefined;
+    if (first?.msg) {
+      const field = first.loc?.length ? String(first.loc[first.loc.length - 1]) : "";
+      return field && field !== "body" ? `${field}: ${first.msg}` : first.msg;
+    }
+  }
+  if (d && typeof d === "object") {
+    const o = d as { message?: string; issues?: { message?: string }[] };
+    const issues = (o.issues ?? []).map((i) => i.message).filter(Boolean);
+    if (o.message) return issues.length ? `${o.message} ${issues.join(" ")}` : o.message;
+  }
+  if (error.status === 401) return "You are signed out. Sign in again.";
+  return `The server could not do that (error ${error.status}).`;
+}
+
+/** The dashboard's short status name for a saved ad. */
+export function dashStatus(status: Ad["status"]): "dr" | "fix" | "ver" | "ok" {
+  return { draft: "dr", needs_fix: "fix", verified: "ver", approved: "ok" }[status] as "dr" | "fix" | "ver" | "ok";
+}
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+export function createAdsApi(fetchFn: Fetch = (i, o) => fetch(i, o), base: string = apiBase()) {
+  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
+    if (typeof init.body === "string") headers["Content-Type"] = "application/json";
+    const res = await fetchFn(base + path, { ...init, headers, credentials: "include" });
+    if (!res.ok) {
+      let detail: unknown = null;
+      try {
+        detail = ((await res.json()) as { detail?: unknown }).detail ?? null;
+      } catch {
+        /* not JSON */
+      }
+      throw new ApiError(res.status, detail);
+    }
+    return (await res.json()) as T;
+  }
+  const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
+
+  /** Optional fields: an empty box means "not given", so it is sent as null (clears an old value on an existing product). */
+  const productBody = (p: ProductInput) => ({
+    name: p.name.trim(),
+    price: p.price.trim(),
+    currency: p.currency,
+    unit: p.unit.trim() || null,
+    original_price: p.original_price.trim() || null,
+    key_features: p.key_features,
+    allowed_claims: p.allowed_claims,
+  });
+
+  return {
+    listBrands: () => request<Brand[]>("/brands?limit=200"),
+    listProducts: (brandId?: number) =>
+      request<Product[]>(`/products?limit=200${brandId == null ? "" : `&brand_id=${brandId}`}`),
+    getProduct: (id: number) => request<Product>(`/products/${id}`),
+
+    /** The user's brand with this name (any capitalisation), made if it does not exist yet. */
+    async ensureBrand(name: string): Promise<Brand> {
+      const existing = (await this.listBrands()).find((b) => !b.is_archived && sameName(b.name, name));
+      return existing ?? request<Brand>("/brands", json("POST", { name: name.trim() }));
+    },
+
+    /** The product of this brand with this name, updated to what the form says, or made if it is new. */
+    async saveProduct(brandId: number, input: ProductInput): Promise<Product> {
+      const body = productBody(input);
+      const existing = (await this.listProducts(brandId)).find((p) => sameName(p.name, input.name));
+      if (existing) return request<Product>(`/products/${existing.id}`, json("PATCH", body));
+      return request<Product>("/products", json("POST", { ...body, brand_id: brandId }));
+    },
+
+    /** The original file, untouched. */
+    uploadPhoto(productId: number, file: Blob): Promise<unknown> {
+      const form = new FormData();
+      form.append("file", file, (file as File).name || "photo");
+      return request(`/products/${productId}/image`, { method: "POST", body: form });
+    },
+
+    createAd: (productId: number, choices: AdChoices) => request<Ad>(`/products/${productId}/ads`, json("POST", choices)),
+    updateAd: (id: number, changes: Partial<AdChoices> & AdText) => request<Ad>(`/ads/${id}`, json("PATCH", changes)),
+    getAd: (id: number) => request<Ad>(`/ads/${id}`),
+    listAds: () => request<Ad[]>("/ads?limit=200"),
+    imageUrl: (adId: number, version?: string) =>
+      `${base}/ads/${adId}/image${version ? `?v=${encodeURIComponent(version)}` : ""}`,
+    photoUrl: (productId: number) => `${base}/products/${productId}/photo`,
+  };
+}
+
+export type AdsApi = ReturnType<typeof createAdsApi>;

@@ -193,3 +193,18 @@ def test_signed_out_visitors_are_turned_away(people):
         assert getattr(anonymous, method)(path).status_code == 401
     assert anonymous.post("/api/v1/products/1/ads", json={}).status_code == 401
     assert anonymous.patch("/api/v1/ads/1", json={}).status_code == 401
+
+
+def test_the_original_photo_can_be_fetched_by_its_owner_only(people):
+    rina, karim = people
+    product = _product(rina, photo=False)
+    assert rina.get(f"/api/v1/products/{product['id']}/photo").status_code == 404  # no photo yet
+    data = _png((200, 30, 30))
+    assert (
+        rina.post(f"/api/v1/products/{product['id']}/image", files={"file": ("p.png", data, "image/png")}).status_code
+        == 200
+    )
+    r = rina.get(f"/api/v1/products/{product['id']}/photo")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content == data
+    assert karim.get(f"/api/v1/products/{product['id']}/photo").status_code == 404
+    assert TestClient(app).get(f"/api/v1/products/{product['id']}/photo").status_code == 401

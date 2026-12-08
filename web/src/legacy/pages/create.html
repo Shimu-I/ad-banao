@@ -78,9 +78,9 @@
             <p id="cutMsg" class="sec-t" aria-live="polite"></p>
           </div>
         </div>
-        <div class="field"><label class="lbl" for="pname">Product name</label><input id="pname" class="inp" value="Pure Mustard Oil"></div>
+        <div class="field"><label class="lbl" for="pname">Product name</label><input id="pname" class="inp" placeholder="e.g. Pure mustard oil"></div>
         <div class="row2">
-          <div class="field"><label class="lbl" for="price">Price</label><input id="price" inputmode="decimal" class="inp" value="285"></div>
+          <div class="field"><label class="lbl" for="price">Price</label><input id="price" inputmode="decimal" class="inp" placeholder="e.g. 285"></div>
           <div class="field"><label class="lbl" for="cur">Currency</label>
             <select id="cur" class="inp"><option>BDT</option><option>USD</option><option>EUR</option><option>GBP</option><option>INR</option></select></div>
         </div>
@@ -89,10 +89,10 @@
           <summary>More options</summary>
           <div class="more-body">
             <div class="field"><label class="lbl" for="brand">Brand</label>
-              <select id="brand" class="inp"><option>Shonar Gram</option><option>Panshi Foods</option></select></div>
+              <input id="brand" class="inp" list="brandList" placeholder="Your shop or brand name" autocomplete="off"><datalist id="brandList"></datalist></div>
             <div class="row2">
               <div class="field"><label class="lbl" for="orig">Old price <small>(optional)</small></label><input id="orig" inputmode="decimal" class="inp" value=""></div>
-              <div class="field"><label class="lbl" for="unit">Unit</label><input id="unit" class="inp" value="500 g"></div>
+              <div class="field"><label class="lbl" for="unit">Unit</label><input id="unit" class="inp" placeholder="e.g. 500 g"></div>
             </div>
             <div class="field">
               <span class="lbl" id="lLang">Ad language</span>
@@ -136,6 +136,7 @@
           <div id="canvas" class="cv"></div>
         </div>
         <p id="progress" class="progress" hidden aria-live="polite"></p>
+        <div class="save-row"><p id="saveState" class="sec-t" aria-live="polite"></p><a id="savedPic" class="btn-line sm" href="#" target="_blank" rel="noopener" hidden>See the saved picture</a></div>
         <div id="tpanel" class="tpanel" hidden>
           <input id="tpText" class="inp" aria-label="Text">
           <div class="tp-row">
@@ -167,10 +168,6 @@
     </section>
   </div>
 
-  <details class="demo">
-    <summary>Preview states (demo only)</summary>
-    <div id="demo" class="demo-row"></div>
-  </details>
 </main>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>

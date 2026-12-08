@@ -54,4 +54,15 @@ describe("the old pages inside React", () => {
     expect(container.querySelector("#bgs")?.children.length).toBe(0); // the buttons are drawn by the page script
     unmount();
   });
+
+  it("the create page starts empty: no sample product, no demo row, and a place to say what was saved", () => {
+    const { container, unmount } = render(<LegacyCreate />);
+    for (const id of ["pname", "price", "unit"]) expect((container.querySelector(`#${id}`) as HTMLInputElement).value, id).toBe("");
+    expect(container.querySelector("#brand")?.tagName).toBe("INPUT");
+    expect(container.querySelector("#brandList")).not.toBeNull();
+    expect(container.querySelector("#demo")).toBeNull();
+    expect(container.querySelector("#saveState")).not.toBeNull();
+    expect(container.querySelector("#savedPic")).toHaveAttribute("hidden");
+    unmount();
+  });
 });

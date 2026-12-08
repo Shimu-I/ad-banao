@@ -2,6 +2,7 @@
 // @ts-nocheck
 /* The behaviour of the old create.html page, copied unchanged. It is replaced piece by piece with React components. */
 import { cutoutSupported, removeBackground } from './cutout';
+import { createAdsApi, errorText } from './adsApi';
 import bgGingko from './backgrounds/gingko-autumn.jpg';
 import bgTeal from './backgrounds/teal-wash.jpg';
 import bgTricolour from './backgrounds/tricolour-brush.jpg';
@@ -14,6 +15,7 @@ export function run(): void {
   root.dataset.theme = (store.get('adbanao-theme') || store.get('theme')) === 'dark' ? 'dark' : 'light';
 
 const $ = id => document.getElementById(id);
+const api = createAdsApi();  // the server: brand, product, photo and ad
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 /* ---------- header (same as the profile page) ---------- */
@@ -37,6 +39,9 @@ AdBanaoAuth.requireUser('/next/#signin').then(u => {
   btn.textContent = ch; $('avName').textContent = u.display_name || u.email; $('avEmail').textContent = u.email;
   $('avatarWrap').classList.add('on'); $('dashBtn').classList.add('on');
   if (u.role === 'admin') { $('avAdmin').hidden = false; $('mobAdmin').hidden = false; }
+  if (!$('brand').value) $('brand').value = u.business_name || u.display_name || '';
+  api.listBrands().then(bs => { $('brandList').innerHTML = bs.filter(b => !b.is_archived).map(b => `<option value="${esc(b.name)}">`).join(''); }).catch(() => {});
+  const wanted = +new URLSearchParams(location.search).get('ad'); if (wanted) openDraft(wanted);
   window.__pageReady = true;  // the guide script may load before or after this line runs
   if (window.AdBanaoGuide) AdBanaoGuide.maybeOpen();
 }).catch(() => {});
@@ -54,29 +59,21 @@ const S = { fb:{logo:2.4,headline:4.2,tagline:2.4,price:3.4,button:2.2}, ig:{log
   story:{logo:4,headline:7.4,tagline:4,price:6,button:4}, banner:{logo:1.8,headline:3,tagline:1.8,price:3,button:1.8} };
 const TPL = [ {n:'Forest',bg:'#1d4a37',fg:'#f6f0e4',ac:'#8cc9a2'}, {n:'Cream',bg:'#f6f0e4',fg:'#12221b',ac:'#1d4a37'},
   {n:'Sunrise',bg:'#f4c95d',fg:'#3b2300',ac:'#b4440e'}, {n:'Midnight',bg:'#101f2e',fg:'#f3f6fa',ac:'#6fb7ff'}, {n:'Sage',bg:'#dcebe0',fg:'#12221b',ac:'#2f6b4f'} ];
-const TXT = {
-  en:{ claim:{headline:'Best in Bangladesh: pure mustard oil'}, headline:'Pure mustard oil, cold pressed', tagline:'Cold pressed. No added colour.', button:'Order now',
-       desc:'Pure mustard oil in a 500 g bottle. Cold pressed with no added colour.' },
-  bn:{ claim:{headline:'বাংলাদেশের সেরা খাঁটি সরিষার তেল'}, headline:'খাঁটি সরিষার তেল, কোল্ড প্রেসড', tagline:'কোল্ড প্রেসড। কোনো রং নেই।', button:'এখনই অর্ডার করুন',
-       desc:'৫০০ গ্রামের বোতলে খাঁটি সরিষার তেল। কোল্ড প্রেসড, কোনো রং মেশানো নেই।' } };
-const ALT = { en:{headline:['Cold pressed pure mustard oil','Pure mustard oil in a glass bottle'],tagline:['Pure. Cold pressed. No added colour.','Mustard oil with no added colour.'],button:['Buy now','Shop now'],desc:['A 500 g bottle of cold pressed mustard oil with no added colour.']},
-  bn:{headline:['কোল্ড প্রেসড খাঁটি সরিষার তেল'],tagline:['খাঁটি। কোনো রং নেই।'],button:['এখনই কিনুন'],desc:['৫০০ গ্রামের কোল্ড প্রেসড সরিষার তেল, কোনো রং নেই।']} };
 const UNSUP = ['best in bangladesh','বাংলাদেশের সেরা','number 1','#1','cheapest'];
 const SHORT = { fb:'Facebook', ig:'Square', story:'Story', banner:'Banner' };
 const SYM = {BDT:'৳',USD:'$',EUR:'€',GBP:'£',INR:'₹'};
 const FIELDS = [['desc','Description',true],['headline','Headline'],['tagline','Tagline'],['button','Button text']];
-const DEMOS = [['empty','Empty'],['generating','Generating'],['ready','Ready'],['attention','Needs attention'],['approved','Approved'],['limit','AI limit reached']];
 
 /* ---------- state ---------- */
-let lang='en', size='fb', tpl=0, sel=null, phase='done', hasPhoto=true, photoUrl=null, approved=false, aiLimit=false, ocrAck=false, demoName='attention';
+let lang='en', size='fb', tpl=0, sel=null, phase='empty', hasPhoto=false, photoUrl=null, approved=false, aiLimit=false, ocrAck=false, demoName='';
+let adId=null, productId=null, copySource='basic', saveTimer=null, saveSeq=0, creating=false, productNote=false;  // the saved draft
 /* backgrounds the user can choose; -1 means the plain colour of the chosen colour set. Nothing is picked for them. */
-const BGS = [ {n:'Autumn leaves',u:bgGingko}, {n:'Teal wash',u:bgTeal}, {n:'Tricolour brush',u:bgTricolour}, {n:'Green and yellow',u:bgGreenYellow} ];
+const BGS = [ {n:'Autumn leaves',k:'autumn-leaves',u:bgGingko}, {n:'Teal wash',k:'teal-wash',u:bgTeal}, {n:'Tricolour brush',k:'tricolour-brush',u:bgTricolour}, {n:'Green and yellow',k:'green-yellow',u:bgGreenYellow} ];
 let bg = -1;
 let photoFile = null, cutKept = null, cutPend = null, cutBusy = false;  // the original file is never changed; a cut-out is a separate picture
 let txt = {}, els = {}, hist = [], hi = -1, prog = null, progStep = 0, altIdx = {};
-const feat = ['Cold pressed','No added colour','500 g bottle','Glass bottle'], claims = ['Cold pressed','No added colour'];
+const feat = [], claims = [];  // typed by the user; nothing is pre-filled
 
-const defaults = (l, withClaim) => { const t = TXT[l]; return {headline: withClaim ? t.claim.headline : t.headline, tagline:t.tagline, button:t.button, desc:t.desc}; };
 const digits = s => lang === 'bn' ? String(s).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]) : String(s);
 const priceStr = () => SYM[$('cur').value] + digits($('price').value.trim());
 function initEls(){ const l=L[size], s=S[size]; els={photo:{x:l.photo[0],y:l.photo[1],w:l.photo[2],h:l.photo[3]}};
@@ -153,17 +150,14 @@ $('sizes').onclick = e => { const b=e.target.closest('[data-s]'); if(!b) return;
 const findClaim = () => { const all=(txt.headline+' '+txt.tagline+' '+txt.desc).toLowerCase(), ok=claims.map(c=>c.toLowerCase()); return UNSUP.find(u => all.includes(u) && !ok.includes(u)); };
 function stripClaims(){ const re = new RegExp('('+UNSUP.map(u=>u.replace(/[.*+?^${}()|[\]\\#]/g,'\\$&')).join('|')+')[:,.]?\\s*','gi');
   ['headline','tagline','desc'].forEach(k => { const v=txt[k].replace(re,'').trim(); txt[k]=v.charAt(0).toUpperCase()+v.slice(1); }); }
-function computeChecks(){ const bad=findClaim();
-  return [ {id:'price',s:'pass',t:'Price matches',r:`The ad shows ${priceStr()}, the same as your form.`},
-    {id:'spell',s:'pass',t:'Text spelling',r:'No spelling mistakes found.'},
-    bad ? {id:'claim',s:'attn',t:'Unsupported claim found',r:`“${bad.replace(/^./,c=>c.toUpperCase())}” is not in your allowed claims. Remove it or add it as an allowed claim.`,fix:true}
-        : {id:'claim',s:'pass',t:'Claims',r:'Every claim in the ad is in your allowed list.'},
-    {id:'brand',s:'pass',t:'Brand colors and logo',r:'Your logo and brand colors are used correctly.'},
-    {id:'photo',s:'pass',t:'Photo unchanged',r:'The photo is identical to the one you uploaded.',h:'a3f9…c21'},
-    {id:'ocr',s:'unk',t:'OCR text check',r:'We could not read this text, so we cannot confirm it matches.',ack:true} ]; }
+function computeChecks(){ const bad=findClaim(), later='Not checked yet. This check is built in a later step.';
+  return [ bad ? {id:'claim',s:'attn',t:'Risky claim found',r:`“${bad.replace(/^./,c=>c.toUpperCase())}” is not in your allowed claims. Remove it or add it as an allowed claim.`,fix:true}
+        : {id:'claim',s:'pass',t:'Risky phrases',r:'No phrases like “best in Bangladesh”, “number 1” or “cheapest” were found.'},
+    {id:'price',s:'unk',t:'Price matches',r:later}, {id:'spell',s:'unk',t:'Text spelling',r:later},
+    {id:'brand',s:'unk',t:'Brand colors and logo',r:later}, {id:'photo',s:'unk',t:'Photo unchanged',r:later}, {id:'ocr',s:'unk',t:'Text in the picture',r:later} ]; }
 const ICON = { pass:['ck-pass','Passed','<path d="M5 12l4 4 10-10"/>'], attn:['ck-attn','Needs attention','<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>'], unk:['ck-unk','Cannot verify','<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2M12 17v.5"/>'] };
 const counts = () => { const c=computeChecks(), n=s=>c.filter(x=>x.s===s).length; return {p:n('pass'),a:n('attn'),u:n('unk')}; };
-const canApprove = () => phase==='done' && counts().a===0 && ocrAck;
+const canApprove = () => false;  // turned on when the real checks exist
 function renderChecks(){
   const box=$('checks');
   if(phase!=='done'){ box.innerHTML=`<p class="sec-t">${phase==='generating'?'Checking your ad…':'Checks appear after you create your ad.'}</p>`; $('chkCount').textContent=''; return; }
@@ -175,11 +169,10 @@ const OKI='<svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>', WARNI='<
 function renderStatus(){
   const m=$('statusMain');
   if(phase!=='done'){ m.innerHTML=`<div class="st-head"><span class="st-dot idle">${IDLEI}</span>${phase==='generating'?'Making your ad…':'Your ad will appear here'}</div>`; return; }
-  const issues=computeChecks().filter(c=>c.s!=='pass');
-  if(approved){ m.innerHTML=`<div class="st-head"><span class="st-dot ok">${OKI}</span>Approved. Ready to download.</div>`; return; }
-  if(!issues.length||issues.every(c=>c.ack&&ocrAck)){ m.innerHTML=`<div class="st-head"><span class="st-dot ok">${OKI}</span>All checks passed</div>`; return; }
-  m.innerHTML=`<div class="st-head"><span class="st-dot warn">${WARNI}</span>${issues.filter(c=>!(c.ack&&ocrAck)).length===1?'1 thing to look at':issues.length+' things to look at'}</div>`+
-    issues.filter(c=>!(c.ack&&ocrAck)).map(c=>`<div class="st-issue"><span><b>${c.t}.</b> ${c.r}</span>${c.fix?'<button type="button" class="btn-line" data-fix>Fix it</button>':''}${c.ack?'<button type="button" class="btn-line" data-ack>I checked it myself</button>':''}</div>`).join(''); }
+  const issues=computeChecks().filter(c=>c.s==='attn');
+  if(!issues.length){ m.innerHTML=`<div class="st-head"><span class="st-dot idle">${IDLEI}</span>Draft saved. Most checks are not built yet.</div><p class="sec-t">Only the risky-phrase check runs today. The others say “Not checked yet” under All checks.</p>`; return; }
+  m.innerHTML=`<div class="st-head"><span class="st-dot warn">${WARNI}</span>${issues.length===1?'1 thing to look at':issues.length+' things to look at'}</div>`+
+    issues.map(c=>`<div class="st-issue"><span><b>${c.t}.</b> ${c.r}</span>${c.fix?'<button type="button" class="btn-line" data-fix>Fix it</button>':''}</div>`).join(''); }
 $('status').onclick = e => { if(e.target.closest('[data-fix]')){ stripClaims(); edited(); renderAll(); commit(); toast('Claim removed.'); } // TODO: POST /ads/{id}/checks/claim/fix
   if(e.target.closest('[data-ack]')){ ocrAck=true; edited(true); renderChecks(); renderStatus(); renderApprove(); } };
 
@@ -190,18 +183,16 @@ $('texts').innerHTML = FIELDS.map(([k,l,area]) => `<div><div class="tx-head"><la
 FIELDS.forEach(([k]) => $('f_'+k).addEventListener('input', e => { txt[k]=e.target.value; edited(); renderCanvas(); }));
 FIELDS.forEach(([k]) => $('f_'+k).addEventListener('change', commit));
 $('texts').onclick = e => { const b=e.target.closest('[data-regen]'); if(!b) return; const k=b.dataset.regen;
-  if (aiLimit) { toast('Free AI limit reached, using basic text.'); return; }
-  const a=ALT[lang][k]; altIdx[k]=((altIdx[k]||0)+1)%(a.length+1); txt[k]= altIdx[k]===0 ? defaults(lang,false)[k] : a[altIdx[k]-1]; // TODO: POST /ads/{id}/text/{field}/regenerate
-  edited(); renderAll(); commit(); };
+  toast('Rewriting with AI comes in a later step. You can edit the words yourself now.'); };
 function syncFields(){ const dis = phase!=='done'; FIELDS.forEach(([k]) => { const f=$('f_'+k); if(f.value!==(txt[k]||'')&&document.activeElement!==f) f.value = dis?'':txt[k]; f.disabled=dis; f.placeholder=dis?'Appears after you create your ad':''; f.style.fontFamily = lang==='bn'?"'Hind Siliguri'":''; });
-  document.querySelectorAll('[data-badge]').forEach(b => b.textContent = aiLimit ? 'Basic text' : 'Written by AI'); document.querySelectorAll('[data-regen]').forEach(b => b.disabled = dis); }
+  document.querySelectorAll('[data-badge]').forEach(b => b.textContent = copySource==='you' ? 'Edited by you' : copySource==='basic' ? 'Basic text' : 'Written by AI'); document.querySelectorAll('[data-regen]').forEach(b => b.disabled = dis); }
 
 /* ---------- approval, banners, stepper ---------- */
-function renderApprove(){ const ok=canApprove(); $('approve').disabled = !ok && !approved; $('approve').textContent = approved ? 'Approved ✓' : 'Approve ad'; $('export').disabled = !approved;
-  $('appHint').textContent = approved ? 'Approved. You can export now.' : phase!=='done' ? 'Create your ad first.' : ok ? 'Everything is checked. You can approve now.' : 'Fix or acknowledge every check to approve.'; }
+function renderApprove(){ $('approve').disabled = true; $('approve').textContent = 'Approve ad'; $('export').disabled = true;  // approval and export are built after the checks
+  $('appHint').textContent = phase!=='done' ? 'Create your ad first.' : 'Your draft is saved. Checking, approving and downloading come in the next steps.'; }
 $('approve').onclick = () => { if(!canApprove()) return; approved=true; renderAll(); toast('Ad approved.'); }; // TODO: POST /ads/{id}/approve
 $('export').onclick = () => toast('Export would start here.'); // TODO: GET /ads/{id}/export?format=png
-function edited(silent){ if(approved){ approved=false; if(!silent) toast('Approval cancelled because you edited the ad.'); } if(phase==='done'){ renderChecks(); renderStatus(); renderApprove(); renderBanners(); renderStepper(); } }
+function edited(silent){ scheduleSave(); if(approved){ approved=false; if(!silent) toast('Approval cancelled because you edited the ad.'); } if(phase==='done'){ renderChecks(); renderStatus(); renderApprove(); renderBanners(); renderStepper(); } }
 function renderBanners(){ $('banners').innerHTML = (aiLimit?`<div class="banner warn">Free AI limit reached, using basic text.</div>`:''); }
 function renderStepper(){ const t = approved ? ['3 of 3','Approve and download'] : phase==='done' ? ['2 of 3','Check your ad and approve it'] : ['1 of 3','Add your product'];
   $('stepLine').innerHTML = `Step <b>${t[0]}</b> · ${t[1]}`; $('cr').dataset.phase = phase; }
@@ -209,16 +200,51 @@ function renderStepper(){ const t = approved ? ['3 of 3','Approve and download']
 /* ---------- states ---------- */
 function startProgress(){ const m=['Reading your details…','Writing your headline…','Writing the description…','Running checks…']; progStep=0; clearInterval(prog); const p=$('progress'); p.hidden=false; p.textContent=m[0]+' (1 of 4)';
   prog=setInterval(() => { progStep=(progStep+1)%4; p.textContent=m[progStep]+` (${progStep+1} of 4)`; }, 650); }
-function demo(n){ demoName=n; clearInterval(prog); sel=null; approved=false; aiLimit=false; ocrAck=false;
-  if(n==='empty'){ hasPhoto=false; photoUrl=null; phase='empty'; txt=defaults(lang,false); }
-  else if(n==='generating'){ hasPhoto=true; phase='generating'; txt=defaults(lang,false); startProgress(); }
-  else { hasPhoto=true; phase='done'; txt=defaults(lang,n==='attention'); if(n!=='attention') ocrAck=true; approved=n==='approved'; aiLimit=n==='limit'; }
-  $('progress').hidden = n!=='generating'; initEls(); hist=[]; hi=-1; renderAll(); if(phase==='done') commit(); }
-$('demo').innerHTML = DEMOS.map(([k,l]) => `<button type="button" class="chip-btn" data-d="${k}">${l}</button>`).join('');
-$('demo').onclick = e => { const b=e.target.closest('[data-d]'); if(b) demo(b.dataset.d); };
-$('createBtn').onclick = () => { if(!hasPhoto){ toast('Add a product photo first.'); $('photo').focus(); return; }
-  phase='generating'; approved=false; sel=null; demoName=''; startProgress(); renderAll(); // TODO: POST /products/{id}/generate
-  setTimeout(() => { clearInterval(prog); $('progress').hidden=true; phase='done'; txt=defaults(lang,true); ocrAck=false; initEls(); hist=[]; hi=-1; renderAll(); commit(); toast('Your ad is ready to check.'); }, 2600); };
+$('createBtn').onclick = () => createDraft();
+function setSave(msg, bad){ $('saveState').textContent = msg || ''; $('saveState').style.color = bad ? '#b3261e' : ''; }
+function setSavedPic(ad){ const a=$('savedPic'); a.href = api.imageUrl(ad.id, ad.updated_at); a.hidden = false; }
+/* Show a draft that the server has: the page takes its words and choices from it, not from anything made up here. */
+function applyAd(ad){ adId=ad.id; productId=ad.product_id; copySource=ad.copy_source;
+  txt={headline:ad.headline, tagline:ad.tagline, button:ad.cta, desc:ad.description};
+  size=ad.size; tpl=Math.max(TPL.findIndex(t => t.n.toLowerCase()===ad.template),0); bg=BGS.findIndex(b => b.k===ad.background); lang=ad.language;
+  document.querySelectorAll('[data-lang]').forEach(x => x.setAttribute('aria-pressed', x.dataset.lang===lang)); document.documentElement.lang = lang==='bn'?'bn':'en';
+  phase='done'; approved=false; ocrAck=false; sel=null; initEls(); hist=[]; hi=-1; setSavedPic(ad); setSave('Saved to your account.'); renderAll(); commit();
+  try { history.replaceState(history.state, '', location.pathname+'?ad='+ad.id); } catch(e) {} }
+async function createDraft(){
+  if(creating) return;
+  const name=$('pname').value.trim(), price=$('price').value.trim();
+  if(!hasPhoto){ toast('Add a product photo first.'); $('photo').focus(); return; }
+  if(!name){ toast('Enter the product name.'); $('pname').focus(); return; }
+  if(!price){ toast('Enter the price.'); $('price').focus(); return; }
+  creating=true; clearTimeout(saveTimer); setSave(''); const before=phase;
+  phase='generating'; approved=false; sel=null; startProgress(); renderAll();
+  try {
+    const brand = await api.ensureBrand($('brand').value.trim() || 'My brand');
+    const product = await api.saveProduct(brand.id, { name, price, currency:$('cur').value, unit:$('unit').value, original_price:$('orig').value, key_features:feat, allowed_claims:claims });
+    if(photoFile) await api.uploadPhoto(product.id, photoFile);  // the original file, never the cut-out
+    const ad = await api.createAd(product.id, { size, template:TPL[tpl].n.toLowerCase(), background: bg<0 ? null : BGS[bg].k, language:lang });
+    clearInterval(prog); $('progress').hidden=true; productNote=false; applyAd(ad);
+    toast(cutKept ? 'Draft saved. The saved picture uses your original photo; the cut-out only shows in the preview for now.' : 'Draft saved to your account.');
+  } catch(e){
+    console.warn(e); phase = adId ? 'done' : before==='done' ? 'done' : 'empty'; setSave('Could not create the ad: '+errorText(e), true); toast('Could not create the ad.');
+  } finally { creating=false; clearInterval(prog); $('progress').hidden=true; renderAll(); } }
+/* Every edit is saved to the draft after a short pause. The server draws the ad again and cancels any approval. */
+function scheduleSave(){ if(!adId||phase!=='done'||creating) return; clearTimeout(saveTimer); setSave('Saving…'); saveTimer=setTimeout(saveNow, 900); }
+async function saveNow(){ if(!adId||phase!=='done') return; clearTimeout(saveTimer); saveTimer=null; const mine=++saveSeq, body={ size, template:TPL[tpl].n.toLowerCase(), background: bg<0 ? null : BGS[bg].k };
+  [['headline','headline'],['tagline','tagline'],['cta','button'],['description','desc']].forEach(([k,f]) => { const v=(txt[f]||'').trim(); if(v) body[k]=v; });  // an empty box is not sent, the server keeps the old words
+  try { const ad=await api.updateAd(adId, body); if(mine!==saveSeq) return; copySource=ad.copy_source; setSavedPic(ad); setSave('Saved to your account.'); syncFields(); }
+  catch(e){ if(mine!==saveSeq) return; setSave('Not saved: '+errorText(e), true); } }
+document.addEventListener('visibilitychange', () => { if(document.hidden && saveTimer) saveNow(); });
+/* Open a saved draft from the dashboard (?ad=ID): fill the form from the saved product and show the draft. */
+async function openDraft(id){
+  phase='generating'; renderAll();
+  try {
+    const ad=await api.getAd(id), p=await api.getProduct(ad.product_id), brands=await api.listBrands();
+    $('pname').value=p.name; $('price').value=p.price==null?'':String(Number(p.price)); $('cur').value=p.currency; $('orig').value=p.original_price==null?'':String(Number(p.original_price));
+    $('unit').value=p.unit||''; $('brand').value=(brands.find(b => b.id===p.brand_id)||{}).name||'';
+    feat.splice(0,feat.length,...p.key_features); claims.splice(0,claims.length,...p.allowed_claims); drawFeat(); drawClaims();  // phase is not "done" yet, so this does not save anything
+    photoUrl=api.photoUrl(p.id); hasPhoto=!!p.image_path; setThumb(); applyAd(ad);
+  } catch(e){ phase='empty'; renderAll(); setSave('Could not open this ad: '+errorText(e), true); } }
 
 /* ---------- remove background (BiRefNet-lite in the browser; only when the user presses the button) ---------- */
 function dropCut(){ if(cutKept) URL.revokeObjectURL(cutKept); if(cutPend) URL.revokeObjectURL(cutPend.url); cutKept=null; cutPend=null; cutBusy=false; }
@@ -226,7 +252,7 @@ function renderCut(){
   const box=$('cut'); box.hidden = !cutoutSupported() || !hasPhoto || !photoFile;
   $('rmBg').hidden = !!(cutPend || cutKept); $('rmBg').disabled = cutBusy;
   $('cutPrev').hidden = !cutPend; if(cutPend) $('cutImg').src = cutPend.url;
-  $('cutKept').hidden = !cutKept;
+  $('cutRevert').hidden = !cutKept;
 }
 function cutMsg(m){ $('cutMsg').textContent = m || ''; }
 $('rmBg').onclick = async () => { if(!photoFile||cutBusy) return; cutBusy=true; renderCut(); cutMsg('Getting ready… the first time can take a while.');
@@ -243,25 +269,25 @@ $('cutRevert').onclick = () => { if(!cutKept) return; URL.revokeObjectURL(cutKep
 
 /* ---------- form ---------- */
 function setThumb(){ $('thumb').innerHTML = hasPhoto ? photoSVG() : `<svg class="m-auto mt-5 h-6 w-6 opacity-60" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 16V5M7 9l5-5 5 5M5 19h14"/></svg>`; }
-function takeFile(f){ if(!f||!f.type.startsWith('image/')) return; dropCut(); photoFile=f; photoUrl=URL.createObjectURL(f); hasPhoto=true; setThumb(); renderCut(); if(phase==='done'){ edited(); } renderCanvas(); /* TODO: POST /products/{id}/photo */ }
+function takeFile(f){ if(!f||!f.type.startsWith('image/')) return; if(adId) toast('The new photo is used when you press “Create my ad” again.'); dropCut(); photoFile=f; photoUrl=URL.createObjectURL(f); hasPhoto=true; setThumb(); renderCut(); if(phase==='done'){ edited(); } renderCanvas(); /* TODO: POST /products/{id}/photo */ }
 $('photo').onchange = e => takeFile(e.target.files[0]);
 ['dragover','drop'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); if(ev==='drop') takeFile(e.dataTransfer.files[0]); }));
-$('form').addEventListener('input', e => { if(['price','cur','orig','unit','brand','pname'].includes(e.target.id)){ edited(); renderCanvas(); } });
-document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { const had=!!findClaim(); lang=b.dataset.lang; document.querySelectorAll('[data-lang]').forEach(x=>x.setAttribute('aria-pressed',x===b)); document.documentElement.lang = lang==='bn'?'bn':'en';
-  if(phase==='done'){ txt=defaults(lang,had); edited(); } renderAll(); });
+$('form').addEventListener('input', e => { if(['price','cur','orig','unit','brand','pname'].includes(e.target.id)){ if(adId&&!productNote){ productNote=true; toast('Product details are saved when you press “Create my ad” again.'); } edited(); renderCanvas(); } });
+document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { if(adId){ if(b.dataset.lang!==lang) toast('The language is chosen before the ad is written. Change it, then press “Create my ad” again.'); return; } lang=b.dataset.lang; document.querySelectorAll('[data-lang]').forEach(x=>x.setAttribute('aria-pressed',x===b)); document.documentElement.lang = lang==='bn'?'bn':'en';
+  renderAll(); });
 function chips(id, list, max, input, after){ const w=$(id), inp=$(input);
   const draw=()=>{ w.querySelectorAll('.chip').forEach(x=>x.remove()); list.forEach((t,i) => { const s=document.createElement('span'); s.className='chip'; s.innerHTML=`${esc(t)}<button type="button" data-i="${i}" aria-label="Remove ${esc(t)}">×</button>`; w.insertBefore(s,inp); }); after(); };
   inp.addEventListener('keydown', e => { if((e.key==='Enter'||e.key===',')&&inp.value.trim()){ e.preventDefault(); if(list.length>=max){ toast('You can add up to '+max+'.'); return; } list.push(inp.value.trim()); inp.value=''; draw(); }
     else if(e.key==='Backspace'&&!inp.value&&list.length){ list.pop(); draw(); } });
-  w.addEventListener('click', e => { const b=e.target.closest('[data-i]'); if(b){ list.splice(+b.dataset.i,1); draw(); inp.focus(); } }); draw(); }
-chips('feat', feat, 20, 'featIn', () => $('featCnt').textContent = feat.length+'/20');
-chips('claims', claims, 20, 'clIn', () => { if(phase==='done') edited(); });
+  w.addEventListener('click', e => { const b=e.target.closest('[data-i]'); if(b){ list.splice(+b.dataset.i,1); draw(); inp.focus(); } }); draw(); return draw; }
+const drawFeat = chips('feat', feat, 20, 'featIn', () => $('featCnt').textContent = feat.length+'/20');
+const drawClaims = chips('claims', claims, 20, 'clIn', () => { if(phase==='done') edited(); });
 
 /* ---------- tabs, toast, boot ---------- */
 let tt; function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(tt); tt=setTimeout(() => t.classList.remove('on'), 2600); }
 function renderAll(){ renderBgs(); renderStepper(); renderStatus(); renderBanners(); renderPickers(); renderCanvas(); renderChecks(); syncFields(); renderApprove(); renderTools(); setThumb();
-  document.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', b.dataset.d===demoName)); }
-initEls(); txt=defaults(lang,true); renderAll(); commit();
+  }
+initEls(); txt={headline:'',tagline:'',button:'',desc:''}; renderAll(); commit();
 
 
 (function () {
@@ -281,12 +307,11 @@ initEls(); txt=defaults(lang,true); renderAll(); commit();
     dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-labelledby', 'gdT');
     var h = el('h2', null, 'How to start'); h.id = 'gdT';
     dlg.appendChild(h);
-    dlg.appendChild(el('p', 'gd-sub', 'Three steps, about three minutes. This page is a preview: nothing you type is saved or sent anywhere yet.'));
+    dlg.appendChild(el('p', 'gd-sub', 'Three steps, about three minutes. Your ad is saved as a draft in your account, and you can open it again from the dashboard.'));
     var ol = el('ol', 'gd-list');
     STEPS.forEach(function (s, i) { var li = el('li'), d = el('div'), b = el('b', null, s[0]); d.appendChild(b); d.appendChild(el('span', 't', s[1])); li.appendChild(el('span', 'gd-n', String(i + 1))); li.appendChild(d); ol.appendChild(li); });
     dlg.appendChild(ol);
-    dlg.appendChild(el('p', 'gd-note', '“Preview states” at the bottom of the page lets you see every situation (empty, generating, ready, needs attention, approved, AI limit reached). It will be removed when the backend is connected.'));
-    var foot = el('div', 'gd-foot'), lab = el('label', 'gd-chk');
+        var foot = el('div', 'gd-foot'), lab = el('label', 'gd-chk');
     never.type = 'checkbox'; never.id = 'gdNever'; never.checked = get() === '1'; lab.appendChild(never); lab.appendChild(el('span', null, 'Don’t show this again'));
     var btns = el('div', 'gd-btns'), skip = el('button', 'btn-line', 'Skip'), go = el('button', 'btn', 'Start'); skip.type = 'button'; go.type = 'button'; go.id = 'gdGo';
     skip.addEventListener('click', close); go.addEventListener('click', close);

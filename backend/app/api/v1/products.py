@@ -1,6 +1,6 @@
 from dataclasses import asdict
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -13,7 +13,7 @@ from app.db.session import get_db
 from app.domain import events
 from app.domain.generation import generate_copy
 from app.domain.grounding import facts_from_product
-from app.domain.images import MIN_SIDE_PRODUCT, ImageRejected, inspect_image, save_image
+from app.domain.images import CONTENT_TYPES, MIN_SIDE_PRODUCT, ImageRejected, inspect_image, save_image
 from app.domain.profile_checks import blocked_for, check_product
 from app.providers.llm import providers_from_settings
 from app.schemas.profiles import (
@@ -196,6 +196,18 @@ def upload_product_image(
     db.commit()
     db.refresh(product)
     return ProductImageResult(product=ProductRead.model_validate(product), warnings=warnings)
+
+
+@router.get("/{product_id}/photo")
+def get_product_photo(product_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The original photo exactly as it was uploaded (the create page shows it when a saved draft is reopened)."""
+    product = _get_product(db, user, product_id)
+    key = product.image_path
+    data = get_storage().get(key) if key else None
+    if data is None:
+        raise HTTPException(status_code=404, detail="This product has no photo")
+    media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
+    return Response(content=data, media_type=media_type, headers={"Cache-Control": "private, no-cache"})
 
 
 @router.get("/{product_id}/readiness", response_model=Readiness)
