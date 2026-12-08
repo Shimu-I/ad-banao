@@ -53,3 +53,10 @@ def require_admin(session: UserSession = Depends(get_current_session)) -> User:
     if not session.admin_verified:
         raise HTTPException(status_code=403, detail=ADMIN_VERIFY_DETAIL)
     return user
+
+
+def get_verified_user(user: User = Depends(get_current_user)) -> User:
+    """The signed-in user, but only once their email is confirmed (when email is set up on the server)."""
+    if user.needs_email_verification:
+        raise HTTPException(status_code=403, detail="Confirm your email first. We sent you a 6-digit code.")
+    return user

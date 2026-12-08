@@ -70,7 +70,14 @@ class UserRead(BaseModel):
     phone: str | None
     language: str
     role: str
+    needs_email_verification: bool  # True when we emailed a code and it has not been entered yet
     created_at: datetime
+
+
+class EmailCode(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(pattern=r"^\d{6}$")
 
 
 class UserUpdate(BaseModel):

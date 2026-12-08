@@ -54,6 +54,7 @@ def _make_user(db: Session, email: str, name: str, business: str | None, phone: 
         business_name=business,
         phone=phone,
         language=language,
+        email_verified_at=utcnow(),  # demo accounts have made-up addresses, so they are never asked for a code
         created_at=utcnow() - timedelta(days=days_ago),
     )
     db.add(user)

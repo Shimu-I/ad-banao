@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.v1.deps import get_current_user
+from app.api.v1.deps import get_current_user, get_verified_user
 from app.core.config import get_settings
 from app.db import activity
 from app.db.models import (
@@ -105,7 +105,7 @@ def create_ad(
     product_id: int,
     payload: AdCreate | None = None,
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
+    user: User = Depends(get_verified_user),
 ):
     """Write the ad text from the product's facts (unless the user gave it), draw the ad and save it as a draft."""
     payload = payload or AdCreate()

@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.v1.common import image_error, read_upload
-from app.api.v1.deps import get_current_user
+from app.api.v1.deps import get_current_user, get_verified_user
 from app.core.config import get_settings
 from app.db import activity
 from app.db.models import Brand, Product, User
@@ -60,7 +60,7 @@ def _ensure_name_free(db: Session, brand_id: int, name: str, exclude_id: int | N
 
 @router.post("", response_model=ProductRead, status_code=201)
 def create_product(
-    payload: ProductCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+    payload: ProductCreate, db: Session = Depends(get_db), user: User = Depends(get_verified_user)
 ):
     brand = db.get(Brand, payload.brand_id)
     if brand is None or brand.user_id != user.id:

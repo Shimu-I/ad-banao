@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     # Defaults were taken from the providers' pages on 2026-11-26 and not yet tried with a real key.
     gemini_model: str = "gemini-3.5-flash-lite"
     groq_model: str = "llama-3.3-70b-versatile"
+    # Email (free Brevo account: 300 a day). BREVO_API_KEY is a private setting on the host. MAIL_FROM_EMAIL must be a
+    # sender you confirmed in Brevo. With no key, email is off: nobody is asked to confirm an address.
+    brevo_api_key: str = ""
+    mail_from_email: str = ""
+    mail_from_name: str = "AdBanao"
     log_level: str = "INFO"
     log_json: bool = False  # set LOG_JSON=true online so a log service can read the lines
     # Comma-separated emails that become admins at sign-up or sign-in. Development and test only.
@@ -51,6 +56,10 @@ class Settings(BaseSettings):
     # Online, the page (app.example.com) and the API (api.example.com) share one site, so the sign-in cookie
     # is sent with both. Set COOKIE_DOMAIN=example.com (leave empty locally).
     cookie_domain: str = ""
+
+    @property
+    def email_enabled(self) -> bool:
+        return bool(self.brevo_api_key and self.mail_from_email)
 
     def production_problems(self) -> list[str]:
         """Settings that must not stay at their development values online. Empty list = fine."""
