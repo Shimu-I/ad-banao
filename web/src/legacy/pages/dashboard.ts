@@ -50,7 +50,7 @@ export function run(): void {
       'noProds': 'You have no products yet.', 'noBrands': 'You have no brands yet.',
       'ads.n': '{n} ads', 'prods.n': '{n} products', 'noprice': 'No price yet',
       't.new': 'Opening the ad maker…', 't.sample': 'These are sample ads. Saved ads are coming soon.', 't.del': 'Ad deleted', 't.dup': 'Ad duplicated',
-      'foot.ads': 'Sample ads for this prototype.', 'foot.live': 'Showing your saved data.', 'foot.links': 'Privacy · Terms · Limits'
+      'foot.ads': 'Showing your saved ads.', 'noAds': 'You have no ads yet.', 'foot.live': 'Showing your saved data.', 'foot.links': 'Privacy · Terms · Limits'
     },
     bn: {
       'nav.features': 'ফিচার', 'nav.how': 'কীভাবে কাজ করে', 'nav.examples': 'উদাহরণ', 'nav.faq': 'প্রশ্নোত্তর',
@@ -66,7 +66,7 @@ export function run(): void {
       'noProds': 'আপনার এখনও কোনো পণ্য নেই।', 'noBrands': 'আপনার এখনও কোনো ব্র্যান্ড নেই।',
       'ads.n': '{n}টি বিজ্ঞাপন', 'prods.n': '{n}টি পণ্য', 'noprice': 'এখনও দাম নেই',
       't.new': 'বিজ্ঞাপন তৈরির পাতা খুলছে…', 't.sample': 'এগুলো নমুনা বিজ্ঞাপন। সংরক্ষিত বিজ্ঞাপন শীঘ্রই আসছে।', 't.del': 'বিজ্ঞাপন মুছে ফেলা হয়েছে', 't.dup': 'বিজ্ঞাপন কপি হয়েছে',
-      'foot.ads': 'এই প্রোটোটাইপের নমুনা বিজ্ঞাপন।', 'foot.live': 'আপনার সংরক্ষিত তথ্য দেখানো হচ্ছে।', 'foot.links': 'গোপনীয়তা · শর্তাবলী · সীমা'
+      'foot.ads': 'আপনার সংরক্ষিত বিজ্ঞাপন দেখানো হচ্ছে।', 'noAds': 'আপনার এখনও কোনো বিজ্ঞাপন নেই।', 'foot.live': 'আপনার সংরক্ষিত তথ্য দেখানো হচ্ছে।', 'foot.links': 'গোপনীয়তা · শর্তাবলী · সীমা'
     }
   };
   var lang = store.get('adbanao-lang') === 'bn' ? 'bn' : 'en';
@@ -86,14 +86,8 @@ export function run(): void {
 
   /* ---------------- State ---------------- */
   var user = null, tab = 'ads', q = '';
-  var ADS = [  /* Placeholder data: there is no "list my ads" API yet. */
-    { id: 1, n: 'Classic Panjabi', b: 'Rangona', s: 'ok', t: art('#EBDBC2', '#2E5B40') },
-    { id: 2, n: 'Berry Cheesecake', b: 'SweetBite', s: 'fix', t: art('#80563A', '#C8344A') },
-    { id: 3, n: 'Rose Body Lotion', b: 'GlowCare', s: 'dr', t: art('#F2EADB', '#E8B58F') },
-    { id: 4, n: 'Studio Headphones', b: 'SoundWave', s: 'ver', t: art('#DEDFEC', '#262A33') },
-    { id: 5, n: 'Cotton Tote Bag', b: 'EcoStyle', s: 'dr', t: art('#cfe0bd', '#2f6b45') },
-    { id: 6, n: 'Mango Pickle Jar', b: 'DeshiTaste', s: 'ok', t: art('#b9cfa0', '#c8641d') }
-  ];
+  var ADS = null, adsErr = false;  /* null = not loaded yet; each ad: { id, n: product name, h: headline, s: status, v: version, d: created } */
+  var STATUS = { draft: 'dr', needs_fix: 'fix', verified: 'ver', approved: 'ok' };
   var IC = { ok: '✓', ver: '✓', fix: '⚑', dr: '○' };
   var DATA = { prods: null, brands: null, err: { prods: false, brands: false } };  /* null = not loaded yet */
 
@@ -115,10 +109,11 @@ export function run(): void {
   }
 
   function stats() {
-    var n = function (f) { return ADS.filter(f).length; };
+    var list = ADS || [];
+    var n = function (f) { return list.filter(f).length; };
     var tile = function (cls, icon, num, label) { return '<div class="stat ' + cls + '"><span class="ic" aria-hidden="true">' + icon + '</span><b>' + nf(num) + '</b><span>' + label + '</span></div>'; };
     return '<div class="stats">' +
-      tile('s-all', '▣', ADS.length, t('tab.ads')) +
+      tile('s-all', '▣', list.length, t('tab.ads')) +
       tile('s-ok', '✓', n(function (a) { return a.s === 'ok' || a.s === 'ver'; }), t('s.ok')) +
       tile('s-fix', '⚑', n(function (a) { return a.s === 'fix'; }), t('s.fix')) +
       tile('s-dr', '○', n(function (a) { return a.s === 'dr'; }), t('s.dr')) + '</div>';
@@ -130,8 +125,10 @@ export function run(): void {
   function grid() {
     var g = $('#g'); if (!g) return;
     if (tab === 'ads') {
-      var ads = ADS.filter(function (a) { return match(a.n + ' ' + a.b); });
-      g.innerHTML = ads.length ? '<div class="grid">' + ads.map(adCard).join('') + '</div>' : empty(t('none'));
+      if (adsErr) { g.innerHTML = empty(t('err')); return; }
+      if (ADS === null) { g.innerHTML = empty(t('loading')); return; }
+      var ads = ADS.filter(function (a) { return match(a.n + ' ' + a.h); });
+      g.innerHTML = ads.length ? '<div class="grid">' + ads.map(adCard).join('') + '</div>' : empty(ADS.length ? t('none') : t('noAds') + ' <a href="/next/create">' + t('new') + '</a>');
       return;
     }
     var rows = DATA[tab];
@@ -157,11 +154,20 @@ export function run(): void {
   }
 
   function adCard(a) {
-    return '<div class="card click" data-open="' + a.id + '" tabindex="0"><img class="th" alt="" src="' + a.t + '"><div class="ct"><div><p class="nm">' + esc(a.n) + '</p><span class="meta">' + esc(a.b) + ' · ' + t('ago') + '</span></div>' +
-      '<div class="row2"><span class="st ' + a.s + '">' + IC[a.s] + ' ' + t('s.' + a.s) + '</span><button class="dots" type="button" data-dots="' + a.id + '" aria-label="' + esc(t('aria.more')) + '" aria-haspopup="menu">•••</button></div></div></div>';
+    var when = a.d ? new Date(a.d).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    return '<div class="card click" data-open="' + a.id + '" tabindex="0" role="link"><img class="th" alt="" src="' + API + '/ads/' + a.id + '/image?v=' + encodeURIComponent(a.v) + '"><div class="ct"><div><p class="nm">' + esc(a.n) + '</p><span class="meta">' + esc(a.h) + (when ? ' · ' + esc(when) : '') + '</span></div>' +
+      '<div class="row2"><span class="st ' + a.s + '">' + IC[a.s] + ' ' + t('s.' + a.s) + '</span></div></div></div>';
   }
 
+  function loadAds() {
+    getJSON('/ads?limit=200').then(function (rows) {
+      ADS = rows.map(function (a) { return { id: a.id, n: a.product_name, h: a.headline || '', s: STATUS[a.status] || 'dr', v: a.updated_at, d: a.created_at }; });
+      adsErr = false;
+    }).catch(function (e) { if (e.message !== '401') { adsErr = true; ADS = ADS || []; } })
+      .then(function () { render(); });
+  }
   function loadLists() {
+    loadAds();
     getJSON('/brands?limit=200').then(function (b) { DATA.brands = b; DATA.err.brands = false; })
       .catch(function (e) { if (e.message !== '401') { DATA.err.brands = true; DATA.brands = DATA.brands || []; } })
       .then(function () { return getJSON('/products?limit=200'); })
@@ -223,7 +229,7 @@ export function run(): void {
   document.addEventListener('input', function (e) { if (e.target.id === 'q') { q = e.target.value; grid(); } });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { closeMenus(); closeAvatar(); }
-    if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-open]')) toast(t('t.sample'));
+    if (e.key === 'Enter' && e.target.matches && e.target.matches('[data-open]')) window.location.href = '/next/create?ad=' + e.target.dataset.open;
   });
   document.addEventListener('click', function (e) {
     var tg = e.target;
@@ -231,25 +237,8 @@ export function run(): void {
     var tb = tg.closest('[data-tab]');
     if (tb) { tab = tb.dataset.tab; q = ''; render(); return; }
     if (tg.closest('#new')) { window.location.href = '/next/create'; return; }
-    var d = tg.closest('[data-dots]');
-    if (d) {
-      e.stopPropagation();
-      var had = d.closest('.card').querySelector('.mnu'); closeMenus(); if (had) return;
-      var m = document.createElement('div'); m.className = 'mnu'; m.setAttribute('role', 'menu');
-      m.innerHTML = ['open', 'dup', 'del'].map(function (k) { return '<button type="button" role="menuitem" data-m="' + k + '" data-id="' + d.dataset.dots + '">' + t('m.' + k) + '</button>'; }).join('');
-      d.closest('.card').appendChild(m); return;
-    }
-    var mb = tg.closest('[data-m]');
-    if (mb) {
-      e.stopPropagation();
-      var id = +mb.dataset.id, i = ADS.findIndex(function (a) { return a.id === id; }); closeMenus();
-      if (i < 0) return;
-      if (mb.dataset.m === 'open') toast(t('t.sample'));
-      else if (mb.dataset.m === 'dup') { ADS.splice(i + 1, 0, Object.assign({}, ADS[i], { id: Date.now(), s: 'dr' })); grid(); toast(t('t.dup')); }
-      else { ADS.splice(i, 1); grid(); toast(t('t.del')); }
-      return;
-    }
-    if (tg.closest('[data-open]')) { toast(t('t.sample')); return; }
+    var op = tg.closest('[data-open]');
+    if (op) { window.location.href = '/next/create?ad=' + op.dataset.open; return; }
     closeMenus();
   });
 
