@@ -45,6 +45,14 @@ class AdUpdate(_AdText):
     language: Literal["en", "bn"] | None = None
 
 
+class AdRewrite(BaseModel):
+    """Ask the AI for a fresh version of one piece of text."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    field: Literal["headline", "tagline", "cta", "description"]
+
+
 class AdRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
