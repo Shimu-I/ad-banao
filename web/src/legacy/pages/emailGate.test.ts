@@ -14,6 +14,11 @@ function setup(replies: Array<unknown | ApiError>) {
   return { calls, post };
 }
 
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const press = async (b: HTMLElement) => {
+  b.click();
+  await tick();
+};
 const q = <T extends Element>(root: ParentNode, sel: string) => root.querySelector(sel) as T;
 
 describe("email code box", () => {
@@ -24,9 +29,9 @@ describe("email code box", () => {
     expect(box.textContent).toContain("rina@example.com");
     const input = q<HTMLInputElement>(box, "input");
     input.value = "12a3-456789";
-    input.oninput?.(new Event("input"));
+    input.dispatchEvent(new Event("input"));
     expect(input.value).toBe("123456");
-    await q<HTMLButtonElement>(box, ".eg-go").onclick?.(new MouseEvent("click"));
+    await press(q<HTMLButtonElement>(box, ".eg-go"));
     expect(calls).toEqual([{ path: "/auth/email/verify", body: { code: "123456" } }]);
     expect(done).toBe(1);
     expect(document.body.contains(box)).toBe(false);
@@ -36,7 +41,7 @@ describe("email code box", () => {
     const { calls, post } = setup([]);
     const box = showEmailGate({ email: "a@b.co" }, { post });
     q<HTMLInputElement>(box, "input").value = "123";
-    await q<HTMLButtonElement>(box, ".eg-go").onclick?.(new MouseEvent("click"));
+    await press(q<HTMLButtonElement>(box, ".eg-go"));
     expect(calls).toHaveLength(0);
     expect(q(box, ".eg-msg").textContent).toContain("6 digits");
     box.remove();
@@ -46,7 +51,7 @@ describe("email code box", () => {
     const { post } = setup([new ApiError(400, "That code is not right.")]);
     const box = showEmailGate({ email: "a@b.co" }, { post });
     q<HTMLInputElement>(box, "input").value = "000000";
-    await q<HTMLButtonElement>(box, ".eg-go").onclick?.(new MouseEvent("click"));
+    await press(q<HTMLButtonElement>(box, ".eg-go"));
     expect(q(box, ".eg-msg").textContent).toBe("That code is not right.");
     expect(document.body.contains(box)).toBe(true);
     box.remove();
@@ -56,9 +61,9 @@ describe("email code box", () => {
     const { calls, post } = setup([null, new ApiError(429, "Please wait 42 seconds before asking for another code.")]);
     const box = showEmailGate({ email: "a@b.co" }, { post });
     const again = box.querySelectorAll<HTMLButtonElement>(".eg-row button")[0];
-    await again.onclick?.(new MouseEvent("click"));
+    await press(again);
     expect(q(box, ".eg-msg").textContent).toContain("new code");
-    await again.onclick?.(new MouseEvent("click"));
+    await press(again);
     expect(q(box, ".eg-msg").textContent).toContain("42 seconds");
     expect(calls.map((c) => c.path)).toEqual(["/auth/email/send", "/auth/email/send"]);
     box.remove();
