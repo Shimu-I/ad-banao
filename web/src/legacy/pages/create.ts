@@ -3,6 +3,7 @@
 /* The behaviour of the old create.html page, copied unchanged. It is replaced piece by piece with React components. */
 import { cutoutSupported, removeBackground } from './cutout';
 import { createAdsApi, errorText } from './adsApi';
+import { prepareForUpload } from './photoPrep';
 import bgGingko from './backgrounds/gingko-autumn.jpg';
 import bgTeal from './backgrounds/teal-wash.jpg';
 import bgTricolour from './backgrounds/tricolour-brush.jpg';
@@ -224,7 +225,7 @@ async function createDraft(){
   try {
     const brand = await api.ensureBrand($('brand').value.trim() || 'My brand');
     const product = await api.saveProduct(brand.id, { name, price, currency:$('cur').value, unit:$('unit').value, original_price:$('orig').value, key_features:feat, allowed_claims:claims });
-    if(photoFile) await api.uploadPhoto(product.id, photoFile);  // the original file, never the cut-out
+    if(photoFile) await api.uploadPhoto(product.id, await prepareForUpload(photoFile));  // the original file (a big one is shrunk to a smaller copy first), never the cut-out
     const ad = await api.createAd(product.id, { size, template:TPL[tpl].n.toLowerCase(), background: bg<0 ? null : BGS[bg].k, language:lang });
     clearInterval(prog); $('progress').hidden=true; productNote=false; applyAd(ad);
     toast(cutKept ? 'Draft saved. The saved picture uses your original photo; the cut-out only shows in the preview for now.' : 'Draft saved to your account.');

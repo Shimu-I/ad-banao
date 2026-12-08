@@ -60,7 +60,7 @@ The database keeps a key such as `products/<sha256>.jpg`; `app/storage` turns it
 
 ### Which photo storage to use
 
-- `database` (the plan while there is no card for a bucket): photos are rows in the table `stored_files`. Free, no account. Each photo is at most 5 MB and the free Neon database holds 1 GB for everything, so it suits a demo with a few dozen photos. Photos also count toward Neon's storage and make backups bigger.
+- `database` (the plan while there is no card for a bucket): photos are rows in the table `stored_files`. Free, no account. Each photo is at most 12 MB and the free Neon database holds 1 GB for everything, so it suits a demo with a few dozen photos (about 80 at the most if every one is 12 MB). Photos also count toward Neon's storage and make backups bigger.
 - `s3`: Cloudflare R2 or any S3 bucket. Better for many photos. Cloudflare asks for a payment method before R2 can be used (checked 2026-12-03), even though the free allowance is $0.
 - Changing later: a small script copies the rows to the bucket under the same keys; the database references do not change.
 

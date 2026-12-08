@@ -14,7 +14,7 @@ from PIL import Image, UnidentifiedImageError
 # "MPO" is what many phone cameras write for ordinary JPEG photos.
 ALLOWED_FORMATS = {"JPEG": ".jpg", "MPO": ".jpg", "PNG": ".png", "WEBP": ".webp"}
 
-MAX_BYTES = 5 * 1024 * 1024
+MAX_BYTES = 12 * 1024 * 1024  # a full-quality phone photo fits; Neon free holds 1 GB, so not more
 # Decoding is rejected above this many pixels to protect small free-tier servers.
 MAX_PIXELS = 16_000_000
 MIN_SIDE_PRODUCT = 600
