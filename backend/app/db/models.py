@@ -78,10 +78,23 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(default=True, server_default=sa_true())
     # scrypt hash of the admin's secret word (second sign-in factor). Empty for normal users.
     admin_secret_hash: Mapped[str | None] = mapped_column(String(300))
+    # Set when the person typed the code we emailed. Empty = the address was never confirmed.
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    email_code_hash: Mapped[str | None] = mapped_column(String(64))
+    email_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    email_code_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    email_code_tries: Mapped[int] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
+
+    @property
+    def needs_email_verification(self) -> bool:
+        """True only when email is set up on the server and this address has not been confirmed."""
+        from app.core.config import get_settings
+
+        return get_settings().email_enabled and self.email_verified_at is None
 
     sessions: Mapped[list["UserSession"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"

@@ -1,5 +1,8 @@
 """Sign up, sign in, sign out and the signed-in user's profile."""
 
+import hmac
+import logging
+import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -25,8 +28,10 @@ from app.domain.security import (
     new_session_token,
     verify_password,
 )
+from app.providers.mail import MailError, send_mail
 from app.schemas.auth import (
     AdminLoginRequest,
+    EmailCode,
     LoginRequest,
     PasswordChange,
     SignupRequest,
@@ -37,6 +42,42 @@ from app.schemas.auth import (
 router = APIRouter(tags=["auth"])
 
 SESSION_DAYS = 14
+CODE_MINUTES = 10  # how long an emailed code works
+RESEND_SECONDS = 60  # wait this long before asking for another code
+MAX_CODE_TRIES = 5  # wrong guesses before the code is thrown away
+
+log = logging.getLogger(__name__)
+
+
+def _aware(moment: datetime) -> datetime:
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)  # SQLite returns naive datetimes
+
+
+def _code_hash(user: User, code: str) -> str:
+    return hash_token(f"{user.id}:{code}")
+
+
+def send_email_code(db: Session, user: User) -> bool:
+    """Make a new 6-digit code, keep only its hash, and email it. Returns False if it could not be sent."""
+    settings = get_settings()
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    user.email_code_hash = _code_hash(user, code)
+    user.email_code_expires_at = datetime.now(UTC) + timedelta(minutes=CODE_MINUTES)
+    user.email_code_sent_at = datetime.now(UTC)
+    user.email_code_tries = 0
+    db.commit()
+    try:
+        send_mail(
+            settings,
+            user.email,
+            f"{code} is your AdBanao code",
+            f"Your AdBanao confirmation code is {code}.\n\nIt works for {CODE_MINUTES} minutes. "
+            "If you did not sign up, you can ignore this email.",
+        )
+    except MailError as exc:
+        log.warning("Could not send the confirmation code: %s", exc)
+        return False
+    return True
 
 
 def _apply_bootstrap_admin(user: User) -> None:
@@ -96,6 +137,8 @@ def signup(body: SignupRequest, response: Response, db: Session = Depends(get_db
             status_code=409, detail="An account with this email already exists."
         ) from None
     activity.record(db, events.SIGNUP, user.id)
+    if get_settings().email_enabled:
+        send_email_code(db, user)  # if it fails the person can press "Send again"
     _start_session(db, user, response)
     return user
 
@@ -208,3 +251,41 @@ def change_password(
     )
     activity.record(db, events.PASSWORD_CHANGED, user.id)
     db.commit()
+
+
+@router.post("/auth/email/send", status_code=204)
+def send_code(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """Email a new confirmation code to the signed-in user (at most one a minute)."""
+    if not get_settings().email_enabled:
+        raise HTTPException(status_code=503, detail="Email is not set up on this server yet.")
+    if user.email_verified_at is not None:
+        raise HTTPException(status_code=409, detail="This email is already confirmed.")
+    if user.email_code_sent_at is not None:
+        wait = RESEND_SECONDS - (datetime.now(UTC) - _aware(user.email_code_sent_at)).total_seconds()
+        if wait > 0:
+            raise HTTPException(status_code=429, detail=f"Please wait {int(wait) + 1} seconds before asking for another code.")
+    if not send_email_code(db, user):
+        raise HTTPException(status_code=502, detail="We could not send the email. Try again in a minute.")
+    return Response(status_code=204)
+
+
+@router.post("/auth/email/verify", response_model=UserRead)
+def verify_code(body: EmailCode, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> User:
+    """Check the 6-digit code. After 5 wrong tries, or 10 minutes, the code stops working and a new one is needed."""
+    if user.email_verified_at is not None:
+        return user
+    expires = user.email_code_expires_at
+    if not user.email_code_hash or expires is None or _aware(expires) <= datetime.now(UTC):
+        raise HTTPException(status_code=400, detail="This code has expired. Ask for a new one.")
+    if user.email_code_tries >= MAX_CODE_TRIES:
+        raise HTTPException(status_code=429, detail="Too many wrong tries. Ask for a new code.")
+    if not hmac.compare_digest(user.email_code_hash, _code_hash(user, body.code)):
+        user.email_code_tries += 1
+        db.commit()
+        raise HTTPException(status_code=400, detail="That code is not right.")
+    user.email_verified_at = datetime.now(UTC)
+    user.email_code_hash = user.email_code_expires_at = None
+    activity.record(db, events.EMAIL_VERIFIED, user.id)
+    db.commit()
+    db.refresh(user)
+    return user

@@ -3,7 +3,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.v1.common import image_error, read_upload
-from app.api.v1.deps import get_current_user
+from app.api.v1.deps import get_current_user, get_verified_user
 from app.db import activity
 from app.db.models import Brand, User
 from app.db.session import get_db
@@ -48,7 +48,7 @@ def _ensure_editable(brand: Brand) -> None:
 
 @router.post("", response_model=BrandRead, status_code=201)
 def create_brand(
-    payload: BrandCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+    payload: BrandCreate, db: Session = Depends(get_db), user: User = Depends(get_verified_user)
 ):
     _ensure_name_free(db, user, payload.name)
     brand = Brand(user_id=user.id, **payload.model_dump())

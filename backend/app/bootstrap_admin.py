@@ -6,6 +6,8 @@ and its password and secret word are set to the current settings. To change them
 restart. Remove the settings and the account keeps working with the last values.
 """
 
+from datetime import UTC, datetime
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -23,7 +25,7 @@ def ensure_admin(db: Session, email: str, password: str, secret_word: str) -> st
     user = db.scalar(select(User).where(User.email == email))
     state = "updated"
     if user is None:
-        user = User(email=email, display_name="Admin", language="en", password_hash="x")
+        user = User(email=email, display_name="Admin", language="en", password_hash="x", email_verified_at=datetime.now(UTC))  # set by the site owner, so trusted
         db.add(user)
         state = "created"
     user.role = ROLE_ADMIN
