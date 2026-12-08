@@ -157,6 +157,8 @@ export function createAdsApi(fetchFn: Fetch = (i, o) => fetch(i, o), base: strin
 
     createAd: (productId: number, choices: AdChoices) => request<Ad>(`/products/${productId}/ads`, json("POST", choices)),
     updateAd: (id: number, changes: Partial<AdChoices> & AdText) => request<Ad>(`/ads/${id}`, json("PATCH", changes)),
+    rewriteText: (id: number, field: "headline" | "tagline" | "cta" | "description") =>
+      request<Ad>(`/ads/${id}/rewrite`, json("POST", { field })),
     getAd: (id: number) => request<Ad>(`/ads/${id}`),
     listAds: () => request<Ad[]>("/ads?limit=200"),
     imageUrl: (adId: number, version?: string) =>

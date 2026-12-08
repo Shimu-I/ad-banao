@@ -28,7 +28,7 @@ from app.domain.generation import generate_copy
 from app.domain.grounding import facts_from_product
 from app.domain.profile_checks import blocked_for, check_product
 from app.providers.llm import providers_from_settings
-from app.schemas.ads import AdCreate, AdRead, AdUpdate
+from app.schemas.ads import AdCreate, AdRead, AdRewrite, AdUpdate
 from app.storage import get_storage
 
 router = APIRouter(tags=["ads"])
@@ -204,7 +204,7 @@ def update_ad(
         return _read(ad)
 
     scene = {**ad.scene, **changes}
-    if any(name in changes for name in TEXT_FIELDS):
+    if any(name in changes and changes[name] != ad.scene.get(name) for name in TEXT_FIELDS):
         scene["copy_source"] = "you"  # the user changed the words, so they are no longer purely AI or basic text
     try:
         check_choices(scene["size"], scene["template"], scene.get("background"))
@@ -213,6 +213,44 @@ def update_ad(
 
     _draw(ad, scene)
     ad.status = AdStatus.DRAFT  # any edit cancels an approval and asks for a new check
+    ad.approved_content_hash = None
+    ad.approved_at = None
+    activity.record(db, events.AD_UPDATED, user.id, detail=ad.product.name)
+    db.commit()
+    db.refresh(ad)
+    return _read(ad)
+
+
+@router.post("/ads/{ad_id}/rewrite", response_model=AdRead)
+def rewrite_ad_text(
+    ad_id: int,
+    payload: AdRewrite,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Ask an AI for new wording of one text and draw the ad again.
+
+    If no AI answers (no key, free limit reached, or its text invented facts) nothing changes and we say so:
+    the basic template text is never passed off as a rewrite. The ad goes back to draft like any other edit."""
+    ad = _get_ad(db, user, ad_id)
+    if ad.scene is None:
+        raise HTTPException(status_code=409, detail="This ad has no saved design and cannot be edited")
+    copy = generate_copy(
+        facts_from_product(ad.product, ad.product.brand),
+        providers_from_settings(get_settings()),
+        ad.scene.get("language", "en"),
+    )
+    if copy.source == "basic":
+        raise HTTPException(
+            status_code=409,
+            detail="The AI could not write new text right now (it may not be set up, or its free limit is used). Your text is unchanged.",
+        )
+    before = ad.scene.get("copy_source", "basic")
+    scene = {**ad.scene, payload.field: copy.fields()[payload.field]}
+    # the label stays "AI" only if the whole ad was already written by this AI; otherwise it is a mix
+    scene["copy_source"] = copy.source if before == copy.source else "mixed"
+    _draw(ad, scene)
+    ad.status = AdStatus.DRAFT
     ad.approved_content_hash = None
     ad.approved_at = None
     activity.record(db, events.AD_UPDATED, user.id, detail=ad.product.name)

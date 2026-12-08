@@ -182,10 +182,13 @@ $('texts').innerHTML = FIELDS.map(([k,l,area]) => `<div><div class="tx-head"><la
   ${area?`<textarea id="f_${k}" rows="3" class="inp"></textarea>`:`<input id="f_${k}" class="inp">`}</div>`).join('');
 FIELDS.forEach(([k]) => $('f_'+k).addEventListener('input', e => { txt[k]=e.target.value; edited(); renderCanvas(); }));
 FIELDS.forEach(([k]) => $('f_'+k).addEventListener('change', commit));
-$('texts').onclick = e => { const b=e.target.closest('[data-regen]'); if(!b) return; const k=b.dataset.regen;
-  toast('Rewriting with AI comes in a later step. You can edit the words yourself now.'); };
+$('texts').onclick = async e => { const b=e.target.closest('[data-regen]'); if(!b || !adId || b.disabled) return; const k={headline:'headline',tagline:'tagline',button:'cta',desc:'description'}[b.dataset.regen];
+  const label=b.textContent; b.disabled=true; b.textContent='Writing…'; setSave('Asking the AI for new wording…');
+  try { if(saveTimer) await saveNow(); const ad=await api.rewriteText(adId, k); applyAd(ad); setSave('New text saved. Check it before you approve.'); }
+  catch (err) { setSave(''); toast(errorText(err)); }
+  finally { b.textContent=label; syncFields(); } };
 function syncFields(){ const dis = phase!=='done'; FIELDS.forEach(([k]) => { const f=$('f_'+k); if(f.value!==(txt[k]||'')&&document.activeElement!==f) f.value = dis?'':txt[k]; f.disabled=dis; f.placeholder=dis?'Appears after you create your ad':''; f.style.fontFamily = lang==='bn'?"'Hind Siliguri'":''; });
-  document.querySelectorAll('[data-badge]').forEach(b => b.textContent = copySource==='you' ? 'Edited by you' : copySource==='basic' ? 'Basic text' : 'Written by AI'); document.querySelectorAll('[data-regen]').forEach(b => b.disabled = dis); }
+  document.querySelectorAll('[data-badge]').forEach(b => b.textContent = copySource==='you' ? 'Edited by you' : copySource==='basic' ? 'Basic text' : copySource==='mixed' ? 'Partly AI, partly you' : 'Written by AI'); document.querySelectorAll('[data-regen]').forEach(b => b.disabled = dis); }
 
 /* ---------- approval, banners, stepper ---------- */
 function renderApprove(){ $('approve').disabled = true; $('approve').textContent = 'Approve ad'; $('export').disabled = true;  // approval and export are built after the checks

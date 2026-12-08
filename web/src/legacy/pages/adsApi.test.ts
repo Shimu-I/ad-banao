@@ -130,3 +130,17 @@ describe("messages and names", () => {
     expect(apiBase({ hostname: "bad host!", port: "5173" })).toBe("http://localhost:8000/api/v1");
   });
 });
+
+describe("rewrite with AI", () => {
+  it("asks for one text and shows the server's reason when no AI is available", async () => {
+    const { api, calls } = fake([[409, { detail: "The AI could not write new text right now. Your text is unchanged." }]]);
+    let message = "";
+    try {
+      await api.rewriteText(7, "headline");
+    } catch (e) {
+      message = errorText(e);
+    }
+    expect(calls[0]).toMatchObject({ url: "/api/v1/ads/7/rewrite", method: "POST", body: { field: "headline" } });
+    expect(message).toContain("unchanged");
+  });
+});

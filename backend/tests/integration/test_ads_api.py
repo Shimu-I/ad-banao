@@ -208,3 +208,45 @@ def test_the_original_photo_can_be_fetched_by_its_owner_only(people):
     assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content == data
     assert karim.get(f"/api/v1/products/{product['id']}/photo").status_code == 404
     assert TestClient(app).get(f"/api/v1/products/{product['id']}/photo").status_code == 401
+
+
+class _FakeAI:
+    name = "fake-ai"
+
+    def complete(self, prompt):
+        return (
+            '{"description": "Cold pressed mustard oil from Shonar Gram, 500 g.", "headline": "Fresh Mustard Oil",'
+            ' "tagline": "Cold pressed and pure", "cta": "Order now"}'
+        )
+
+
+def test_rewrite_says_so_when_no_ai_is_available_and_changes_nothing(people):
+    rina, _ = people
+    ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
+    r = rina.post(f"/api/v1/ads/{ad['id']}/rewrite", json={"field": "headline"})
+    assert r.status_code == 409 and "unchanged" in r.json()["detail"]
+    assert rina.get(f"/api/v1/ads/{ad['id']}").json()["headline"] == ad["headline"]
+
+
+def test_rewrite_replaces_one_text_labels_it_and_cancels_approval(people, monkeypatch):
+    rina, karim = people
+    ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
+    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [_FakeAI()])
+    r = rina.post(f"/api/v1/ads/{ad['id']}/rewrite", json={"field": "headline"})
+    assert r.status_code == 200, r.text
+    new = r.json()
+    assert new["headline"] == "Fresh Mustard Oil"
+    assert new["tagline"] == ad["tagline"] and new["cta"] == ad["cta"]  # only the chosen text changes
+    assert new["copy_source"] == "mixed" and new["status"] == "draft" and new["approved"] is False
+    assert karim.post(f"/api/v1/ads/{ad['id']}/rewrite", json={"field": "cta"}).status_code == 404
+    assert rina.post(f"/api/v1/ads/{ad['id']}/rewrite", json={"field": "price"}).status_code == 422
+
+
+def test_resending_the_same_words_does_not_make_them_edited_by_you(people):
+    rina, _ = people
+    ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
+    same = rina.patch(f"/api/v1/ads/{ad['id']}", json={"headline": ad["headline"], "template": "sunrise"}).json()
+    assert same["copy_source"] == "basic"
+    changed = rina.patch(f"/api/v1/ads/{ad['id']}", json={"headline": "My own line"}).json()
+    assert changed["copy_source"] == "you"
+
