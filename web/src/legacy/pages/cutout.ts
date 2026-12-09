@@ -66,13 +66,15 @@ function loadLib(): Promise<Lib> {
   return libPromise;
 }
 
-let modelPromise: Promise<{ model: (i: object) => Promise<Record<string, Tensor>>; processor: unknown }> | null = null;
+type Loaded = { model: (i: object) => Promise<Record<string, Tensor>>; processor: unknown; device: string };
+let modelPromise: Promise<Loaded> | null = null;
+let skipGpu = false; // set when the graphics path failed once; the plain CPU path (wasm) is slower but works everywhere
 
-async function loadModel(lib: Lib, say: Progress) {
+async function loadModel(lib: Lib, say: Progress): Promise<Loaded> {
   const onFile = (p: { status?: string; file?: string; progress?: number }) => {
-    if (p.status === "progress" && typeof p.progress === "number") say(`Downloading the cut-out model… ${Math.round(p.progress)}%`);
+    if (p.status === "progress" && typeof p.progress === "number") say(`Downloading the cut-out model… ${Math.round(p.progress)}% (one time, about 220 MB)`);
   };
-  const hasGpu = typeof navigator !== "undefined" && "gpu" in navigator;
+  const hasGpu = !skipGpu && typeof navigator !== "undefined" && "gpu" in navigator;
   const attempts = hasGpu
     ? [{ device: "webgpu", dtype: "fp16" }, { device: "wasm", dtype: "fp32" }]
     : [{ device: "wasm", dtype: "fp32" }];
@@ -81,7 +83,7 @@ async function loadModel(lib: Lib, say: Progress) {
     try {
       const model = await lib.AutoModel.from_pretrained(MODEL_ID, { ...a, progress_callback: onFile });
       const processor = await lib.AutoProcessor.from_pretrained(MODEL_ID);
-      return { model, processor };
+      return { model, processor, device: a.device };
     } catch (e) {
       lastError = e; // try the next device
     }
@@ -93,6 +95,22 @@ async function loadModel(lib: Lib, say: Progress) {
 export async function removeBackground(photo: Blob, say: Progress = () => {}): Promise<Blob> {
   say("Getting ready…");
   const lib = await loadLib();
+  try {
+    return await run(lib, photo, say);
+  } catch (e) {
+    const loaded = modelPromise ? await modelPromise.catch(() => null) : null;
+    if (loaded && loaded.device === "webgpu") {
+      // The graphics path loaded but failed while working (common with fp16). Start again on the CPU path.
+      skipGpu = true;
+      modelPromise = null;
+      say("The fast path failed on this device. Trying the slower one…");
+      return run(lib, photo, say);
+    }
+    throw e;
+  }
+}
+
+async function run(lib: Lib, photo: Blob, say: Progress): Promise<Blob> {
   modelPromise ??= loadModel(lib, say);
   modelPromise.catch(() => (modelPromise = null));
   const { model, processor } = await modelPromise;
