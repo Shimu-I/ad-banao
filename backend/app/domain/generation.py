@@ -7,12 +7,15 @@ Provider calls are the only part that needs the network; everything else is pure
 """
 
 import json
+import logging
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Protocol
 
 from app.domain.grounding import Facts, GroundingIssue, check_generated_text
+
+logger = logging.getLogger(__name__)
 
 FIELDS = ("description", "headline", "tagline", "cta")
 MAX_LENGTHS = {"description": 600, "headline": 60, "tagline": 90, "cta": 25}
@@ -158,6 +161,10 @@ def generate_copy(facts: Facts, providers: list[Provider], language: str = "en")
                 return GeneratedCopy(**texts, source=provider.name, language=language, warnings=warnings, issues=rejected)
             rejected.extend(problems)
             warnings.append(f"{provider.name}: attempt {attempt + 1} was rejected ({len(problems) + len(length_problems)} problem(s)).")
+    if providers:
+        logger.warning("AI writing failed, basic text used: %s", "; ".join(warnings) or "no reason recorded")
+    else:
+        logger.warning("AI writing is off: no GEMINI_API_KEY or GROQ_API_KEY is set")
     fallback = basic_copy(facts, language)
     fallback.warnings = warnings + fallback.warnings
     fallback.issues = rejected

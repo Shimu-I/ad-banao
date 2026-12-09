@@ -27,6 +27,19 @@ describe("prepareForUpload", () => {
     expect(await prepareForUpload(file, async () => { throw new Error("must not decode"); })).toBe(file);
   });
 
+  it("sends a mid-size photo with few pixels exactly as it is", async () => {
+    const file = big(3 * 1024 * 1024);
+    const { decode } = decoder(5040, 3360, [1000]);
+    expect(await prepareForUpload(file, decode)).toBe(file);
+  });
+
+  it("shrinks a photo with too many pixels even when its bytes fit", async () => {
+    const { decode, asked } = decoder(8000, 6000, [1000]);
+    const out = await prepareForUpload(big(5 * 1024 * 1024), decode);
+    expect(out.type).toBe("image/jpeg");
+    expect([asked.w, asked.h]).toEqual([MAX_SIDE, 3000]);
+  });
+
   it("shrinks a big photo to a JPEG copy with the same shape", async () => {
     const { decode, asked } = decoder(6000, 4000, [1000]);
     const out = await prepareForUpload(big(LIMIT_BYTES + 1), decode);

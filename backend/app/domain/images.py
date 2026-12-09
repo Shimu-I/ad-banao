@@ -16,7 +16,7 @@ ALLOWED_FORMATS = {"JPEG": ".jpg", "MPO": ".jpg", "PNG": ".png", "WEBP": ".webp"
 
 MAX_BYTES = 12 * 1024 * 1024  # a full-quality phone photo fits; Neon free holds 1 GB, so not more
 # Decoding is rejected above this many pixels to protect small free-tier servers.
-MAX_PIXELS = 16_000_000
+MAX_PIXELS = 25_000_000  # a 5040x3360 phone photo is 16.9 MP; 25 MP is still safe to decode in memory
 MIN_SIDE_PRODUCT = 600
 MIN_SIDE_LOGO = 64
 EXTREME_ASPECT = 3.0

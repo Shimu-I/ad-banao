@@ -265,7 +265,7 @@ $('rmBg').onclick = async () => { if(!photoFile||cutBusy) return; cutBusy=true; 
   const file=photoFile;
   try { const blob = await removeBackground(file, cutMsg); if(file!==photoFile) return;  // the user picked another photo meanwhile
     cutPend = { blob, url: URL.createObjectURL(blob) }; cutMsg('Is this the product you want to keep?'); }
-  catch(e){ console.warn(e); cutMsg('Could not remove the background on this device. Your photo is unchanged.'); }
+  catch(e){ console.warn(e); cutMsg('Could not remove the background on this device (' + String((e && e.message) || e).slice(0,140) + '). Your photo is unchanged.'); }
   cutBusy=false; renderCut(); };
 $('cutKeep').onclick = () => { if(!cutPend) return; if(cutKept) URL.revokeObjectURL(cutKept); cutKept=cutPend.url; cutPend=null; cutMsg('Background removed. You can undo this.');
   setThumb(); if(phase==='done'){ edited(); } renderCanvas(); renderCut(); };
