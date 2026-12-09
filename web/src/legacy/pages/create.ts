@@ -86,7 +86,8 @@ const photoSVG = () => photoUrl ? `<img src="${cutKept || photoUrl}" alt="Your p
 
 /* ---------- history ---------- */
 const snap = () => JSON.stringify({els, txt, size, tpl, bg});
-function commit(){ hist = hist.slice(0, hi+1); hist.push(snap()); hi = hist.length-1; renderTools(); }
+const MAX_UNDO = 10;  // at most 10 steps back, and so at most 10 forward
+function commit(){ hist = hist.slice(0, hi+1); hist.push(snap()); while(hist.length > MAX_UNDO+1) hist.shift(); hi = hist.length-1; renderTools(); }
 function restore(i){ const s = JSON.parse(hist[i]); els=s.els; txt=s.txt; size=s.size; tpl=s.tpl; bg=s.bg ?? -1; hi=i; edited(true); renderAll(); }
 $('undo').onclick = () => hi>0 && restore(hi-1);
 $('redo').onclick = () => hi<hist.length-1 && restore(hi+1);
@@ -158,26 +159,24 @@ function computeChecks(){ const bad=findClaim(), later='Not checked yet. This ch
         : {id:'claim',s:'pass',t:'Risky phrases',r:'No phrases like “best in Bangladesh”, “number 1” or “cheapest” were found.'},
     {id:'price',s:'unk',t:'Price matches',r:later}, {id:'spell',s:'unk',t:'Text spelling',r:later},
     {id:'brand',s:'unk',t:'Brand colors and logo',r:later}, {id:'photo',s:'unk',t:'Photo unchanged',r:later}, {id:'ocr',s:'unk',t:'Text in the picture',r:later} ]; }
-const ICON = { pass:['ck-pass','Passed','<path d="M5 12l4 4 10-10"/>'], attn:['ck-attn','Needs attention','<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>'], unk:['ck-unk','Cannot verify','<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2M12 17v.5"/>'] };
-const counts = () => { const c=computeChecks(), n=s=>c.filter(x=>x.s===s).length; return {p:n('pass'),a:n('attn'),u:n('unk')}; };
 const canApprove = () => false;  // turned on when the real checks exist
-function renderChecks(){
-  const box=$('checks');
-  if(phase!=='done'){ box.innerHTML=`<p class="sec-t">${phase==='generating'?'Checking your ad…':'Checks appear after you create your ad.'}</p>`; $('chkCount').textContent=''; return; }
-  const n=counts(); $('chkCount').textContent = `(${n.p} passed${n.a?', '+n.a+' to fix':''}${n.u?', '+n.u+' to confirm':''})`;
-  box.innerHTML = '<ul class="ck-list">' + computeChecks().map(c => { const [cl,lb,path]=ICON[c.s]; return `<li class="${cl}"><svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>
-    <div><span class="t">${c.t}</span> <span class="sec-t">· ${lb}</span><p>${c.r}${c.h?` <code>${c.h}</code>`:''}</p></div></li>`; }).join('') + '</ul>'; }
 /* The status card shows only what needs the person: nothing when all is well. */
 const OKI='<svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>', WARNI='<svg viewBox="0 0 24 24"><path d="M12 5v8M12 17v.5"/></svg>', IDLEI='<svg viewBox="0 0 24 24"><path d="M12 6v6l3 2"/></svg>';
+const AI_NAMES = { groq:'Groq', gemini:'Gemini' };
+function renderAiNote(){ const n=$('aiNote'); if(phase!=='done'){ n.textContent=''; n.className='ai-note'; return; }
+  const ai = AI_NAMES[copySource];
+  n.className = 'ai-note ' + (ai ? 'on' : 'off');
+  n.textContent = ai ? `✨ The words were written by AI (${ai}).` : copySource==='mixed' ? '✨ Partly written by AI, partly by you.' : copySource==='you' ? 'The words were edited by you.' : 'AI did not answer, so this is plain text. Press Rewrite to try again.'; }
 function renderStatus(){
+  renderAiNote();
   const m=$('statusMain');
   if(phase!=='done'){ m.innerHTML=`<div class="st-head"><span class="st-dot idle">${IDLEI}</span>${phase==='generating'?'Making your ad…':'Your ad will appear here'}</div>`; return; }
   const issues=computeChecks().filter(c=>c.s==='attn');
-  if(!issues.length){ m.innerHTML=`<div class="st-head"><span class="st-dot idle">${IDLEI}</span>Draft saved. Most checks are not built yet.</div><p class="sec-t">Only the risky-phrase check runs today. The others say “Not checked yet” under All checks.</p>`; return; }
+  if(!issues.length){ m.innerHTML=`<div class="st-head"><span class="st-dot idle">${IDLEI}</span>Draft saved.</div>`; return; }
   m.innerHTML=`<div class="st-head"><span class="st-dot warn">${WARNI}</span>${issues.length===1?'1 thing to look at':issues.length+' things to look at'}</div>`+
     issues.map(c=>`<div class="st-issue"><span><b>${c.t}.</b> ${c.r}</span>${c.fix?'<button type="button" class="btn-line" data-fix>Fix it</button>':''}</div>`).join(''); }
 $('status').onclick = e => { if(e.target.closest('[data-fix]')){ stripClaims(); edited(); renderAll(); commit(); toast('Claim removed.'); } // TODO: POST /ads/{id}/checks/claim/fix
-  if(e.target.closest('[data-ack]')){ ocrAck=true; edited(true); renderChecks(); renderStatus(); renderApprove(); } };
+  if(e.target.closest('[data-ack]')){ ocrAck=true; edited(true); renderStatus(); renderApprove(); } };
 
 /* ---------- text results ---------- */
 $('texts').innerHTML = FIELDS.map(([k,l,area]) => `<div><div class="tx-head"><label for="f_${k}">${l}</label><span data-badge class="badge"></span>
@@ -198,7 +197,7 @@ function renderApprove(){ $('approve').disabled = true; $('approve').textContent
   $('appHint').textContent = phase!=='done' ? 'Create your ad first.' : 'Your draft is saved. Checking, approving and downloading come in the next steps.'; }
 $('approve').onclick = () => { if(!canApprove()) return; approved=true; renderAll(); toast('Ad approved.'); }; // TODO: POST /ads/{id}/approve
 $('export').onclick = () => toast('Export would start here.'); // TODO: GET /ads/{id}/export?format=png
-function edited(silent){ scheduleSave(); if(approved){ approved=false; if(!silent) toast('Approval cancelled because you edited the ad.'); } if(phase==='done'){ renderChecks(); renderStatus(); renderApprove(); renderBanners(); renderStepper(); } }
+function edited(silent){ scheduleSave(); if(approved){ approved=false; if(!silent) toast('Approval cancelled because you edited the ad.'); } if(phase==='done'){ renderStatus(); renderApprove(); renderBanners(); renderStepper(); } }
 function renderBanners(){ $('banners').innerHTML = (aiLimit?`<div class="banner warn">Free AI limit reached, using basic text.</div>`:''); }
 function renderStepper(){ const t = approved ? ['3 of 3','Approve and download'] : phase==='done' ? ['2 of 3','Check your ad and approve it'] : ['1 of 3','Add your product'];
   $('stepLine').innerHTML = `Step <b>${t[0]}</b> · ${t[1]}`; $('cr').dataset.phase = phase; }
@@ -291,7 +290,7 @@ const drawClaims = chips('claims', claims, 20, 'clIn', () => { if(phase==='done'
 
 /* ---------- tabs, toast, boot ---------- */
 let tt; function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(tt); tt=setTimeout(() => t.classList.remove('on'), 2600); }
-function renderAll(){ renderBgs(); renderStepper(); renderStatus(); renderBanners(); renderPickers(); renderCanvas(); renderChecks(); syncFields(); renderApprove(); renderTools(); setThumb();
+function renderAll(){ renderBgs(); renderStepper(); renderStatus(); renderBanners(); renderPickers(); renderCanvas(); syncFields(); renderApprove(); renderTools(); setThumb();
   }
 initEls(); txt={headline:'',tagline:'',button:'',desc:''}; renderAll(); commit();
 
@@ -301,10 +300,10 @@ initEls(); txt={headline:'',tagline:'',button:'',desc:''}; renderAll(); commit()
   function get() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function set(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* storage unavailable */ } }
   var STEPS = [
-    ['Add your product', 'A photo, the name and the price. Brand, language and features are under “More options” if you need them.'],
-    ['AI writes and designs', 'Press "Create my ad". The AI writes the headline, tagline and description and proposes a design. It never changes your photo or your price.'],
-    ['Edit and check', 'Drag, resize and edit anything. After every edit the ad is checked again: price, text, claims, brand and photo. Fix problems with one click.'],
-    ['Approve and export', 'Only you can approve. If you edit the ad afterwards, the approval is cancelled. Then export the image.']
+    ['Add your product', 'Photo, name, price.', '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M21 16l-5-5-8 8"/>'],
+    ['AI writes the words', 'Press Create my ad.', '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/>'],
+    ['Edit', 'Drag, click text, undo.', '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'],
+    ['Approve and download', 'Your final picture.', '<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/>']
   ];
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function build() {
@@ -313,9 +312,9 @@ initEls(); txt={headline:'',tagline:'',button:'',desc:''}; renderAll(); commit()
     dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-labelledby', 'gdT');
     var h = el('h2', null, 'How to start'); h.id = 'gdT';
     dlg.appendChild(h);
-    dlg.appendChild(el('p', 'gd-sub', 'Three steps, about three minutes. Your ad is saved as a draft in your account, and you can open it again from the dashboard.'));
+    dlg.appendChild(el('p', 'gd-sub', 'Your ad is saved as a draft.'));
     var ol = el('ol', 'gd-list');
-    STEPS.forEach(function (s, i) { var li = el('li'), d = el('div'), b = el('b', null, s[0]); d.appendChild(b); d.appendChild(el('span', 't', s[1])); li.appendChild(el('span', 'gd-n', String(i + 1))); li.appendChild(d); ol.appendChild(li); });
+    STEPS.forEach(function (s, i) { var li = el('li'), d = el('div'), b = el('b', null, s[0]); d.appendChild(b); d.appendChild(el('span', 't', s[1])); var ic = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); ic.setAttribute('viewBox', '0 0 24 24'); ic.setAttribute('class', 'gd-ic'); ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = s[2]; li.appendChild(ic); li.appendChild(d); ol.appendChild(li); });
     dlg.appendChild(ol);
         var foot = el('div', 'gd-foot'), lab = el('label', 'gd-chk');
     never.type = 'checkbox'; never.id = 'gdNever'; never.checked = get() === '1'; lab.appendChild(never); lab.appendChild(el('span', null, 'Don’t show this again'));
