@@ -72,23 +72,26 @@ let lang='en', size='fb', tpl=0, sel=null, phase='empty', hasPhoto=false, photoU
 let adId=null, productId=null, copySource='basic', saveTimer=null, saveSeq=0, creating=false, productNote=false;  // the saved draft
 /* backgrounds the user can choose; -1 means the plain colour of the chosen colour set. Nothing is picked for them. */
 const BGS = [ {n:'Autumn leaves',k:'autumn-leaves',u:bgGingko}, {n:'Teal wash',k:'teal-wash',u:bgTeal}, {n:'Tricolour brush',k:'tricolour-brush',u:bgTricolour}, {n:'Green and yellow',k:'green-yellow',u:bgGreenYellow} ];
-let bg = -1;
+let bg = -1, panelOn = true;  // panelOn: the soft panel of the colour behind the words when a picture is the background
 let photoFile = null, cutKept = null, cutPend = null, cutBusy = false;  // the original file is never changed; a cut-out is a separate picture
 let txt = {}, els = {}, hist = [], hi = -1, prog = null, progStep = 0, altIdx = {};
 const feat = [], claims = [];  // typed by the user; nothing is pre-filled
 
 const digits = s => lang === 'bn' ? String(s).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]) : String(s);
 const priceStr = () => SYM[$('cur').value] + digits($('price').value.trim());
+const isText = k => ['headline','tagline','button'].includes(k) || k.startsWith('ex_');
+const isExtra = k => k.startsWith('ex_');
+const PIECES = { photo:'Photo', logo:'Brand tag', headline:'Headline', tagline:'Tagline', price:'Price', button:'Button' };
 function initEls(){ const l=L[size], s=S[size]; els={photo:{x:l.photo[0],y:l.photo[1],w:l.photo[2],h:l.photo[3]}};
   ['logo','headline','tagline','price','button'].forEach(k => els[k]={x:l[k][0],y:l[k][1],w:l[k][2]||null,fs:s[k]}); }
 const photoSVG = () => photoUrl ? `<img src="${cutKept || photoUrl}" alt="Your product photo" style="width:100%;height:100%;object-fit:cover">` :
   `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%" role="img" aria-label="Product photo placeholder"><rect width="100" height="100" fill="#e9dfc4"/><rect y="68" width="100" height="32" fill="#cdb98a"/><rect x="40" y="26" width="20" height="46" rx="6" fill="#c8841a"/><rect x="45" y="14" width="10" height="14" rx="2" fill="#8a5a10"/><rect x="42" y="42" width="16" height="18" rx="2" fill="#f6f0e4"/><ellipse cx="50" cy="74" rx="16" ry="3" fill="rgba(0,0,0,.15)"/></svg>`;
 
 /* ---------- history ---------- */
-const snap = () => JSON.stringify({els, txt, size, tpl, bg});
+const snap = () => JSON.stringify({els, txt, size, tpl, bg, panelOn});
 const MAX_UNDO = 10;  // at most 10 steps back, and so at most 10 forward
 function commit(){ hist = hist.slice(0, hi+1); hist.push(snap()); while(hist.length > MAX_UNDO+1) hist.shift(); hi = hist.length-1; renderTools(); }
-function restore(i){ const s = JSON.parse(hist[i]); els=s.els; txt=s.txt; size=s.size; tpl=s.tpl; bg=s.bg ?? -1; hi=i; edited(true); renderAll(); }
+function restore(i){ const s = JSON.parse(hist[i]); els=s.els; txt=s.txt; size=s.size; tpl=s.tpl; bg=s.bg ?? -1; panelOn=s.panelOn ?? true; hi=i; edited(true); renderAll(); }
 $('undo').onclick = () => hi>0 && restore(hi-1);
 $('redo').onclick = () => hi<hist.length-1 && restore(hi+1);
 function renderTools(){ $('undo').disabled = hi<=0; $('redo').disabled = hi>=hist.length-1; }
@@ -99,24 +102,48 @@ function renderCanvas(){
   c.style.setProperty('--ar', s.w+' / '+s.h); c.style.setProperty('--cw', `max(16rem, calc((100svh / var(--z, 1) - 25rem) * ${r}))`); c.style.fontFamily = lang==='bn' ? "'Hind Siliguri'" : "'DM Sans'";
   if (phase==='empty') { c.innerHTML = `<div class="cv-empty"><div><b>Add a photo to start</b><span>Then press “Create my ad”.</span></div></div>`; return; }
   if (phase==='generating') { c.innerHTML = `<div class="cv-gen"><span>Making your ad…</span></div>`; return; }
-  const p = els.photo, box = (k, inner, st='') => { const e=els[k], on=sel===k, tx=['headline','tagline','button'].includes(k);
+  const p = els.photo, box = (k, inner, st='') => { const e=els[k], on=sel===k, tx=isText(k);
     return `<div data-el="${k}" tabindex="0" role="button" aria-label="${k}${tx?', '+esc(txt[k]):''}. Arrow keys move it." style="left:${e.x}%;top:${e.y}%;width:${e.w?e.w+'%':'max-content'};font-size:${e.fs}cqw;${st}${on?`outline:2px dashed ${t.ac};outline-offset:5px;`:''}">${inner}${on?`<i class="hd" style="left:-7px;top:-7px"></i><i class="hd" style="right:-7px;top:-7px"></i><i class="hd" style="left:-7px;bottom:-7px"></i>${e.w?`<i class="hd" data-h="1" style="right:-7px;bottom:-7px;pointer-events:auto;cursor:nwse-resize"></i>`:`<i class="hd" style="right:-7px;bottom:-7px"></i>`}`:''}</div>`; };
-  const col = k => els[k].color || t.fg, fnt = k => els[k].font ? `font-family:'${els[k].font}';` : '';
+  const col = k => els[k].color || t.fg, fnt = () => '';
+  const vis = (k, f) => els[k] && !els[k].hidden ? f() : '', showPhoto = !p.hidden;
   // with a picture behind the ad, a soft panel of the colour keeps the words readable (same rule as the server renderer)
-  const wide = p.w < 100, panel = bg < 0 ? '' : `<div style="position:absolute;left:${wide ? p.x+p.w : 0}%;top:${wide ? 0 : p.y+p.h}%;right:0;bottom:0;background:${t.bg}e0"></div>`;
+  const wide = p.w < 100, panel = bg < 0 || !panelOn ? '' : `<div style="position:absolute;left:${wide && showPhoto ? p.x+p.w : 0}%;top:${wide ? 0 : (showPhoto ? p.y+p.h : 0)}%;right:0;bottom:0;background:${t.bg}e0"></div>`;
   c.innerHTML = `<div style="position:absolute;inset:0;background:${bg < 0 ? t.bg : `url('${BGS[bg].u}') center/cover, ${t.bg}`}"></div>${panel}
-    <div style="position:absolute;left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;overflow:hidden">${photoSVG()}</div>` +
-    box('logo', `<span style="display:inline-flex;align-items:center;gap:.4em;background:${t.bg};color:${t.fg};padding:.3em .6em .3em .3em;border-radius:.6em;font-weight:700"><b style="background:${t.ac};color:${t.bg};border-radius:.4em;padding:.1em .45em">a.</b>${esc($('brand').value)}</span>`) +
-    box('headline', esc(txt.headline), `color:${col('headline')};${fnt('headline')}font-weight:700;line-height:1.15;`) +
-    box('tagline', esc(txt.tagline), `color:${col('tagline')};${fnt('tagline')}line-height:1.3;`) +
-    box('price', `${$('orig').value.trim()?`<s style="font-size:.6em;opacity:.75;margin-right:.4em">${SYM[$('cur').value]}${digits($('orig').value.trim())}</s>`:''}${priceStr()}<small style="font-size:.5em;margin-left:.4em;font-weight:500">${esc($('unit').value)}</small>`, `background:${t.ac};color:${t.bg};padding:.3em .7em;border-radius:.5em;font-weight:700;`) +
-    box('button', esc(txt.button), `background:${els.button.color||t.ac};color:${t.bg};${fnt('button')}padding:.5em 1.1em;border-radius:.6em;font-weight:700;`);
-  renderPanel();
+    ${showPhoto ? `<div data-photo="1" style="position:absolute;left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;overflow:hidden;${sel==='photo'?`outline:3px dashed ${t.ac};outline-offset:-3px;`:''}">${photoSVG()}</div>` : ''}` +
+    vis('logo', () => box('logo', `<span style="display:inline-flex;align-items:center;gap:.4em;background:${t.bg};color:${t.fg};padding:.3em .6em .3em .3em;border-radius:.6em;font-weight:700"><b style="background:${t.ac};color:${t.bg};border-radius:.4em;padding:.1em .45em">a.</b>${esc($('brand').value)}</span>`)) +
+    vis('headline', () => box('headline', esc(txt.headline), `color:${col('headline')};font-weight:700;line-height:1.15;`)) +
+    vis('tagline', () => box('tagline', esc(txt.tagline), `color:${col('tagline')};line-height:1.3;`)) +
+    vis('price', () => box('price', `${$('orig').value.trim()?`<s style="font-size:.6em;opacity:.75;margin-right:.4em">${SYM[$('cur').value]}${digits($('orig').value.trim())}</s>`:''}${priceStr()}<small style="font-size:.5em;margin-left:.4em;font-weight:500">${esc($('unit').value)}</small>`, `background:${t.ac};color:${t.bg};padding:.3em .7em;border-radius:.5em;font-weight:700;`)) +
+    vis('button', () => box('button', esc(txt.button), `background:${els.button.color||t.ac};color:${t.bg};padding:.5em 1.1em;border-radius:.6em;font-weight:700;`)) +
+    Object.keys(els).filter(k => isExtra(k) && !els[k].hidden).map(k => box(k, esc(txt[k]), `color:${col(k)};font-weight:500;line-height:1.3;`)).join('');
+  renderPanel(); renderLayers();
 }
-function renderPanel(){ const tp=$('tpanel'), tx=['headline','tagline','button'].includes(sel); tp.hidden = !tx || phase!=='done'; if(!tx) return;
-  const e=els[sel]; if(document.activeElement!==$('tpText')) $('tpText').value=txt[sel]; $('tpFont').value=e.font||(lang==='bn'?'Hind Siliguri':'DM Sans'); $('tpSize').value=e.fs; $('tpColor').value=e.color||TPL[tpl].fg; }
+function renderPanel(){ const tp=$('tpanel'), ph=$('phPanel'), tx=sel && els[sel] && isText(sel), pic=sel==='photo';
+  tp.hidden = !tx || phase!=='done'; ph.hidden = !pic || phase!=='done'; $('noSel').hidden = !!sel && phase==='done'; $('delSel').hidden = !sel || phase!=='done';
+  $('delSel').textContent = !sel ? '' : isExtra(sel) ? 'Delete this text' : 'Delete ' + (PIECES[sel] || 'piece').toLowerCase();
+  if(tx){ const e=els[sel]; if(document.activeElement!==$('tpText')) $('tpText').value=txt[sel]||''; $('tpSize').value=e.fs; $('tpColor').value=e.color||TPL[tpl].fg; }
+  if(pic){ $('phW').value=els.photo.w; $('phH').value=els.photo.h; } }
+$('phW').oninput = e => { els.photo.w=+e.target.value; edited(); renderCanvas(); }; $('phW').onchange = commit;
+$('phH').oninput = e => { els.photo.h=+e.target.value; edited(); renderCanvas(); }; $('phH').onchange = commit;
+$('phFill').onclick = () => { Object.assign(els.photo, {x:0,y:0,w:100,h:100}); edited(); renderCanvas(); commit(); };
+/* The list of pieces: select, hide or bring back, delete. A deleted piece can be brought back from the list; extra text is removed for good. */
+function renderLayers(){ const ul=$('layers'); if(phase!=='done'){ ul.innerHTML=''; return; }
+  const keys=[...Object.keys(PIECES), ...Object.keys(els).filter(isExtra)];
+  ul.innerHTML = keys.map(k => { const e=els[k], label = PIECES[k] || ('Text: ' + (txt[k]||'').slice(0,22));
+    return `<li class="${sel===k?'on':''}${e.hidden?' off':''}"><button type="button" class="ly-name" data-pick="${k}">${esc(label)}</button>
+      <button type="button" class="ly-btn" data-vis="${k}" aria-label="${e.hidden?'Show':'Hide'} ${esc(label)}" title="${e.hidden?'Show':'Hide'}">${e.hidden?'Show':'Hide'}</button>${isExtra(k)?`<button type="button" class="ly-btn" data-del="${k}" aria-label="Delete ${esc(label)}" title="Delete">✕</button>`:''}</li>`; }).join(''); }
+$('layers').onclick = e => { const pick=e.target.closest('[data-pick]'), vis=e.target.closest('[data-vis]'), del=e.target.closest('[data-del]');
+  if(pick){ sel=pick.dataset.pick; renderCanvas(); }
+  else if(vis){ const k=vis.dataset.vis; els[k].hidden=!els[k].hidden; if(els[k].hidden && sel===k) sel=null; edited(); renderCanvas(); commit(); }
+  else if(del){ removePiece(del.dataset.del); } };
+function removePiece(k){ if(!els[k]) return; if(isExtra(k)){ delete els[k]; delete txt[k]; } else els[k].hidden=true; if(sel===k) sel=null; edited(); renderCanvas(); commit(); }
+$('delSel').onclick = () => sel && removePiece(sel);
+let extraN = 0;
+$('addText').onclick = () => { if(phase!=='done'){ toast('Create your ad first.'); return; }
+  if(Object.keys(els).filter(isExtra).length>=6){ toast('You can add up to 6 extra texts.'); return; }
+  const k='ex_'+Date.now().toString(36)+(extraN++); els[k]={x:10,y:88,w:40,fs:2.6}; txt[k]='Your text'; sel=k; edited(); renderCanvas(); commit(); $('tpText').focus(); $('tpText').select(); };
 $('tpText').oninput = e => { txt[sel]=e.target.value; edited(); renderCanvas(); syncFields(); };
-$('tpFont').onchange = e => { els[sel].font=e.target.value; edited(); renderCanvas(); commit(); };
+$('tpText').onchange = commit;
 $('tpSize').oninput = e => { els[sel].fs=+e.target.value; edited(); renderCanvas(); };
 $('tpSize').onchange = commit;
 $('tpColor').oninput = e => { els[sel].color=e.target.value; edited(); renderCanvas(); };
@@ -126,7 +153,7 @@ $('tpColor').onchange = commit;
 let drag=null;
 $('canvas').addEventListener('pointerdown', e => {
   if (phase!=='done') return; const el=e.target.closest('[data-el]');
-  if (!el) { sel=null; renderCanvas(); return; }
+  if (!el) { sel = e.target.closest('[data-photo]') ? 'photo' : null; renderCanvas(); return; }
   const k=el.dataset.el, r=$('canvas').getBoundingClientRect(); sel=k;
   drag={k, rs:!!e.target.closest('[data-h]'), sx:e.clientX, sy:e.clientY, ox:els[k].x, oy:els[k].y, ow:els[k].w, r, moved:false};
   $('canvas').setPointerCapture(e.pointerId); renderCanvas(); e.preventDefault();
@@ -135,7 +162,7 @@ $('canvas').addEventListener('pointermove', e => { if(!drag) return; const k=dra
   if (drag.rs) els[k].w=Math.max(15,Math.min(100-els[k].x,drag.ow+dx)); else { els[k].x=Math.max(0,Math.min(95,drag.ox+dx)); els[k].y=Math.max(0,Math.min(95,drag.oy+dy)); }
   const n=$('canvas').querySelector(`[data-el="${k}"]`); n.style.left=els[k].x+'%'; n.style.top=els[k].y+'%'; if(els[k].w) n.style.width=els[k].w+'%'; });
 $('canvas').addEventListener('pointerup', () => { if(drag&&drag.moved){ edited(); commit(); } drag=null; });
-$('canvas').addEventListener('keydown', e => { const el=e.target.closest('[data-el]'); if(!el) return; const k=el.dataset.el, st=e.shiftKey?5:1, m={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
+$('canvas').addEventListener('keydown', e => { const el=e.target.closest('[data-el]'); if(!el) return; if(e.key==='Delete'||e.key==='Backspace'){ e.preventDefault(); removePiece(el.dataset.el); return; } const k=el.dataset.el, st=e.shiftKey?5:1, m={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
   if (m) { e.preventDefault(); sel=k; els[k].x=Math.max(0,Math.min(95,els[k].x+m[0])); els[k].y=Math.max(0,Math.min(95,els[k].y+m[1])); edited(); renderCanvas(); $('canvas').querySelector(`[data-el="${k}"]`).focus(); commit(); }
   else if ((e.key==='Enter'||e.key===' ') && sel!==k) { sel=k; renderCanvas(); $('canvas').querySelector(`[data-el="${k}"]`).focus(); } });
 
@@ -146,6 +173,7 @@ function renderPickers(){
 function renderBgs(){
   $('bgs').innerHTML = `<button type="button" class="bg-opt" data-b="-1" aria-pressed="${bg<0}" title="Plain colour"><span class="bg-sw" style="background:${TPL[tpl].bg}"></span>Colour</button>` +
     BGS.map((b,i) => `<button type="button" class="bg-opt" data-b="${i}" aria-pressed="${i===bg}" title="${b.n}"><span class="bg-sw" style="background:url('${b.u}') center/cover"></span>${b.n}</button>`).join(''); }
+$('panelTog').onchange = e => { panelOn=e.target.checked; edited(); renderCanvas(); commit(); };
 $('bgs').onclick = e => { const b=e.target.closest('[data-b]'); if(!b||phase==='empty'||phase==='generating') return; const n=+b.dataset.b; if(n===bg) return; bg=n; edited(); renderBgs(); renderCanvas(); commit(); };
 $('tpls').onclick = e => { const b=e.target.closest('[data-t]'); if(!b) return; tpl=+b.dataset.t; renderBgs(); Object.values(els).forEach(x=>delete x.color); edited(); renderPickers(); renderCanvas(); commit(); };
 $('sizes').onclick = e => { const b=e.target.closest('[data-s]'); if(!b) return; size=b.dataset.s; initEls(); sel=null; edited(); renderPickers(); renderCanvas(); commit(); };
@@ -193,7 +221,7 @@ function syncFields(){ const dis = phase!=='done'; FIELDS.forEach(([k]) => { con
   document.querySelectorAll('[data-badge]').forEach(b => b.textContent = copySource==='you' ? 'Edited by you' : copySource==='basic' ? 'Basic text' : copySource==='mixed' ? 'Partly AI, partly you' : 'Written by AI'); document.querySelectorAll('[data-regen]').forEach(b => b.disabled = dis); }
 
 /* ---------- approval, banners, stepper ---------- */
-function renderApprove(){ $('approve').disabled = true; $('approve').textContent = 'Approve ad'; $('export').disabled = true;  // approval and export are built after the checks
+function renderApprove(){ $('approve').disabled = true; $('approve').textContent = 'Next: approve'; $('export').disabled = true;  // approval and export are built after the checks
   $('appHint').textContent = phase!=='done' ? 'Create your ad first.' : 'Your draft is saved. Checking, approving and downloading come in the next steps.'; }
 $('approve').onclick = () => { if(!canApprove()) return; approved=true; renderAll(); toast('Ad approved.'); }; // TODO: POST /ads/{id}/approve
 $('export').onclick = () => toast('Export would start here.'); // TODO: GET /ads/{id}/export?format=png
@@ -209,11 +237,19 @@ $('createBtn').onclick = () => createDraft();
 function setSave(msg, bad){ $('saveState').textContent = msg || ''; $('saveState').style.color = bad ? '#b3261e' : ''; }
 function setSavedPic(ad){ const a=$('savedPic'); a.href = api.imageUrl(ad.id, ad.updated_at); a.hidden = false; }
 /* Show a draft that the server has: the page takes its words and choices from it, not from anything made up here. */
+/* The placement the server keeps: percentages of the picture, the same units the editor uses. */
+function buildLayout(){ const out={ panel: panelOn, extras: [] };
+  Object.entries(els).forEach(([k,e]) => { if(isExtra(k)){ if(!e.hidden && (txt[k]||'').trim()) out.extras.push({id:k.slice(3,23), text:(txt[k]||'').trim().slice(0,200), x:e.x, y:e.y, w:e.w||40, fs:e.fs, ...(e.color?{color:e.color}:{})}); return; }
+    const o = k==='photo' ? {x:e.x,y:e.y,w:e.w,h:e.h} : {x:e.x,y:e.y,fs:e.fs}; if(k!=='photo' && e.w) o.w=e.w; if(e.color) o.color=e.color; if(e.hidden) o.hidden=true; out[k]=o; });
+  return out; }
+function loadLayout(L){ if(!L) return; panelOn = L.panel !== false;
+  Object.keys(PIECES).forEach(k => { const o=L[k]; if(!o||!els[k]) return; ['x','y','w','h','fs'].forEach(f => { if(typeof o[f]==='number' && (f!=='w'||els[k].w!=null||k==='photo') && (f!=='h'||k==='photo') && (f!=='fs'||k!=='photo')) els[k][f]=o[f]; }); if(o.color) els[k].color=o.color; if(o.hidden) els[k].hidden=true; });
+  (L.extras||[]).forEach((x,i) => { const k='ex_'+(x.id||('s'+i)); els[k]={x:x.x,y:x.y,w:x.w,fs:x.fs, ...(x.color?{color:x.color}:{})}; txt[k]=x.text; }); }
 function applyAd(ad){ adId=ad.id; productId=ad.product_id; copySource=ad.copy_source;
   txt={headline:ad.headline, tagline:ad.tagline, button:ad.cta, desc:ad.description};
   size=ad.size; tpl=Math.max(TPL.findIndex(t => t.n.toLowerCase()===ad.template),0); bg=BGS.findIndex(b => b.k===ad.background); lang=ad.language;
   document.querySelectorAll('[data-lang]').forEach(x => x.setAttribute('aria-pressed', x.dataset.lang===lang)); document.documentElement.lang = lang==='bn'?'bn':'en';
-  phase='done'; approved=false; ocrAck=false; sel=null; initEls(); hist=[]; hi=-1; setSavedPic(ad); setSave('Saved to your account.'); renderAll(); commit();
+  phase='done'; approved=false; ocrAck=false; sel=null; initEls(); panelOn=true; loadLayout(ad.layout); hist=[]; hi=-1; setSavedPic(ad); setSave('Saved to your account.'); renderAll(); commit();
   try { history.replaceState(history.state, '', location.pathname+'?ad='+ad.id); } catch(e) {} }
 async function createDraft(){
   if(creating) return;
@@ -235,7 +271,7 @@ async function createDraft(){
   } finally { creating=false; clearInterval(prog); $('progress').hidden=true; renderAll(); } }
 /* Every edit is saved to the draft after a short pause. The server draws the ad again and cancels any approval. */
 function scheduleSave(){ if(!adId||phase!=='done'||creating) return; clearTimeout(saveTimer); setSave('Saving…'); saveTimer=setTimeout(saveNow, 900); }
-async function saveNow(){ if(!adId||phase!=='done') return; clearTimeout(saveTimer); saveTimer=null; const mine=++saveSeq, body={ size, template:TPL[tpl].n.toLowerCase(), background: bg<0 ? null : BGS[bg].k };
+async function saveNow(){ if(!adId||phase!=='done') return; clearTimeout(saveTimer); saveTimer=null; const mine=++saveSeq, body={ size, template:TPL[tpl].n.toLowerCase(), background: bg<0 ? null : BGS[bg].k, layout: buildLayout() };
   [['headline','headline'],['tagline','tagline'],['cta','button'],['description','desc']].forEach(([k,f]) => { const v=(txt[f]||'').trim(); if(v) body[k]=v; });  // an empty box is not sent, the server keeps the old words
   try { const ad=await api.updateAd(adId, body); if(mine!==saveSeq) return; copySource=ad.copy_source; setSavedPic(ad); setSave('Saved to your account.'); syncFields(); }
   catch(e){ if(mine!==saveSeq) return; setSave('Not saved: '+errorText(e), true); } }
@@ -290,7 +326,7 @@ const drawClaims = chips('claims', claims, 20, 'clIn', () => { if(phase==='done'
 
 /* ---------- tabs, toast, boot ---------- */
 let tt; function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(tt); tt=setTimeout(() => t.classList.remove('on'), 2600); }
-function renderAll(){ renderBgs(); renderStepper(); renderStatus(); renderBanners(); renderPickers(); renderCanvas(); syncFields(); renderApprove(); renderTools(); setThumb();
+function renderAll(){ renderBgs(); $('panelTog').checked=panelOn; renderStepper(); renderStatus(); renderBanners(); renderPickers(); renderCanvas(); syncFields(); renderApprove(); renderTools(); setThumb();
   }
 initEls(); txt={headline:'',tagline:'',button:'',desc:''}; renderAll(); commit();
 

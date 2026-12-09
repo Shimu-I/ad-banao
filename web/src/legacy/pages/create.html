@@ -45,113 +45,137 @@
   <div id="banners" role="status"></div>
 
   <div class="cr-grid">
-    <section class="cr-card cr-form" aria-labelledby="hDetails">
-      <h2 id="hDetails">Your product</h2>
-      <form id="form" onsubmit="return false" autocomplete="off">
-        <div class="field">
-          <span class="lbl" id="lPhoto">Photo</span>
-          <label id="drop" class="drop">
-            <span id="thumb" class="thumb"></span>
-            <span class="drop-t"><b>Add a photo</b><small>Drop it here or click. JPG or PNG.</small></span>
-            <input id="photo" type="file" accept="image/*" class="sr-only" aria-labelledby="lPhoto">
-          </label>
-          <div id="cut" class="cut" hidden>
-            <button type="button" id="rmBg" class="btn-line sm">Remove background</button>
-            <div id="cutPrev" class="cut-prev" hidden>
-              <img id="cutImg" alt="Your photo with the background removed">
-              <div class="cut-actions">
-                <button type="button" id="cutKeep" class="btn sm">Keep</button>
-                <button type="button" id="cutUndo" class="btn-line sm">Undo</button>
+    <div class="cr-left">
+      <details class="cr-card fold" id="secProduct" open>
+        <summary>Product info</summary>
+        <form id="form" onsubmit="return false" autocomplete="off">
+          <div class="field">
+            <span class="lbl" id="lPhoto">Photo</span>
+            <label id="drop" class="drop">
+              <span id="thumb" class="thumb"></span>
+              <span class="drop-t"><b>Add a photo</b><small>JPG or PNG</small></span>
+              <input id="photo" type="file" accept="image/*" class="sr-only" aria-labelledby="lPhoto">
+            </label>
+            <div id="cut" class="cut" hidden>
+              <button type="button" id="rmBg" class="btn-line sm">Remove background</button>
+              <div id="cutPrev" class="cut-prev" hidden>
+                <img id="cutImg" alt="Your photo with the background removed">
+                <div class="cut-actions">
+                  <button type="button" id="cutKeep" class="btn sm">Keep</button>
+                  <button type="button" id="cutUndo" class="btn-line sm">Undo</button>
+                </div>
               </div>
-            </div>
-            <button type="button" id="cutRevert" class="btn-line sm" hidden>Undo remove background</button>
-            <p id="cutMsg" class="sec-t" aria-live="polite"></p>
-          </div>
-        </div>
-        <div class="field"><label class="lbl" for="pname">Product name</label><input id="pname" class="inp" placeholder="e.g. Pure mustard oil"></div>
-        <div class="row2">
-          <div class="field"><label class="lbl" for="price">Price</label><input id="price" inputmode="decimal" class="inp" placeholder="e.g. 285"></div>
-          <div class="field"><label class="lbl" for="cur">Currency</label>
-            <select id="cur" class="inp"><option>BDT</option><option>USD</option><option>EUR</option><option>GBP</option><option>INR</option></select></div>
-        </div>
-
-        <details class="more">
-          <summary>More options</summary>
-          <div class="more-body">
-            <div class="field"><label class="lbl" for="brand">Brand</label>
-              <input id="brand" class="inp" list="brandList" placeholder="Your shop or brand name" autocomplete="off"><datalist id="brandList"></datalist></div>
-            <div class="row2">
-              <div class="field"><label class="lbl" for="orig">Old price <small>(optional)</small></label><input id="orig" inputmode="decimal" class="inp" value=""></div>
-              <div class="field"><label class="lbl" for="unit">Unit</label><input id="unit" class="inp" placeholder="e.g. 500 g"></div>
-            </div>
-            <div class="field">
-              <span class="lbl" id="lLang">Ad language</span>
-              <div class="seg-row" role="group" aria-labelledby="lLang">
-                <button type="button" class="chip-btn" data-lang="en" aria-pressed="true">English</button>
-                <button type="button" class="chip-btn" data-lang="bn" aria-pressed="false" style="font-family:'Hind Siliguri',sans-serif">বাংলা</button>
-              </div>
-            </div>
-            <div class="field">
-              <div class="lbl-row"><label class="lbl" for="featIn">Key features</label><span id="featCnt" class="sec-t"></span></div>
-              <div id="feat" class="inp chips"><input id="featIn" aria-label="Add a feature, then press Enter" placeholder="Type, then press Enter"></div>
-            </div>
-            <div class="field">
-              <label class="lbl" for="clIn">Claims you allow <small>(the ad may only say these)</small></label>
-              <div id="claims" class="inp chips"><input id="clIn" aria-label="Add an allowed claim, then press Enter" placeholder="Type, then press Enter"></div>
+              <button type="button" id="cutRevert" class="btn-line sm" hidden>Undo remove background</button>
+              <p id="cutMsg" class="sec-t" aria-live="polite"></p>
             </div>
           </div>
-        </details>
+          <div class="field"><label class="lbl" for="pname">Product name</label><input id="pname" class="inp" placeholder="e.g. Pure mustard oil"></div>
+          <div class="row2">
+            <div class="field"><label class="lbl" for="price">Price</label><input id="price" inputmode="decimal" class="inp" placeholder="e.g. 285"></div>
+            <div class="field"><label class="lbl" for="cur">Currency</label>
+              <select id="cur" class="inp"><option>BDT</option><option>USD</option><option>EUR</option><option>GBP</option><option>INR</option></select></div>
+          </div>
+          <details class="more">
+            <summary>More options</summary>
+            <div class="more-body">
+              <div class="field"><label class="lbl" for="brand">Brand</label>
+                <input id="brand" class="inp" list="brandList" placeholder="Your shop or brand name" autocomplete="off"><datalist id="brandList"></datalist></div>
+              <div class="row2">
+                <div class="field"><label class="lbl" for="orig">Old price <small>(optional)</small></label><input id="orig" inputmode="decimal" class="inp" value=""></div>
+                <div class="field"><label class="lbl" for="unit">Unit</label><input id="unit" class="inp" placeholder="e.g. 500 g"></div>
+              </div>
+              <div class="field">
+                <span class="lbl" id="lLang">Ad language</span>
+                <div class="seg-row" role="group" aria-labelledby="lLang">
+                  <button type="button" class="chip-btn" data-lang="en" aria-pressed="true">English</button>
+                  <button type="button" class="chip-btn" data-lang="bn" aria-pressed="false" style="font-family:'Hind Siliguri',sans-serif">বাংলা</button>
+                </div>
+              </div>
+              <div class="field">
+                <div class="lbl-row"><label class="lbl" for="featIn">Key features</label><span id="featCnt" class="sec-t"></span></div>
+                <div id="feat" class="inp chips"><input id="featIn" aria-label="Add a feature, then press Enter" placeholder="Type, then press Enter"></div>
+              </div>
+              <div class="field">
+                <label class="lbl" for="clIn">Claims you allow <small>(the ad may only say these)</small></label>
+                <div id="claims" class="inp chips"><input id="clIn" aria-label="Add an allowed claim, then press Enter" placeholder="Type, then press Enter"></div>
+              </div>
+            </div>
+          </details>
+          <button id="createBtn" type="button" class="btn big">Create my ad</button>
+          <p class="note">The AI never changes your photo or price.</p>
+        </form>
+      </details>
 
-        <button id="createBtn" type="button" class="btn big">Create my ad</button>
-        <p class="note">The AI never changes your photo or price.</p>
-      </form>
-    </section>
+      <details class="cr-card fold" id="secPieces" open>
+        <summary>Pieces on the ad</summary>
+        <p class="sec-t pc-hint">Click a piece to edit it. Hide or delete any piece. Add your own text.</p>
+        <ul id="layers" class="layers"></ul>
+        <button type="button" id="addText" class="btn-line sm">+ Add text</button>
+      </details>
+
+      <details class="cr-card fold" id="secEdit" open>
+        <summary>Edit the selected piece</summary>
+        <p id="noSel" class="sec-t">Click a piece on the ad or in the list above.</p>
+        <div id="tpanel" class="tpanel" hidden>
+          <label class="lbl" for="tpText">Text</label>
+          <input id="tpText" class="inp" aria-label="Text">
+          <div class="tp-row">
+            <label class="tp-size">Colour <input id="tpColor" type="color" aria-label="Text color" class="tp-color"></label>
+            <label class="tp-size">Size <input id="tpSize" type="range" min="1.4" max="9" step=".1"></label>
+          </div>
+        </div>
+        <div id="phPanel" class="tpanel" hidden>
+          <label class="tp-size">Width <input id="phW" type="range" min="10" max="100" step="1"></label>
+          <label class="tp-size">Height <input id="phH" type="range" min="10" max="100" step="1"></label>
+          <button type="button" id="phFill" class="btn-line sm">Photo fills the whole ad</button>
+        </div>
+        <button type="button" id="delSel" class="btn-line sm" hidden>Delete this piece</button>
+      </details>
+
+      <details class="cr-card fold" id="secLook">
+        <summary>Colours, size and background</summary>
+        <span class="lbl">Colours</span>
+        <div id="tpls" class="tpls" role="group" aria-label="Colors"></div>
+        <span class="lbl">Size</span>
+        <div id="sizes" class="sizes" role="group" aria-label="Size"></div>
+        <span class="lbl" id="lBg">Background</span>
+        <div id="bgs" class="bgs" role="group" aria-labelledby="lBg"></div>
+        <label class="chk-row"><input type="checkbox" id="panelTog" checked> Solid colour panel behind the words <small>(when a background picture is used)</small></label>
+      </details>
+
+      <details class="cr-card fold" id="foldText" open>
+        <summary>Edit the words</summary>
+        <div id="texts" class="texts"></div>
+      </details>
+    </div>
 
     <section class="cr-stage" aria-labelledby="hCanvas">
       <h2 id="hCanvas" class="sr-only">Your ad</h2>
       <div class="cr-card cr-canvas-card">
         <div class="cr-bar">
-          <div id="tpls" class="tpls" role="group" aria-label="Colors"></div>
-          <div id="sizes" class="sizes" role="group" aria-label="Size"></div>
+          <span class="bar-t">Your ad</span>
           <div class="undo">
-            <button type="button" class="tb" id="undo" aria-label="Undo">↶</button>
-            <button type="button" class="tb" id="redo" aria-label="Redo">↷</button>
+            <button type="button" class="tb" id="undo" aria-label="Undo (up to 10)">↶</button>
+            <button type="button" class="tb" id="redo" aria-label="Redo (up to 10)">↷</button>
           </div>
-        </div>
-        <div class="cr-bg">
-          <span class="lbl" id="lBg">Background</span>
-          <div id="bgs" class="bgs" role="group" aria-labelledby="lBg"></div>
         </div>
         <div class="cv-wrap">
           <div id="canvas" class="cv"></div>
         </div>
         <p id="progress" class="progress" hidden aria-live="polite"></p>
         <div class="save-row"><p id="saveState" class="sec-t" aria-live="polite"></p><a id="savedPic" class="btn-line sm" href="#" target="_blank" rel="noopener" hidden>See the saved picture</a></div>
-        <div id="tpanel" class="tpanel" hidden>
-          <input id="tpText" class="inp" aria-label="Text">
-          <div class="tp-row">
-            <select id="tpFont" class="inp" aria-label="Font"><option>DM Sans</option><option>Source Serif 4</option><option>Hind Siliguri</option></select>
-            <input id="tpColor" type="color" aria-label="Text color" class="tp-color">
-            <label class="tp-size">Size <input id="tpSize" type="range" min="1.4" max="9" step=".1"></label>
-          </div>
-        </div>
-        <p class="hint">Drag to move. Click text to edit.</p>
+        <p class="hint">Drag to move. Click text to edit. Delete key removes.</p>
       </div>
 
       <div class="cr-card cr-status" id="status" aria-live="polite">
         <p id="aiNote" class="ai-note"></p>
         <div id="statusMain" class="st-main"></div>
         <div class="st-actions">
-          <button id="approve" type="button" class="btn">Approve ad</button>
+          <button id="approve" type="button" class="btn">Next: approve</button>
           <button id="export" type="button" class="btn-line">Download PNG</button>
         </div>
         <p id="appHint" class="sec-t"></p>
       </div>
-
-      <details class="cr-card fold" id="foldText" open>
-        <summary>Edit the words</summary>
-        <div id="texts" class="texts"></div>
-      </details>
     </section>
   </div>
 
