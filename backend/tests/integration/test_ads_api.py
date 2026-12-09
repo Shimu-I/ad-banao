@@ -159,6 +159,36 @@ def test_editing_draws_the_ad_again_and_changes_the_hash(people):
         assert rina.patch(f"/api/v1/ads/{ad['id']}", json=bad).status_code == 422
 
 
+def test_the_users_own_layout_is_saved_and_drawn(people):
+    rina, _ = people
+    product = _product(rina)
+    ad = rina.post(f"/api/v1/products/{product['id']}/ads", json={}).json()
+    before = _size(rina, ad)[1]
+    layout = {
+        "headline": {"x": 12, "y": 30, "fs": 5},
+        "price": {"hidden": True},
+        "extras": [{"id": "a", "text": "Free delivery"}],
+    }
+    r = rina.patch(f"/api/v1/ads/{ad['id']}", json={"layout": layout})
+    assert r.status_code == 200, r.text
+    saved = r.json()
+    assert saved["layout"]["price"] == {"hidden": True} and saved["layout"]["extras"][0]["text"] == "Free delivery"
+    assert _size(rina, saved)[1] != before
+    assert rina.get(f"/api/v1/ads/{ad['id']}").json()["layout"] == saved["layout"]
+    # another size starts from its own default placement
+    assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"size": "ig"}).json()["layout"] is None
+    # a null layout goes back to the default
+    rina.patch(f"/api/v1/ads/{ad['id']}", json={"layout": layout})
+    assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"layout": None}).json()["layout"] is None
+    for bad in (
+        {"headline": {"x": 500}},
+        {"headline": {"color": "red"}},
+        {"nonsense": 1},
+        {"extras": [{"id": "a", "text": ""}]},
+    ):
+        assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"layout": bad}).status_code == 422
+
+
 def test_an_edit_cancels_an_approval(people):
     rina, _ = people
     from app.db.models import Ad, AdStatus
@@ -249,7 +279,6 @@ def test_resending_the_same_words_does_not_make_them_edited_by_you(people):
     assert same["copy_source"] == "basic"
     changed = rina.patch(f"/api/v1/ads/{ad['id']}", json={"headline": "My own line"}).json()
     assert changed["copy_source"] == "you"
-
 
 
 def test_a_clean_ad_is_verified_and_an_edit_makes_the_report_old(people):

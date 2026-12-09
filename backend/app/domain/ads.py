@@ -84,6 +84,7 @@ def render_scene(scene: dict[str, Any], storage) -> bytes:
             template=scene["template"],
             photo=photo,
             background=background,
+            layout=scene.get("layout"),
         )
     )
 

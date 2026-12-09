@@ -132,3 +132,31 @@ def test_a_background_image_shows_behind_the_ad_and_the_words_get_a_panel():
 def test_no_background_keeps_the_plain_template_colour():
     img = decode(render_ad(scene(photo=solid_png((20, 40, 90)))))
     assert img.getpixel((SIZES["fb"][0] - 5, 5)) == (0x1D, 0x4A, 0x37)
+
+
+def test_a_layout_changes_the_picture_and_a_bad_one_changes_nothing():
+    plain = render_ad(scene())
+    custom = render_ad(
+        scene(
+            layout={
+                "headline": {"x": 10, "y": 10, "w": 60, "fs": 6, "color": "#ff0000"},
+                "price": {"hidden": True},
+                "extras": [{"text": "Free delivery", "x": 10, "y": 80, "w": 40, "fs": 3}],
+            }
+        )
+    )
+    assert custom != plain
+    assert decode(custom).size == SIZES["fb"][:2]
+    junk = render_ad(scene(layout={"unknown": 1, "price": {"x": "left", "hidden": "yes"}, "extras": "nope"}))
+    assert junk == plain
+
+
+def test_every_piece_can_be_hidden_without_breaking_the_picture():
+    hidden = {k: {"hidden": True} for k in ("photo", "logo", "headline", "tagline", "price", "button")}
+    for key in SIZES:
+        assert decode(render_ad(scene(size=key, layout=hidden))).size == SIZES[key][:2]
+
+
+def test_the_photo_can_fill_the_whole_ad():
+    full = render_ad(scene(layout={"photo": {"x": 0, "y": 0, "w": 100, "h": 100}}))
+    assert full != render_ad(scene())
