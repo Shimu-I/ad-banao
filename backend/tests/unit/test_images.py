@@ -119,7 +119,7 @@ def test_unsupported_format_is_rejected():
 
 def test_too_many_pixels_is_rejected_without_decoding():
     # A 1-bit PNG compresses to a few KB, so this is cheap to build but over the limit.
-    image = Image.new("1", (5000, 3300))
+    image = Image.new("1", (6000, 4300))
     assert image.size[0] * image.size[1] > MAX_PIXELS
     with pytest.raises(ImageRejected) as caught:
         inspect_image(encode(image))
