@@ -1,0 +1,89 @@
+"""The user's own placement of the pieces of an ad (moved, resized, recoloured, hidden, extra text).
+
+The saved layout is a small dictionary, all numbers are percentages of the picture, the same units as the
+editor on the create page and the default LAYOUTS:
+
+    {"photo": {"x":0,"y":0,"w":44,"h":100},
+     "headline": {"x":50,"y":22,"w":46,"fs":4.2,"color":"#112233"},
+     "price": {"hidden": true},
+     "panel": true,
+     "extras": [{"id":"a1","text":"Free delivery","x":50,"y":90,"w":40,"fs":2.4,"color":"#ffffff"}]}
+
+Anything missing falls back to the default. Bad values are ignored instead of breaking the picture."""
+
+import re
+from dataclasses import dataclass, field
+
+ELEMENTS = ("logo", "headline", "tagline", "price", "button")
+MAX_EXTRAS = 6
+_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+@dataclass
+class Overrides:
+    hidden: set[str] = field(default_factory=set)
+    colors: dict[str, str] = field(default_factory=dict)
+    panel: bool = True
+    extras: list[dict] = field(default_factory=list)
+
+
+def _num(value, low: float, high: float):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return min(max(float(value), low), high)
+
+
+def apply_layout(base_lay: dict, base_pct: dict, layout: dict | None):
+    """Return (layout, font sizes, overrides) with the user's changes merged into copies of the defaults."""
+    lay = {k: list(v) for k, v in base_lay.items()}
+    pct = dict(base_pct)
+    ov = Overrides()
+    layout = layout if isinstance(layout, dict) else {}
+
+    photo = layout.get("photo")
+    if isinstance(photo, dict):
+        if photo.get("hidden") is True:
+            ov.hidden.add("photo")
+        for i, key in enumerate(("x", "y", "w", "h")):
+            n = _num(photo.get(key), 0, 100)
+            if n is not None and (i < 2 or n >= 5):
+                lay["photo"][i] = n
+    for key in ELEMENTS:
+        item = layout.get(key)
+        if not isinstance(item, dict):
+            continue
+        if item.get("hidden") is True:
+            ov.hidden.add(key)
+        for i, name in enumerate(("x", "y")):
+            n = _num(item.get(name), 0, 95)
+            if n is not None:
+                lay[key][i] = n
+        n = _num(item.get("w"), 10, 100)
+        if n is not None and len(lay[key]) > 2:
+            lay[key][2] = n
+        n = _num(item.get("fs"), 1.0, 12.0)
+        if n is not None:
+            pct[key] = n
+        color = item.get("color")
+        if isinstance(color, str) and _COLOR.match(color):
+            ov.colors[key] = color
+    ov.panel = layout.get("panel") is not False
+    extras = layout.get("extras")
+    if isinstance(extras, list):
+        for e in extras[:MAX_EXTRAS]:
+            if not isinstance(e, dict) or not isinstance(e.get("text"), str) or not e["text"].strip():
+                continue
+            x, y = _num(e.get("x"), 0, 95), _num(e.get("y"), 0, 95)
+            w, fs = _num(e.get("w"), 10, 100), _num(e.get("fs"), 1.0, 12.0)
+            color = e.get("color") if isinstance(e.get("color"), str) and _COLOR.match(e["color"]) else None
+            ov.extras.append(
+                {
+                    "text": e["text"].strip()[:200],
+                    "x": x if x is not None else 10,
+                    "y": y if y is not None else 50,
+                    "w": w if w is not None else 40,
+                    "fs": fs if fs is not None else 2.4,
+                    "color": color,
+                }
+            )
+    return lay, pct, ov

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
+from app.rendering.layout import apply_layout
 from app.rendering.scene import FONT_PCT, LAYOUTS, SIZES, TEMPLATES, AdScene
 
 FONT_FILE = Path(__file__).parent / "fonts" / "DMSans-Variable.ttf"
@@ -125,7 +126,8 @@ def render_ad(scene: AdScene) -> bytes:
     """The finished ad as PNG bytes."""
     width, height, _ = SIZES[scene.size]
     bg, fg, accent = TEMPLATES[scene.template]
-    lay, pct = LAYOUTS[scene.size], FONT_PCT[scene.size]
+    lay, pct, ov = apply_layout(LAYOUTS[scene.size], FONT_PCT[scene.size], scene.layout)
+    hidden, colors = ov.hidden, ov.colors
     W, H = width * SCALE, height * SCALE
     img = Image.new("RGB", (W, H), bg)
     d = ImageDraw.Draw(img)
@@ -138,96 +140,117 @@ def render_ad(scene: AdScene) -> bytes:
 
     # photo
     pl, pt, pw, ph = lay["photo"]
-    box = (round(pl / 100 * W), round(pt / 100 * H), round(pw / 100 * W), round(ph / 100 * H))
+    show_photo = "photo" not in hidden
+    box = (round(pl / 100 * W), round(pt / 100 * H), max(round(pw / 100 * W), 1), max(round(ph / 100 * H), 1))
     if scene.background:
         try:
             full = _cover(scene.background, W, H)
             img.paste(full, (0, 0))
             # a soft panel of the template colour behind the words, so they stay readable on any picture
-            x0, y0 = (box[0] + box[2], 0) if pw < 100 else (0, box[1] + box[3])
-            panel = Image.new("RGBA", (W - x0, H - y0), bg + "e0" if len(bg) == 7 else bg)
-            img.paste(panel, (x0, y0), panel)
+            if ov.panel:
+                x0, y0 = (box[0] + box[2], 0) if pw < 100 and show_photo else (0, box[1] + box[3] if show_photo else 0)
+                x0, y0 = min(x0, W - 1), min(y0, H - 1)
+                panel = Image.new("RGBA", (W - x0, H - y0), bg + "e0" if len(bg) == 7 else bg)
+                img.paste(panel, (x0, y0), panel)
         except Exception:
             pass
-    try:
-        art = _cover(scene.photo, box[2], box[3]) if scene.photo else _placeholder(box[2], box[3])
-    except Exception:  # an unreadable photo must not stop the ad; the upload check already vets real photos
-        art = _placeholder(box[2], box[3])
-    img.paste(art, (box[0], box[1]))
+    if show_photo:
+        try:
+            art = _cover(scene.photo, box[2], box[3]) if scene.photo else _placeholder(box[2], box[3])
+        except Exception:  # an unreadable photo must not stop the ad; the upload check already vets real photos
+            art = _placeholder(box[2], box[3])
+        img.paste(art, (box[0], box[1]))
 
     # brand tag
-    lx, ly = at("logo")
-    f = _font(px("logo"), 700)
-    name = _safe(scene.brand_name)
-    em = px("logo")
-    tag_w = f.getlength("a.") + em * 0.9
-    pad = em * 0.3
-    text_w = f.getlength(name)
-    d.rounded_rectangle(
-        (lx, ly, lx + pad + tag_w + em * 0.4 + text_w + em * 0.6, ly + em * 1.7),
-        radius=em * 0.6,
-        fill=bg if bg != accent else fg,
-    )
-    d.rounded_rectangle((lx + pad, ly + pad, lx + pad + tag_w, ly + em * 1.7 - pad), radius=em * 0.4, fill=accent)
-    d.text((lx + pad + tag_w / 2, ly + em * 0.85), "a.", font=f, fill=bg, anchor="mm")
-    d.text((lx + pad + tag_w + em * 0.4, ly + em * 0.85), name, font=f, fill=fg, anchor="lm")
+    if "logo" not in hidden:
+        lx, ly = at("logo")
+        f = _font(px("logo"), 700)
+        name = _safe(scene.brand_name)
+        em = px("logo")
+        tag_w = f.getlength("a.") + em * 0.9
+        pad = em * 0.3
+        text_w = f.getlength(name)
+        d.rounded_rectangle(
+            (lx, ly, lx + pad + tag_w + em * 0.4 + text_w + em * 0.6, ly + em * 1.7),
+            radius=em * 0.6,
+            fill=bg if bg != accent else fg,
+        )
+        d.rounded_rectangle((lx + pad, ly + pad, lx + pad + tag_w, ly + em * 1.7 - pad), radius=em * 0.4, fill=accent)
+        d.text((lx + pad + tag_w / 2, ly + em * 0.85), "a.", font=f, fill=bg, anchor="mm")
+        d.text((lx + pad + tag_w + em * 0.4, ly + em * 0.85), name, font=f, fill=fg, anchor="lm")
 
     # headline and tagline
     def block(key: str, weight: int, leading: float, bottom: float) -> None:
+        if key in hidden:
+            return
         x, y = at(key)
         w = lay[key][2] / 100 * W
         font, lines, line_h = _fit(_safe(getattr(scene, key)), px(key), weight, w, bottom - y, leading)
         for i, line in enumerate(lines):
-            d.text((x, y + i * line_h), line, font=font, fill=fg)
+            d.text((x, y + i * line_h), line, font=font, fill=colors.get(key, fg))
 
     price_y = at("price")[1]
-    block("headline", 700, 1.15, at("tagline")[1] - H * 0.02)
+    block("headline", 700, 1.15, (at("tagline")[1] if "tagline" not in hidden else H * 0.95) - H * 0.02)
     tag_right = lay["tagline"][0] + lay["tagline"][2]
-    block("tagline", 400, 1.3, price_y - H * 0.02 if lay["price"][0] < tag_right else H * 0.95)
+    block(
+        "tagline", 400, 1.3, price_y - H * 0.02 if lay["price"][0] < tag_right and "price" not in hidden else H * 0.95
+    )
 
     # price
-    x, y = at("price")
-    pf, unit_f = _font(px("price"), 700), _font(round(px("price") * 0.5), 500)
-    amount = _safe(scene.price)
-    old = _safe(scene.original_price)
-    em = px("price")
-    padx, pady = em * 0.7, em * 0.3
-    old_f = _font(round(em * 0.6), 400)
-    parts_w = (
-        (old_f.getlength(old) + em * 0.4 if old else 0)
-        + pf.getlength(amount)
-        + ((unit_f.getlength(scene.unit) + em * 0.4) if scene.unit else 0)
-    )
-    x = min(x, W * 0.97 - (parts_w + padx * 2))  # keep the price inside the picture
-    price_box = (x, y, x + parts_w + padx * 2, y + em * 1.3 + pady)
-    d.rounded_rectangle(price_box, radius=em * 0.5, fill=accent)
-    cx, cy = x + padx, y + (em * 1.3 + pady) / 2
-    if old:
-        d.text((cx, cy), old, font=old_f, fill=bg, anchor="lm")
-        d.line((cx, cy, cx + old_f.getlength(old), cy), fill=bg, width=max(em // 18, 2))
-        cx += old_f.getlength(old) + em * 0.4
-    d.text((cx, cy), amount, font=pf, fill=bg, anchor="lm")
-    cx += pf.getlength(amount)
-    if scene.unit:
-        d.text((cx + em * 0.4, cy), _safe(scene.unit), font=unit_f, fill=bg, anchor="lm")
+    price_box = None
+    if "price" not in hidden:
+        x, y = at("price")
+        pf, unit_f = _font(px("price"), 700), _font(round(px("price") * 0.5), 500)
+        amount = _safe(scene.price)
+        old = _safe(scene.original_price)
+        em = px("price")
+        padx, pady = em * 0.7, em * 0.3
+        old_f = _font(round(em * 0.6), 400)
+        parts_w = (
+            (old_f.getlength(old) + em * 0.4 if old else 0)
+            + pf.getlength(amount)
+            + ((unit_f.getlength(scene.unit) + em * 0.4) if scene.unit else 0)
+        )
+        x = min(x, W * 0.97 - (parts_w + padx * 2))  # keep the price inside the picture
+        price_box = (x, y, x + parts_w + padx * 2, y + em * 1.3 + pady)
+        d.rounded_rectangle(price_box, radius=em * 0.5, fill=accent)
+        cx, cy = x + padx, y + (em * 1.3 + pady) / 2
+        if old:
+            d.text((cx, cy), old, font=old_f, fill=bg, anchor="lm")
+            d.line((cx, cy, cx + old_f.getlength(old), cy), fill=bg, width=max(em // 18, 2))
+            cx += old_f.getlength(old) + em * 0.4
+        d.text((cx, cy), amount, font=pf, fill=bg, anchor="lm")
+        cx += pf.getlength(amount)
+        if scene.unit:
+            d.text((cx + em * 0.4, cy), _safe(scene.unit), font=unit_f, fill=bg, anchor="lm")
 
     # button
-    x, y = at("button")
-    bf, em = _font(px("button"), 700), px("button")
-    label = _safe(scene.cta)
-    gap = W * 0.015
-    btn_w, btn_h = bf.getlength(label) + em * 2.2, em * 2.0
-    overlaps = (
-        x < price_box[2] + gap
-        and x + btn_w > price_box[0] - gap
-        and y < price_box[3] + gap
-        and y + btn_h > price_box[1] - gap
-    )
-    if overlaps:  # a long price pushes the button under it instead of on top of it
-        x, y = price_box[0], price_box[3] + H * 0.02
-    x = min(x, W * 0.97 - btn_w)
-    d.rounded_rectangle((x, y, x + btn_w, y + btn_h), radius=em * 0.6, fill=accent)
-    d.text((x + em * 1.1, y + em), label, font=bf, fill=bg, anchor="lm")
+    if "button" not in hidden:
+        x, y = at("button")
+        bf, em = _font(px("button"), 700), px("button")
+        label = _safe(scene.cta)
+        gap = W * 0.015
+        btn_w, btn_h = bf.getlength(label) + em * 2.2, em * 2.0
+        overlaps = price_box is not None and (
+            x < price_box[2] + gap
+            and x + btn_w > price_box[0] - gap
+            and y < price_box[3] + gap
+            and y + btn_h > price_box[1] - gap
+        )
+        if overlaps:  # a long price pushes the button under it instead of on top of it
+            x, y = price_box[0], price_box[3] + H * 0.02
+        x = min(x, W * 0.97 - btn_w)
+        d.rounded_rectangle((x, y, x + btn_w, y + btn_h), radius=em * 0.6, fill=colors.get("button", accent))
+        d.text((x + em * 1.1, y + em), label, font=bf, fill=bg, anchor="lm")
+
+    # extra lines of text the user added
+    for extra in ov.extras:
+        ex, ey = round(extra["x"] / 100 * W), round(extra["y"] / 100 * H)
+        font, lines, line_h = _fit(
+            _safe(extra["text"]), round(extra["fs"] / 100 * W), 500, extra["w"] / 100 * W, H * 0.97 - ey, 1.3
+        )
+        for n, line in enumerate(lines):
+            d.text((ex, ey + n * line_h), line, font=font, fill=extra["color"] or fg)
 
     out = io.BytesIO()
     img.resize((width, height), Image.LANCZOS).save(out, format="PNG")

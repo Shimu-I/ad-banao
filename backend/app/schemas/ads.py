@@ -1,9 +1,9 @@
 """Request and response shapes for ads. Only pydantic is needed, so this can be tested without a database."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 
 def _clean(value: str | None) -> str | None:
@@ -36,6 +36,50 @@ class AdCreate(_AdText):
     language: Literal["en", "bn"] = "en"
 
 
+Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
+
+
+class PieceLayout(BaseModel):
+    """Where one piece of the ad sits. All numbers are percentages of the picture; anything left out keeps its default."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    x: float | None = Field(default=None, ge=0, le=100)
+    y: float | None = Field(default=None, ge=0, le=100)
+    w: float | None = Field(default=None, ge=5, le=100)
+    h: float | None = Field(default=None, ge=5, le=100)
+    fs: float | None = Field(default=None, ge=1, le=12)  # text size, percent of the picture width
+    color: Color | None = None
+    hidden: bool | None = None
+
+
+class ExtraText(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(max_length=20)
+    text: str = Field(min_length=1, max_length=200)
+    x: float = Field(default=10, ge=0, le=95)
+    y: float = Field(default=50, ge=0, le=95)
+    w: float = Field(default=40, ge=10, le=100)
+    fs: float = Field(default=2.4, ge=1, le=12)
+    color: Color | None = None
+
+
+class AdLayout(BaseModel):
+    """The user's own placement. Sent whole: what is left out goes back to the default."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    photo: PieceLayout | None = None
+    logo: PieceLayout | None = None
+    headline: PieceLayout | None = None
+    tagline: PieceLayout | None = None
+    price: PieceLayout | None = None
+    button: PieceLayout | None = None
+    panel: bool = True  # the soft panel of the colour behind the words when a picture is the background
+    extras: list[ExtraText] = Field(default_factory=list, max_length=6)
+
+
 class AdUpdate(_AdText):
     """Only what is sent is changed. Send "background": null to go back to the plain colour."""
 
@@ -43,6 +87,7 @@ class AdUpdate(_AdText):
     template: str | None = None
     background: str | None = None
     language: Literal["en", "bn"] | None = None
+    layout: AdLayout | None = None
 
 
 class AdRewrite(BaseModel):
@@ -68,6 +113,7 @@ class AdRead(BaseModel):
     size: str
     template: str
     background: str | None
+    layout: dict | None = None  # the user's own placement, as saved
     copy_source: str  # "you", "basic", or the name of the AI provider that wrote the text
     image_url: str
     approved: bool  # True only while the approval still matches the ad as it is now

@@ -75,6 +75,7 @@ def _read(ad: Ad) -> AdRead:
         size=scene.get("size", "fb"),
         template=ad.template_name or scene.get("template", "forest"),
         background=scene.get("background"),
+        layout=scene.get("layout"),
         copy_source=scene.get("copy_source", "basic"),
         image_url=f"/api/v1/ads/{ad.id}/image",
         approved=ad.approval_is_valid,
@@ -215,7 +216,16 @@ def update_ad(
     if not changes:
         return _read(ad)
 
+    layout_given = "layout" in changes
+    layout = payload.layout.model_dump(exclude_none=True) if payload.layout is not None else None
+    changes.pop("layout", None)
     scene = {**ad.scene, **changes}
+    if layout_given:
+        scene.pop("layout", None)
+        if layout is not None:
+            scene["layout"] = layout
+    elif "size" in changes and changes["size"] != ad.scene.get("size"):
+        scene.pop("layout", None)  # positions are percentages of one size; another size starts from its own default
     if any(name in changes and changes[name] != ad.scene.get(name) for name in TEXT_FIELDS):
         scene["copy_source"] = "you"  # the user changed the words, so they are no longer purely AI or basic text
     try:

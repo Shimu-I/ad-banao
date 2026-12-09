@@ -31,6 +31,7 @@ export type Ad = {
   size: string;
   template: string;
   background: string | null;
+  layout?: Record<string, unknown> | null; // the user's own placement, as the server keeps it
   copy_source: string;
   image_url: string;
   approved: boolean;
@@ -51,6 +52,7 @@ export type AdChoices = {
   template: string;
   background: string | null;
   language: "en" | "bn";
+  layout?: Record<string, unknown> | null;
 };
 export type AdText = { headline?: string; tagline?: string; cta?: string; description?: string };
 
