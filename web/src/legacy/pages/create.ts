@@ -5,6 +5,7 @@ import { cutoutSupported, removeBackground } from './cutout';
 import { createAdsApi, errorText } from './adsApi';
 import { prepareForUpload } from './photoPrep';
 import { showEmailGate } from './emailGate';
+import { buildPost, PLATFORMS } from './postText';
 import bgGingko from './backgrounds/gingko-autumn.jpg';
 import bgTeal from './backgrounds/teal-wash.jpg';
 import bgTricolour from './backgrounds/tricolour-brush.jpg';
@@ -75,13 +76,15 @@ const BGS = [ {n:'Autumn leaves',k:'autumn-leaves',u:bgGingko}, {n:'Teal wash',k
 let bg = -1, panelOn = true;  // panelOn: the soft panel of the colour behind the words when a picture is the background
 let photoFile = null, cutKept = null, cutPend = null, cutBusy = false;  // the original file is never changed; a cut-out is a separate picture
 let txt = {}, els = {}, hist = [], hi = -1, prog = null, progStep = 0, altIdx = {};
+let logoFile = null, logoUrl = null, brandId = null;  // the brand's own logo; without one no logo is drawn
+let postPlat = 'facebook', postTexts = {}, postDirty = {}, postInfo = { variations:'', delivery:'', order:'' };
 const feat = [], claims = [];  // typed by the user; nothing is pre-filled
 
 const digits = s => lang === 'bn' ? String(s).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]) : String(s);
 const priceStr = () => SYM[$('cur').value] + digits($('price').value.trim());
 const isText = k => ['headline','tagline','button'].includes(k) || k.startsWith('ex_');
 const isExtra = k => k.startsWith('ex_');
-const PIECES = { photo:'Photo', logo:'Brand tag', headline:'Headline', tagline:'Tagline', price:'Price', button:'Button' };
+const PIECES = { photo:'Photo', logo:'Logo', headline:'Headline', tagline:'Tagline', price:'Price', button:'Button' };
 function initEls(){ const l=L[size], s=S[size]; els={photo:{x:l.photo[0],y:l.photo[1],w:l.photo[2],h:l.photo[3]}};
   ['logo','headline','tagline','price','button'].forEach(k => els[k]={x:l[k][0],y:l[k][1],w:l[k][2]||null,fs:s[k]}); }
 const photoSVG = () => photoUrl ? `<img src="${cutKept || photoUrl}" alt="Your product photo" style="width:100%;height:100%;object-fit:cover">` :
@@ -99,7 +102,7 @@ function renderTools(){ $('undo').disabled = hi<=0; $('redo').disabled = hi>=his
 /* ---------- canvas ---------- */
 function renderCanvas(){
   const c=$('canvas'), s=SZ[size], t=TPL[tpl], r=s.w/s.h;
-  c.style.setProperty('--ar', s.w+' / '+s.h); c.style.setProperty('--cw', `max(16rem, calc((100svh / var(--z, 1) - 25rem) * ${r}))`); c.style.fontFamily = lang==='bn' ? "'Hind Siliguri'" : "'DM Sans'";
+  c.style.setProperty('--ar', s.w+' / '+s.h); c.style.setProperty('--cw', `max(16rem, calc((100svh / var(--z, 1) - 24rem) * ${r}))`); c.style.fontFamily = lang==='bn' ? "'Hind Siliguri'" : "'DM Sans'";
   if (phase==='empty') { c.innerHTML = `<div class="cv-empty"><div><b>Add a photo to start</b><span>Then press “Create my ad”.</span></div></div>`; return; }
   if (phase==='generating') { c.innerHTML = `<div class="cv-gen"><span>Making your ad…</span></div>`; return; }
   const p = els.photo, box = (k, inner, st='') => { const e=els[k], on=sel===k, tx=isText(k);
@@ -110,7 +113,7 @@ function renderCanvas(){
   const wide = p.w < 100, panel = bg < 0 || !panelOn ? '' : `<div style="position:absolute;left:${wide && showPhoto ? p.x+p.w : 0}%;top:${wide ? 0 : (showPhoto ? p.y+p.h : 0)}%;right:0;bottom:0;background:${t.bg}e0"></div>`;
   c.innerHTML = `<div style="position:absolute;inset:0;background:${bg < 0 ? t.bg : `url('${BGS[bg].u}') center/cover, ${t.bg}`}"></div>${panel}
     ${showPhoto ? `<div data-photo="1" style="position:absolute;left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;overflow:hidden;${sel==='photo'?`outline:3px dashed ${t.ac};outline-offset:-3px;`:''}">${photoSVG()}</div>` : ''}` +
-    vis('logo', () => box('logo', `<span style="display:inline-flex;align-items:center;gap:.4em;background:${t.bg};color:${t.fg};padding:.3em .6em .3em .3em;border-radius:.6em;font-weight:700"><b style="background:${t.ac};color:${t.bg};border-radius:.4em;padding:.1em .45em">a.</b>${esc($('brand').value)}</span>`)) +
+    vis('logo', () => !logoUrl ? '' : box('logo', `<img src="${logoUrl}" alt="Logo" style="display:block;height:2.6em;max-width:30cqw;object-fit:contain">`)) +
     vis('headline', () => box('headline', esc(txt.headline), `color:${col('headline')};font-weight:700;line-height:1.15;`)) +
     vis('tagline', () => box('tagline', esc(txt.tagline), `color:${col('tagline')};line-height:1.3;`)) +
     vis('price', () => box('price', `${$('orig').value.trim()?`<s style="font-size:.6em;opacity:.75;margin-right:.4em">${SYM[$('cur').value]}${digits($('orig').value.trim())}</s>`:''}${priceStr()}<small style="font-size:.5em;margin-left:.4em;font-weight:500">${esc($('unit').value)}</small>`, `background:${t.ac};color:${t.bg};padding:.3em .7em;border-radius:.5em;font-weight:700;`)) +
@@ -128,7 +131,7 @@ $('phH').oninput = e => { els.photo.h=+e.target.value; edited(); renderCanvas();
 $('phFill').onclick = () => { Object.assign(els.photo, {x:0,y:0,w:100,h:100}); edited(); renderCanvas(); commit(); };
 /* The list of pieces: select, hide or bring back, delete. A deleted piece can be brought back from the list; extra text is removed for good. */
 function renderLayers(){ const ul=$('layers'); if(phase!=='done'){ ul.innerHTML=''; return; }
-  const keys=[...Object.keys(PIECES), ...Object.keys(els).filter(isExtra)];
+  const keys=[...Object.keys(PIECES).filter(k => k!=='logo' || logoUrl), ...Object.keys(els).filter(isExtra)];
   ul.innerHTML = keys.map(k => { const e=els[k], label = PIECES[k] || ('Text: ' + (txt[k]||'').slice(0,22));
     return `<li class="${sel===k?'on':''}${e.hidden?' off':''}"><button type="button" class="ly-name" data-pick="${k}">${esc(label)}</button>
       <button type="button" class="ly-btn" data-vis="${k}" aria-label="${e.hidden?'Show':'Hide'} ${esc(label)}" title="${e.hidden?'Show':'Hide'}">${e.hidden?'Show':'Hide'}</button>${isExtra(k)?`<button type="button" class="ly-btn" data-del="${k}" aria-label="Delete ${esc(label)}" title="Delete">✕</button>`:''}</li>`; }).join(''); }
@@ -225,7 +228,7 @@ function renderApprove(){ $('approve').disabled = true; $('approve').textContent
   $('appHint').textContent = phase!=='done' ? 'Create your ad first.' : 'Your draft is saved. Checking, approving and downloading come in the next steps.'; }
 $('approve').onclick = () => { if(!canApprove()) return; approved=true; renderAll(); toast('Ad approved.'); }; // TODO: POST /ads/{id}/approve
 $('export').onclick = () => toast('Export would start here.'); // TODO: GET /ads/{id}/export?format=png
-function edited(silent){ scheduleSave(); if(approved){ approved=false; if(!silent) toast('Approval cancelled because you edited the ad.'); } if(phase==='done'){ renderStatus(); renderApprove(); renderBanners(); renderStepper(); } }
+function edited(silent){ refreshPost(); scheduleSave(); if(approved){ approved=false; if(!silent) toast('Approval cancelled because you edited the ad.'); } if(phase==='done'){ renderStatus(); renderApprove(); renderBanners(); renderStepper(); } }
 function renderBanners(){ $('banners').innerHTML = (aiLimit?`<div class="banner warn">Free AI limit reached, using basic text.</div>`:''); }
 function renderStepper(){ const t = approved ? ['3 of 3','Approve and download'] : phase==='done' ? ['2 of 3','Check your ad and approve it'] : ['1 of 3','Add your product'];
   $('stepLine').innerHTML = `Step <b>${t[0]}</b> · ${t[1]}`; $('cr').dataset.phase = phase; }
@@ -249,7 +252,7 @@ function applyAd(ad){ adId=ad.id; productId=ad.product_id; copySource=ad.copy_so
   txt={headline:ad.headline, tagline:ad.tagline, button:ad.cta, desc:ad.description};
   size=ad.size; tpl=Math.max(TPL.findIndex(t => t.n.toLowerCase()===ad.template),0); bg=BGS.findIndex(b => b.k===ad.background); lang=ad.language;
   document.querySelectorAll('[data-lang]').forEach(x => x.setAttribute('aria-pressed', x.dataset.lang===lang)); document.documentElement.lang = lang==='bn'?'bn':'en';
-  phase='done'; approved=false; ocrAck=false; sel=null; initEls(); panelOn=true; loadLayout(ad.layout); hist=[]; hi=-1; setSavedPic(ad); setSave('Saved to your account.'); renderAll(); commit();
+  phase='done'; approved=false; ocrAck=false; sel=null; initEls(); panelOn=true; loadLayout(ad.layout); loadPost(ad.post); hist=[]; hi=-1; setSavedPic(ad); setSave('Saved to your account.'); renderAll(); commit();
   try { history.replaceState(history.state, '', location.pathname+'?ad='+ad.id); } catch(e) {} }
 async function createDraft(){
   if(creating) return;
@@ -262,6 +265,7 @@ async function createDraft(){
   try {
     const brand = await api.ensureBrand($('brand').value.trim() || 'My brand');
     const product = await api.saveProduct(brand.id, { name, price, currency:$('cur').value, unit:$('unit').value, original_price:$('orig').value, key_features:feat, allowed_claims:claims });
+    brandId = brand.id; if(logoFile){ await api.uploadLogo(brand.id, logoFile); logoFile=null; }
     if(photoFile) await api.uploadPhoto(product.id, await prepareForUpload(photoFile));  // the original file (a big one is shrunk to a smaller copy first), never the cut-out
     const ad = await api.createAd(product.id, { size, template:TPL[tpl].n.toLowerCase(), background: bg<0 ? null : BGS[bg].k, language:lang });
     clearInterval(prog); $('progress').hidden=true; productNote=false; applyAd(ad);
@@ -271,7 +275,7 @@ async function createDraft(){
   } finally { creating=false; clearInterval(prog); $('progress').hidden=true; renderAll(); } }
 /* Every edit is saved to the draft after a short pause. The server draws the ad again and cancels any approval. */
 function scheduleSave(){ if(!adId||phase!=='done'||creating) return; clearTimeout(saveTimer); setSave('Saving…'); saveTimer=setTimeout(saveNow, 900); }
-async function saveNow(){ if(!adId||phase!=='done') return; clearTimeout(saveTimer); saveTimer=null; const mine=++saveSeq, body={ size, template:TPL[tpl].n.toLowerCase(), background: bg<0 ? null : BGS[bg].k, layout: buildLayout() };
+async function saveNow(){ if(!adId||phase!=='done') return; clearTimeout(saveTimer); saveTimer=null; const mine=++saveSeq, body={ size, template:TPL[tpl].n.toLowerCase(), background: bg<0 ? null : BGS[bg].k, layout: buildLayout(), post: buildPostSaved() };
   [['headline','headline'],['tagline','tagline'],['cta','button'],['description','desc']].forEach(([k,f]) => { const v=(txt[f]||'').trim(); if(v) body[k]=v; });  // an empty box is not sent, the server keeps the old words
   try { const ad=await api.updateAd(adId, body); if(mine!==saveSeq) return; copySource=ad.copy_source; setSavedPic(ad); setSave('Saved to your account.'); syncFields(); }
   catch(e){ if(mine!==saveSeq) return; setSave('Not saved: '+errorText(e), true); } }
@@ -282,7 +286,7 @@ async function openDraft(id){
   try {
     const ad=await api.getAd(id), p=await api.getProduct(ad.product_id), brands=await api.listBrands();
     $('pname').value=p.name; $('price').value=p.price==null?'':String(Number(p.price)); $('cur').value=p.currency; $('orig').value=p.original_price==null?'':String(Number(p.original_price));
-    $('unit').value=p.unit||''; $('brand').value=(brands.find(b => b.id===p.brand_id)||{}).name||'';
+    $('unit').value=p.unit||''; { const b=brands.find(b => b.id===p.brand_id)||{}; $('brand').value=b.name||''; brandId=b.id||null; logoUrl=b.logo_path?api.logoUrl(b.id):null; setLogoUi(); }
     feat.splice(0,feat.length,...p.key_features); claims.splice(0,claims.length,...p.allowed_claims); drawFeat(); drawClaims();  // phase is not "done" yet, so this does not save anything
     photoUrl=api.photoUrl(p.id); hasPhoto=!!p.image_path; setThumb(); applyAd(ad);
   } catch(e){ phase='empty'; renderAll(); setSave('Could not open this ad: '+errorText(e), true); } }
@@ -326,7 +330,7 @@ const drawClaims = chips('claims', claims, 20, 'clIn', () => { if(phase==='done'
 
 /* ---------- tabs, toast, boot ---------- */
 let tt; function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(tt); tt=setTimeout(() => t.classList.remove('on'), 2600); }
-function renderAll(){ renderBgs(); $('panelTog').checked=panelOn; renderStepper(); renderStatus(); renderBanners(); renderPickers(); renderCanvas(); syncFields(); renderApprove(); renderTools(); setThumb();
+function renderAll(){ refreshPost(); renderBgs(); $('panelTog').checked=panelOn; renderStepper(); renderStatus(); renderBanners(); renderPickers(); renderCanvas(); syncFields(); renderApprove(); renderTools(); setThumb();
   }
 initEls(); txt={headline:'',tagline:'',button:'',desc:''}; renderAll(); commit();
 
@@ -371,5 +375,33 @@ initEls(); txt={headline:'',tagline:'',button:'',desc:''}; renderAll(); commit()
   document.getElementById('guideBtn').addEventListener('click', open);
   if (window.__pageReady) window.AdBanaoGuide.maybeOpen();
 })();
+
+
+/* ---------- the logo ---------- */
+function setLogoUi(){ const t=$('logoThumb'); t.innerHTML = logoUrl ? `<img src="${logoUrl}" alt="">` : '+'; $('logoName').textContent = logoUrl ? 'Change your logo' : 'Add your logo'; }
+$('logoIn').onchange = async e => { const f=e.target.files && e.target.files[0]; e.target.value=''; if(!f || !f.type.startsWith('image/')) return;
+  if(logoUrl && logoUrl.startsWith('blob:')) URL.revokeObjectURL(logoUrl);
+  logoFile=f; logoUrl=URL.createObjectURL(f); setLogoUi(); renderCanvas();
+  if(adId && phase==='done'){  // the ad already exists: store the logo now and draw the saved picture again
+    try{ const brand=await api.ensureBrand($('brand').value.trim()||'My brand'); brandId=brand.id; await api.uploadLogo(brand.id, f); logoFile=null; await saveNow(); setSave('Logo saved.'); }
+    catch(err){ setSave('Could not save the logo: '+errorText(err), true); } } };
+
+/* ---------- the post text (Facebook format and others), written from what the user entered ---------- */
+function postFacts(){ return { headline:txt.headline||'', name:$('pname').value.trim()||'Your product', price:priceStr(), unit:$('unit').value.trim(), features:feat.slice(), variations:postInfo.variations, delivery:postInfo.delivery, order:postInfo.order, brand:$('brand').value.trim(), description:txt.desc||'', lang }; }
+function refreshPost(force){ if(!$('postText')) return; const f=postFacts();
+  PLATFORMS.forEach(p => { if(force || !postDirty[p.id]) { postTexts[p.id]=buildPost(p.id, f); if(force) delete postDirty[p.id]; } });
+  $('postPlats').innerHTML = PLATFORMS.map(p => `<button type="button" class="chip-btn" data-plat="${p.id}" aria-pressed="${p.id===postPlat}">${p.label}</button>`).join('');
+  if(document.activeElement!==$('postText')) $('postText').value = postTexts[postPlat]||''; }
+function buildPostSaved(){ const texts={}; Object.keys(postDirty).forEach(k => { if(postDirty[k] && postTexts[k]) texts[k]=postTexts[k]; });
+  const info={}; Object.entries(postInfo).forEach(([k,v]) => { if(v && v.trim()) info[k]=v.trim().slice(0,300); }); return { texts, info }; }
+function loadPost(p){ postTexts={}; postDirty={}; postInfo={ variations:'', delivery:'', order:'' };
+  if(p){ Object.assign(postInfo, p.info||{}); Object.entries(p.texts||{}).forEach(([k,v]) => { postTexts[k]=v; postDirty[k]=true; }); }
+  $('pVar').value=postInfo.variations; $('pDel').value=postInfo.delivery; $('pOrd').value=postInfo.order; refreshPost(); }
+$('postPlats').onclick = e => { const b=e.target.closest('[data-plat]'); if(!b) return; postPlat=b.dataset.plat; refreshPost(); };
+$('postText').oninput = e => { postTexts[postPlat]=e.target.value; postDirty[postPlat]=true; scheduleSave(); };
+[['pVar','variations'],['pDel','delivery'],['pOrd','order']].forEach(([id,k]) => { $(id).oninput = e => { postInfo[k]=e.target.value; refreshPost(); scheduleSave(); }; });
+$('postReset').onclick = () => { delete postDirty[postPlat]; refreshPost(); scheduleSave(); toast('Written again from your details.'); };
+$('postCopy').onclick = async () => { try{ await navigator.clipboard.writeText($('postText').value); toast('Copied. Paste it into your post.'); } catch(e){ $('postText').select(); toast('Press Ctrl+C to copy.'); } };
+$('form').addEventListener('input', () => refreshPost());
 
 }

@@ -80,6 +80,19 @@ class AdLayout(BaseModel):
     extras: list[ExtraText] = Field(default_factory=list, max_length=6)
 
 
+class PostInfo(BaseModel):
+    """The text to post with the ad, one per platform, and the extra details it is written from."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    texts: dict[
+        Annotated[str, StringConstraints(max_length=20)], Annotated[str, StringConstraints(max_length=3000)]
+    ] = Field(default_factory=dict, max_length=8)
+    info: dict[Annotated[str, StringConstraints(max_length=20)], Annotated[str, StringConstraints(max_length=300)]] = (
+        Field(default_factory=dict, max_length=8)
+    )
+
+
 class AdUpdate(_AdText):
     """Only what is sent is changed. Send "background": null to go back to the plain colour."""
 
@@ -88,6 +101,7 @@ class AdUpdate(_AdText):
     background: str | None = None
     language: Literal["en", "bn"] | None = None
     layout: AdLayout | None = None
+    post: PostInfo | None = None
 
 
 class AdRewrite(BaseModel):
@@ -114,6 +128,7 @@ class AdRead(BaseModel):
     template: str
     background: str | None
     layout: dict | None = None  # the user's own placement, as saved
+    post: dict | None = None  # the social-media post texts and their extra details, as saved
     copy_source: str  # "you", "basic", or the name of the AI provider that wrote the text
     image_url: str
     approved: bool  # True only while the approval still matches the ad as it is now

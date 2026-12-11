@@ -46,7 +46,7 @@ def make_scene(storage, **kw):
         unit="500 g",
         image_path="products/abc.png",
     )
-    brand = SimpleNamespace(name="Shonar Gram")
+    brand = SimpleNamespace(name="Shonar Gram", logo_path=None)
     texts = dict(headline="Pure mustard oil", tagline="Cold pressed.", cta="Order now", description="Pure mustard oil.")
     base = dict(size="fb", template="forest", background=None, language="en", texts=texts, copy_source="basic")
     return build_scene(product, brand, **{**base, **kw})

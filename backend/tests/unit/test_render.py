@@ -160,3 +160,14 @@ def test_every_piece_can_be_hidden_without_breaking_the_picture():
 def test_the_photo_can_fill_the_whole_ad():
     full = render_ad(scene(layout={"photo": {"x": 0, "y": 0, "w": 100, "h": 100}}))
     assert full != render_ad(scene())
+
+
+def test_the_brand_logo_is_drawn_and_without_one_no_tag_is_drawn():
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGBA", (200, 100), (200, 0, 0, 255)).save(buf, "PNG")
+    plain = render_ad(scene())
+    with_logo = render_ad(scene(logo=buf.getvalue()))
+    assert with_logo != plain
+    assert render_ad(scene(logo=b"not an image")) == plain  # a bad logo never breaks the ad

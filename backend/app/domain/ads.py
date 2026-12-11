@@ -52,6 +52,7 @@ def build_scene(
         "unit": product.unit or "",
         "brand_name": brand.name,
         "photo_key": product.image_path,
+        "logo_key": brand.logo_path,
     }
 
 
@@ -71,6 +72,7 @@ def render_scene(scene: dict[str, Any], storage) -> bytes:
     if photo is None:
         raise SceneError("The product photo is missing. Add the photo again.")
     background = load_background(scene["background"]) if scene.get("background") else None
+    logo = storage.get(scene["logo_key"]) if scene.get("logo_key") else None
     return render_ad(
         AdScene(
             headline=scene["headline"],
@@ -84,6 +86,7 @@ def render_scene(scene: dict[str, Any], storage) -> bytes:
             template=scene["template"],
             photo=photo,
             background=background,
+            logo=logo,
             layout=scene.get("layout"),
         )
     )
