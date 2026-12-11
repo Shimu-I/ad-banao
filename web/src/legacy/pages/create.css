@@ -83,7 +83,7 @@
   /* ---------- Create ---------- */
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .sec-t { color: var(--fg-soft); font: .85rem var(--ff-sans); }
-  .cr { padding-top: 1.6rem; padding-bottom: 3rem; max-width: 1760px; }
+  .cr { padding-top: 1.6rem; padding-bottom: 3rem; max-width: 1280px; }
   .cr-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1.1rem; }
   .cr-top h1 { margin: 0; font: 600 clamp(1.9rem, 4vw, 2.6rem)/1.1 var(--ff-serif); letter-spacing: -.01em; background: linear-gradient(90deg, var(--brand), #2F7A4F 60%, #6a8a3a); -webkit-background-clip: text; background-clip: text; color: transparent; }
   :root[data-theme="dark"] .cr-top h1 { background: linear-gradient(90deg, #BFEBCB, #8FE0A8 60%, #D6D28C); -webkit-background-clip: text; background-clip: text; }
@@ -273,3 +273,6 @@
 .post-box { width: 100%; resize: vertical; font: 400 .95rem/1.5 var(--ff-sans); margin: .6rem 0; white-space: pre-wrap; }
 #secPost .row2 { margin-top: .4rem; }
 .cr-stage #appHint, .cr-stage .hint { display: none; }
+
+/* header and page share one width, like the other pages */
+.wrap { max-width: 1280px; }
