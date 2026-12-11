@@ -189,6 +189,18 @@ def test_the_users_own_layout_is_saved_and_drawn(people):
         assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"layout": bad}).status_code == 422
 
 
+def test_the_post_text_is_saved_with_the_ad(people):
+    rina, _ = people
+    product = _product(rina)
+    ad = rina.post(f"/api/v1/products/{product['id']}/ads", json={}).json()
+    post = {"texts": {"facebook": "Hello shoppers"}, "info": {"variations": "Red, Blue"}}
+    r = rina.patch(f"/api/v1/ads/{ad['id']}", json={"post": post})
+    assert r.status_code == 200, r.text
+    assert r.json()["post"] == post
+    assert rina.get(f"/api/v1/ads/{ad['id']}").json()["post"] == post
+    assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"post": {"texts": {"x": "y" * 3001}}}).status_code == 422
+
+
 def test_an_edit_cancels_an_approval(people):
     rina, _ = people
     from app.db.models import Ad, AdStatus

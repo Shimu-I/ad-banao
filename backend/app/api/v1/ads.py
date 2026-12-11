@@ -76,6 +76,7 @@ def _read(ad: Ad) -> AdRead:
         template=ad.template_name or scene.get("template", "forest"),
         background=scene.get("background"),
         layout=scene.get("layout"),
+        post=scene.get("post"),
         copy_source=scene.get("copy_source", "basic"),
         image_url=f"/api/v1/ads/{ad.id}/image",
         approved=ad.approval_is_valid,
@@ -220,6 +221,7 @@ def update_ad(
     layout = payload.layout.model_dump(exclude_none=True) if payload.layout is not None else None
     changes.pop("layout", None)
     scene = {**ad.scene, **changes}
+    scene["logo_key"] = ad.product.brand.logo_path  # a logo added since the ad was made shows up on the next draw
     if layout_given:
         scene.pop("layout", None)
         if layout is not None:

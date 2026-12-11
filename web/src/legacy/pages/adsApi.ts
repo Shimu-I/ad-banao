@@ -5,7 +5,7 @@ draws the picture and saves the draft. */
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
-export type Brand = { id: number; name: string; is_archived: boolean };
+export type Brand = { id: number; name: string; is_archived: boolean; logo_path?: string | null };
 export type Product = {
   id: number;
   brand_id: number;
@@ -32,12 +32,14 @@ export type Ad = {
   template: string;
   background: string | null;
   layout?: Record<string, unknown> | null; // the user's own placement, as the server keeps it
+  post?: PostSaved | null; // the post texts the user wrote or edited, and the details they are written from
   copy_source: string;
   image_url: string;
   approved: boolean;
   created_at: string;
   updated_at: string;
 };
+export type PostSaved = { texts: Record<string, string>; info: Record<string, string> };
 export type ProductInput = {
   name: string;
   price: string;
@@ -53,6 +55,7 @@ export type AdChoices = {
   background: string | null;
   language: "en" | "bn";
   layout?: Record<string, unknown> | null;
+  post?: PostSaved | null;
 };
 export type AdText = { headline?: string; tagline?: string; cta?: string; description?: string };
 
@@ -156,6 +159,13 @@ export function createAdsApi(fetchFn: Fetch = (i, o) => fetch(i, o), base: strin
       form.append("file", file, (file as File).name || "photo");
       return request(`/products/${productId}/image`, { method: "POST", body: form });
     },
+
+    uploadLogo(brandId: number, file: Blob): Promise<Brand> {
+      const form = new FormData();
+      form.append("file", file, (file as File).name || "logo");
+      return request<{ brand: Brand }>(`/brands/${brandId}/logo`, { method: "POST", body: form }).then((r) => r.brand);
+    },
+    logoUrl: (brandId: number) => `${base}/brands/${brandId}/logo?t=${Date.now()}`,
 
     createAd: (productId: number, choices: AdChoices) => request<Ad>(`/products/${productId}/ads`, json("POST", choices)),
     updateAd: (id: number, changes: Partial<AdChoices> & AdText) => request<Ad>(`/ads/${id}`, json("PATCH", changes)),

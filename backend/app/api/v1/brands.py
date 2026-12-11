@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -8,7 +8,7 @@ from app.db import activity
 from app.db.models import Brand, User
 from app.db.session import get_db
 from app.domain import events
-from app.domain.images import MIN_SIDE_LOGO, ImageRejected, inspect_image, save_image
+from app.domain.images import CONTENT_TYPES, MIN_SIDE_LOGO, ImageRejected, inspect_image, save_image
 from app.schemas.profiles import (
     BrandCreate,
     BrandLogoResult,
@@ -126,6 +126,17 @@ def restore_brand(
     db.commit()
     db.refresh(brand)
     return brand
+
+
+@router.get("/{brand_id}/logo")
+def get_logo(brand_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    brand = _get_brand(db, user, brand_id)
+    key = brand.logo_path
+    data = get_storage().get(key) if key else None
+    if data is None:
+        raise HTTPException(status_code=404, detail="This brand has no logo")
+    media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
+    return Response(content=data, media_type=media_type, headers={"Cache-Control": "private, no-cache"})
 
 
 @router.post("/{brand_id}/logo", response_model=BrandLogoResult)

@@ -161,23 +161,17 @@ def render_ad(scene: AdScene) -> bytes:
             art = _placeholder(box[2], box[3])
         img.paste(art, (box[0], box[1]))
 
-    # brand tag
-    if "logo" not in hidden:
+    # the brand's own logo (nothing is drawn when the brand has none)
+    if "logo" not in hidden and scene.logo:
         lx, ly = at("logo")
-        f = _font(px("logo"), 700)
-        name = _safe(scene.brand_name)
-        em = px("logo")
-        tag_w = f.getlength("a.") + em * 0.9
-        pad = em * 0.3
-        text_w = f.getlength(name)
-        d.rounded_rectangle(
-            (lx, ly, lx + pad + tag_w + em * 0.4 + text_w + em * 0.6, ly + em * 1.7),
-            radius=em * 0.6,
-            fill=bg if bg != accent else fg,
-        )
-        d.rounded_rectangle((lx + pad, ly + pad, lx + pad + tag_w, ly + em * 1.7 - pad), radius=em * 0.4, fill=accent)
-        d.text((lx + pad + tag_w / 2, ly + em * 0.85), "a.", font=f, fill=bg, anchor="mm")
-        d.text((lx + pad + tag_w + em * 0.4, ly + em * 0.85), name, font=f, fill=fg, anchor="lm")
+        try:
+            mark = Image.open(io.BytesIO(scene.logo)).convert("RGBA")
+            target_h = max(round(px("logo") * 2.6), 8)
+            ratio = min(target_h / mark.height, (W * 0.3) / mark.width)
+            mark = mark.resize((max(round(mark.width * ratio), 1), max(round(mark.height * ratio), 1)), Image.LANCZOS)
+            img.paste(mark, (lx, ly), mark)
+        except Exception:  # an unreadable logo must not stop the ad
+            pass
 
     # headline and tagline
     def block(key: str, weight: int, leading: float, bottom: float) -> None:

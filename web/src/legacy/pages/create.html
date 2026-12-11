@@ -80,6 +80,9 @@
             <div class="more-body">
               <div class="field"><label class="lbl" for="brand">Brand</label>
                 <input id="brand" class="inp" list="brandList" placeholder="Your shop or brand name" autocomplete="off"><datalist id="brandList"></datalist></div>
+              <div class="field"><span class="lbl" id="lLogo">Brand logo <small>(shown on the ad)</small></span>
+                <label class="logo-pick"><span id="logoThumb" class="logo-thumb">+</span><span class="drop-t"><b id="logoName">Add your logo</b><small>PNG with a clear background looks best</small></span>
+                  <input id="logoIn" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" aria-labelledby="lLogo"></label></div>
               <div class="row2">
                 <div class="field"><label class="lbl" for="orig">Old price <small>(optional)</small></label><input id="orig" inputmode="decimal" class="inp" value=""></div>
                 <div class="field"><label class="lbl" for="unit">Unit</label><input id="unit" class="inp" placeholder="e.g. 500 g"></div>
@@ -105,6 +108,11 @@
           <p class="note">The AI never changes your photo or price.</p>
         </form>
       </details>
+
+      <div class="cr-card cr-status" id="status" aria-live="polite">
+        <p id="aiNote" class="ai-note"></p>
+        <div id="statusMain" class="st-main"></div>
+      </div>
 
       <details class="cr-card fold" id="secPieces" open>
         <summary>Pieces on the ad</summary>
@@ -133,11 +141,7 @@
       </details>
 
       <details class="cr-card fold" id="secLook">
-        <summary>Colours, size and background</summary>
-        <span class="lbl">Colours</span>
-        <div id="tpls" class="tpls" role="group" aria-label="Colors"></div>
-        <span class="lbl">Size</span>
-        <div id="sizes" class="sizes" role="group" aria-label="Size"></div>
+        <summary>Background</summary>
         <span class="lbl" id="lBg">Background</span>
         <div id="bgs" class="bgs" role="group" aria-labelledby="lBg"></div>
         <label class="chk-row"><input type="checkbox" id="panelTog" checked> Solid colour panel behind the words <small>(when a background picture is used)</small></label>
@@ -147,13 +151,28 @@
         <summary>Edit the words</summary>
         <div id="texts" class="texts"></div>
       </details>
+
+      <details class="cr-card fold" id="secPost" open>
+        <summary>Product description for your post</summary>
+        <p class="sec-t">Written for you from everything you entered. Change anything you like.</p>
+        <div id="postPlats" class="seg-row" role="group" aria-label="Where you will post"></div>
+        <textarea id="postText" class="inp post-box" rows="14" aria-label="Post text"></textarea>
+        <div class="row2">
+          <div class="field"><label class="lbl" for="pVar">Colours / sizes</label><input id="pVar" class="inp" placeholder="e.g. Red, Blue / S, M, L"></div>
+          <div class="field"><label class="lbl" for="pDel">Delivery</label><input id="pDel" class="inp" placeholder="Available all over Bangladesh."></div>
+        </div>
+        <div class="field"><label class="lbl" for="pOrd">How to order</label><input id="pOrd" class="inp" placeholder="Inbox us to place your order!"></div>
+        <div class="tp-row"><button type="button" id="postCopy" class="btn sm">Copy text</button><button type="button" id="postReset" class="btn-line sm">Write it again from my details</button></div>
+      </details>
+
     </div>
 
     <section class="cr-stage" aria-labelledby="hCanvas">
       <h2 id="hCanvas" class="sr-only">Your ad</h2>
       <div class="cr-card cr-canvas-card">
         <div class="cr-bar">
-          <span class="bar-t">Your ad</span>
+          <div id="tpls" class="tpls" role="group" aria-label="Colours"></div>
+          <div id="sizes" class="sizes" role="group" aria-label="Size"></div>
           <div class="undo">
             <button type="button" class="tb" id="undo" aria-label="Undo (up to 10)">↶</button>
             <button type="button" class="tb" id="redo" aria-label="Redo (up to 10)">↷</button>
@@ -164,18 +183,14 @@
         </div>
         <p id="progress" class="progress" hidden aria-live="polite"></p>
         <div class="save-row"><p id="saveState" class="sec-t" aria-live="polite"></p><a id="savedPic" class="btn-line sm" href="#" target="_blank" rel="noopener" hidden>See the saved picture</a></div>
-        <p class="hint">Drag to move. Click text to edit. Delete key removes.</p>
-      </div>
-
-      <div class="cr-card cr-status" id="status" aria-live="polite">
-        <p id="aiNote" class="ai-note"></p>
-        <div id="statusMain" class="st-main"></div>
         <div class="st-actions">
           <button id="approve" type="button" class="btn">Next: approve</button>
           <button id="export" type="button" class="btn-line">Download PNG</button>
         </div>
         <p id="appHint" class="sec-t"></p>
+        <p class="hint">Drag to move. Click text to edit. Delete key removes.</p>
       </div>
+
     </section>
   </div>
 
