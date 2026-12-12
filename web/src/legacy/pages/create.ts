@@ -101,25 +101,28 @@ $('redo').onclick = () => hi<hist.length-1 && restore(hi+1);
 function renderTools(){ $('undo').disabled = hi<=0; $('redo').disabled = hi>=hist.length-1; }
 
 /* ---------- canvas ---------- */
+let typingIn=false; // true while someone types straight into a piece: redrawing then would throw the cursor away
 function renderCanvas(){
+  if (typingIn) return;
   const c=$('canvas'), s=SZ[size], t=TPL[tpl], r=s.w/s.h;
   c.style.setProperty('--ar', s.w+' / '+s.h); c.style.setProperty('--rr', r); c.style.setProperty('--cw', `max(16rem, calc((100svh / var(--z, 1) - 24rem) * ${r}))`); c.style.fontFamily = lang==='bn' ? "'Hind Siliguri'" : "'DM Sans'";
   if (phase==='empty') { c.innerHTML = `<div class="cv-empty"><div><b>Add a photo to start</b><span>Then press “Create my ad”.</span></div></div>`; return; }
   if (phase==='generating') { c.innerHTML = `<div class="cv-gen"><span>Making your ad…</span></div>`; return; }
   const p = els.photo, box = (k, inner, st='') => { const e=els[k], on=sel===k, tx=isText(k);
-    return `<div data-el="${k}" tabindex="0" role="button" aria-label="${k}${tx?', '+esc(txt[k]):''}. Arrow keys move it." style="left:${e.x}%;top:${e.y}%;width:${e.w?e.w+'%':'max-content'};font-size:${e.fs}cqw;${st}${on?`outline:2px dashed ${t.ac};outline-offset:5px;`:''}">${inner}${on?`<i class="hd" style="left:-7px;top:-7px"></i><i class="hd" style="right:-7px;top:-7px"></i><i class="hd" style="left:-7px;bottom:-7px"></i>${e.w?`<i class="hd" data-h="1" style="right:-7px;bottom:-7px;pointer-events:auto;cursor:nwse-resize"></i>`:`<i class="hd" style="right:-7px;bottom:-7px"></i>`}`:''}</div>`; };
+    return `<div data-el="${k}" tabindex="0" role="button" aria-label="${k}${tx?', '+esc(txt[k]):''}. Arrow keys move it." style="left:${e.x}%;top:${e.y}%;width:${e.w?e.w+'%':'max-content'};font-size:${e.fs}cqw;${st}${on?`outline:2px dashed ${t.ac};outline-offset:5px;`:''}">${inner}${on?`<i class="hd" data-c="tl" style="left:-7px;top:-7px;cursor:nwse-resize"></i><i class="hd" data-c="tr" style="right:-7px;top:-7px;cursor:nesw-resize"></i><i class="hd" data-c="bl" style="left:-7px;bottom:-7px;cursor:nesw-resize"></i><i class="hd" data-c="br" style="right:-7px;bottom:-7px;cursor:nwse-resize"></i>`:''}</div>`; };
+  const ed = (k, t) => `<span class="ed" data-ed="${k}">${t}</span>`;
   const col = k => els[k].color || t.fg, fnt = () => '';
   const vis = (k, f) => els[k] && !els[k].hidden ? f() : '', showPhoto = !p.hidden;
   // with a picture behind the ad, a soft panel of the colour keeps the words readable (same rule as the server renderer)
   const wide = p.w < 100, panel = bg < 0 || !panelOn ? '' : `<div style="position:absolute;left:${wide && showPhoto ? p.x+p.w : 0}%;top:${wide ? 0 : (showPhoto ? p.y+p.h : 0)}%;right:0;bottom:0;background:${t.bg}e0"></div>`;
   c.innerHTML = `<div style="position:absolute;inset:0;background:${bg < 0 ? t.bg : `url('${BGS[bg].u}') center/cover, ${t.bg}`}"></div>${panel}
-    ${showPhoto ? `<div data-photo="1" style="position:absolute;left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;overflow:hidden;${sel==='photo'?`outline:3px dashed ${t.ac};outline-offset:-3px;cursor:move;touch-action:none;`:''}">${photoSVG(p)}</div>` : ''}` +
+    ${showPhoto ? `<div data-photo="1" style="position:absolute;left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;overflow:hidden;${sel==='photo'?`outline:3px dashed ${t.ac};outline-offset:-3px;cursor:move;touch-action:none;`:''}">${photoSVG(p)}${sel==='photo'?['tl','tr','bl','br'].map(c=>`<i class="hd" data-pc="${c}" style="${c[1]==='l'?'left':'right'}:6px;${c[0]==='t'?'top':'bottom'}:6px;pointer-events:auto;cursor:${c==='tl'||c==='br'?'nwse':'nesw'}-resize;width:14px;height:14px"></i>`).join(''):''}</div>` : ''}` +
     vis('logo', () => !logoUrl ? '' : box('logo', `<img src="${logoUrl}" alt="Logo" style="display:block;height:2.6em;max-width:30cqw;object-fit:contain">`)) +
-    vis('headline', () => box('headline', esc(txt.headline), `color:${col('headline')};font-weight:700;line-height:1.15;`)) +
-    vis('tagline', () => box('tagline', esc(txt.tagline), `color:${col('tagline')};line-height:1.3;`)) +
-    vis('price', () => box('price', `${$('orig').value.trim()?`<s style="font-size:.6em;opacity:.75;margin-right:.4em">${SYM[$('cur').value]}${digits($('orig').value.trim())}</s>`:''}${priceStr()}<small style="font-size:.5em;margin-left:.4em;font-weight:500">${esc($('unit').value)}</small>`, `background:${t.ac};color:${t.bg};padding:.3em .7em;border-radius:.5em;font-weight:700;`)) +
-    vis('button', () => box('button', esc(txt.button), `background:${els.button.color||t.ac};color:${t.bg};padding:.5em 1.1em;border-radius:.6em;font-weight:700;`)) +
-    Object.keys(els).filter(k => isExtra(k) && !els[k].hidden).map(k => box(k, esc(txt[k]), `color:${col(k)};font-weight:500;line-height:1.3;`)).join('');
+    vis('headline', () => box('headline', ed('headline', esc(txt.headline)), `color:${col('headline')};font-weight:700;line-height:1.15;`)) +
+    vis('tagline', () => box('tagline', ed('tagline', esc(txt.tagline)), `color:${col('tagline')};line-height:1.3;`)) +
+    vis('price', () => box('price', `${$('orig').value.trim()?`<s style="font-size:.6em;opacity:.75;margin-right:.4em">${SYM[$('cur').value]}${digits($('orig').value.trim())}</s>`:''}${ed('price', priceStr())}<small style="font-size:.5em;margin-left:.4em;font-weight:500">${esc($('unit').value)}</small>`, `background:${t.ac};color:${t.bg};padding:.3em .7em;border-radius:.5em;font-weight:700;`)) +
+    vis('button', () => box('button', ed('button', esc(txt.button)), `background:${els.button.color||t.ac};color:${t.bg};padding:.5em 1.1em;border-radius:.6em;font-weight:700;`)) +
+    Object.keys(els).filter(k => isExtra(k) && !els[k].hidden).map(k => box(k, ed(k, esc(txt[k])), `color:${col(k)};font-weight:500;line-height:1.3;`)).join('');
   renderPanel(); renderLayers();
 }
 function renderPanel(){ const tp=$('tpanel'), ph=$('phPanel'), tx=sel && els[sel] && isText(sel), pic=sel==='photo';
@@ -162,25 +165,66 @@ $('tpColor').onchange = commit;
 /* drag, resize, select (mock only) */
 let drag=null;
 $('canvas').addEventListener('pointerdown', e => {
-  if (phase!=='done') return; const el=e.target.closest('[data-el]');
+  if (phase!=='done') return; if (e.target.closest('[contenteditable]')) return;
+  if (typingIn && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const pc=e.target.closest('[data-pc]');
+  if (pc) { const r=$('canvas').getBoundingClientRect(), p=els.photo; drag={k:'photo', pc:pc.dataset.pc, sx:e.clientX, sy:e.clientY, o:{x:p.x,y:p.y,w:p.w,h:p.h}, r, moved:false}; $('canvas').setPointerCapture(e.pointerId); e.preventDefault(); return; }
+  const el=e.target.closest('[data-el]');
   if (!el) { const ph = e.target.closest('[data-photo]');
     if (ph && sel==='photo') { const im=ph.querySelector('img'), r=ph.getBoundingClientRect(); if(im && im.naturalWidth){ const z=els.photo.zoom||1, ratio=Math.max(r.width/im.naturalWidth, r.height/im.naturalHeight)*z; pan={sx:e.clientX, sy:e.clientY, fx:els.photo.fx ?? 50, fy:els.photo.fy ?? 50, ex:im.naturalWidth*ratio-r.width, ey:im.naturalHeight*ratio-r.height, moved:false, im, z}; $('canvas').setPointerCapture(e.pointerId); e.preventDefault(); return; } }
     sel = ph ? 'photo' : null; renderCanvas(); return; }
   const k=el.dataset.el, r=$('canvas').getBoundingClientRect(); sel=k;
-  drag={k, rs:!!e.target.closest('[data-h]'), sx:e.clientX, sy:e.clientY, ox:els[k].x, oy:els[k].y, ow:els[k].w, r, moved:false};
+  const hc=e.target.closest('[data-c]'), er=el.getBoundingClientRect();
+  drag={k, c:hc?hc.dataset.c:null, sx:e.clientX, sy:e.clientY, ox:els[k].x, oy:els[k].y, ow:els[k].w, ofs:els[k].fs, wpx:er.width, hpx:er.height, r, moved:false};
   $('canvas').setPointerCapture(e.pointerId); renderCanvas(); e.preventDefault();
 });
 $('canvas').addEventListener('pointermove', e => { if(pan){ const dx=e.clientX-pan.sx, dy=e.clientY-pan.sy; pan.moved=true;
     if(pan.ex>1) els.photo.fx=Math.max(0,Math.min(100,pan.fx-dx/pan.ex*100)); if(pan.ey>1) els.photo.fy=Math.max(0,Math.min(100,pan.fy-dy/pan.ey*100));
     const fx=els.photo.fx ?? 50, fy=els.photo.fy ?? 50; Object.assign(pan.im.style,{position:'absolute',width:pan.z*100+'%',height:pan.z*100+'%',left:-(pan.z-1)*fx+'%',top:-(pan.z-1)*fy+'%',objectPosition:fx+'% '+fy+'%'}); return; }
   if(!drag) return; const k=drag.k, dx=(e.clientX-drag.sx)/drag.r.width*100, dy=(e.clientY-drag.sy)/drag.r.height*100; drag.moved=true;
-  if (drag.rs) els[k].w=Math.max(15,Math.min(100-els[k].x,drag.ow+dx)); else { els[k].x=Math.max(0,Math.min(95,drag.ox+dx)); els[k].y=Math.max(0,Math.min(95,drag.oy+dy)); }
+  if (drag.pc) { const o=drag.o, c=drag.pc, M=8; let {x,y,w,h}=o;
+    if (c[1]==='r') w=Math.max(M,Math.min(100-o.x,o.w+dx)); else { const nx=Math.max(0,Math.min(o.x+o.w-M,o.x+dx)); w=o.w-(nx-o.x); x=nx; }
+    if (c[0]==='b') h=Math.max(M,Math.min(100-o.y,o.h+dy)); else { const ny=Math.max(0,Math.min(o.y+o.h-M,o.y+dy)); h=o.h-(ny-o.y); y=ny; }
+    Object.assign(els.photo,{x,y,w,h}); const n=$('canvas').querySelector('[data-photo]'); Object.assign(n.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%'}); return; }
+  if (drag.c) { const sgn=drag.c[1]==='r'?1:-1, nw=Math.max(24, drag.wpx+sgn*(e.clientX-drag.sx)), f=nw/drag.wpx, E=els[k];
+    E.fs=Math.max(1,Math.min(12,drag.ofs*f)); if(drag.ow) E.w=Math.max(5,Math.min(100,drag.ow*f));
+    const grow=(nw-drag.wpx)/drag.r.width*100, growY=(drag.hpx*f-drag.hpx)/drag.r.height*100;
+    E.x=drag.c[1]==='l'?Math.max(0,drag.ox-grow):drag.ox; E.y=drag.c[0]==='t'?Math.max(0,drag.oy-growY):drag.oy;
+    const n=$('canvas').querySelector(`[data-el="${k}"]`); n.style.left=E.x+'%'; n.style.top=E.y+'%'; n.style.fontSize=E.fs+'cqw'; if(E.w) n.style.width=E.w+'%'; return; }
+  els[k].x=Math.max(0,Math.min(95,drag.ox+dx)); els[k].y=Math.max(0,Math.min(95,drag.oy+dy));
   const n=$('canvas').querySelector(`[data-el="${k}"]`); n.style.left=els[k].x+'%'; n.style.top=els[k].y+'%'; if(els[k].w) n.style.width=els[k].w+'%'; });
-$('canvas').addEventListener('pointerup', () => { if(pan){ const m=pan.moved; pan=null; if(m){ edited(); renderPanel(); commit(); } return; } if(drag&&drag.moved){ edited(); commit(); } drag=null; });
+$('canvas').addEventListener('pointerup', () => { if(pan){ const m=pan.moved; pan=null; if(m){ edited(); renderPanel(); commit(); } return; } if(drag&&drag.moved){ edited(); renderPanel(); commit(); }
+  else if(drag && !drag.c && !drag.pc && drag.k!=='photo' && els[drag.k]){ const now=Date.now();
+    if(lastTap && lastTap.k===drag.k && now-lastTap.t<450){ lastTap=null; const k=drag.k; drag=null; setTimeout(()=>startEdit(k),0); return; }
+    lastTap={k:drag.k, t:now}; }
+  drag=null; });
 $('canvas').addEventListener('pointercancel', () => { pan=null; drag=null; });
-$('canvas').addEventListener('keydown', e => { const el=e.target.closest('[data-el]'); if(!el) return; if(e.key==='Delete'||e.key==='Backspace'){ e.preventDefault(); removePiece(el.dataset.el); return; } const k=el.dataset.el, st=e.shiftKey?5:1, m={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
+$('canvas').addEventListener('keydown', e => { if(e.target.closest('[contenteditable]')) return; const el=e.target.closest('[data-el]'); if(!el) return; if(e.key==='Delete'||e.key==='Backspace'){ e.preventDefault(); removePiece(el.dataset.el); return; } const k=el.dataset.el, st=e.shiftKey?5:1, m={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
   if (m) { e.preventDefault(); sel=k; els[k].x=Math.max(0,Math.min(95,els[k].x+m[0])); els[k].y=Math.max(0,Math.min(95,els[k].y+m[1])); edited(); renderCanvas(); $('canvas').querySelector(`[data-el="${k}"]`).focus(); commit(); }
   else if ((e.key==='Enter'||e.key===' ') && sel!==k) { sel=k; renderCanvas(); $('canvas').querySelector(`[data-el="${k}"]`).focus(); } });
+
+/* double-click a piece to type straight into it, like Canva */
+function startEdit(k){
+  if (phase!=='done') return;
+  sel=k; renderCanvas(); const sp=$('canvas').querySelector(`[data-ed="${k}"]`); if(!sp) return;
+  typingIn=true;
+  const before = k==='price' ? $('price').value : txt[k];
+  sp.contentEditable = 'plaintext-only'; if (sp.contentEditable !== 'plaintext-only') sp.contentEditable = 'true';
+  sp.style.cursor='text'; sp.style.outline='none'; sp.parentNode.style.userSelect='text'; sp.focus();
+  const rg=document.createRange(); rg.selectNodeContents(sp); const sl=getSelection(); sl.removeAllRanges(); sl.addRange(rg);
+  let done=false;
+  const finish = keep => { if(done) return; done=true; typingIn=false;
+    if(!keep){ if(k==='price') $('price').value=before; else txt[k]=before; }
+    sp.contentEditable='false'; renderCanvas(); syncFields(); if(keep){ edited(); commit(); } };
+  sp.addEventListener('input', () => {
+    if (k==='price') { $('price').value = sp.textContent.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[^0-9.,]/g,''); $('price').dispatchEvent(new Event('input',{bubbles:true})); }
+    else { txt[k]=sp.textContent; syncFields(); }
+    edited(true); });
+  sp.addEventListener('keydown', ev => { ev.stopPropagation(); if(ev.key==='Enter'){ ev.preventDefault(); finish(true); } else if(ev.key==='Escape'){ ev.preventDefault(); finish(false); } });
+  sp.addEventListener('blur', () => finish(true));
+}
+// the page redraws the ad on every press, so the browser never sends a double-click: spot two quick taps ourselves
+let lastTap=null;
 
 /* templates and sizes */
 function renderPickers(){
