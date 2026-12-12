@@ -70,6 +70,7 @@ class UserRead(BaseModel):
     phone: str | None
     language: str
     role: str
+    has_avatar: bool = False
     needs_email_verification: bool  # True when we emailed a code and it has not been entered yet
     created_at: datetime
 

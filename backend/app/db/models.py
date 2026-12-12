@@ -80,6 +80,7 @@ class User(Base):
     admin_secret_hash: Mapped[str | None] = mapped_column(String(300))
     # Set when the person typed the code we emailed. Empty = the address was never confirmed.
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    avatar_path: Mapped[str | None] = mapped_column(String(300))  # the person's own profile photo, already cropped by them
     email_code_hash: Mapped[str | None] = mapped_column(String(64))
     email_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     email_code_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -95,6 +96,10 @@ class User(Base):
         from app.core.config import get_settings
 
         return get_settings().email_enabled and self.email_verified_at is None
+
+    @property
+    def has_avatar(self) -> bool:
+        return self.avatar_path is not None
 
     sessions: Mapped[list["UserSession"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
