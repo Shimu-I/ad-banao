@@ -357,3 +357,29 @@ def test_generate_copy_rejects_unknown_language_and_unknown_product(client):
     assert client.post("/api/v1/products/999/generate-copy", json={}).status_code == 404
     product = ready_product(client)
     assert client.post(f"/api/v1/products/{product['id']}/generate-copy", json={"language": "fr"}).status_code == 422
+
+
+def _square_png(size: int = 256) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (size, size), (30, 120, 80)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_a_profile_photo_is_saved_shown_and_removed(client):
+    assert client.get("/api/v1/users/me").json()["has_avatar"] is False
+    assert client.get("/api/v1/users/me/avatar").status_code == 404
+    sent = client.post("/api/v1/users/me/avatar", files={"file": ("me.png", _square_png(), "image/png")})
+    assert sent.status_code == 200, sent.text
+    assert sent.json()["has_avatar"] is True
+    got = client.get("/api/v1/users/me/avatar")
+    assert got.status_code == 200 and got.headers["content-type"] == "image/png"
+    assert Image.open(io.BytesIO(got.content)).size == (256, 256)
+    assert client.delete("/api/v1/users/me/avatar").json()["has_avatar"] is False
+    assert client.get("/api/v1/users/me/avatar").status_code == 404
+
+
+def test_a_bad_profile_photo_is_refused(client):
+    assert client.post("/api/v1/users/me/avatar", files={"file": ("x.png", b"not an image", "image/png")}).status_code in (400, 415, 422)
+    # a small picture is only a warning, not a refusal
+    tiny = client.post("/api/v1/users/me/avatar", files={"file": ("t.png", _square_png(20), "image/png")})
+    assert tiny.status_code == 200

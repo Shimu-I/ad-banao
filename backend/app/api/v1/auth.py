@@ -5,17 +5,19 @@ import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.v1.common import image_error, read_upload
 from app.api.v1.deps import SESSION_COOKIE, get_current_session, get_current_user
 from app.core.config import get_settings
 from app.db import activity
 from app.db.models import User, UserSession
 from app.db.session import get_db
 from app.domain import events
+from app.domain.images import CONTENT_TYPES, MIN_SIDE_LOGO, ImageRejected, inspect_image, save_image
 from app.domain.roles import (
     ROLE_ADMIN,
     bootstrap_secret_word,
@@ -38,6 +40,7 @@ from app.schemas.auth import (
     UserRead,
     UserUpdate,
 )
+from app.storage import get_storage
 
 router = APIRouter(tags=["auth"])
 
@@ -232,6 +235,45 @@ def update_me(
     if changed:
         activity.record(db, events.PROFILE_UPDATED, user.id, detail=", ".join(changed))
     db.commit()
+    return user
+
+
+AVATAR_MAX_BYTES = 3 * 1024 * 1024  # the page sends a small cropped square, so this is generous
+
+
+@router.post("/users/me/avatar", response_model=UserRead)
+def upload_avatar(
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
+    data = read_upload(file)
+    try:
+        info = inspect_image(data, min_side=MIN_SIDE_LOGO, max_bytes=AVATAR_MAX_BYTES)
+    except ImageRejected as exc:
+        raise image_error(exc) from exc
+    user.avatar_path = save_image(data, info, get_storage(), "avatars")
+    activity.record(db, events.PROFILE_UPDATED, user.id, detail="photo")
+    db.commit()
+    return user
+
+
+@router.get("/users/me/avatar")
+def read_avatar(user: User = Depends(get_current_user)) -> Response:
+    key = user.avatar_path
+    data = get_storage().get(key) if key else None
+    if data is None:
+        raise HTTPException(status_code=404, detail="No profile photo")
+    media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
+    return Response(content=data, media_type=media_type, headers={"Cache-Control": "private, no-cache"})
+
+
+@router.delete("/users/me/avatar", response_model=UserRead)
+def delete_avatar(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> User:
+    if user.avatar_path is not None:
+        user.avatar_path = None  # the file may be shared by hash with another upload, so it is left in storage
+        activity.record(db, events.PROFILE_UPDATED, user.id, detail="photo removed")
+        db.commit()
     return user
 
 
