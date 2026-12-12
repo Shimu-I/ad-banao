@@ -6,6 +6,7 @@ its space is made smaller, and shortened with "..." only as a last resort, so no
 """
 
 import io
+import threading
 from functools import lru_cache
 from pathlib import Path
 
@@ -102,9 +103,17 @@ def _focus_offset(img: Image.Image, excess: int, horizontal: bool) -> int:
 def _cover(photo: bytes, box_w: int, box_h: int, focus: tuple[float, float, float] | None = None) -> Image.Image:
     """Scale to fill the box and crop, keeping the busiest part. This is the displayed copy, not the stored original."""
     with Image.open(io.BytesIO(photo)) as src:
+        # A big photo is decoded at a smaller size first (JPEG can do this cheaply). This keeps a 16 megapixel
+        # photo from taking seconds and hundreds of MB on a small server; the result is the same size on screen.
+        w0, h0 = src.size
+        if (src.getexif().get(274) or 1) in (5, 6, 7, 8):
+            w0, h0 = h0, w0
+        want = max(box_w / w0, box_h / h0) * (focus[2] if focus else 1.0)
+        if want < 1:
+            src.draft("RGB", (max(round(src.size[0] * want), 1), max(round(src.size[1] * want), 1)))
         img = ImageOps.exif_transpose(src).convert("RGB")
     ratio = max(box_w / img.width, box_h / img.height) * (focus[2] if focus else 1.0)
-    img = img.resize((max(round(img.width * ratio), 1), max(round(img.height * ratio), 1)), Image.LANCZOS)
+    img = img.resize((max(round(img.width * ratio), 1), max(round(img.height * ratio), 1)), Image.LANCZOS, reducing_gap=3.0)
     if focus:  # the user chose which part shows: the same maths as the editor (object-position)
         left = round((img.width - box_w) * focus[0] / 100)
         top = round((img.height - box_h) * focus[1] / 100)
@@ -126,7 +135,15 @@ def _placeholder(box_w: int, box_h: int) -> Image.Image:
     return img
 
 
+_RENDER_LOCK = threading.Lock()  # one picture at a time, so quick edits cannot pile up and run the small server out of memory
+
+
 def render_ad(scene: AdScene) -> bytes:
+    with _RENDER_LOCK:
+        return _render_ad(scene)
+
+
+def _render_ad(scene: AdScene) -> bytes:
     """The finished ad as PNG bytes."""
     width, height, _ = SIZES[scene.size]
     bg, fg, accent = TEMPLATES[scene.template]

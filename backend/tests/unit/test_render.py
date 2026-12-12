@@ -187,3 +187,15 @@ def test_the_user_can_choose_which_part_of_the_photo_shows():
     assert len({top, bottom, zoomed}) == 3
     red_top = decode(top).getpixel((50, 10))
     assert red_top[0] > 150 and red_top[1] < 80  # the top of the picture shows the red band
+
+
+def test_a_very_large_jpeg_is_still_cut_to_the_box_size():
+    """Big photos are decoded smaller first (fast, low memory); the cut-out must still be exactly the box."""
+    from app.rendering.render import _cover
+
+    buf = io.BytesIO()
+    Image.new("RGB", (4000, 3000), (200, 80, 40)).save(buf, "JPEG", quality=85)
+    out = _cover(buf.getvalue(), 800, 600)
+    assert out.size == (800, 600)
+    zoomed = _cover(buf.getvalue(), 800, 600, (50, 50, 2.0))
+    assert zoomed.size == (800, 600)
