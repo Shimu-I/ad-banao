@@ -156,7 +156,7 @@
   @media (max-width: 959px) { .hero::before { background: radial-gradient(80% 45% at 70% 70%, rgba(47, 107, 69, .26) 0%, transparent 72%), radial-gradient(60% 40% at 100% 0%, rgba(232, 184, 74, .22) 0%, transparent 70%), linear-gradient(170deg, var(--bg) 0%, #E4ECD0 100%); } }
   :root[data-theme="dark"] .hero::before { background: radial-gradient(55% 75% at 78% 46%, rgba(42, 122, 76, .34) 0%, rgba(42, 122, 76, .12) 45%, transparent 72%), radial-gradient(38% 50% at 100% 8%, rgba(232, 184, 74, .10) 0%, transparent 70%), linear-gradient(120deg, var(--bg) 0%, #0F2118 55%, #14301F 100%); opacity: 1; filter: none; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hero::before { background: radial-gradient(55% 75% at 78% 46%, rgba(42, 122, 76, .34) 0%, rgba(42, 122, 76, .12) 45%, transparent 72%), radial-gradient(38% 50% at 100% 8%, rgba(232, 184, 74, .10) 0%, transparent 70%), linear-gradient(120deg, var(--bg) 0%, #0F2118 55%, #14301F 100%); opacity: 1; filter: none; } }
-  .hero { position: relative; overflow: hidden; display: flex; align-items: center; min-height: min(46rem, calc(100vh - 5.6rem)); min-height: min(46rem, calc(100svh - 5.6rem)); }
+  .hero { position: relative; overflow: hidden; display: flex; align-items: center; min-height: max(34rem, calc(100vh - 5.6rem)); min-height: max(34rem, calc(100svh - 5.6rem)); }
   .hero > .hero-grid { width: 100%; }
   .hero-grid { display: grid; gap: 2.5rem; align-items: center; padding-block: 3rem 3.6rem; }
   @media (min-width: 960px) { .hero-grid { grid-template-columns: minmax(0, .84fr) minmax(0, 1.16fr); gap: 2rem; } }
@@ -531,7 +531,7 @@
   @media (min-width: 1400px) and (min-height: 740px) { html { --z: 1.1; zoom: 1.1; } }
   @media (min-width: 1700px) and (min-height: 920px) { html { --z: 1.25; zoom: 1.25; } }
   @media (min-width: 960px) {
-    .hero { min-height: min(46rem, calc(100svh / var(--z) - 5.6rem)); }
+    .hero { min-height: max(34rem, calc(100svh / var(--z) - 5.6rem)); }
     #features { min-height: 0; padding-block: .6rem; }
     #features .sect-head { margin-bottom: 1.1rem; }
     #how.sect { padding-block: 2.2rem; }
