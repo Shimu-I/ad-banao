@@ -6,6 +6,13 @@
 export function runLegacyHome(): void {
 {
 
+// A refresh always starts at the top (the hero), not where the page was scrolled before or at an old #section.
+try { history.scrollRestoration = 'manual'; } catch (e) {}
+if (location.hash && location.hash !== '#signin' && location.hash !== '#signup') {
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+}
+if (location.hash !== '#signin' && location.hash !== '#signup') window.scrollTo(0, 0);
+
 (() => {
   'use strict';
   const $ = (s, r = document) => r.querySelector(s);
