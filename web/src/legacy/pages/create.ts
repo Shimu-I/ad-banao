@@ -471,6 +471,7 @@ function postFacts(){ return { headline:txt.headline||'', name:$('pname').value.
 function refreshPost(force){ if(!$('postText')) return; const f=postFacts();
   PLATFORMS.forEach(p => { if(force || !postDirty[p.id]) { postTexts[p.id]=buildPost(p.id, f); if(force) delete postDirty[p.id]; } });
   $('postPlats').innerHTML = PLATFORMS.map(p => `<button type="button" class="chip-btn" data-plat="${p.id}" aria-pressed="${p.id===postPlat}">${p.label}</button>`).join('');
+  const ph=PLATFORMS.find(p=>p.id===postPlat); if($('postHint')) $('postHint').textContent = ph ? ph.hint : '';
   if(document.activeElement!==$('postText')) $('postText').value = postTexts[postPlat]||''; }
 function buildPostSaved(){ const texts={}; Object.keys(postDirty).forEach(k => { if(postDirty[k] && postTexts[k]) texts[k]=postTexts[k]; });
   const info={}; Object.entries(postInfo).forEach(([k,v]) => { if(v && v.trim()) info[k]=v.trim().slice(0,300); }); return { texts, info }; }

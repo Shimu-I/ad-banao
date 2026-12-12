@@ -15,37 +15,57 @@ export type PostFacts = {
 };
 
 export const PLATFORMS = [
-  { id: "facebook", label: "Facebook" },
-  { id: "instagram", label: "Instagram" },
-  { id: "whatsapp", label: "WhatsApp" },
-  { id: "short", label: "Short" },
+  { id: "facebook", label: "Facebook", hint: "Detailed product-selling caption" },
+  { id: "whatsapp", label: "WhatsApp", hint: "Short, direct selling message" },
+  { id: "fbreels", label: "Facebook Reels", hint: "Engaging product-image caption" },
+  { id: "igreels", label: "Instagram Reels", hint: "Attractive, lifestyle-style caption" },
 ] as const;
 export type PlatformId = (typeof PLATFORMS)[number]["id"];
 
 const WORDS: Record<"en" | "bn", Record<string, string>> = {
   en: {
-    need: "Looking for {n}? We've got you covered! ❤️",
-    name: "Product Name",
+    need: "Looking for {n}? We've got just what you need! ❤️",
+    details: "Product Details",
     price: "Price",
+    only: "Only",
     avail: "Available",
     love: "Why you'll love it",
     delivery: "Delivery",
     deliveryDefault: "Available all over Bangladesh.",
+    igDelivery: "Delivery available all over Bangladesh.",
     order: "Order Now",
     orderDefault: "Inbox us to place your order!",
-    limited: "Limited stock available. Don't miss out!",
+    waNext: "Your next favorite is here! ❤️",
+    waOrder: "Interested? Message us to order!",
+    waEnd: "❤️ Get yours today!",
+    rSpecial: "❤️ Something special for you!",
+    rIntro: "Introducing",
+    rOrder: "Inbox us today to order yours!",
+    igMeet: "✨ Meet your new favorite! ❤️",
+    igOrder: "🛍️ DM us to order!",
+    igSave: "Save this post for later! ❤️",
   },
   bn: {
-    need: "{n} খুঁজছেন? আমাদের কাছেই পাবেন! ❤️",
-    name: "পণ্যের নাম",
+    need: "{n} খুঁজছেন? যা দরকার ঠিক তাই আমাদের কাছে আছে! ❤️",
+    details: "পণ্যের বিবরণ",
     price: "দাম",
+    only: "মাত্র",
     avail: "পাওয়া যাচ্ছে",
     love: "কেন পছন্দ করবেন",
     delivery: "ডেলিভারি",
     deliveryDefault: "সারা বাংলাদেশে ডেলিভারি।",
+    igDelivery: "সারা বাংলাদেশে ডেলিভারি পাওয়া যায়।",
     order: "অর্ডার করুন",
     orderDefault: "ইনবক্স করে অর্ডার করুন!",
-    limited: "স্টক সীমিত। মিস করবেন না!",
+    waNext: "আপনার নতুন প্রিয় পণ্য এসে গেছে! ❤️",
+    waOrder: "আগ্রহী? অর্ডার করতে মেসেজ করুন!",
+    waEnd: "❤️ আজই আপনারটি নিন!",
+    rSpecial: "❤️ আপনার জন্য বিশেষ কিছু!",
+    rIntro: "পরিচয় করিয়ে দিই",
+    rOrder: "আজই ইনবক্স করে অর্ডার করুন!",
+    igMeet: "✨ দেখুন আপনার নতুন প্রিয় পণ্য! ❤️",
+    igOrder: "🛍️ অর্ডার করতে DM করুন!",
+    igSave: "পরে দেখার জন্য পোস্টটি সেভ করে রাখুন! ❤️",
   },
 };
 
@@ -64,33 +84,65 @@ const tags = (f: PostFacts, extra: string[]) =>
 
 const priceText = (f: PostFacts) => (f.unit ? `${f.price} / ${f.unit}` : f.price);
 
+/** The first sentence of the description, for the one-line versions. */
+const oneLine = (f: PostFacts) => {
+  const d = f.description.trim().replace(/\s+/g, " ");
+  const first = d.match(/^.*?[.!?।](\s|$)/);
+  return (first ? first[0] : d).trim();
+};
+
 export function buildPost(platform: PlatformId, f: PostFacts): string {
   const w = WORDS[f.lang];
-  const features = f.features.map((x) => x.trim()).filter(Boolean).slice(0, 5);
-  const love = features.length ? features : f.description.trim() ? [f.description.trim()] : [];
-  const lines: string[] = [];
+  const features = f.features.map((x) => x.trim()).filter(Boolean);
+  const desc = f.description.trim();
+  const blurb = oneLine(f) || (f.headline || "").trim();
+  const delivery = f.delivery.trim() || w.deliveryDefault;
+  const order = f.order.trim();
+  const L: string[] = [];
+  const list = (mark: string, n: number) => features.slice(0, n).forEach((x) => L.push(`${mark} ${x}`));
 
-  if (platform === "short") {
-    const base = `${f.headline || f.name} - ${priceText(f)}. ${w.order}: ${f.order.trim() || w.orderDefault}`;
-    const t = tags(f, ["#ShopNow"]).slice(0, 2).join(" ");
-    const out = `${base} ${t}`.trim();
-    return out.length <= 280 ? out : out.slice(0, 277) + "...";
+  if (platform === "whatsapp") {
+    L.push(`✨ ${f.name} ✨`, "", w.waNext, "");
+    const one = oneLine(f) || (f.headline || "").trim();
+    if (one) L.push(one, "");
+    L.push(`💰 ${w.price}: ${priceText(f)}`);
+    L.push(`🚚 ${w.delivery}: ${delivery}`, "");
+    L.push(`📩 ${order || w.waOrder}`, "", w.waEnd);
+    return L.join("\n");
   }
 
-  const bold = (s: string) => (platform === "whatsapp" ? `*${s}*` : s);
-  if (f.headline) lines.push(platform === "whatsapp" ? `🔥 *${f.headline}* 🔥` : `🔥 ${f.headline} 🔥`);
-  lines.push(w.need.replace("{n}", f.name), "");
-  lines.push(`✨ ${bold(w.name)}: ${f.name}`);
-  lines.push(`💰 ${bold(w.price)}: ${priceText(f)}`);
-  if (f.variations.trim()) lines.push(`🎨 ${bold(w.avail)}: ${f.variations.trim()}`);
-  if (love.length) {
-    lines.push(`🌟 ${bold(w.love)}:`);
-    love.forEach((x) => lines.push(`✅ ${x}`));
+  if (platform === "fbreels") {
+    L.push(w.rSpecial, "", `${w.rIntro} ${f.name} ✨`, "");
+    if (blurb) L.push(blurb, "");
+    if (features.length) { list("✔️", 2); L.push(""); }
+    L.push(`💰 ${w.only} ${priceText(f)}`, "");
+    L.push(`🚚 ${delivery}`, "");
+    L.push(`📩 ${order || w.rOrder}`, "");
+    L.push(tags(f, ["#FacebookShopping", "#OnlineShoppingBD", "#BangladeshShop"]).join(" "));
+    return L.join("\n");
   }
-  lines.push(`🚚 ${bold(w.delivery)}: ${f.delivery.trim() || w.deliveryDefault}`);
-  lines.push(`📩 ${bold(w.order)}: ${f.order.trim() || w.orderDefault}`);
-  lines.push(`⏳ ${w.limited}`, "");
-  const extra = platform === "instagram" ? ["#OnlineShoppingBD", "#BestDeal", "#ShopNow", "#BangladeshShopping", "#InstaShop", "#NewArrival"] : ["#OnlineShoppingBD", "#BestDeal", "#ShopNow", "#BangladeshShopping"];
-  lines.push(tags(f, extra).join(" "));
-  return lines.join("\n");
+
+  if (platform === "igreels") {
+    L.push(w.igMeet, "", f.name, "");
+    if (blurb) L.push(blurb, "");
+    if (features.length) { list("♡", 3); L.push(""); }
+    L.push(`💰 ${priceText(f)}`, "");
+    L.push(`🚚 ${f.delivery.trim() || w.igDelivery}`, "");
+    L.push(order || w.igOrder, "", w.igSave, "");
+    L.push(tags(f, ["#InstaShopping", "#InstagramShop", "#BangladeshShopping"]).join(" "));
+    return L.join("\n");
+  }
+
+  // Facebook: the detailed caption
+  if (f.headline) L.push(`🔥 ${f.name} – ${f.headline} 🔥`);
+  else L.push(`🔥 ${f.name} 🔥`);
+  L.push("", w.need.replace("{n}", f.name), "");
+  if (desc) L.push(`✨ ${w.details}:`, desc, "");
+  if (features.length) { L.push(`🌟 ${w.love}:`); list("✅", 3); L.push(""); }
+  L.push(`💰 ${w.price}: ${priceText(f)}`);
+  if (f.variations.trim()) L.push(`🎨 ${w.avail}: ${f.variations.trim()}`);
+  L.push(`🚚 ${w.delivery}: ${delivery}`, "");
+  L.push(`📩 ${w.order}: ${order || w.orderDefault}`, "");
+  L.push(tags(f, ["#OnlineShoppingBD", "#BangladeshShopping", "#ShopNow"]).join(" "));
+  return L.join("\n");
 }
