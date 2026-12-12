@@ -43,6 +43,10 @@ describe("buildPost", () => {
     expect(t).not.toContain("Product Details");
   });
 
+  it("Facebook: does not repeat the name when the headline is the same", () => {
+    expect(buildPost("facebook", { ...facts, headline: "mustard OIL" })).toContain("🔥 Mustard oil 🔥");
+  });
+
   it("WhatsApp: short and direct, no hashtags", () => {
     const t = buildPost("whatsapp", { ...facts, description: "Pure oil. Cold pressed and fresh." });
     expect(t.startsWith("✨ Mustard oil ✨\n\nYour next favorite is here! ❤️")).toBe(true);

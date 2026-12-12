@@ -181,16 +181,16 @@
 
       <details class="cr-card fold" id="secPost" open>
         <summary>Product description for your post</summary>
-        <p class="sec-t">Written for you from everything you entered. Change anything you like.</p>
-        <div id="postPlats" class="seg-row" role="group" aria-label="Where you will post"></div>
-        <p id="postHint" class="sec-t"></p>
-        <textarea id="postText" class="inp post-box" rows="14" aria-label="Post text"></textarea>
-        <div class="row2">
+        <p class="sec-t">Written for you from everything you entered. Fill in the details below, then pick where you will post. You can change the text.</p>
+        <div class="post-info">
           <div class="field"><label class="lbl" for="pVar">Colours / sizes</label><input id="pVar" class="inp" placeholder="e.g. Red, Blue / S, M, L"></div>
           <div class="field"><label class="lbl" for="pDel">Delivery</label><input id="pDel" class="inp" placeholder="Available all over Bangladesh."></div>
+          <div class="field post-wide"><label class="lbl" for="pOrd">How to order</label><input id="pOrd" class="inp" placeholder="Inbox us to place your order!"></div>
         </div>
-        <div class="field"><label class="lbl" for="pOrd">How to order</label><input id="pOrd" class="inp" placeholder="Inbox us to place your order!"></div>
-        <div class="tp-row"><button type="button" id="postCopy" class="btn sm">Copy text</button><button type="button" id="postReset" class="btn-line sm">Write it again from my details</button></div>
+        <div id="postPlats" class="post-plats" role="group" aria-label="Where you will post"></div>
+        <p id="postHint" class="post-hint"></p>
+        <textarea id="postText" class="inp post-box" rows="10" aria-label="Post text"></textarea>
+        <div class="post-actions"><button type="button" id="postCopy" class="btn sm">Copy text</button><button type="button" id="postReset" class="btn-line sm">Write it again from my details</button></div>
       </details>
 
     </div>

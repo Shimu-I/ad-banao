@@ -134,7 +134,8 @@ export function buildPost(platform: PlatformId, f: PostFacts): string {
   }
 
   // Facebook: the detailed caption
-  if (f.headline) L.push(`🔥 ${f.name} – ${f.headline} 🔥`);
+  const same = (f.headline || "").trim().toLowerCase() === f.name.trim().toLowerCase();
+  if (f.headline && !same) L.push(`🔥 ${f.name} – ${f.headline} 🔥`);
   else L.push(`🔥 ${f.name} 🔥`);
   L.push("", w.need.replace("{n}", f.name), "");
   if (desc) L.push(`✨ ${w.details}:`, desc, "");
