@@ -24,6 +24,7 @@ class Overrides:
     hidden: set[str] = field(default_factory=set)
     colors: dict[str, str] = field(default_factory=dict)
     panel: bool = True
+    photo_focus: tuple[float, float, float] | None = None  # (x %, y %, zoom): which part of the photo shows
     extras: list[dict] = field(default_factory=list)
 
 
@@ -48,6 +49,9 @@ def apply_layout(base_lay: dict, base_pct: dict, layout: dict | None):
             n = _num(photo.get(key), 0, 100)
             if n is not None and (i < 2 or n >= 5):
                 lay["photo"][i] = n
+        fx, fy, zoom = _num(photo.get("fx"), 0, 100), _num(photo.get("fy"), 0, 100), _num(photo.get("zoom"), 1, 4)
+        if fx is not None or fy is not None or zoom is not None:
+            ov.photo_focus = (fx if fx is not None else 50.0, fy if fy is not None else 50.0, zoom if zoom is not None else 1.0)
     for key in ELEMENTS:
         item = layout.get(key)
         if not isinstance(item, dict):
