@@ -289,10 +289,23 @@ function syncFields(){ const dis = phase!=='done'; FIELDS.forEach(([k]) => { con
   document.querySelectorAll('[data-badge]').forEach(b => b.textContent = copySource==='you' ? 'Edited by you' : copySource==='basic' ? 'Basic text' : copySource==='mixed' ? 'Partly AI, partly you' : 'Written by AI'); document.querySelectorAll('[data-regen]').forEach(b => b.disabled = dis); }
 
 /* ---------- approval, banners, stepper ---------- */
-function renderApprove(){ $('approve').disabled = true; $('approve').textContent = 'Next: approve'; $('export').disabled = true;  // approval and export are built after the checks
-  $('appHint').textContent = phase!=='done' ? 'Create your ad first.' : 'Your draft is saved. Checking, approving and downloading come in the next steps.'; }
+function renderApprove(){ $('approve').disabled = true; $('approve').textContent = 'Next: approve'; $('export').disabled = phase!=='done' || !adId || exporting;  // approval is built after the checks; download works on the saved draft
+  $('appHint').textContent = phase!=='done' ? 'Create your ad first.' : 'Your draft is saved. You can download it now. Checking and approving come next.'; }
 $('approve').onclick = () => { if(!canApprove()) return; approved=true; renderAll(); toast('Ad approved.'); }; // TODO: POST /ads/{id}/approve
-$('export').onclick = () => toast('Export would start here.'); // TODO: GET /ads/{id}/export?format=png
+let exporting=false;
+$('export').onclick = async () => { if(phase!=='done' || !adId || exporting) return;
+  exporting=true; const b=$('export'), label=b.textContent; b.textContent='Preparing…'; renderApprove();
+  try {
+    if(saveTimer) await saveNow(); else if(saving) await saving;  // the file must be the ad as it looks now
+    const res = await fetch(api.imageUrl(adId, String(Date.now())), { credentials:'include' });
+    if(!res.ok) throw new Error('The picture could not be fetched (error '+res.status+').');
+    const url = URL.createObjectURL(await res.blob()), a = document.createElement('a');
+    const slug = ($('pname').value.trim() || 'ad').toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]+/g,'-').replace(/^-+|-+$/g,'') || 'ad';
+    a.href=url; a.download = `${slug}-${size}.png`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 4000);
+    toast('Downloaded to your device.');
+  } catch(err){ toast('Could not download: '+(err && err.message ? err.message : errorText(err))); }
+  finally { exporting=false; b.textContent=label; renderApprove(); } };
+$('jump').onclick = e => { const b=e.target.closest('[data-go]'); if(!b) return; const d=$(b.dataset.go); if(!d) return; d.open=true; d.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block:'start'}); };
 function edited(silent){ refreshPost(); scheduleSave(); if(approved){ approved=false; if(!silent) toast('Approval cancelled because you edited the ad.'); } if(phase==='done'){ renderStatus(); renderApprove(); renderBanners(); renderStepper(); } }
 function renderBanners(){ $('banners').innerHTML = (aiLimit?`<div class="banner warn">Free AI limit reached, using basic text.</div>`:''); }
 function renderStepper(){ const t = approved ? ['3 of 3','Approve and download'] : phase==='done' ? ['2 of 3','Check your ad and approve it'] : ['1 of 3','Add your product'];
@@ -340,7 +353,9 @@ async function createDraft(){
   } finally { creating=false; clearInterval(prog); $('progress').hidden=true; renderAll(); } }
 /* Every edit is saved to the draft after a short pause. The server draws the ad again and cancels any approval. */
 function scheduleSave(){ if(!adId||phase!=='done'||creating) return; clearTimeout(saveTimer); setSave('Saving…'); saveTimer=setTimeout(saveNow, 900); }
-async function saveNow(){ if(!adId||phase!=='done') return; clearTimeout(saveTimer); saveTimer=null; const mine=++saveSeq, body={ size, template:TPL[tpl].n.toLowerCase(), background: bg<0 ? null : BGS[bg].k, layout: buildLayout(), post: buildPostSaved() };
+let saving=null;
+function saveNow(){ saving=saveNow_(); return saving; }
+async function saveNow_(){ if(!adId||phase!=='done') return; clearTimeout(saveTimer); saveTimer=null; const mine=++saveSeq, body={ size, template:TPL[tpl].n.toLowerCase(), background: bg<0 ? null : BGS[bg].k, layout: buildLayout(), post: buildPostSaved() };
   [['headline','headline'],['tagline','tagline'],['cta','button'],['description','desc']].forEach(([k,f]) => { const v=(txt[f]||'').trim(); if(v) body[k]=v; });  // an empty box is not sent, the server keeps the old words
   try { const ad=await api.updateAd(adId, body); if(mine!==saveSeq) return; copySource=ad.copy_source; setSavedPic(ad); setSave('Saved to your account.'); syncFields(); }
   catch(e){ if(mine!==saveSeq) return; setSave('Not saved: '+errorText(e), true); } }

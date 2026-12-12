@@ -295,3 +295,9 @@
 .tp-grid .tp-color { width: 3.2rem; height: 2.4rem; justify-self: start; cursor: pointer; }
 .tpanel .btn-line.sm { justify-self: start; }
 #tpanel[hidden], #phPanel[hidden] { display: none; }
+
+/* jump buttons under the step line */
+.jump { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .7rem; }
+.jump button { font: 600 .85rem var(--ff-sans); padding: .4rem .85rem; border-radius: 999px; border: 1.5px solid var(--line); background: var(--field); color: var(--fg); cursor: pointer; transition: background .15s, border-color .15s; }
+.jump button:hover, .jump button:focus-visible { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, var(--field)); outline: none; }
+.cr-left > details { scroll-margin-top: 6.2rem; }
