@@ -2,50 +2,50 @@
 
 **Create smarter. Verify better. Advertise confidently.**
 
-## Summary
+## What it is
 
-AdBanao turns the details and photo a business enters once into a finished **image ad**, a **product description** and ad text. The ad stays **editable**. AdBanao then checks it for wrong prices, invented claims and typos, and checks again after every edit. A person approves it before it is exported.
+AdBanao turns the details and photo a small business enters **once** into a finished **image ad** and a ready-to-post **product description**. The owner can edit everything on the ad, then download it. The original photo is never regenerated or changed by AI.
 
-## The problem we are solving
+**Live demo:** https://adbanao.onrender.com
 
-| Problem today | How AdBanao solves it |
-| --- | --- |
-| AI ad tools change the product's look or packaging | The original photo is never regenerated. A hash proves it was not altered |
-| AI invents prices, discounts and benefits | Text is written only from the facts the user entered, then fact-checked |
-| Description, ad text and design are made in separate tools | One form creates all three |
-| An edited ad is never checked again | Every edit is saved as a version and checked again. An edit cancels any earlier approval |
-| AI scores are black boxes | Every result has a reason. If it cannot tell, it says "Cannot verify" |
-| Businesses still review every ad by hand | Common errors are caught first. A human only approves |
+```mermaid
+flowchart LR
+    A["1. Add your product<br/>photo, name, price"] --> B["2. Create my ad<br/>picture + words + post text"]
+    B --> C["3. Edit on the ad<br/>type, move, resize, colour"]
+    C --> D["4. Download PNG<br/>or copy the post text"]
+```
 
-## Features
+## What you can do
 
-- One form for product, price, features, photo and brand details
-- Product description, headline, tagline and button text, grounded in the entered facts
-- Image ad from templates in several sizes, with the original photo untouched
-- Ad editor: move, resize, change text, colors, fonts, template, size or photo, with undo
-- Checks for prices, text (OCR), unsupported claims, brand rules and photo integrity
-- Plain-language report with one-click fixes
-- Human approval, then export of the image and report
-- English and Bangla
+- **One form:** photo, product name, price, currency, brand and logo.
+- **Ad picture in four sizes:** Facebook post, Square, Story and Banner, with five colour templates and four watercolour backgrounds.
+- **Edit like Canva:** double-click any text to type in it, drag a corner to make it bigger or smaller, move pieces, hide or delete them, add your own text, and choose which part of the photo shows (drag and zoom).
+- **Full colour control:** the ad colour, the price badge, the button and every text colour.
+- **Written by AI, and it says so:** headline, tagline, button words and description come from Groq or Gemini, using only the facts you entered. If AI is not available, plain text is used and the page tells you.
+- **Post description for social media:** Facebook, Instagram, WhatsApp and a short version, built from your own details and editable.
+- **Undo and redo:** up to 10 steps each. Every change is saved to your account.
+- **Remove the photo background in the browser** (experimental, still being fixed).
+- **Accounts:** sign up, sign in, profile with photo crop and zoom, dashboard of saved ads, and an admin console.
+- **English and Bangla** page language.
 
-## Tech stack
+## Coming next
+
+Checks that show "Verified / Issue found / Cannot verify" for prices and claims, then human **approval** before export, forgot-password by email, and Sign in with Google. Full list and percentages: [docs/progress-report.md](docs/progress-report.md).
+
+## How it is built
 
 | Part | Technology |
 | --- | --- |
-| Backend | Python, FastAPI, SQLAlchemy, Pydantic |
-| Database | PostgreSQL 19 (Docker locally; Neon or similar online). SQLite is an optional no-Docker quick start |
-| Ad rendering and checks | Pillow, Tesseract OCR, OpenCV |
+| Backend | Python, FastAPI, SQLAlchemy, Pydantic, Alembic |
+| Database | PostgreSQL (Neon online, Docker locally). SQLite for a quick start |
+| Ad pictures | Pillow draws the final PNG on the server |
 | AI writing | Gemini and Groq free tiers, with a basic-text fallback |
-| Frontend | React 19, TypeScript 7, Vite 8, Tailwind CSS 4, TanStack Router (in `web/`, moving over page by page; old pages still in `frontend/`) |
-| Tooling | pytest, Ruff, GitHub Actions, Docker |
+| Frontend | TypeScript, Vite, TanStack Router (in `web/`); the editor runs in the browser |
+| Tooling | pytest, Ruff, vitest, GitHub Actions, Docker, Render |
 
 Reasons for each choice: [docs/32-tech-stack.md](docs/32-tech-stack.md).
 
-## Status
-
-Early development. Sign-up, sign-in, profile and admin pages work, and an ad creation page exists as a clickable prototype with sample data. No ad can be generated yet. To run it: [docs/26-run-adbanao.md](docs/26-run-adbanao.md). What is done and tested: [docs/PROGRESS.md](docs/PROGRESS.md).
-
-**New team member? Start with [FOR_TEAM_MEMBER.md](FOR_TEAM_MEMBER.md):** install, get the code, run, test, pick a feature branch, deploy, and a table of every tool we use (Linux and Windows).
+**New team member? Start with [FOR_TEAM_MEMBER.md](FOR_TEAM_MEMBER.md):** install, get the code, run, test, pick a feature branch, deploy.
 
 ## Quick start (Linux)
 
