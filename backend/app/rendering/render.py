@@ -99,12 +99,16 @@ def _focus_offset(img: Image.Image, excess: int, horizontal: bool) -> int:
     return min(round(best / (cells - window) * excess) if cells > window else 0, excess)
 
 
-def _cover(photo: bytes, box_w: int, box_h: int) -> Image.Image:
+def _cover(photo: bytes, box_w: int, box_h: int, focus: tuple[float, float, float] | None = None) -> Image.Image:
     """Scale to fill the box and crop, keeping the busiest part. This is the displayed copy, not the stored original."""
     with Image.open(io.BytesIO(photo)) as src:
         img = ImageOps.exif_transpose(src).convert("RGB")
-    ratio = max(box_w / img.width, box_h / img.height)
+    ratio = max(box_w / img.width, box_h / img.height) * (focus[2] if focus else 1.0)
     img = img.resize((max(round(img.width * ratio), 1), max(round(img.height * ratio), 1)), Image.LANCZOS)
+    if focus:  # the user chose which part shows: the same maths as the editor (object-position)
+        left = round((img.width - box_w) * focus[0] / 100)
+        top = round((img.height - box_h) * focus[1] / 100)
+        return img.crop((left, top, left + box_w, top + box_h))
     horizontal = img.width > box_w
     left = _focus_offset(img, img.width - box_w, True) if horizontal else 0
     top = 0 if horizontal else _focus_offset(img, img.height - box_h, False)
@@ -156,7 +160,7 @@ def render_ad(scene: AdScene) -> bytes:
             pass
     if show_photo:
         try:
-            art = _cover(scene.photo, box[2], box[3]) if scene.photo else _placeholder(box[2], box[3])
+            art = _cover(scene.photo, box[2], box[3], ov.photo_focus) if scene.photo else _placeholder(box[2], box[3])
         except Exception:  # an unreadable photo must not stop the ad; the upload check already vets real photos
             art = _placeholder(box[2], box[3])
         img.paste(art, (box[0], box[1]))

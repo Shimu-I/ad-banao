@@ -141,6 +141,11 @@
         <div id="phPanel" class="tpanel" hidden>
           <label class="tp-size">Width <input id="phW" type="range" min="10" max="100" step="1"></label>
           <label class="tp-size">Height <input id="phH" type="range" min="10" max="100" step="1"></label>
+          <p class="sec-t">Drag the photo on the ad to move it, or use these. Zoom in to show the face.</p>
+          <label class="tp-size">Zoom <input id="phZ" type="range" min="1" max="3" step="0.05"></label>
+          <label class="tp-size">Left / right <input id="phX" type="range" min="0" max="100" step="1"></label>
+          <label class="tp-size">Up / down <input id="phY" type="range" min="0" max="100" step="1"></label>
+          <button type="button" id="phReset" class="btn-line sm">Reset photo position</button>
           <button type="button" id="phFill" class="btn-line sm">Photo fills the whole ad</button>
         </div>
         <button type="button" id="delSel" class="btn-line sm" hidden>Delete this piece</button>

@@ -171,3 +171,19 @@ def test_the_brand_logo_is_drawn_and_without_one_no_tag_is_drawn():
     with_logo = render_ad(scene(logo=buf.getvalue()))
     assert with_logo != plain
     assert render_ad(scene(logo=b"not an image")) == plain  # a bad logo never breaks the ad
+
+
+def test_the_user_can_choose_which_part_of_the_photo_shows():
+    from PIL import Image
+
+    buf = io.BytesIO()
+    tall = Image.new("RGB", (400, 1200), "white")
+    tall.paste((200, 0, 0), (0, 0, 400, 100))  # a red band at the top
+    tall.save(buf, "PNG")
+    photo = buf.getvalue()
+    top = render_ad(scene(photo=photo, layout={"photo": {"x": 0, "y": 0, "w": 100, "h": 100, "fx": 50, "fy": 0}}))
+    bottom = render_ad(scene(photo=photo, layout={"photo": {"x": 0, "y": 0, "w": 100, "h": 100, "fx": 50, "fy": 100}}))
+    zoomed = render_ad(scene(photo=photo, layout={"photo": {"x": 0, "y": 0, "w": 100, "h": 100, "fy": 0, "zoom": 2}}))
+    assert len({top, bottom, zoomed}) == 3
+    red_top = decode(top).getpixel((50, 10))
+    assert red_top[0] > 150 and red_top[1] < 80  # the top of the picture shows the red band

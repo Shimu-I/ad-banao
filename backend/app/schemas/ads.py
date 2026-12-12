@@ -51,6 +51,9 @@ class PieceLayout(BaseModel):
     fs: float | None = Field(default=None, ge=1, le=12)  # text size, percent of the picture width
     color: Color | None = None
     hidden: bool | None = None
+    fx: float | None = Field(default=None, ge=0, le=100)  # photo only: which part shows, left to right
+    fy: float | None = Field(default=None, ge=0, le=100)  # photo only: top to bottom
+    zoom: float | None = Field(default=None, ge=1, le=4)  # photo only
 
 
 class ExtraText(BaseModel):

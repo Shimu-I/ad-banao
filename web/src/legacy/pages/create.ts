@@ -76,6 +76,7 @@ const BGS = [ {n:'Autumn leaves',k:'autumn-leaves',u:bgGingko}, {n:'Teal wash',k
 let bg = -1, panelOn = true;  // panelOn: the soft panel of the colour behind the words when a picture is the background
 let photoFile = null, cutKept = null, cutPend = null, cutBusy = false;  // the original file is never changed; a cut-out is a separate picture
 let txt = {}, els = {}, hist = [], hi = -1, prog = null, progStep = 0, altIdx = {};
+let pan = null;  // dragging the photo inside its frame
 let logoFile = null, logoUrl = null, brandId = null;  // the brand's own logo; without one no logo is drawn
 let postPlat = 'facebook', postTexts = {}, postDirty = {}, postInfo = { variations:'', delivery:'', order:'' };
 const feat = [], claims = [];  // typed by the user; nothing is pre-filled
@@ -87,7 +88,7 @@ const isExtra = k => k.startsWith('ex_');
 const PIECES = { photo:'Photo', logo:'Logo', headline:'Headline', tagline:'Tagline', price:'Price', button:'Button' };
 function initEls(){ const l=L[size], s=S[size]; els={photo:{x:l.photo[0],y:l.photo[1],w:l.photo[2],h:l.photo[3]}};
   ['logo','headline','tagline','price','button'].forEach(k => els[k]={x:l[k][0],y:l[k][1],w:l[k][2]||null,fs:s[k]}); }
-const photoSVG = () => photoUrl ? `<img src="${cutKept || photoUrl}" alt="Your product photo" style="width:100%;height:100%;object-fit:cover">` :
+const photoSVG = (focus) => photoUrl ? (focus && (focus.fx!=null || focus.fy!=null || focus.zoom>1) ? (() => { const z=focus.zoom||1, fx=focus.fx ?? 50, fy=focus.fy ?? 50; return `<img src="${cutKept || photoUrl}" alt="Your product photo" draggable="false" style="position:absolute;width:${z*100}%;height:${z*100}%;left:${-(z-1)*fx}%;top:${-(z-1)*fy}%;object-fit:cover;object-position:${fx}% ${fy}%">`; })() : `<img src="${cutKept || photoUrl}" alt="Your product photo" draggable="false" style="width:100%;height:100%;object-fit:cover">`) :
   `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%" role="img" aria-label="Product photo placeholder"><rect width="100" height="100" fill="#e9dfc4"/><rect y="68" width="100" height="32" fill="#cdb98a"/><rect x="40" y="26" width="20" height="46" rx="6" fill="#c8841a"/><rect x="45" y="14" width="10" height="14" rx="2" fill="#8a5a10"/><rect x="42" y="42" width="16" height="18" rx="2" fill="#f6f0e4"/><ellipse cx="50" cy="74" rx="16" ry="3" fill="rgba(0,0,0,.15)"/></svg>`;
 
 /* ---------- history ---------- */
@@ -102,7 +103,7 @@ function renderTools(){ $('undo').disabled = hi<=0; $('redo').disabled = hi>=his
 /* ---------- canvas ---------- */
 function renderCanvas(){
   const c=$('canvas'), s=SZ[size], t=TPL[tpl], r=s.w/s.h;
-  c.style.setProperty('--ar', s.w+' / '+s.h); c.style.setProperty('--cw', `max(16rem, calc((100svh / var(--z, 1) - 24rem) * ${r}))`); c.style.fontFamily = lang==='bn' ? "'Hind Siliguri'" : "'DM Sans'";
+  c.style.setProperty('--ar', s.w+' / '+s.h); c.style.setProperty('--rr', r); c.style.setProperty('--cw', `max(16rem, calc((100svh / var(--z, 1) - 24rem) * ${r}))`); c.style.fontFamily = lang==='bn' ? "'Hind Siliguri'" : "'DM Sans'";
   if (phase==='empty') { c.innerHTML = `<div class="cv-empty"><div><b>Add a photo to start</b><span>Then press “Create my ad”.</span></div></div>`; return; }
   if (phase==='generating') { c.innerHTML = `<div class="cv-gen"><span>Making your ad…</span></div>`; return; }
   const p = els.photo, box = (k, inner, st='') => { const e=els[k], on=sel===k, tx=isText(k);
@@ -112,7 +113,7 @@ function renderCanvas(){
   // with a picture behind the ad, a soft panel of the colour keeps the words readable (same rule as the server renderer)
   const wide = p.w < 100, panel = bg < 0 || !panelOn ? '' : `<div style="position:absolute;left:${wide && showPhoto ? p.x+p.w : 0}%;top:${wide ? 0 : (showPhoto ? p.y+p.h : 0)}%;right:0;bottom:0;background:${t.bg}e0"></div>`;
   c.innerHTML = `<div style="position:absolute;inset:0;background:${bg < 0 ? t.bg : `url('${BGS[bg].u}') center/cover, ${t.bg}`}"></div>${panel}
-    ${showPhoto ? `<div data-photo="1" style="position:absolute;left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;overflow:hidden;${sel==='photo'?`outline:3px dashed ${t.ac};outline-offset:-3px;`:''}">${photoSVG()}</div>` : ''}` +
+    ${showPhoto ? `<div data-photo="1" style="position:absolute;left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;overflow:hidden;${sel==='photo'?`outline:3px dashed ${t.ac};outline-offset:-3px;cursor:move;touch-action:none;`:''}">${photoSVG(p)}</div>` : ''}` +
     vis('logo', () => !logoUrl ? '' : box('logo', `<img src="${logoUrl}" alt="Logo" style="display:block;height:2.6em;max-width:30cqw;object-fit:contain">`)) +
     vis('headline', () => box('headline', esc(txt.headline), `color:${col('headline')};font-weight:700;line-height:1.15;`)) +
     vis('tagline', () => box('tagline', esc(txt.tagline), `color:${col('tagline')};line-height:1.3;`)) +
@@ -125,7 +126,11 @@ function renderPanel(){ const tp=$('tpanel'), ph=$('phPanel'), tx=sel && els[sel
   tp.hidden = !tx || phase!=='done'; ph.hidden = !pic || phase!=='done'; $('noSel').hidden = !!sel && phase==='done'; $('delSel').hidden = !sel || phase!=='done';
   $('delSel').textContent = !sel ? '' : isExtra(sel) ? 'Delete this text' : 'Delete ' + (PIECES[sel] || 'piece').toLowerCase();
   if(tx){ const e=els[sel]; if(document.activeElement!==$('tpText')) $('tpText').value=txt[sel]||''; $('tpSize').value=e.fs; $('tpColor').value=e.color||TPL[tpl].fg; }
-  if(pic){ $('phW').value=els.photo.w; $('phH').value=els.photo.h; } }
+  if(pic){ $('phW').value=els.photo.w; $('phH').value=els.photo.h; $('phZ').value=els.photo.zoom||1; $('phX').value=els.photo.fx ?? 50; $('phY').value=els.photo.fy ?? 50; } }
+$('phZ').oninput = e => { els.photo.zoom=+e.target.value; edited(); renderCanvas(); }; $('phZ').onchange = commit;
+$('phX').oninput = e => { els.photo.fx=+e.target.value; edited(); renderCanvas(); }; $('phX').onchange = commit;
+$('phY').oninput = e => { els.photo.fy=+e.target.value; edited(); renderCanvas(); }; $('phY').onchange = commit;
+$('phReset').onclick = () => { delete els.photo.fx; delete els.photo.fy; delete els.photo.zoom; edited(); renderCanvas(); renderPanel(); commit(); };
 $('phW').oninput = e => { els.photo.w=+e.target.value; edited(); renderCanvas(); }; $('phW').onchange = commit;
 $('phH').oninput = e => { els.photo.h=+e.target.value; edited(); renderCanvas(); }; $('phH').onchange = commit;
 $('phFill').onclick = () => { Object.assign(els.photo, {x:0,y:0,w:100,h:100}); edited(); renderCanvas(); commit(); };
@@ -156,15 +161,21 @@ $('tpColor').onchange = commit;
 let drag=null;
 $('canvas').addEventListener('pointerdown', e => {
   if (phase!=='done') return; const el=e.target.closest('[data-el]');
-  if (!el) { sel = e.target.closest('[data-photo]') ? 'photo' : null; renderCanvas(); return; }
+  if (!el) { const ph = e.target.closest('[data-photo]');
+    if (ph && sel==='photo') { const im=ph.querySelector('img'), r=ph.getBoundingClientRect(); if(im && im.naturalWidth){ const z=els.photo.zoom||1, ratio=Math.max(r.width/im.naturalWidth, r.height/im.naturalHeight)*z; pan={sx:e.clientX, sy:e.clientY, fx:els.photo.fx ?? 50, fy:els.photo.fy ?? 50, ex:im.naturalWidth*ratio-r.width, ey:im.naturalHeight*ratio-r.height, moved:false, im, z}; $('canvas').setPointerCapture(e.pointerId); e.preventDefault(); return; } }
+    sel = ph ? 'photo' : null; renderCanvas(); return; }
   const k=el.dataset.el, r=$('canvas').getBoundingClientRect(); sel=k;
   drag={k, rs:!!e.target.closest('[data-h]'), sx:e.clientX, sy:e.clientY, ox:els[k].x, oy:els[k].y, ow:els[k].w, r, moved:false};
   $('canvas').setPointerCapture(e.pointerId); renderCanvas(); e.preventDefault();
 });
-$('canvas').addEventListener('pointermove', e => { if(!drag) return; const k=drag.k, dx=(e.clientX-drag.sx)/drag.r.width*100, dy=(e.clientY-drag.sy)/drag.r.height*100; drag.moved=true;
+$('canvas').addEventListener('pointermove', e => { if(pan){ const dx=e.clientX-pan.sx, dy=e.clientY-pan.sy; pan.moved=true;
+    if(pan.ex>1) els.photo.fx=Math.max(0,Math.min(100,pan.fx-dx/pan.ex*100)); if(pan.ey>1) els.photo.fy=Math.max(0,Math.min(100,pan.fy-dy/pan.ey*100));
+    const fx=els.photo.fx ?? 50, fy=els.photo.fy ?? 50; Object.assign(pan.im.style,{position:'absolute',width:pan.z*100+'%',height:pan.z*100+'%',left:-(pan.z-1)*fx+'%',top:-(pan.z-1)*fy+'%',objectPosition:fx+'% '+fy+'%'}); return; }
+  if(!drag) return; const k=drag.k, dx=(e.clientX-drag.sx)/drag.r.width*100, dy=(e.clientY-drag.sy)/drag.r.height*100; drag.moved=true;
   if (drag.rs) els[k].w=Math.max(15,Math.min(100-els[k].x,drag.ow+dx)); else { els[k].x=Math.max(0,Math.min(95,drag.ox+dx)); els[k].y=Math.max(0,Math.min(95,drag.oy+dy)); }
   const n=$('canvas').querySelector(`[data-el="${k}"]`); n.style.left=els[k].x+'%'; n.style.top=els[k].y+'%'; if(els[k].w) n.style.width=els[k].w+'%'; });
-$('canvas').addEventListener('pointerup', () => { if(drag&&drag.moved){ edited(); commit(); } drag=null; });
+$('canvas').addEventListener('pointerup', () => { if(pan){ const m=pan.moved; pan=null; if(m){ edited(); renderPanel(); commit(); } return; } if(drag&&drag.moved){ edited(); commit(); } drag=null; });
+$('canvas').addEventListener('pointercancel', () => { pan=null; drag=null; });
 $('canvas').addEventListener('keydown', e => { const el=e.target.closest('[data-el]'); if(!el) return; if(e.key==='Delete'||e.key==='Backspace'){ e.preventDefault(); removePiece(el.dataset.el); return; } const k=el.dataset.el, st=e.shiftKey?5:1, m={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
   if (m) { e.preventDefault(); sel=k; els[k].x=Math.max(0,Math.min(95,els[k].x+m[0])); els[k].y=Math.max(0,Math.min(95,els[k].y+m[1])); edited(); renderCanvas(); $('canvas').querySelector(`[data-el="${k}"]`).focus(); commit(); }
   else if ((e.key==='Enter'||e.key===' ') && sel!==k) { sel=k; renderCanvas(); $('canvas').querySelector(`[data-el="${k}"]`).focus(); } });
@@ -243,10 +254,10 @@ function setSavedPic(ad){ const a=$('savedPic'); a.href = api.imageUrl(ad.id, ad
 /* The placement the server keeps: percentages of the picture, the same units the editor uses. */
 function buildLayout(){ const out={ panel: panelOn, extras: [] };
   Object.entries(els).forEach(([k,e]) => { if(isExtra(k)){ if(!e.hidden && (txt[k]||'').trim()) out.extras.push({id:k.slice(3,23), text:(txt[k]||'').trim().slice(0,200), x:e.x, y:e.y, w:e.w||40, fs:e.fs, ...(e.color?{color:e.color}:{})}); return; }
-    const o = k==='photo' ? {x:e.x,y:e.y,w:e.w,h:e.h} : {x:e.x,y:e.y,fs:e.fs}; if(k!=='photo' && e.w) o.w=e.w; if(e.color) o.color=e.color; if(e.hidden) o.hidden=true; out[k]=o; });
+    const o = k==='photo' ? {x:e.x,y:e.y,w:e.w,h:e.h, ...(e.fx!=null?{fx:e.fx}:{}), ...(e.fy!=null?{fy:e.fy}:{}), ...(e.zoom>1?{zoom:e.zoom}:{})} : {x:e.x,y:e.y,fs:e.fs}; if(k!=='photo' && e.w) o.w=e.w; if(e.color) o.color=e.color; if(e.hidden) o.hidden=true; out[k]=o; });
   return out; }
 function loadLayout(L){ if(!L) return; panelOn = L.panel !== false;
-  Object.keys(PIECES).forEach(k => { const o=L[k]; if(!o||!els[k]) return; ['x','y','w','h','fs'].forEach(f => { if(typeof o[f]==='number' && (f!=='w'||els[k].w!=null||k==='photo') && (f!=='h'||k==='photo') && (f!=='fs'||k!=='photo')) els[k][f]=o[f]; }); if(o.color) els[k].color=o.color; if(o.hidden) els[k].hidden=true; });
+  Object.keys(PIECES).forEach(k => { const o=L[k]; if(!o||!els[k]) return; ['x','y','w','h','fs'].forEach(f => { if(typeof o[f]==='number' && (f!=='w'||els[k].w!=null||k==='photo') && (f!=='h'||k==='photo') && (f!=='fs'||k!=='photo')) els[k][f]=o[f]; }); if(o.color) els[k].color=o.color; if(o.hidden) els[k].hidden=true; if(k==='photo') ['fx','fy','zoom'].forEach(f => { if(typeof o[f]==='number') els.photo[f]=o[f]; }); });
   (L.extras||[]).forEach((x,i) => { const k='ex_'+(x.id||('s'+i)); els[k]={x:x.x,y:x.y,w:x.w,fs:x.fs, ...(x.color?{color:x.color}:{})}; txt[k]=x.text; }); }
 function applyAd(ad){ adId=ad.id; productId=ad.product_id; copySource=ad.copy_source;
   txt={headline:ad.headline, tagline:ad.tagline, button:ad.cta, desc:ad.description};
