@@ -69,7 +69,7 @@ const SYM = {BDT:'৳',USD:'$',EUR:'€',GBP:'£',INR:'₹'};
 const FIELDS = [['desc','Description',true],['headline','Headline'],['tagline','Tagline'],['button','Button text']];
 
 /* ---------- state ---------- */
-let lang='en', size='fb', tpl=0, sel=null, phase='empty', hasPhoto=false, photoUrl=null, approved=false, aiLimit=false, ocrAck=false, demoName='';
+let lastSel=null, lang='en', size='fb', tpl=0, sel=null, phase='empty', hasPhoto=false, photoUrl=null, approved=false, aiLimit=false, ocrAck=false, demoName='';
 let adId=null, productId=null, copySource='basic', saveTimer=null, saveSeq=0, creating=false, productNote=false;  // the saved draft
 /* backgrounds the user can choose; -1 means the plain colour of the chosen colour set. Nothing is picked for them. */
 const BGS = [ {n:'Autumn leaves',k:'autumn-leaves',u:bgGingko}, {n:'Teal wash',k:'teal-wash',u:bgTeal}, {n:'Tricolour brush',k:'tricolour-brush',u:bgTricolour}, {n:'Green and yellow',k:'green-yellow',u:bgGreenYellow} ];
@@ -123,6 +123,8 @@ function renderCanvas(){
   renderPanel(); renderLayers();
 }
 function renderPanel(){ const tp=$('tpanel'), ph=$('phPanel'), tx=sel && els[sel] && isText(sel), pic=sel==='photo';
+  if (sel && sel!==lastSel && phase==='done') { const se=$('secEdit'); se.open=true; setTimeout(()=>{ try { se.scrollIntoView({behavior:'smooth', block:'center'}); } catch(e){} }, 30); }
+  lastSel = sel;
   tp.hidden = !tx || phase!=='done'; ph.hidden = !pic || phase!=='done'; $('noSel').hidden = !!sel && phase==='done'; $('delSel').hidden = !sel || phase!=='done';
   $('delSel').textContent = !sel ? '' : isExtra(sel) ? 'Delete this text' : 'Delete ' + (PIECES[sel] || 'piece').toLowerCase();
   if(tx){ const e=els[sel]; if(document.activeElement!==$('tpText')) $('tpText').value=txt[sel]||''; $('tpSize').value=e.fs; $('tpColor').value=e.color||TPL[tpl].fg; }
