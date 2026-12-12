@@ -467,19 +467,21 @@ $('logoIn').onchange = async e => { const f=e.target.files && e.target.files[0];
     catch(err){ setSave('Could not save the logo: '+errorText(err), true); } } };
 
 /* ---------- the post text (Facebook format and others), written from what the user entered ---------- */
-function postFacts(){ return { headline:txt.headline||'', name:$('pname').value.trim()||'Your product', price:priceStr(), unit:$('unit').value.trim(), features:feat.slice(), variations:postInfo.variations, delivery:postInfo.delivery, order:postInfo.order, brand:$('brand').value.trim(), description:txt.desc||'', lang }; }
+function postFacts(){ return { headline:txt.headline||'', name:$('pname').value.trim()||'Your product', price:priceStr(), unit:$('unit').value.trim(), features:feat.slice(), variations:postInfo.variations, delivery:postInfo.delivery, order:postInfo.order, brand:$('brand').value.trim(), description:copySource==='basic' ? '' : (txt.desc||''), lang }; }
 function refreshPost(force){ if(!$('postText')) return; const f=postFacts();
   PLATFORMS.forEach(p => { if(force || !postDirty[p.id]) { postTexts[p.id]=buildPost(p.id, f); if(force) delete postDirty[p.id]; } });
   $('postPlats').innerHTML = PLATFORMS.map(p => `<button type="button" class="chip-btn" data-plat="${p.id}" aria-pressed="${p.id===postPlat}">${p.label}</button>`).join('');
   const ph=PLATFORMS.find(p=>p.id===postPlat); if($('postHint')) $('postHint').textContent = ph ? ph.hint : '';
-  if(document.activeElement!==$('postText')) $('postText').value = postTexts[postPlat]||''; }
+  if(document.activeElement!==$('postText')) $('postText').value = postTexts[postPlat]||''; fitPost(); }
+$('secPost').addEventListener('toggle', () => fitPost());
+function fitPost(){ const t=$('postText'); if(!t) return; t.style.height='auto'; t.style.height=(t.scrollHeight+4)+'px'; }
 function buildPostSaved(){ const texts={}; Object.keys(postDirty).forEach(k => { if(postDirty[k] && postTexts[k]) texts[k]=postTexts[k]; });
   const info={}; Object.entries(postInfo).forEach(([k,v]) => { if(v && v.trim()) info[k]=v.trim().slice(0,300); }); return { texts, info }; }
 function loadPost(p){ postTexts={}; postDirty={}; postInfo={ variations:'', delivery:'', order:'' };
   if(p){ Object.assign(postInfo, p.info||{}); Object.entries(p.texts||{}).forEach(([k,v]) => { postTexts[k]=v; postDirty[k]=true; }); }
   $('pVar').value=postInfo.variations; $('pDel').value=postInfo.delivery; $('pOrd').value=postInfo.order; refreshPost(); }
 $('postPlats').onclick = e => { const b=e.target.closest('[data-plat]'); if(!b) return; postPlat=b.dataset.plat; refreshPost(); };
-$('postText').oninput = e => { postTexts[postPlat]=e.target.value; postDirty[postPlat]=true; scheduleSave(); };
+$('postText').oninput = e => { fitPost(); postTexts[postPlat]=e.target.value; postDirty[postPlat]=true; scheduleSave(); };
 [['pVar','variations'],['pDel','delivery'],['pOrd','order']].forEach(([id,k]) => { $(id).oninput = e => { postInfo[k]=e.target.value; refreshPost(); scheduleSave(); }; });
 $('postReset').onclick = () => { delete postDirty[postPlat]; refreshPost(); scheduleSave(); toast('Written again from your details.'); };
 $('postCopy').onclick = async () => { try{ await navigator.clipboard.writeText($('postText').value); toast('Copied. Paste it into your post.'); } catch(e){ $('postText').select(); toast('Press Ctrl+C to copy.'); } };
