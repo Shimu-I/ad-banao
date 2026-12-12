@@ -150,7 +150,7 @@
   .cv-gen { background: linear-gradient(100deg, color-mix(in srgb, var(--brand) 10%, var(--field)) 30%, color-mix(in srgb, #8CC9A2 30%, var(--field)) 50%, color-mix(in srgb, var(--brand) 10%, var(--field)) 70%); background-size: 250% 100%; animation: shimmer 1.6s linear infinite; }
   @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
   .progress { margin: .7rem 0 0; text-align: center; color: var(--fg-soft); font: .95rem var(--ff-sans); }
-  .tpanel { margin-top: .8rem; padding: .8rem; border-radius: .9rem; border: 1px solid var(--line); background: var(--pane); display: grid; gap: .6rem; }
+  .tpanel { margin-top: .8rem; padding: 1rem; border-radius: .9rem; border: 1px solid var(--line); background: var(--field); display: grid; gap: .7rem; }
   .tp-row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
   .tp-row .inp { width: auto; flex: 1; min-width: 8rem; }
   .tp-color { width: 3rem; height: 2.8rem; border: 1px solid var(--line); border-radius: .6rem; padding: 2px; background: var(--field); }
@@ -286,3 +286,12 @@
   .cr-canvas-card .cv { width: min(100cqw, calc(100cqh * var(--rr, 1.9))); max-width: none; }
   .cr-canvas-card .cv-empty, .cr-canvas-card .cv-gen { min-height: 0; }
 }
+
+/* the edit boxes use the site's green and the same type as the rest of the page */
+.cr-left input[type="range"] { accent-color: var(--brand); height: 1.4rem; cursor: pointer; }
+:root[data-theme="dark"] .cr-left input[type="range"] { accent-color: var(--leaf, #8CC9A2); }
+.tp-grid { display: grid; gap: .65rem; }
+.tpanel .tp-size, .tp-grid .tp-size { display: grid; grid-template-columns: 8.5rem 1fr; align-items: center; gap: .6rem; font: 600 .9rem var(--ff-sans); color: var(--fg); min-width: 0; flex: none; }
+.tp-grid .tp-color { width: 3.2rem; height: 2.4rem; justify-self: start; cursor: pointer; }
+.tpanel .btn-line.sm { justify-self: start; }
+#tpanel[hidden], #phPanel[hidden] { display: none; }

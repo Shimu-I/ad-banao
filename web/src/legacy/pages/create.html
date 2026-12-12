@@ -131,12 +131,15 @@
         <summary>Edit the selected piece</summary>
         <p id="noSel" class="sec-t">Click a piece on the ad or in the list above.</p>
         <div id="tpanel" class="tpanel" hidden>
-          <label class="lbl" for="tpText">Text</label>
+          <label class="lbl" for="tpText" id="tpTextL">Text</label>
           <input id="tpText" class="inp" aria-label="Text">
-          <div class="tp-row">
-            <label class="tp-size">Colour <input id="tpColor" type="color" aria-label="Text color" class="tp-color"></label>
-            <label class="tp-size">Size <input id="tpSize" type="range" min="1" max="12" step=".1"></label>
+          <p id="tpPriceNote" class="sec-t" hidden>Change the price in Product info, or double-click it on the ad.</p>
+          <div class="tp-grid">
+            <label class="tp-size"><span>Text colour</span> <input id="tpColor" type="color" aria-label="Text colour" class="tp-color"></label>
+            <label class="tp-size" id="tpFillL" hidden><span>Colour behind it</span> <input id="tpFill" type="color" aria-label="Colour behind the text" class="tp-color"></label>
+            <label class="tp-size"><span>Size</span> <input id="tpSize" type="range" min="1" max="12" step=".1"></label>
           </div>
+          <button type="button" id="tpClear" class="btn-line sm">Use the standard colours</button>
         </div>
         <div id="phPanel" class="tpanel" hidden>
           <label class="tp-size">Width <input id="phW" type="range" min="10" max="100" step="1"></label>
@@ -153,7 +156,12 @@
 
       <details class="cr-card fold" id="secLook">
         <summary>Background</summary>
-        <span class="lbl" id="lBg">Background</span>
+        <div class="tp-grid">
+          <label class="tp-size"><span>Ad colour</span> <input id="bgColor" type="color" aria-label="Colour of the ad" class="tp-color"></label>
+          <button type="button" id="bgColorClear" class="btn-line sm" hidden>Use the standard colour</button>
+        </div>
+        <p class="sec-t">This is the colour of the ad itself, including the solid side panel.</p>
+        <span class="lbl" id="lBg">Background picture</span>
         <div id="bgs" class="bgs" role="group" aria-labelledby="lBg"></div>
         <label class="chk-row"><input type="checkbox" id="panelTog" checked> Solid colour panel behind the words <small>(when a background picture is used)</small></label>
       </details>
