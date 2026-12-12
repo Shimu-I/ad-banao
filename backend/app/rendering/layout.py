@@ -23,6 +23,8 @@ _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 class Overrides:
     hidden: set[str] = field(default_factory=set)
     colors: dict[str, str] = field(default_factory=dict)
+    fills: dict[str, str] = field(default_factory=dict)  # price badge / button background
+    bg_color: str | None = None
     panel: bool = True
     photo_focus: tuple[float, float, float] | None = None  # (x %, y %, zoom): which part of the photo shows
     extras: list[dict] = field(default_factory=list)
@@ -71,6 +73,12 @@ def apply_layout(base_lay: dict, base_pct: dict, layout: dict | None):
         color = item.get("color")
         if isinstance(color, str) and _COLOR.match(color):
             ov.colors[key] = color
+        fill = item.get("fill")
+        if key in ("price", "button") and isinstance(fill, str) and _COLOR.match(fill):
+            ov.fills[key] = fill
+    bg_color = layout.get("bg_color")
+    if isinstance(bg_color, str) and _COLOR.match(bg_color):
+        ov.bg_color = bg_color
     ov.panel = layout.get("panel") is not False
     extras = layout.get("extras")
     if isinstance(extras, list):

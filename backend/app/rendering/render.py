@@ -149,8 +149,9 @@ def _render_ad(scene: AdScene) -> bytes:
     bg, fg, accent = TEMPLATES[scene.template]
     lay, pct, ov = apply_layout(LAYOUTS[scene.size], FONT_PCT[scene.size], scene.layout)
     hidden, colors = ov.hidden, ov.colors
+    canvas = ov.bg_color or bg  # the colour of the ad itself
     W, H = width * SCALE, height * SCALE
-    img = Image.new("RGB", (W, H), bg)
+    img = Image.new("RGB", (W, H), canvas)
     d = ImageDraw.Draw(img)
 
     def px(key: str) -> int:
@@ -171,7 +172,7 @@ def _render_ad(scene: AdScene) -> bytes:
             if ov.panel:
                 x0, y0 = (box[0] + box[2], 0) if pw < 100 and show_photo else (0, box[1] + box[3] if show_photo else 0)
                 x0, y0 = min(x0, W - 1), min(y0, H - 1)
-                panel = Image.new("RGBA", (W - x0, H - y0), bg + "e0" if len(bg) == 7 else bg)
+                panel = Image.new("RGBA", (W - x0, H - y0), canvas + "e0")
                 img.paste(panel, (x0, y0), panel)
         except Exception:
             pass
@@ -228,16 +229,17 @@ def _render_ad(scene: AdScene) -> bytes:
         )
         x = min(x, W * 0.97 - (parts_w + padx * 2))  # keep the price inside the picture
         price_box = (x, y, x + parts_w + padx * 2, y + em * 1.3 + pady)
-        d.rounded_rectangle(price_box, radius=em * 0.5, fill=accent)
+        d.rounded_rectangle(price_box, radius=em * 0.5, fill=ov.fills.get("price", accent))
+        price_ink = colors.get("price", bg)
         cx, cy = x + padx, y + (em * 1.3 + pady) / 2
         if old:
-            d.text((cx, cy), old, font=old_f, fill=bg, anchor="lm")
-            d.line((cx, cy, cx + old_f.getlength(old), cy), fill=bg, width=max(em // 18, 2))
+            d.text((cx, cy), old, font=old_f, fill=price_ink, anchor="lm")
+            d.line((cx, cy, cx + old_f.getlength(old), cy), fill=price_ink, width=max(em // 18, 2))
             cx += old_f.getlength(old) + em * 0.4
-        d.text((cx, cy), amount, font=pf, fill=bg, anchor="lm")
+        d.text((cx, cy), amount, font=pf, fill=price_ink, anchor="lm")
         cx += pf.getlength(amount)
         if scene.unit:
-            d.text((cx + em * 0.4, cy), _safe(scene.unit), font=unit_f, fill=bg, anchor="lm")
+            d.text((cx + em * 0.4, cy), _safe(scene.unit), font=unit_f, fill=price_ink, anchor="lm")
 
     # button
     if "button" not in hidden:
@@ -255,8 +257,8 @@ def _render_ad(scene: AdScene) -> bytes:
         if overlaps:  # a long price pushes the button under it instead of on top of it
             x, y = price_box[0], price_box[3] + H * 0.02
         x = min(x, W * 0.97 - btn_w)
-        d.rounded_rectangle((x, y, x + btn_w, y + btn_h), radius=em * 0.6, fill=colors.get("button", accent))
-        d.text((x + em * 1.1, y + em), label, font=bf, fill=bg, anchor="lm")
+        d.rounded_rectangle((x, y, x + btn_w, y + btn_h), radius=em * 0.6, fill=ov.fills.get("button", accent))
+        d.text((x + em * 1.1, y + em), label, font=bf, fill=colors.get("button", bg), anchor="lm")
 
     # extra lines of text the user added
     for extra in ov.extras:

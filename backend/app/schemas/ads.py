@@ -49,7 +49,8 @@ class PieceLayout(BaseModel):
     w: float | None = Field(default=None, ge=5, le=100)
     h: float | None = Field(default=None, ge=5, le=100)
     fs: float | None = Field(default=None, ge=1, le=12)  # text size, percent of the picture width
-    color: Color | None = None
+    color: Color | None = None  # the colour of the words
+    fill: Color | None = None  # price badge and button only: the colour behind the words
     hidden: bool | None = None
     fx: float | None = Field(default=None, ge=0, le=100)  # photo only: which part shows, left to right
     fy: float | None = Field(default=None, ge=0, le=100)  # photo only: top to bottom
@@ -79,6 +80,7 @@ class AdLayout(BaseModel):
     tagline: PieceLayout | None = None
     price: PieceLayout | None = None
     button: PieceLayout | None = None
+    bg_color: Color | None = None  # the colour of the ad itself (and of the soft panel behind the words)
     panel: bool = True  # the soft panel of the colour behind the words when a picture is the background
     extras: list[ExtraText] = Field(default_factory=list, max_length=6)
 

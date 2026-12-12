@@ -199,3 +199,17 @@ def test_a_very_large_jpeg_is_still_cut_to_the_box_size():
     assert out.size == (800, 600)
     zoomed = _cover(buf.getvalue(), 800, 600, (50, 50, 2.0))
     assert zoomed.size == (800, 600)
+
+
+def test_the_user_can_colour_the_badge_the_button_and_the_ad():
+    s = scene()
+    plain = render_ad(s)
+    s.layout = {"bg_color": "#ff0000", "price": {"fill": "#0000ff", "color": "#ffff00"}, "button": {"fill": "#00ff00"}}
+    out = Image.open(io.BytesIO(render_ad(s))).convert("RGB")
+    assert out.getpixel((out.width - 3, out.height - 3)) == (255, 0, 0)  # the ad itself
+    colours = {c for _, c in out.getcolors(10_000_000)}
+    assert (0, 0, 255) in colours and (0, 255, 0) in colours and (255, 255, 0) in colours
+    assert plain != render_ad(s)
+    s.layout = {"bg_color": "not a colour", "price": {"fill": "red"}}
+    back = Image.open(io.BytesIO(render_ad(s))).convert("RGB")
+    assert back.getpixel((back.width - 3, back.height - 3)) != (255, 0, 0)
