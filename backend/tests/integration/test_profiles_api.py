@@ -380,5 +380,6 @@ def test_a_profile_photo_is_saved_shown_and_removed(client):
 
 def test_a_bad_profile_photo_is_refused(client):
     assert client.post("/api/v1/users/me/avatar", files={"file": ("x.png", b"not an image", "image/png")}).status_code in (400, 415, 422)
+    # a small picture is only a warning, not a refusal
     tiny = client.post("/api/v1/users/me/avatar", files={"file": ("t.png", _square_png(20), "image/png")})
-    assert tiny.status_code in (400, 422)
+    assert tiny.status_code == 200
