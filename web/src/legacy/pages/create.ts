@@ -44,6 +44,7 @@ AdBanaoAuth.requireUser('/next/#signin').then(u => {
   $('avatarWrap').classList.add('on'); $('dashBtn').classList.add('on');
   if (u.role === 'admin') { $('avAdmin').hidden = false; $('mobAdmin').hidden = false; }
   if (!$('brand').value) $('brand').value = u.business_name || u.display_name || '';
+  api.aiBackgrounds().then(i => { aiInfo=i; if(i.moods.length && !i.moods.some(m=>m.key===aiMood)) aiMood=i.moods[0].key; renderAiBg(); }).catch(() => {});  // off unless the site owner set the Cloudflare keys
   api.listBrands().then(bs => { $('brandList').innerHTML = bs.filter(b => !b.is_archived).map(b => `<option value="${esc(b.name)}">`).join(''); }).catch(() => {});
   const wanted = +new URLSearchParams(location.search).get('ad'); if (wanted) openDraft(wanted);
   window.__pageReady = true;  // the guide script may load before or after this line runs
@@ -73,7 +74,10 @@ let lastSel=null, lang='en', size='fb', tpl=0, sel=null, phase='empty', hasPhoto
 let adId=null, productId=null, copySource='basic', saveTimer=null, saveSeq=0, creating=false, productNote=false;  // the saved draft
 /* backgrounds the user can choose; -1 means the plain colour of the chosen colour set. Nothing is picked for them. */
 const BGS = [ {n:'Autumn leaves',k:'autumn-leaves',u:bgGingko}, {n:'Teal wash',k:'teal-wash',u:bgTeal}, {n:'Tricolour brush',k:'tricolour-brush',u:bgTricolour}, {n:'Green and yellow',k:'green-yellow',u:bgGreenYellow} ];
-let bg = -1, panelOn = true, bgColor = null;  // panelOn: the soft panel of the colour behind the words when a picture is the background
+let bg = -1, panelOn = true, bgColor = null, bgAi = null, aiMood = 'festive', aiInfo = { available:false, daily_limit:5, moods:[] };  // bgAi: the key of a background an AI painted for this ad
+const hasBg = () => bg >= 0 || !!bgAi;
+const bgKey = () => bgAi || (bg < 0 ? null : BGS[bg].k);
+const bgUrl = () => bgAi ? api.backgroundUrl(adId, bgAi.slice(-20)) : (bg >= 0 ? BGS[bg].u : '');  // panelOn: the soft panel of the colour behind the words when a picture is the background
 let photoFile = null, cutKept = null, cutPend = null, cutBusy = false;  // the original file is never changed; a cut-out is a separate picture
 let txt = {}, els = {}, hist = [], hi = -1, prog = null, progStep = 0, altIdx = {};
 let pan = null;  // dragging the photo inside its frame
@@ -92,10 +96,10 @@ const photoSVG = (focus) => photoUrl ? (focus && (focus.fx!=null || focus.fy!=nu
   `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%" role="img" aria-label="Product photo placeholder"><rect width="100" height="100" fill="#e9dfc4"/><rect y="68" width="100" height="32" fill="#cdb98a"/><rect x="40" y="26" width="20" height="46" rx="6" fill="#c8841a"/><rect x="45" y="14" width="10" height="14" rx="2" fill="#8a5a10"/><rect x="42" y="42" width="16" height="18" rx="2" fill="#f6f0e4"/><ellipse cx="50" cy="74" rx="16" ry="3" fill="rgba(0,0,0,.15)"/></svg>`;
 
 /* ---------- history ---------- */
-const snap = () => JSON.stringify({els, txt, size, tpl, bg, panelOn, bgColor});
+const snap = () => JSON.stringify({els, txt, size, tpl, bg, panelOn, bgColor, bgAi});
 const MAX_UNDO = 10;  // at most 10 steps back, and so at most 10 forward
 function commit(){ hist = hist.slice(0, hi+1); hist.push(snap()); while(hist.length > MAX_UNDO+1) hist.shift(); hi = hist.length-1; renderTools(); }
-function restore(i){ const s = JSON.parse(hist[i]); els=s.els; txt=s.txt; size=s.size; tpl=s.tpl; bg=s.bg ?? -1; panelOn=s.panelOn ?? true; bgColor=s.bgColor ?? null; hi=i; edited(true); renderAll(); }
+function restore(i){ const s = JSON.parse(hist[i]); els=s.els; txt=s.txt; size=s.size; tpl=s.tpl; bg=s.bg ?? -1; panelOn=s.panelOn ?? true; bgColor=s.bgColor ?? null; bgAi=s.bgAi ?? null; hi=i; edited(true); renderAll(); }
 $('undo').onclick = () => hi>0 && restore(hi-1);
 $('redo').onclick = () => hi<hist.length-1 && restore(hi+1);
 function renderTools(){ $('undo').disabled = hi<=0; $('redo').disabled = hi>=hist.length-1; }
@@ -114,8 +118,8 @@ function renderCanvas(){
   const col = k => els[k].color || t.fg, fnt = () => '';
   const vis = (k, f) => els[k] && !els[k].hidden ? f() : '', showPhoto = !p.hidden;
   // with a picture behind the ad, a soft panel of the colour keeps the words readable (same rule as the server renderer)
-  const bgc = bgColor || t.bg, wide = p.w < 100, panel = bg < 0 || !panelOn ? '' : `<div style="position:absolute;left:${wide && showPhoto ? p.x+p.w : 0}%;top:${wide ? 0 : (showPhoto ? p.y+p.h : 0)}%;right:0;bottom:0;background:${bgc}e0"></div>`;
-  c.innerHTML = `<div style="position:absolute;inset:0;background:${bg < 0 ? bgc : `url('${BGS[bg].u}') center/cover, ${bgc}`}"></div>${panel}
+  const bgc = bgColor || t.bg, wide = p.w < 100, panel = !hasBg() || !panelOn ? '' : `<div style="position:absolute;left:${wide && showPhoto ? p.x+p.w : 0}%;top:${wide ? 0 : (showPhoto ? p.y+p.h : 0)}%;right:0;bottom:0;background:${bgc}e0"></div>`;
+  c.innerHTML = `<div style="position:absolute;inset:0;background:${!hasBg() ? bgc : `url('${bgUrl()}') center/cover, ${bgc}`}"></div>${panel}
     ${showPhoto ? `<div data-photo="1" style="position:absolute;left:${p.x}%;top:${p.y}%;width:${p.w}%;height:${p.h}%;overflow:hidden;${sel==='photo'?`outline:3px dashed ${t.ac};outline-offset:-3px;cursor:move;touch-action:none;`:''}">${photoSVG(p)}${sel==='photo'?['tl','tr','bl','br'].map(c=>`<i class="hd" data-pc="${c}" style="${c[1]==='l'?'left':'right'}:6px;${c[0]==='t'?'top':'bottom'}:6px;pointer-events:auto;cursor:${c==='tl'||c==='br'?'nwse':'nesw'}-resize;width:14px;height:14px"></i>`).join(''):''}</div>` : ''}` +
     vis('logo', () => !logoUrl ? '' : box('logo', `<img src="${logoUrl}" alt="Logo" style="display:block;height:2.6em;max-width:30cqw;object-fit:contain">`)) +
     vis('headline', () => box('headline', ed('headline', esc(txt.headline)), `color:${col('headline')};font-weight:700;line-height:1.15;`)) +
@@ -238,11 +242,18 @@ let lastTap=null;
 function renderPickers(){
   $('tpls').innerHTML = TPL.map((t,i) => `<button type="button" data-t="${i}" aria-pressed="${i===tpl}" aria-label="${t.n} colors" title="${t.n}" style="background:${t.bg}"><b style="background:${t.ac}"></b></button>`).join('');
   $('sizes').innerHTML = Object.entries(SZ).map(([k,s]) => `<button type="button" class="chip-btn" data-s="${k}" aria-pressed="${k===size}" title="${s.w}×${s.h}">${SHORT[k]}</button>`).join(''); }
+function renderAiBg(){ const box=$('aiBg'); if(!box) return; box.hidden = !aiInfo.available || phase!=='done';
+  $('aiMoods').innerHTML = aiInfo.moods.map(m => `<button type="button" class="chip-btn" data-mood="${m.key}" aria-pressed="${m.key===aiMood}">${esc(m.label)}</button>`).join(''); }
+$('aiMoods').onclick = e => { const b=e.target.closest('[data-mood]'); if(!b) return; aiMood=b.dataset.mood; renderAiBg(); };
+$('aiBgGo').onclick = async () => { if(!adId || phase!=='done') return; const b=$('aiBgGo'), label=b.textContent; b.disabled=true; b.textContent='Painting… this can take a few seconds';
+  try { if(saveTimer) await saveNow(); const ad=await api.makeAiBackground(adId, aiMood); bgAi=ad.background; bg=-1; edited(true); setSavedPic(ad); renderAll(); commit(); toast('New background made by AI.'); }
+  catch(err){ toast(errorText(err)); }
+  finally { b.disabled=false; b.textContent=label; } };
 function renderBgs(){
-  $('bgs').innerHTML = `<button type="button" class="bg-opt" data-b="-1" aria-pressed="${bg<0}" title="Plain colour"><span class="bg-sw" style="background:${TPL[tpl].bg}"></span>Colour</button>` +
+  $('bgs').innerHTML = `<button type="button" class="bg-opt" data-b="-1" aria-pressed="${bg<0 && !bgAi}" title="Plain colour"><span class="bg-sw" style="background:${TPL[tpl].bg}"></span>Colour</button>` +
     BGS.map((b,i) => `<button type="button" class="bg-opt" data-b="${i}" aria-pressed="${i===bg}" title="${b.n}"><span class="bg-sw" style="background:url('${b.u}') center/cover"></span>${b.n}</button>`).join(''); }
 $('panelTog').onchange = e => { panelOn=e.target.checked; edited(); renderCanvas(); commit(); };
-$('bgs').onclick = e => { const b=e.target.closest('[data-b]'); if(!b||phase==='empty'||phase==='generating') return; const n=+b.dataset.b; if(n===bg) return; bg=n; edited(); renderBgs(); renderCanvas(); commit(); };
+$('bgs').onclick = e => { const b=e.target.closest('[data-b]'); if(!b||phase==='empty'||phase==='generating') return; const n=+b.dataset.b; if(n===bg && !bgAi) return; bg=n; bgAi=null; edited(); renderBgs(); renderCanvas(); commit(); };
 $('tpls').onclick = e => { const b=e.target.closest('[data-t]'); if(!b) return; tpl=+b.dataset.t; renderBgs(); Object.values(els).forEach(x=>delete x.color); edited(); renderPickers(); renderCanvas(); commit(); };
 $('sizes').onclick = e => { const b=e.target.closest('[data-s]'); if(!b) return; size=b.dataset.s; initEls(); sel=null; edited(); renderPickers(); renderCanvas(); commit(); };
 
@@ -328,7 +339,7 @@ function loadLayout(L){ if(!L) return; panelOn = L.panel !== false; bgColor = L.
   (L.extras||[]).forEach((x,i) => { const k='ex_'+(x.id||('s'+i)); els[k]={x:x.x,y:x.y,w:x.w,fs:x.fs, ...(x.color?{color:x.color}:{})}; txt[k]=x.text; }); }
 function applyAd(ad){ adId=ad.id; productId=ad.product_id; copySource=ad.copy_source;
   txt={headline:ad.headline, tagline:ad.tagline, button:ad.cta, desc:ad.description};
-  size=ad.size; tpl=Math.max(TPL.findIndex(t => t.n.toLowerCase()===ad.template),0); bg=BGS.findIndex(b => b.k===ad.background); lang=ad.language;
+  size=ad.size; tpl=Math.max(TPL.findIndex(t => t.n.toLowerCase()===ad.template),0); bgAi = ad.background && ad.background.startsWith('ai:') ? ad.background : null; bg=BGS.findIndex(b => b.k===ad.background); lang=ad.language;
   document.querySelectorAll('[data-lang]').forEach(x => x.setAttribute('aria-pressed', x.dataset.lang===lang)); document.documentElement.lang = lang==='bn'?'bn':'en';
   phase='done'; approved=false; ocrAck=false; sel=null; initEls(); panelOn=true; bgColor=null; loadLayout(ad.layout); loadPost(ad.post); hist=[]; hi=-1; setSavedPic(ad); setSave('Saved to your account.'); renderAll(); commit();
   try { history.replaceState(history.state, '', location.pathname+'?ad='+ad.id); } catch(e) {} }
@@ -345,7 +356,7 @@ async function createDraft(){
     const product = await api.saveProduct(brand.id, { name, price, currency:$('cur').value, unit:$('unit').value, original_price:$('orig').value, key_features:feat, allowed_claims:claims });
     brandId = brand.id; if(logoFile){ await api.uploadLogo(brand.id, logoFile); logoFile=null; }
     if(photoFile) await api.uploadPhoto(product.id, await prepareForUpload(photoFile));  // the original file (a big one is shrunk to a smaller copy first), never the cut-out
-    const ad = await api.createAd(product.id, { size, template:TPL[tpl].n.toLowerCase(), background: bg<0 ? null : BGS[bg].k, language:lang });
+    const ad = await api.createAd(product.id, { size, template:TPL[tpl].n.toLowerCase(), background: bgKey(), language:lang });
     clearInterval(prog); $('progress').hidden=true; productNote=false; applyAd(ad);
     toast(cutKept ? 'Draft saved. The saved picture uses your original photo; the cut-out only shows in the preview for now.' : 'Draft saved to your account.');
   } catch(e){
@@ -355,7 +366,7 @@ async function createDraft(){
 function scheduleSave(){ if(!adId||phase!=='done'||creating) return; clearTimeout(saveTimer); setSave('Saving…'); saveTimer=setTimeout(saveNow, 900); }
 let saving=null;
 function saveNow(){ saving=saveNow_(); return saving; }
-async function saveNow_(){ if(!adId||phase!=='done') return; clearTimeout(saveTimer); saveTimer=null; const mine=++saveSeq, body={ size, template:TPL[tpl].n.toLowerCase(), background: bg<0 ? null : BGS[bg].k, layout: buildLayout(), post: buildPostSaved() };
+async function saveNow_(){ if(!adId||phase!=='done') return; clearTimeout(saveTimer); saveTimer=null; const mine=++saveSeq, body={ size, template:TPL[tpl].n.toLowerCase(), background: bgKey(), layout: buildLayout(), post: buildPostSaved() };
   [['headline','headline'],['tagline','tagline'],['cta','button'],['description','desc']].forEach(([k,f]) => { const v=(txt[f]||'').trim(); if(v) body[k]=v; });  // an empty box is not sent, the server keeps the old words
   try { const ad=await api.updateAd(adId, body); if(mine!==saveSeq) return; copySource=ad.copy_source; setSavedPic(ad); setSave('Saved to your account.'); syncFields(); }
   catch(e){ if(mine!==saveSeq) return; setSave('Not saved: '+errorText(e), true); } }
@@ -410,7 +421,7 @@ const drawClaims = chips('claims', claims, 20, 'clIn', () => { if(phase==='done'
 
 /* ---------- tabs, toast, boot ---------- */
 let tt; function toast(m){ const t=$('toast'); t.textContent=m; t.classList.add('on'); clearTimeout(tt); tt=setTimeout(() => t.classList.remove('on'), 2600); }
-function renderAll(){ refreshPost(); renderBgs(); $('panelTog').checked=panelOn; renderStepper(); renderStatus(); renderBanners(); renderPickers(); renderCanvas(); syncFields(); renderApprove(); renderTools(); setThumb();
+function renderAll(){ refreshPost(); renderBgs(); renderAiBg(); $('panelTog').checked=panelOn; renderStepper(); renderStatus(); renderBanners(); renderPickers(); renderCanvas(); syncFields(); renderApprove(); renderTools(); setThumb();
   }
 initEls(); txt={headline:'',tagline:'',button:'',desc:''}; renderAll(); commit();
 

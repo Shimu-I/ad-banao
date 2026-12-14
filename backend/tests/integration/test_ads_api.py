@@ -328,3 +328,71 @@ def test_a_price_changed_after_the_ad_was_made_is_caught(people):
     report = rina.post(f"/api/v1/ads/{ad['id']}/verify").json()
     price = next(c for c in report["checks"] if c["module"] == "price")
     assert price["result"] == "issue_found" and report["result"] == "issue_found"
+
+
+def _fake_painting():
+    buf = io.BytesIO()
+    Image.new("RGB", (1024, 1024), (200, 30, 120)).save(buf, "JPEG")
+    return buf.getvalue()
+
+
+def test_an_ai_background_is_painted_used_and_private(people, monkeypatch):
+    from app.domain import ai_background
+
+    rina, karim = people
+    monkeypatch.setattr(ai_background, "available", lambda: True)
+    prompts = []
+    monkeypatch.setattr(ai_background, "generate", lambda prompt: prompts.append(prompt) or _fake_painting())
+    ai_background._used.clear()
+    ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
+
+    options = rina.get("/api/v1/ai/backgrounds").json()
+    assert options["available"] is True and {m["key"] for m in options["moods"]} >= {"festive", "minimal"}
+
+    r = rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "festive"})
+    assert r.status_code == 200, r.text
+    made = r.json()
+    assert made["background"].startswith("ai:backgrounds/") and made["status"] == "draft"
+    assert "no text" in prompts[0] and "Mustard Oil" in prompts[0]  # the AI is told to leave room and write nothing
+    assert _size(rina, made)[0] == (1200, 630)
+    assert rina.get(f"/api/v1/ads/{ad['id']}/background").status_code == 200
+    assert karim.get(f"/api/v1/ads/{ad['id']}/background").status_code == 404
+    assert karim.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "festive"}).status_code == 404
+    # a made-up background key is refused, and a standard background can be chosen again
+    assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"background": "ai:backgrounds/nothing.jpg"}).status_code == 422
+    assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"background": "teal-wash"}).status_code == 200
+
+
+def test_ai_backgrounds_are_off_without_keys_and_limited_per_day(people, monkeypatch):
+    from app.domain import ai_background
+
+    rina, _ = people
+    ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
+    monkeypatch.setattr(ai_background, "available", lambda: False)
+    assert rina.get("/api/v1/ai/backgrounds").json()["available"] is False
+    assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "festive"}).status_code == 503
+
+    monkeypatch.setattr(ai_background, "available", lambda: True)
+    monkeypatch.setattr(ai_background, "generate", lambda prompt: _fake_painting())
+    ai_background._used.clear()
+    limit = ai_background.get_settings().ai_background_daily_limit
+    for _ in range(limit):
+        assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "nature"}).status_code == 200
+    assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "nature"}).status_code == 429
+    assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "nope"}).status_code in (422, 429)
+
+
+def test_a_failed_ai_try_does_not_use_up_the_daily_limit(people, monkeypatch):
+    from app.domain import ai_background
+
+    rina, _ = people
+    ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
+    monkeypatch.setattr(ai_background, "available", lambda: True)
+    ai_background._used.clear()
+
+    def broken(prompt):
+        raise ai_background.AiBackgroundError("The AI picture service did not answer. Please try again.")
+
+    monkeypatch.setattr(ai_background, "generate", broken)
+    assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "luxury"}).status_code == 502
+    assert sum(ai_background._used.values()) == 0
