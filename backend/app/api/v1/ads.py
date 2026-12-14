@@ -25,7 +25,7 @@ from app.db.models import (
     VerificationReport,
 )
 from app.db.session import get_db
-from app.domain import events
+from app.domain import ai_background, events
 from app.domain.ads import (
     TEXT_FIELDS,
     SceneError,
@@ -37,9 +37,10 @@ from app.domain.ads import (
 )
 from app.domain.generation import generate_copy
 from app.domain.grounding import facts_from_product
+from app.domain.images import ImageRejected, inspect_image, save_image
 from app.domain.profile_checks import blocked_for, check_product
 from app.providers.llm import providers_from_settings
-from app.schemas.ads import AdCreate, AdRead, AdRewrite, AdUpdate, CheckRead, VerificationRead
+from app.schemas.ads import AdAiBackground, AdCreate, AdRead, AdRewrite, AdUpdate, CheckRead, VerificationRead
 from app.storage import get_storage
 from app.verification.ads import overall, verify_ad
 
@@ -243,6 +244,70 @@ def update_ad(
     db.commit()
     db.refresh(ad)
     return _read(ad)
+
+
+@router.get("/ai/backgrounds")
+def ai_background_options(user: User = Depends(get_current_user)):
+    """Whether AI backgrounds are switched on for this site, and the moods to choose from."""
+    return {
+        "available": ai_background.available(),
+        "daily_limit": get_settings().ai_background_daily_limit,
+        "moods": [{"key": k, "label": v[0]} for k, v in ai_background.MOODS.items()],
+    }
+
+
+@router.post("/ads/{ad_id}/ai-background", response_model=AdRead)
+def make_ai_background(
+    ad_id: int,
+    payload: AdAiBackground,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Paint a creative background for this ad with an AI and use it. The photo, words and price are not touched."""
+    ad = _get_ad(db, user, ad_id)
+    if ad.scene is None:
+        raise HTTPException(status_code=409, detail="This ad has no saved design and cannot be edited")
+    if not ai_background.available():
+        raise HTTPException(status_code=503, detail="AI backgrounds are not switched on for this site.")
+    try:
+        prompt = ai_background.build_prompt(payload.mood, ad.product.name)
+        ai_background.take_turn(user.id)
+    except ai_background.AiBackgroundError as exc:
+        raise HTTPException(status_code=429 if "today" in str(exc) else 422, detail=str(exc)) from exc
+    try:
+        data = ai_background.generate(prompt)
+        info = inspect_image(data)
+        key = save_image(data, info, get_storage(), "backgrounds")
+    except (ai_background.AiBackgroundError, ImageRejected) as exc:
+        ai_background.give_back(user.id)
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    scene = {**ad.scene, "background": "ai:" + key}
+    _draw(ad, scene)
+    ad.status = AdStatus.DRAFT
+    ad.approved_content_hash = None
+    ad.approved_at = None
+    activity.record(db, events.AD_UPDATED, user.id, detail=ad.product.name)
+    db.commit()
+    db.refresh(ad)
+    return _read(ad)
+
+
+@router.get("/ads/{ad_id}/background")
+def ad_background_image(
+    ad_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The AI background of this ad (only for its owner)."""
+    ad = _get_ad(db, user, ad_id)
+    key = (ad.scene or {}).get("background") or ""
+    if not ai_background.KEY_PATTERN.match(key):
+        raise HTTPException(status_code=404, detail="This ad has no AI background")
+    data = get_storage().get(key[3:])
+    if data is None:
+        raise HTTPException(status_code=404, detail="The AI background is missing")
+    media = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}[key.rsplit(".", 1)[1]]
+    return Response(content=data, media_type=media, headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.post("/ads/{ad_id}/rewrite", response_model=AdRead)

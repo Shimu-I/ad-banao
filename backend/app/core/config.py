@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     s3_access_key_id: str = ""
     s3_secret_access_key: str = ""
     s3_region: str = "auto"
+    # AI backgrounds (optional): Cloudflare Workers AI. Both values are private settings on the host. With either
+    # one missing the feature is off and the page does not show it. The free plan allows 10,000 Neurons a day.
+    cloudflare_account_id: str = ""
+    cloudflare_api_token: str = ""
+    cloudflare_image_model: str = "@cf/black-forest-labs/flux-1-schnell"
+    ai_background_daily_limit: int = 5  # per person per day, so the free daily allowance lasts
     gemini_api_key: str = ""
     groq_api_key: str = ""
     # Model names are settings because providers retire models (gemini-2.0-flash shut down on 2026-06-01).

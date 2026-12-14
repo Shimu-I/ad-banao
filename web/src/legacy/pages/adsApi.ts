@@ -169,6 +169,11 @@ export function createAdsApi(fetchFn: Fetch = (i, o) => fetch(i, o), base: strin
 
     createAd: (productId: number, choices: AdChoices) => request<Ad>(`/products/${productId}/ads`, json("POST", choices)),
     updateAd: (id: number, changes: Partial<AdChoices> & AdText) => request<Ad>(`/ads/${id}`, json("PATCH", changes)),
+    aiBackgrounds: () =>
+      request<{ available: boolean; daily_limit: number; moods: { key: string; label: string }[] }>("/ai/backgrounds"),
+    makeAiBackground: (id: number, mood: string) => request<Ad>(`/ads/${id}/ai-background`, json("POST", { mood })),
+    backgroundUrl: (adId: number, version?: string) =>
+      `${base}/ads/${adId}/background${version ? `?v=${encodeURIComponent(version)}` : ""}`,
     rewriteText: (id: number, field: "headline" | "tagline" | "cta" | "description") =>
       request<Ad>(`/ads/${id}/rewrite`, json("POST", { field })),
     getAd: (id: number) => request<Ad>(`/ads/${id}`),

@@ -98,6 +98,14 @@ class PostInfo(BaseModel):
     )
 
 
+class AdAiBackground(BaseModel):
+    """Ask for an AI-painted background in one of the listed moods."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mood: str
+
+
 class AdUpdate(_AdText):
     """Only what is sent is changed. Send "background": null to go back to the plain colour."""
 

@@ -10,6 +10,7 @@ import hashlib
 import json
 from typing import Any
 
+from app.domain.ai_background import KEY_PATTERN
 from app.domain.generation import money
 from app.rendering.backgrounds import BACKGROUNDS, load_background
 from app.rendering.render import render_ad
@@ -61,8 +62,19 @@ def check_choices(size: str, template: str, background: str | None) -> None:
         raise SceneError(f"Unknown size {size!r}. Choose one of: {', '.join(SIZES)}.")
     if template not in TEMPLATES:
         raise SceneError(f"Unknown colour set {template!r}. Choose one of: {', '.join(TEMPLATES)}.")
-    if background is not None and background not in BACKGROUNDS:
+    if background is not None and background not in BACKGROUNDS and not KEY_PATTERN.match(background):
         raise SceneError(f"Unknown background {background!r}. Choose one of: {', '.join(BACKGROUNDS)}.")
+
+
+def _background_bytes(key: str | None, storage) -> bytes | None:
+    if not key:
+        return None
+    if KEY_PATTERN.match(key):  # a picture an AI painted for this ad
+        data = storage.get(key[3:])
+        if data is None:
+            raise SceneError("The AI background is missing. Choose another background.")
+        return data
+    return load_background(key)
 
 
 def render_scene(scene: dict[str, Any], storage) -> bytes:
@@ -71,7 +83,7 @@ def render_scene(scene: dict[str, Any], storage) -> bytes:
     photo = storage.get(scene["photo_key"]) if scene.get("photo_key") else None
     if photo is None:
         raise SceneError("The product photo is missing. Add the photo again.")
-    background = load_background(scene["background"]) if scene.get("background") else None
+    background = _background_bytes(scene.get("background"), storage)
     logo = storage.get(scene["logo_key"]) if scene.get("logo_key") else None
     return render_ad(
         AdScene(
