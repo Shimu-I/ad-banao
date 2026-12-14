@@ -1,108 +1,280 @@
-# AdBanao progress report
+# AdBanao: full progress report and hand-over guide
 
-Updated 13 Dec 2026. Deadline for the faculty demo: **17 Dec 2026**. Live site: https://adbanao.onrender.com (Render free Docker service, Neon free Postgres, free tiers only).
+Updated **14 Dec 2026**. Faculty demo: **17 Dec 2026**. Live site: https://adbanao.onrender.com. Repository: `Shimu-I/ad-banao`, working and deploy branch `step-01-repo-setup`. Owner: Jasmin Sultana Shimu, United International University.
 
-How to read the percentages: they are my own honest estimate of how much of each area is built *and working*, not a measured figure. "Built" means the code exists and CI passes. "Verified live" means someone actually tried it on the live site. Several things are built but not yet verified live; they are marked.
+This report is written so that someone who has never seen the project can read it top to bottom, understand what exists, what was tried, what worked and what did not, and carry on. Section 1 explains the product. Sections 2 to 7 are the technical detail, tool by tool. Sections 8 to 11 give the status tables, what is untested, and the plan.
 
-## 1. Size of the work so far
+How to read the percentages: they are an honest estimate, not a measurement. **Built** means the code exists and the 10 automatic checks pass. **Verified live** means a person tried it on the live site. Several things are built but not yet verified live; they are marked.
+
+---
+
+## 1. What AdBanao is
+
+AdBanao turns one product photo plus a few facts (name, price, short details) into a finished social-media ad picture, the words for it, and a ready-to-paste post text for Facebook, WhatsApp, Facebook Reels and Instagram Reels. It is aimed at small sellers in Bangladesh, so English and Bangla are both supported on the pages.
+
+The central promise is **a verified ad**: the AI may write words, but it never touches the product photo or the price, and every edit cancels approval so the checks run again.
+
+**Rules the project follows (set by the owner):**
+- Free tiers only. No paid APIs, no credit card.
+- Keys and passwords live only in Render's Environment settings. Never in git, never pasted into chat.
+- One small pull request at a time; every change goes live only after all CI checks pass.
+- Faculty asks (recorded in `docs/FACULTY_SUGGESTIONS.md`): image-ad based product; user friendly; user enters everything once and the system writes the description; the ad stays editable after generation; React + PostgreSQL; deploy early and auto-update live; show unit, API, Selenium and Postman testing on request; about 50% done by 17 Dec.
+
+### The user flow
+1. Sign up / sign in. 2. Create a brand (name, one logo) and a product (photo, name, price, details). 3. On the **Create page** the server draws the ad in the chosen size (square post, story, banner, and so on), AI writes the headline, tagline, description and button words. 4. The user edits directly on the ad (double-click to type, drag corners to resize, move the photo, pick colours, pick or paint a background). 5. Post texts for four platforms are built and can be edited. 6. Download PNG. (Verification results and Approve are not yet on screen; see section 9.)
+
+### Architecture in one picture
+```
+Browser (legacy pages + React shell)
+   |  JSON over HTTPS (/api/v1)
+FastAPI backend (Render free Docker, 512 MB RAM)
+   |-- Pillow renderer  -> ad PNG/JPEG
+   |-- LLM providers    -> Groq / Gemini (ad words)
+   |-- Mail providers   -> Mailjet / Brevo web APIs (email, currently OFF)
+   |-- Cloudflare AI    -> FLUX background (optional, needs 2 keys)
+   |-- Storage          -> photos/ads kept in the database (STORAGE_BACKEND=database)
+Neon free PostgreSQL (SQLAlchemy + Alembic migrations 0001-0008)
+```
+
+---
+
+## 2. Platform and tooling (what everything runs on)
+
+| Part | Tool | Why / notes |
+|---|---|---|
+| Source and CI | GitHub, GitHub Actions | 10 checks on every change: Docker image build, start script on SQLite and on Postgres, tests on SQLite and on Postgres, web build and tests, end-to-end, dependency lock check, page screenshots, home-page pixel match (`visual-match`) |
+| Hosting | **Render** free web service, Docker (`render.yaml`, `backend/Dockerfile`, Singapore) | `autoDeployTrigger: checksPass`: a merge deploys only after checks pass (about 5 min checks + 1 min build). Free service sleeps after 15 min idle and takes about a minute to wake. 512 MB RAM is the tightest limit in the project |
+| Database | **Neon** free PostgreSQL | Locally SQLite is used for quick tests |
+| Backend | Python, **FastAPI**, **SQLAlchemy**, **Alembic**, **Pydantic v2** + pydantic-settings, **httpx** | Dependencies pinned with hashes (`backend/requirements.in` compiled to `requirements.txt`; CI has a "lock" check) |
+| Image drawing | **Pillow** (+ bundled DM Sans fonts) | Server-side renderer, section 3 |
+| Frontend (legacy pages) | TypeScript/HTML/CSS in `web/src/legacy/pages/` (`// @ts-nocheck`, one big `run()` per page) | Create, profile, dashboard, sign-in, admin pages still live here; the old `frontend/` HTML folder still exists only because the `visual-match` check compares against it |
+| Frontend (new shell) | React 19, Vite 8, TanStack Router (base path `/next`), Tailwind 4, i18next, lucide-react, vitest + jsdom | Only the home page is fully moved to React so far |
+| Tests | pytest (about 337 backend tests), vitest (about 60), Playwright (local and CI browser tests) | Postman/Newman and Selenium are planned, not built |
+
+**Environment variables (set in Render, never in git):** `DATABASE_URL`, `FRONTEND_ORIGIN`, `STORAGE_BACKEND=database`, `GEMINI_API_KEY`, `GROQ_API_KEY`, optional `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, optional `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (model and daily limit have defaults in `backend/app/core/config.py`).
+
+**Working on it (how a change is made):** branch from `origin/step-01-repo-setup` → commit → open a PR → wait for the 10 checks → squash-merge → Render deploys itself. Do **not** run `ruff format` over whole folders (it touches about 28 unrelated files); run `ruff check` and only format the files you changed. Home-page CSS changes must be mirrored into `frontend/index.html` or `visual-match` fails.
+
+---
+
+## 3. Ad generation, tool by tool
+
+### 3.1 The picture renderer: Pillow (`backend/app/rendering/`)
+- **Files:** `scene.py` (scene structure), `layout.py` (parses the user's layout edits), `render.py` (draws), `backgrounds.py` plus `backgrounds/` (4 watercolour pictures), `fonts/` (DM Sans bundled so exported ads look the same everywhere).
+- **What it does:** takes the product photo, name, price, logo, background and per-piece layout, and draws a square post, story or banner with a headline, tagline, price badge and button. Five colour templates. Photo is placed untouched (position and zoom via focus point), never altered by AI.
+- **Scene JSON:** every ad is saved with its `scene` (copy source, layout in percent units per piece: x, y, w, h, font size, colour, fill, hidden; photo focus x/y and zoom; panel; background colour; extras; post texts; logo key; photo key; background key). The picture can always be rebuilt from this, so editing never depends on a flattened image. Editing cancels approval; changing the size clears the layout.
+- **What worked:** all of it, covered by about 27 render tests (photo focus, colours for badge/button/whole ad, large JPEG handling).
+- **What did not work, and the fix (12 Dec):** the live site returned **502 Bad Gateway**. Render's events showed `server_failed … oomKilled memoryLimit 512Mi`. Cause: every edit re-rendered the full-resolution photo (a 16-megapixel JPEG took about 7 to 9 seconds and lots of memory), and two renders could overlap. Fix (PR #130): decode JPEGs at reduced size with `Image.draft()`, resize with `reducing_gap=3.0` (cover step 7 s → 0.14 s), and a `threading.Lock` so only one picture is drawn at a time. **Not yet confirmed live after the deploy.**
+- **Not done:** Bangla text on the picture (Pillow needs the Raqm shaping library and a Bangla font; not checked).
+
+### 3.2 The ad words (AI): Groq and Gemini (`backend/app/providers/llm.py`, `domain/generation.py`, `domain/grounding.py`)
+- **Tools:** Groq chat API (`llama-3.3-70b-versatile`, JSON mode) and Google Gemini (`gemini-3.5-flash-lite`), called with plain `httpx`; no vendor SDK. Providers are tried in order from whichever keys exist (`providers_from_settings`).
+- **What the AI writes:** headline, tagline, description, button text. It is "grounded": `grounding.py` checks that the words do not invent facts or change prices. If no key works or the AI fails, a **basic-text fallback** is used and the page says so ("The words were written by AI" vs "AI did not answer…").
+- **Decision (ADR 0007):** the AI proposes words; our code decides layout and draws. AI never touches the photo or the price.
+- **Worked:** fallback path and tests (route tests use a fake provider).
+- **Unconfirmed:** a real live AI answer. The owner's last screenshot looked like fallback text, so check the keys on Render. An old Groq key (ending `MsSL`) leaked earlier and should be deleted at the provider; this is unconfirmed.
+- **Note found in docs:** the original default `gemini-2.0-flash` was shut down on 2026-06-01, so the model name is a setting, not hard-coded.
+
+### 3.3 Post text for four platforms (`web/src/legacy/pages/postText.ts` and test)
+- **Template-built, not AI:** Facebook, WhatsApp, Facebook Reels, Instagram Reels, in English and Bangla labels, with hashtags. Guard: headline must differ from the product name; description is ignored when the words came from the basic fallback. Each is editable.
+- **Worked:** unit tests pass; layout tidied in PR #134.
+- **Future:** optional AI polish / "Rewrite with AI" per platform.
+
+### 3.4 Remove background (browser): Transformers.js + ONNX Runtime Web + BiRefNet-lite (`web/src/legacy/pages/cutout.ts`)
+- **Chosen by licence review** (see section 5): BiRefNet-lite is MIT (44M parameters); Transformers.js is Apache-2.0. It runs **in the user's browser** so it costs the server nothing (WebGPU fp16 first, WebAssembly fp32 fallback).
+- **What did not work:** it **has never worked on the live site.** Typical failures: a numeric error from the WebAssembly runtime (for example error code `240595976`, which is a memory problem) and out-of-memory on phones/laptops. The earlier server-side Pillow cutout was dropped (handoff step "trim PR #104").
+- **Plan:** try a smaller or quantized model, catch the error and show a friendly message; if still too slow, **hide the button** (the written rule in `ad-tools.md`: if too slow, the feature is hidden, not paid for). Users can still upload an already cut-out PNG.
+
+### 3.5 AI backgrounds: Cloudflare Workers AI, FLUX.1 schnell (`backend/app/domain/ai_background.py`, PR #135)
+- **Idea:** the owner wanted the ad to feel creatively designed. The AI paints only a decorative **background** (moods: festive, minimal, nature, luxury, summer, watercolour); the prompt says "no text, no people, no products". The product and price stay exact.
+- **How:** `POST https://api.cloudflare.com/client/v4/accounts/{id}/ai/run/@cf/black-forest-labs/flux-1-schnell` with `{"prompt", "steps": 6}` through httpx; the answer's `result.image` (base64) is saved as `ai:backgrounds/<sha256>.<ext>` in storage. A `BACKGROUND` key pattern is validated; images are private to the ad's owner (`GET /ads/{id}/background`). Endpoints: `GET /ai/backgrounds`, `POST /ads/{id}/ai-background`. An in-process daily limit (default 5) is returned if a try fails.
+- **Why Cloudflare (researched on official pages, Dec 2026):** free allocation 10,000 Neurons/day (reset 00:00 UTC); FLUX.1 schnell costs about 4.80 neurons per 512×512 tile plus 9.60 per step. FLUX.2 Klein costs more and its input format was unclear. Bria free plan: 100 free generations, but commercial rights on the free plan are not stated. Gemini image models have no free tier. The `ad-tools.md` licence rule requires "no credit card"; **whether Cloudflare asks for a card at signup is unknown**; the owner was going to check.
+- **Status:** built, CI green, **not tested against real Cloudflare** (the build shell cannot reach it). The block stays hidden until both env vars are set. To switch on: add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in Render Environment, redeploy, create an ad, use "Paint a background".
+
+### 3.6 The editor on the Create page (`create.ts`, `create.html`, `create.css`)
+The editor is **hand-built**: HTML elements over a canvas, with the same layout numbers the Pillow renderer uses, so what the user sees matches the exported picture. (The planned Konva editor was not used; see section 5.)
+- **Edit in place:** double-tap detection in `pointerup` (two taps within 450 ms). Native `dblclick` never fired because the page redrew on `pointerdown`. A `typingIn` flag stops redraws while typing (otherwise typing the price kept only "9").
+- **Resize:** corner handles scale text size and width; photo corner handles resize the photo; photo can be moved and zoomed inside a fixed no-scroll stage.
+- **Colours:** text, price badge, button and whole-ad colours (server `fills`, `bg_color`). Verified by pixel test of a downloaded PNG.
+- **Undo/redo:** capped at 10 each. **Jump buttons** (Basic info, Pieces, Edit, Colours, Words, Post description) scroll the left panel while the ad stays fixed on the right. **Download PNG:** saves the latest edit then downloads to the device.
+- **Tested** only against a local stand-in server (see section 7); every change still needs one live try.
+
+### 3.7 Photo, logo and profile images (`domain/images.py`, `api/v1/auth.py`)
+- Photo size and megapixel checks (5 MB and 16 MP limits, small size is a warning only). One logo per brand. Profile photo upload with crop and zoom (`avatarCrop.ts`, migration 0008 `users.avatar_path`, endpoints `/users/me/avatar`). The new avatar does not yet show in other pages' headers.
+
+### 3.8 Verification engine (`backend/app/verification/ads.py`)
+- Code exists: price, claims, brand and photo-integrity checks. **No screen shows the results yet** and Approve is disabled. OCR (Tesseract) was in the plan (V2) but not built.
+
+### 3.9 Storage (`domain` + `get_storage()`)
+- Abstraction with local, database and S3-compatible (tested with moto) implementations. On Render free the photos and ads live **in the database** (`STORAGE_BACKEND=database`); Cloudflare R2 asked for a card, so it was avoided. Keys are content hashes.
+
+---
+
+## 4. Email verification (the part that is not live)
+
+**Goal:** confirm a user's address at sign-up, and later forgot-password and notices.
+
+**What is built (`backend/app/providers/mail.py`, `core/config.py`):**
+- Two senders called with `httpx`: **Mailjet** (`https://api.mailjet.com/v3.1/send`, basic auth with API key + secret) and **Brevo** (`https://api.brevo.com/v3/smtp/email`, header `api-key`). Mailjet is preferred when its keys exist, else Brevo. Errors raise `MailError`.
+- Settings: `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME`. `email_enabled` is false until a sender is configured. **While email is off nobody is asked to confirm their address**, so sign-up works without it.
+
+**Why web APIs and not SMTP:** Render's free plan blocks outgoing SMTP ports, so a normal mail library cannot work. Both services offer HTTPS APIs, which pass.
+
+**What did not work / is blocked:**
+- **Mailjet:** the account needs manual approval; support ticket **4373761 is pending**. Free allowance: 6,000 emails/month.
+- **Brevo (300/day free):** the account also needs manual review. Their rep ("Sanjana", 8 Dec) asked for a website link, the email type (answer: transactional only) and a **verified sender on the website's own domain**. The owner has no custom domain, and cannot do the phone verification. A reply was drafted asking to allow single-sender address verification instead (not yet confirmed accepted).
+- **Result: no real email has ever been sent.** The code is tested only with fake providers.
+
+**To finish:** get either service approved → set the keys and `MAIL_FROM_EMAIL` in Render → test sign-up with a brand-new address in a private window → then build forgot-password by email. If both stay blocked, options are a different free API (for example a provider that allows a Gmail single sender) or leave email off for the demo and explain it honestly.
+
+---
+
+## 5. Tool decisions and licence review (from project doc `ad-tools.md`, checked 5 Dec 2026)
+
+The rule: free, no card, licence allows a public product, runs in the browser or on free hosting. Not legal advice; re-read a licence before shipping.
+
+| Job | Decision | Avoid |
+|---|---|---|
+| Editor | Konva (MIT) was planned; Fabric.js (MIT) fallback. **Actual build: own HTML/canvas editor** + Pillow renderer | OpenGPEX (GPL-3.0), Editx (alpha), OpenShop (pre-1.0) |
+| Server render | Pillow | |
+| Background removal | **BiRefNet-lite** (MIT) via Transformers.js (Apache-2.0) + ONNX Runtime Web | IMG.LY (AGPL), BRIA RMBG 2.0 (CC BY-NC, non-commercial) |
+| Fonts | Google Fonts under SIL OFL, bundled (now DM Sans; docs list Inter, Source Serif 4, Hind Siliguri, Noto Serif Bengali for Bangla) | |
+| Icons | Lucide (ISC), app UI only | baking Lucide icons into exported ads |
+| Backgrounds | own watercolour pictures, CSS/SVG gradients, user's own photos | SVG Backgrounds (extended licence is paid) |
+| Stock photos | Optional later (Unsplash, Pexels; read API terms) | making them required |
+| Ad words AI | Gemini + Groq free tiers (ADR 0007) | self-hosting a model |
+| Generated images | Originally "not now" (needs GPU). **Changed 11 to 14 Dec:** Cloudflare Workers AI FLUX.1 schnell (Apache-2.0 model, free daily neurons) for decorative backgrounds only | FLUX.1 dev (non-commercial), ComfyUI (GPL), Stable Diffusion RAIL-M restrictions |
+| Front-end hosting | Render serves everything | GitHub Pages (forbids commercial services); Cloudflare Pages possible later |
+
+Other models noted for later and optional: LaMa (object removal), SAM 2, Real-ESRGAN (upscaling), all need a GPU or server; Ollama for local development of the text AI only.
+
+**Not verified:** BiRefNet-lite speed on a phone; exact weight-file licences for LaMa/Real-ESRGAN; Unsplash/Pexels API terms; Pillow/ONNX licences re-read.
+
+---
+
+## 6. What worked and what did not (quick list)
+
+**Worked (verified live or by CI):** sign up and sign in; brands and products; photo upload with checks; ad rendering in 4 sizes with 5 templates and 4 backgrounds; text-fitting; AI words with fallback (fallback verified); undo/redo; saved layout; logo; per-platform post texts; admin sign-in; auto-deploy after CI; all 10 CI checks green for PRs #118 to #135.
+
+**Built, tested locally/CI but not yet tried live:** double-tap editing and corner resize, colours, Download PNG, profile photo crop, four post formats, jump buttons, the memory fix, hero fixes on the home page.
+
+**Did not work:**
+1. Remove background in the browser (memory/numeric wasm error). Never worked live.
+2. Two out-of-memory crashes (502) on 12 Dec; fix merged, awaiting live confirmation.
+3. Native `dblclick` on the redrawing canvas; replaced by custom double-tap.
+4. Email: both providers need manual approval; no email sent.
+5. Live AI answer unconfirmed (probable fallback).
+6. Cloudflare AI backgrounds: untested against the real service.
+7. Header profile photo missing on other pages; ad price shows "৳1,000" but the post says "৳1000".
+
+---
+
+## 7. How the work was tested
+
+- **CI (every PR):** 10 checks listed in section 2. Backend about 337 tests, web about 60.
+- **Local browser tests:** a stand-in server runs the real Pillow renderer with fake AI/mail so Playwright can drive the Create page (edit, colours, download pixel check, jump buttons, AI-background switch). This does **not** replace a live try.
+- **Planned (faculty asked):** Postman collection run with Newman in CI, Selenium sign-up/sign-in tests, a live smoke test after each deploy (goals T2 to T4).
+
+---
+
+## 8. Size of the work and status tables
 
 | Measure | Count |
 |---|---|
-| Backend code (Python, `backend/app`) | about 5,800 lines |
-| Backend tests | about 337 test functions, about 4,100 lines |
-| Frontend code (`web/src`: TypeScript, HTML, CSS) | about 7,000 lines |
-| Frontend tests | about 60 |
-| API endpoints | 49 |
-| Database migrations | 8 |
-| Automatic checks on every change | 10 (Docker image, start script on SQLite and Postgres, tests on SQLite and Postgres, web build and tests, end-to-end, dependency lock, page pictures, home-page pixel match) |
+| Backend code (`backend/app`) | about 6,000 lines |
+| Backend tests | about 340 test functions |
+| Frontend (`web/src`) | about 7,500 lines |
+| API endpoints | about 52 |
+| Migrations | 8 |
+| Merged PRs this phase | #118 to #135 |
 
-## 2. Backend (server, database, AI)
-
+### Backend
 | Area | Done | State | Left |
 |---|---|---|---|
-| Accounts: sign up, sign in, sessions, roles | 90% | Built, verified live | Forgot-password by email, Sign in with Google |
-| Email (verification, notices) | 60% | Built (web-API senders, because Render free blocks SMTP). **Off** until Mailjet is approved and keys are set | Mailjet approval (ticket 4373761), set 3 env vars in Render, test with a brand-new address |
-| Profile: details, photo upload | 85% | Built and merged. Photo upload not yet tried live | Try live; show the photo on other pages' header |
-| Brands and logos (one logo per brand) | 85% | Built, tested | Verify live |
-| Products and photo upload (size/megapixel checks) | 90% | Built, verified live | None known |
-| Ad text generation (Groq or Gemini, plain-text fallback) | 80% | Built. The page now says when the AI wrote the words and when it did not | Confirm the AI key works live; optional AI polish of the post text |
-| Ad picture renderer (Pillow): 4 sizes, 5 colour templates, backgrounds, layout, photo position and zoom, colours | 90% | Built, 27 tests. Rewritten this week to stop 502 crashes (big photos decoded small, one picture at a time) | Check memory use live after the deploy |
-| Saved ads: picture and scene saved, undo history on the page | 85% | Built, verified live | Approval and export (below) |
-| Post text per platform (Facebook, Instagram, WhatsApp, short) | 80% | Built; template-built from the user's own details | Optional AI polish; Bangla wording check |
-| Checks of the ad (price, text against the product) | 60% | Engine exists | The page that shows "Verified / Issue found / Cannot verify" |
-| Approval and PNG export | 45% | **Download PNG now works** (saves the latest edit, then downloads to the device; tested in a local browser). Approve is still disabled. The "an edit cancels approval" rule is in place on the server | Approve flow (after the checks), live try of Download |
-| Admin console | 60% | Admin sign-in works live | Full pass over every admin screen |
-| Activity log, CSV export, admin stats | 70% | Built | Check in the admin pass |
+| Accounts, sessions, roles | 90% | Live | Forgot password by email, Google sign-in |
+| Email | 60% | Built, **off**; Mailjet ticket 4373761 and Brevo review pending | Approval, env keys, test |
+| Profile and photo | 85% | Merged, not tried live | Try live; header avatar |
+| Brands and logos | 85% | Built | Verify live |
+| Products and photo upload | 90% | Live | None known |
+| Ad words (Groq/Gemini + fallback) | 80% | Built | Confirm live AI key |
+| Ad renderer (Pillow) | 90% | Built, memory fix merged | Confirm live memory |
+| Saved ads and history | 85% | Live | Approve/export |
+| Post texts, 4 platforms | 85% | Built | AI polish (optional) |
+| AI backgrounds (Cloudflare) | 70% | Built, untested live | Set 2 env vars, try, handle errors |
+| Verification checks | 60% | Engine only | Results screen |
+| Approval and export | 45% | Download works, Approve disabled | Approve flow |
+| Admin console, activity log, CSV, stats | 60 to 70% | Built | Full admin pass |
 
-## 3. Frontend (what people see)
-
+### Frontend
 | Area | Done | State | Left |
 |---|---|---|---|
-| Home page (hero, features, how it works, examples, FAQ) | 90% | Live. Today's fixes: refresh starts at the hero; hero fills the screen; no cut-off shadow | Check on a phone |
-| Sign in / sign up | 80% | Live | Terms and Privacy links point to `#` (should be `/next/privacy`) |
-| Dashboard | 75% | Live | Show the uploaded profile photo in the header |
-| Profile page | 85% | Photo crop and zoom built this week | Try live |
-| **Create page** (the main feature) | 88% | Built: photo, name, price, backgrounds, edit the words, post text per platform, undo and redo (10 each), fixed ad on the right, sizes, logo, move and resize, **double-click to type, drag any corner to resize, colours for text, badge, button and the whole ad, Download PNG, and jump buttons (Basic info, Pieces, Edit, Colours, Words, Post description) under the step line** | Try everything live; phone use |
-| Remove background (in the browser) | 40% | Built, **has never worked live**. Last live error was a numeric memory error from the model | Switch to a smaller model, or catch the error and hide the button |
-| Verification results screen | 10% | Not built | Show the results on the create page |
-| Approve and download | 45% | Download PNG built and merged with this report; Approve disabled | Approve step after verification |
-| Admin pages | 60% | Live | Full functional pass |
-| Bangla text on ads | 20% | Page switches language; picture text in Bangla not checked | Font and wording check |
-| Mobile and phone layout | 40% | Page layouts shrink; the new editing is not tested on touch screens | Phone pass |
+| Home page | 90% | Live | Phone check |
+| Sign in / sign up | 80% | Live | Terms and Privacy links point to `#` |
+| Dashboard | 75% | Live | Show profile photo |
+| Profile | 85% | Crop/zoom built | Try live |
+| **Create page** | 90% | Full editor built | Try live; phone |
+| Remove background | 40% | Never worked live | Smaller model or hide |
+| Verification results screen | 10% | Not built | Build |
+| Approve | 45% | Disabled | After verification |
+| Bangla on ads | 20% | Page switches; picture text unchecked | Raqm + font check |
+| Mobile layout | 40% | Not touch-tested | Phone pass |
 
-## 4. Full stack, deploy and quality
+### Full stack and quality
+| Area | Done | Left |
+|---|---|---|
+| Deploy pipeline | 95% | None |
+| Automatic tests | 70% | Newman, Selenium, live smoke |
+| Security and secrets | 85% | Confirm old Groq key deleted |
+| Free-server stability | 70% | Confirm live |
+| Cleanup | 30% | Remove old `frontend/` (note visual-match), Node 20→24 actions, PR #93 decision |
+| Demo rehearsal | 0% | Before 17 Dec |
 
-| Area | Done | State | Left |
-|---|---|---|---|
-| Deploy pipeline (GitHub, CI, Render auto-deploy) | 95% | Working; each change takes about 6 minutes to go live | None |
-| Automatic tests | 70% | 10 checks per change, 400 or so tests | Postman/Newman collection, Selenium, live smoke test (planned in the handoff) |
-| Security and secrets | 85% | Keys only in Render settings | Confirm the old leaked Groq key (ending MsSL) was deleted |
-| Stability on the free server (512 MB) | 70% | Two out-of-memory crashes on 12 Dec; fix merged (big photos decoded small, one picture drawn at a time) | Confirm live that it no longer crashes |
-| Cleanup | 30% | | Remove the old `frontend/` HTML, Node 20 to 24 action versions, decide on PR #93 plan doc |
-| Demo rehearsal | 0% | | Do before 17 Dec |
-
-## 5. Overall estimate
-
-| Layer | Rough completion |
+| Layer | Estimate |
 |---|---|
-| Backend | about 82% |
-| Frontend | about 75% |
-| Full stack (deploy, tests, polish) | about 65% |
-| **Whole project, for the 17 Dec demo** | **about 73%** |
+| Backend | about 83% |
+| Frontend | about 77% |
+| Full stack | about 65% |
+| **Whole project for 17 Dec** | **about 74%** |
 
-The main demo path, "one form, an ad picture, the words and a post text, edited by the user", works. The missing pieces of the story are **verification shown to the user**, the **Approve** step, and the unproven **Remove background**. Download already works.
+---
 
-## 6. Plan
+## 9. Plan
 
-### Before 17 Dec (in this order)
-1. Confirm the memory fix on the live site (edit, save and dashboard with large photos).
-2. Remove background: smaller model or a safe fallback, so the button either works or is hidden.
-3. Verification results on the create page.
-4. Approve step (Download PNG is done).
-5. Phone pass on the create page (touch: double-tap to type, drag corners).
-6. Terms and Privacy links; privacy-page contact address.
-7. Mailjet keys once approved, then forgot-password by email.
-8. Demo rehearsal and a test run of the whole flow with a brand-new account in a private window.
+### Before 17 Dec, in order
+1. Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in Render (only if signup needs no card); try "Paint a background"; report the exact message if it fails.
+2. Try live and report anything odd: Download PNG, double-tap editing, colours, profile photo, four post formats, no 502 with large photos.
+3. Remove background: smaller model or safe error, else hide.
+4. Verification results on the Create page ("Verified / Issue found / Cannot verify"), then Approve.
+5. Phone pass (touch editing).
+6. Terms and Privacy links (`/next/privacy`) and a contact address.
+7. Email: finish Mailjet or Brevo approval, set keys, then forgot-password.
+8. Postman/Newman collection, Selenium sign-in test, live smoke test (for the testing demo).
+9. Rehearse the full flow with a brand-new account in a private window.
 
-### After the demo (future)
-- Sign in with Google.
-- AI polishing of the post text, and a "Rewrite with AI" for each platform.
-- More templates, more background pictures, brand colours saved per brand.
-- Bangla text on the picture, checked with a Bangla reader.
-- A saved-ads gallery with search, duplicate and resize to another platform in one click.
-- Posting straight to Facebook and Instagram pages (needs their app review; not free-tier friendly to rush).
-- Paid plans and limits, only if the project goes past the course.
+### After the demo (from project docs)
+- Roadmap goals not finished (`docs/07-roadmap.md`): P1/P2 hosting decisions and protected `main`; P7 proven auto-deploy and rollback; P9 move remaining pages to React and remove old HTML; P10 hardening (rate limits, password reset, security headers, Sentry, nightly backup with tried restore); P11 staging and tagged releases; V2 OCR check with Tesseract; V3 claim verification; V5 one-click fixes; U-series screens.
+- Sign in with Google; saved-ads gallery with search, duplicate and one-click resize; brand colours per brand; more templates and backgrounds.
+- Konva-style layer panel (select, hide, duplicate, reorder), photo filters (brightness, contrast, saturation).
+- "AI Creative Studio" (lifestyle scenes, inpainting with Diffusers, LaMa object removal, Real-ESRGAN upscaling): only as a separate switched-off-by-default service, needs a funded GPU.
+- Stock photo picker (Unsplash/Pexels) as an optional extra.
+- Bangla on the ad picture; AI "Rewrite" for post text; FLUX.2 Klein as an alternative to schnell.
+- Admin console full pass; Node 20→24 actions; decide on PR #93 plan doc.
+- Posting directly to Facebook/Instagram pages (needs platform app review) and paid plans only if the project continues past the course.
 
-## 7. Changes since the last report
-- Download PNG works.
-- Jump buttons under the step line scroll the left editor to each part; the ad stays fixed on the right.
-- Root README rewritten: plain description, a small flow diagram, features, what is next.
-- Colour controls for the badge, button and whole ad; edit boxes restyled (12 Dec).
-- Double-click to type and drag-corner resize (12 Dec).
-- Memory-crash fix (12 Dec).
+---
 
-## 8. Known honest limits
-- Remove background has not worked live yet.
-- Post text is built from templates; the AI writes only the headline, tagline, description and button words.
-- No real email has been sent yet.
-- The browser tests here use a stand-in server, so every change still needs one live try.
+## 10. How to start from here (for a newcomer)
+
+1. Clone the repo and read `README.md`, then `docs/PROGRESS.md`, `docs/07-roadmap.md`, `docs/26-run-adbanao.md` (run locally) and `docs/33-ad-tools.md`.
+2. Run the backend tests with SQLite (`make test`, see `docs/16-linux-setup.md`); the web build needs Node 24.
+3. Main code: `backend/app/api/v1/ads.py` (ad endpoints), `backend/app/rendering/` (picture), `backend/app/domain/` (rules), `backend/app/providers/` (AI and mail), `web/src/legacy/pages/create.ts` (editor).
+4. Make small PRs; wait for the 10 checks; merge; Render deploys itself.
+5. Secrets go only in Render Environment settings.
+6. Check Render events and logs first when the live site returns 502 (look for `oomKilled`).
+
+## 11. Honest limits
+- Remove background has not worked live.
+- Post text is template-built; AI writes only headline, tagline, description and button words.
+- No real email has been sent.
+- Cloudflare AI backgrounds are not tested against the real service.
+- The local browser tests use a stand-in server, so every change still needs one live try.
