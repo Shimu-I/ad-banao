@@ -263,7 +263,60 @@ Other models noted for later and optional: LaMa (object removal), SAM 2, Real-ES
 
 ---
 
-## 10. How to start from here (for a newcomer)
+## 10. Setting up your own copy (Render + a PostgreSQL database)
+
+Anyone can clone the repo and run their own live copy with only a **GitHub account, a Render account and one free PostgreSQL database**. No card and no domain are needed. The database the live site uses today is **Neon**. Any PostgreSQL works because the app only needs one `DATABASE_URL`; **Supabase** is plain PostgreSQL too (see 10.2, but this route has **not been tried** on this project). SQLite is not accepted online: `DATABASE_URL` must start with `postgresql://` or `postgres://`.
+
+### 10.1 Get the code
+1. On GitHub, **fork** `Shimu-I/ad-banao` (or clone and push to your own repo). Keep the branch `step-01-repo-setup`; `render.yaml` deploys from the branch you choose in Render.
+2. Never commit `.env` or any key. `.env.example` is the template.
+
+### 10.2 Create the database (free)
+**Option A, Neon (what we use):** neon.tech → new project → copy the **direct** connection string (not the pooled one) ending `?sslmode=require`.
+
+**Option B, Supabase:** supabase.com → new project (note the database password) → **Connect** → copy a PostgreSQL connection string. Prefer the **Session pooler** string (port 5432) because Supabase's direct host can be IPv6-only. Replace `[YOUR-PASSWORD]` with your password and add `?sslmode=require` if it is missing. Do not use the Transaction pooler (port 6543): migrations need a normal session. Expect to test this once; we have not run AdBanao on Supabase. Supabase's own extras (its auth, storage, API) are **not used**; AdBanao keeps its own accounts and keeps photos inside the database.
+
+Keep the string private. It goes only into Render (next step).
+
+### 10.3 Deploy on Render
+1. render.com → connect your GitHub account → **New → Blueprint** → choose your repo and branch `step-01-repo-setup`. Render reads `render.yaml` and shows one web service `adbanao` (Docker, free plan, Singapore).
+2. Fill the values marked as private:
+   - `DATABASE_URL`: the string from 10.2.
+   - `FRONTEND_ORIGIN`: `https://adbanao.onrender.com` (if that name is taken, Render adds letters; correct it afterwards in **Environment**).
+   - `GEMINI_API_KEY`, `GROQ_API_KEY`: optional. Without them the app still works and uses basic fallback words.
+3. **Apply.** The first build takes a few minutes. On start the container runs the Alembic migrations (0001 to 0008) on your database, then serves the site.
+4. Check `https://<your-address>/health` and `/health/db`. Open the home page; sign up; create a brand and a product; make an ad.
+5. Free plan sleeps after 15 minutes; the first visit after that takes about a minute.
+6. `STORAGE_BACKEND=database` is already set in `render.yaml`, so photos and ads live in your database and no bucket is needed.
+
+### 10.4 Optional extras (all are environment variables in Render, never in git)
+| Feature | Variables | Where to get it |
+|---|---|---|
+| AI words | `GROQ_API_KEY` (and/or `GEMINI_API_KEY`) | console.groq.com, aistudio.google.com (free tiers) |
+| AI backgrounds | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Cloudflare dashboard, Workers AI (check whether signup asks for a card) |
+| Email | `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, `MAIL_FROM_EMAIL` or `BREVO_API_KEY`, `MAIL_FROM_EMAIL` | Mailjet or Brevo (both need account approval; see section 4) |
+| First admin | `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD`, `ADMIN_BOOTSTRAP_SECRET_WORD` | choose your own; or run `python -m app.cli make-admin you@example.com` from your PC with `DATABASE_URL=<string> APP_ENV=production` (see `docs/22-admin.md`). `ADMIN_EMAILS` is ignored online |
+
+After saving an environment variable, Render restarts the service by itself.
+
+### 10.5 Run it on your own computer instead
+- Linux/macOS: `./start-adbanao.sh`; Windows: `start-adbanao.ps1`. It starts PostgreSQL in Docker, migrates, creates a local admin with random credentials in `.env`, and runs the site. No-Docker quick start: `./apply-fix.sh --sqlite`.
+- Manual: copy `.env.example` to `.env`, set `DATABASE_URL` (local Docker default works), `make setup`, `make test`, `make run`. Details: `docs/26-run-adbanao.md`, `docs/16-linux-setup.md`, `docs/20-test-on-your-pc.md`.
+- Web app: Node 24, `cd web && npm ci && npm run build`.
+
+### 10.6 Turn on automatic deploys and the checks
+GitHub Actions run by themselves on your fork (Actions tab → enable). `autoDeployTrigger: checksPass` in `render.yaml` makes Render deploy a merge only after the checks pass. The `visual-match` check needs the old `frontend/` folder, so do not delete it until that check is changed.
+
+### 10.7 Common problems
+| Symptom | Likely cause |
+|---|---|
+| Service fails to start, "DATABASE_URL must be a PostgreSQL address" | URL missing or not `postgresql://` |
+| Database connection or SSL error | missing `?sslmode=require`; wrong password; used a pooled/transaction string |
+| 502 Bad Gateway on big photos | out of memory on the 512 MB plan; look for `oomKilled` in Render events (fixed in PR #130) |
+| Sign-in works but no AI words | no key set, or provider key expired; page then shows the basic fallback note |
+| No confirmation email | email is off until a sender is set up and approved |
+
+## 11. How to start from here (for a newcomer)
 
 1. Clone the repo and read `README.md`, then `docs/PROGRESS.md`, `docs/07-roadmap.md`, `docs/26-run-adbanao.md` (run locally) and `docs/33-ad-tools.md`.
 2. Run the backend tests with SQLite (`make test`, see `docs/16-linux-setup.md`); the web build needs Node 24.
@@ -272,7 +325,7 @@ Other models noted for later and optional: LaMa (object removal), SAM 2, Real-ES
 5. Secrets go only in Render Environment settings.
 6. Check Render events and logs first when the live site returns 502 (look for `oomKilled`).
 
-## 11. Honest limits
+## 12. Honest limits
 - Remove background has not worked live.
 - Post text is template-built; AI writes only headline, tagline, description and button words.
 - No real email has been sent.
