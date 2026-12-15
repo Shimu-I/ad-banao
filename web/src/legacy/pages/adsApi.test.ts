@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ApiError, apiBase, createAdsApi, dashStatus, errorText } from "./adsApi";
+import { ApiError, apiBase, createAdsApi, dashStatus, errorText, showNavAvatar } from "./adsApi";
 
 type Call = { url: string; method: string; body: unknown; credentials?: RequestCredentials };
 
@@ -142,5 +142,21 @@ describe("rewrite with AI", () => {
     }
     expect(calls[0]).toMatchObject({ url: "/api/v1/ads/7/rewrite", method: "POST", body: { field: "headline" } });
     expect(message).toContain("unchanged");
+  });
+});
+
+describe("navbar avatar", () => {
+  it("paints the saved photo and marks the button", () => {
+    const btn = document.createElement("button");
+    showNavAvatar(btn, { has_avatar: true });
+    expect(btn.classList.contains("has-photo")).toBe(true);
+    expect(btn.style.backgroundImage).toContain("/api/v1/users/me/avatar");
+  });
+  it("keeps the letter when there is no photo", () => {
+    const btn = document.createElement("button");
+    btn.classList.add("has-photo");
+    showNavAvatar(btn, { has_avatar: false });
+    expect(btn.classList.contains("has-photo")).toBe(false);
+    expect(btn.style.backgroundImage).toBe("");
   });
 });

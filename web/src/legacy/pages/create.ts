@@ -2,7 +2,7 @@
 // @ts-nocheck
 /* The behaviour of the old create.html page, copied unchanged. It is replaced piece by piece with React components. */
 import { cutoutSupported, removeBackground } from './cutout';
-import { createAdsApi, errorText } from './adsApi';
+import { createAdsApi, errorText, showNavAvatar } from './adsApi';
 import { prepareForUpload } from './photoPrep';
 import { showEmailGate } from './emailGate';
 import { buildPost, PLATFORMS } from './postText';
@@ -40,7 +40,7 @@ mobileNav.addEventListener('click', e => { if (e.target.closest('a')) setMenu(fa
 AdBanaoAuth.requireUser('/next/#signin').then(u => {
   if (u.needs_email_verification) showEmailGate(u, { onDone: () => location.reload(), onSignOut: () => AdBanaoAuth.logout().catch(() => {}).finally(() => { location.href = '/next/#signin'; }) });  // the server refuses new ads until the address is confirmed
   const ch = (Array.from(u.display_name || u.email)[0] || 'U').toUpperCase();
-  btn.textContent = ch; $('avName').textContent = u.display_name || u.email; $('avEmail').textContent = u.email;
+  btn.textContent = ch; showNavAvatar(btn, u); $('avName').textContent = u.display_name || u.email; $('avEmail').textContent = u.email;
   $('avatarWrap').classList.add('on'); $('dashBtn').classList.add('on');
   if (u.role === 'admin') { $('avAdmin').hidden = false; $('mobAdmin').hidden = false; }
   if (!$('brand').value) $('brand').value = u.business_name || u.display_name || '';

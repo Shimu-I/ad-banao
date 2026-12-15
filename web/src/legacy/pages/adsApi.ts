@@ -76,6 +76,14 @@ export function apiBase(loc: Pick<Location, "hostname" | "port"> = window.locati
   return (loc.port === "5173" ? `http://${host}:8000` : "") + "/api/v1";
 }
 
+/** Paint the saved profile photo on the round navbar button (the letter stays underneath when there is none). */
+export function showNavAvatar(btn: HTMLElement | null, user: { has_avatar?: boolean } | null): void {
+  if (!btn) return;
+  const has = !!(user && user.has_avatar);
+  btn.style.backgroundImage = has ? `url("${apiBase()}/users/me/avatar?t=${Date.now()}")` : "";
+  btn.classList.toggle("has-photo", has);
+}
+
 /** A sentence a person can read, from whatever shape the server's error took. */
 export function errorText(error: unknown): string {
   if (!(error instanceof ApiError)) return "Something went wrong. Check your connection and try again.";

@@ -315,3 +315,5 @@
 
 .ai-bg { margin-top: 1.1rem; display: grid; gap: .6rem; }
 .ai-bg .tp-row { margin-top: .2rem; }
+
+.avatar.has-photo { background-size: cover; background-position: center; color: transparent; }
