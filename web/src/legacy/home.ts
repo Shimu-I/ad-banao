@@ -3,6 +3,7 @@
 /* The behaviour of the old home page (frontend/index.html), copied unchanged: the editable demo,
    checks, language and theme switches, sign-in screen and avatar menu. It works on the markup in
    home.html by element id. It is replaced section by section when each part moves to React. */
+import { showNavAvatar } from './pages/adsApi';
 export function runLegacyHome(): void {
 {
 
@@ -921,7 +922,7 @@ if (location.hash !== '#signin' && location.hash !== '#signup') window.scrollTo(
   }
   function setIn(u){
     user=u;
-    $('avatarBtn').textContent=initial(u); $('avatarBtn').title=u.display_name+' ('+u.email+')';
+    $('avatarBtn').textContent=initial(u); showNavAvatar($('avatarBtn'),u); $('avatarBtn').title=u.display_name+' ('+u.email+')';
     $('avName').textContent=u.display_name; $('avEmail').textContent=u.email;
     var admin=u.role==='admin'; $('avAdmin').hidden=!admin;
     $('avatarWrap').classList.add('on'); $('dashBtn').classList.add('on');
