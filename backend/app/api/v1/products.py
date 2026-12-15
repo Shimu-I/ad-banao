@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, Up
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.v1.common import image_error, read_upload
+from app.api.v1.common import NOT_CHECKED_MESSAGE, image_error, read_upload, reject_bad_words, screen_photo
 from app.api.v1.deps import get_current_user, get_verified_user
 from app.core.config import get_settings
 from app.db import activity
@@ -46,6 +46,15 @@ def _ensure_editable(product: Product) -> None:
         raise HTTPException(status_code=409, detail="Product is archived; restore it first")
 
 
+def _check_words(fields: dict) -> None:
+    reject_bad_words(
+        "product details",
+        fields.get("name"), fields.get("description"), fields.get("unit"),
+        fields.get("key_features") or [], fields.get("allowed_claims") or [],
+        [str(v) for v in (fields.get("specs") or {}).values()], list((fields.get("specs") or {}).keys()),
+    )
+
+
 def _ensure_name_free(db: Session, brand_id: int, name: str, exclude_id: int | None = None) -> None:
     stmt = select(Product.id).where(
         Product.brand_id == brand_id,
@@ -68,6 +77,7 @@ def create_product(
     if brand.is_archived:
         raise HTTPException(status_code=409, detail="Brand is archived; restore it first")
     _ensure_name_free(db, brand.id, payload.name)
+    _check_words(payload.model_dump())
     product = Product(**payload.model_dump())
     db.add(product)
     activity.record(db, events.PRODUCT_CREATED, user.id, detail=payload.name)
@@ -117,6 +127,7 @@ def update_product(
     product = _get_product(db, user, product_id)
     _ensure_editable(product)
     changes = payload.model_dump(exclude_unset=True)
+    _check_words(changes)
     if "name" in changes and changes["name"].lower() != product.name.lower():
         _ensure_name_free(db, product.brand_id, changes["name"], exclude_id=product.id)
     for field, value in changes.items():
@@ -190,6 +201,8 @@ def upload_product_image(
             )
         )
 
+    if screen_photo(data) == "failed":
+        warnings.append(ImageWarningRead(code="photo_not_checked", message=NOT_CHECKED_MESSAGE))
     # The original bytes are stored untouched; their hash is what integrity checks compare against.
     product.image_path = save_image(data, info, get_storage(), "products")
     product.image_sha256 = info.sha256
