@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.v1.common import reject_bad_words
 from app.api.v1.deps import get_current_user, get_verified_user
 from app.core.config import get_settings
 from app.db import activity
@@ -128,6 +129,7 @@ def create_ad(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     given = {name: getattr(payload, name) for name in TEXT_FIELDS if getattr(payload, name)}
+    reject_bad_words("ad text", *given.values())
     texts, source = dict(given), "you"
     if len(given) < len(TEXT_FIELDS):
         copy = generate_copy(
@@ -217,6 +219,9 @@ def update_ad(
             raise HTTPException(status_code=422, detail=f"{name} cannot be empty")
     if not changes:
         return _read(ad)
+    reject_bad_words("ad text", *[changes.get(name) for name in TEXT_FIELDS])
+    if payload.post is not None:
+        reject_bad_words("post text", payload.post.texts, payload.post.info)
 
     layout_given = "layout" in changes
     layout = payload.layout.model_dump(exclude_none=True) if payload.layout is not None else None

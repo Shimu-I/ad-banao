@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 
+from app.domain.moderation import find_bad_words
 from app.domain.normalize import _BANGLA_DIGITS, NormalizationError, parse_unit
 
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
@@ -35,7 +36,7 @@ _RISKY = tuple(re.compile(p, re.I) for p in RISKY_PHRASES)
 
 @dataclass(frozen=True)
 class GroundingIssue:
-    code: str  # invented_number, wrong_currency, risky_claim, invented_contact
+    code: str  # invented_number, wrong_currency, risky_claim, invented_contact, inappropriate_language
     field: str  # which generated field: description, headline, tagline, cta
     message: str
     found: str
@@ -143,6 +144,9 @@ def check_generated_text(texts: dict[str, str], facts: Facts) -> list[GroundingI
                 issues.append(GroundingIssue("invented_number", fld, f"The {fld} mentions {number:f}, which is not in the product details.", f"{number:f}"))
         for mark in _wrong_currency_marks(text, facts.currency):
             issues.append(GroundingIssue("wrong_currency", fld, f"The {fld} uses {mark!r}, but the product price is in {facts.currency}.", mark))
+        rude = find_bad_words(text)
+        if rude:
+            issues.append(GroundingIssue("inappropriate_language", fld, f"The {fld} contains inappropriate language ({rude[0]!r}).", rude[0]))
         for match in _URL.finditer(text):
             issues.append(GroundingIssue("invented_contact", fld, f"The {fld} contains a link or email address that was not entered.", match.group(0)))
         for match in _PHONE.finditer(text):

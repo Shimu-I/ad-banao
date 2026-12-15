@@ -396,3 +396,52 @@ def test_a_failed_ai_try_does_not_use_up_the_daily_limit(people, monkeypatch):
     monkeypatch.setattr(ai_background, "generate", broken)
     assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "luxury"}).status_code == 502
     assert sum(ai_background._used.values()) == 0
+
+
+# ---- rude words and unsuitable photos ----
+
+
+def test_rude_words_are_refused_in_product_brand_and_ad_text(people):
+    rina, _ = people
+    r = rina.post("/api/v1/brands", json={"name": "Shit Shop"})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "inappropriate_text"
+    brand = rina.post("/api/v1/brands", json={"name": "Clean Shop"}).json()
+    r = rina.post("/api/v1/products", json={"brand_id": brand["id"], "name": "Oil", "description": "this is f*cking good"})
+    assert r.status_code == 422 and "f*cking" in r.json()["detail"]["message"]
+    product = _product(rina)
+    r = rina.patch(f"/api/v1/products/{product['id']}", json={"key_features": ["nice", "tumi magi"]})
+    assert r.status_code == 422
+    r = rina.post(f"/api/v1/products/{product['id']}/ads", json={"headline": "What the f*ck"})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "inappropriate_text"
+    ad = rina.post(f"/api/v1/products/{product['id']}/ads", json={}).json()
+    assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"tagline": "bullshit price"}).status_code == 422
+    assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"post": {"texts": {"facebook": "damn good"}}}).status_code == 422
+    assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"tagline": "Fresh and pure"}).status_code == 200
+
+
+def test_an_unsuitable_photo_is_refused_and_not_saved(people, monkeypatch):
+    from app.providers import vision
+
+    rina, _ = people
+    product = _product(rina, photo=False)
+    monkeypatch.setattr(vision, "judge_photo", lambda settings, data: vision.BLOCKED)
+    r = rina.post(f"/api/v1/products/{product['id']}/image", files={"file": ("p.png", _png(), "image/png")})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "inappropriate_image"
+    assert rina.get(f"/api/v1/products/{product['id']}").json()["image_path"] is None
+    brand_id = product["brand_id"]
+    r = rina.post(f"/api/v1/brands/{brand_id}/logo", files={"file": ("l.png", _png(), "image/png")})
+    assert r.status_code == 422
+
+
+def test_a_photo_that_could_not_be_checked_is_saved_with_a_note(people, monkeypatch):
+    from app.providers import vision
+
+    rina, _ = people
+    product = _product(rina, photo=False)
+    monkeypatch.setattr(vision, "judge_photo", lambda settings, data: vision.FAILED)
+    r = rina.post(f"/api/v1/products/{product['id']}/image", files={"file": ("p.png", _png(), "image/png")})
+    assert r.status_code == 200
+    assert "photo_not_checked" in [w["code"] for w in r.json()["warnings"]]
+    monkeypatch.setattr(vision, "judge_photo", lambda settings, data: vision.OK)
+    r = rina.post(f"/api/v1/products/{product['id']}/image", files={"file": ("q.png", _png((20, 30, 40)), "image/png")})
+    assert r.status_code == 200 and "photo_not_checked" not in [w["code"] for w in r.json()["warnings"]]

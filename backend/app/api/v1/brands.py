@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, Up
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.v1.common import image_error, read_upload
+from app.api.v1.common import NOT_CHECKED_MESSAGE, image_error, read_upload, reject_bad_words, screen_photo
 from app.api.v1.deps import get_current_user, get_verified_user
 from app.db import activity
 from app.db.models import Brand, User
@@ -51,6 +51,7 @@ def create_brand(
     payload: BrandCreate, db: Session = Depends(get_db), user: User = Depends(get_verified_user)
 ):
     _ensure_name_free(db, user, payload.name)
+    reject_bad_words("brand details", payload.name, payload.tone_notes)
     brand = Brand(user_id=user.id, **payload.model_dump())
     db.add(brand)
     db.flush()
@@ -91,6 +92,7 @@ def update_brand(
     brand = _get_brand(db, user, brand_id)
     _ensure_editable(brand)
     changes = payload.model_dump(exclude_unset=True)
+    reject_bad_words("brand details", changes.get("name"), changes.get("tone_notes"))
     if "name" in changes and changes["name"].lower() != brand.name.lower():
         _ensure_name_free(db, user, changes["name"], exclude_id=brand.id)
     for field, value in changes.items():
@@ -153,10 +155,11 @@ def upload_logo(
         info = inspect_image(data, min_side=MIN_SIDE_LOGO)
     except ImageRejected as exc:
         raise image_error(exc) from exc
+    checked = screen_photo(data)
     brand.logo_path = save_image(data, info, get_storage(), "brands")
     db.commit()
     db.refresh(brand)
-    return BrandLogoResult(
-        brand=BrandRead.model_validate(brand),
-        warnings=[ImageWarningRead(code=w.code, message=w.message) for w in info.warnings],
-    )
+    warnings = [ImageWarningRead(code=w.code, message=w.message) for w in info.warnings]
+    if checked == "failed":
+        warnings.append(ImageWarningRead(code="photo_not_checked", message=NOT_CHECKED_MESSAGE))
+    return BrandLogoResult(brand=BrandRead.model_validate(brand), warnings=warnings)
