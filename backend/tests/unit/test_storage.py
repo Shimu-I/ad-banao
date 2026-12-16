@@ -1,4 +1,7 @@
-"""The same behaviour is required of every storage backend. The S3 case runs only when S3_TEST_* is set (CI starts a moto S3 server)."""
+"""The same behaviour is required of every storage backend.
+
+The S3 case runs only when S3_TEST_* is set (CI starts a moto S3 server).
+"""
 
 import os
 import uuid
@@ -74,7 +77,7 @@ def test_local_storage_leaves_no_temp_files(tmp_path):
 
 @pytest.mark.parametrize("bad", ["../x.jpg", "/etc/passwd", "products/../../x", "a\\b.jpg", "x.jpg", "products/"])
 def test_unsafe_keys_are_refused(bad):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unsafe storage key"):
         check_key(bad)
 
 

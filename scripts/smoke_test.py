@@ -15,6 +15,8 @@ import urllib.error
 import urllib.request
 import uuid
 
+from PIL import Image  # installed with the backend requirements
+
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000").rstrip("/")
 jar = http.cookiejar.CookieJar()
 opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
@@ -48,15 +50,12 @@ def check(name, ok, detail=""):
 def multipart(filename, content, ctype):
     b = uuid.uuid4().hex
     head = (
-        f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\n'
-        f"Content-Type: {ctype}\r\n\r\n"
+        f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="{filename}"\r\nContent-Type: {ctype}\r\n\r\n'
     ).encode()
     return head + content + f"\r\n--{b}--\r\n".encode(), f"multipart/form-data; boundary={b}"
 
 
 def png_bytes(size):
-    from PIL import Image  # installed with the backend requirements
-
     buf = io.BytesIO()
     Image.new("RGB", (size, size), (30, 90, 60)).save(buf, "PNG")
     return buf.getvalue()
@@ -94,7 +93,17 @@ def main():
     check("create brand", s == 201, f"{s} {brand}")
     if s != 201:
         return
-    s, p = call("POST", "/api/v1/products", {"brand_id": brand["id"], "name": "Classic Panjabi", "price": "৳1,299", "unit": "0.5kg", "key_features": ["Premium cotton"]})
+    s, p = call(
+        "POST",
+        "/api/v1/products",
+        {
+            "brand_id": brand["id"],
+            "name": "Classic Panjabi",
+            "price": "৳1,299",
+            "unit": "0.5kg",
+            "key_features": ["Premium cotton"],
+        },
+    )
     check("create product", s == 201, f"{s} {p}")
     if s == 201:
         check("price ৳1,299 becomes 1299.00", p["price"] in ("1299.00", "1299"), p["price"])
@@ -114,7 +123,11 @@ def main():
     other = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
     global opener
     mine, opener = opener, other
-    s, _ = call("POST", "/api/v1/auth/signup", {"email": f"other{int(time.time())}@example.com", "password": pw, "display_name": "Other"})
+    s, _ = call(
+        "POST",
+        "/api/v1/auth/signup",
+        {"email": f"other{int(time.time())}@example.com", "password": pw, "display_name": "Other"},
+    )
     check("second user signs up", s == 201, str(s))
     s, b = call("GET", "/api/v1/brands")
     check("second user sees no brands", s == 200 and b == [], f"{s} {b}")
@@ -128,10 +141,28 @@ def main():
     check("first user is still signed in", s == 200, str(s))
 
 
-try:
-    main()
-except Exception as exc:  # noqa: BLE001
-    check("script ran without crashing", False, repr(exc))
-failed = [n for ok, n in results if not ok]
-print(f"\n{len(results) - len(failed)} passed, {len(failed)} failed")
-sys.exit(1 if failed else 0)
+def use_utf8_output() -> None:
+    """Print in UTF-8 so check names with Bangla text ("৳1,299") cannot crash the script.
+
+    On Windows a pipe or a redirect to a file uses the ANSI code page (cp1252), which has no "৳" (REG-008).
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8")
+
+
+def run() -> int:
+    """Run every check, print the summary and return the exit code (1 if anything failed)."""
+    use_utf8_output()
+    try:
+        main()
+    except Exception as exc:
+        check("script ran without crashing", False, repr(exc))
+    failed = [n for ok, n in results if not ok]
+    print(f"\n{len(results) - len(failed)} passed, {len(failed)} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(run())

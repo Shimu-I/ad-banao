@@ -1,4 +1,9 @@
+"""Storage inside the application database, for hosts whose disk is erased on each deploy."""
+
+from collections.abc import Callable
 from datetime import UTC, datetime
+
+from sqlalchemy.orm import Session
 
 from app.storage.keys import check_key
 
@@ -10,10 +15,12 @@ class DatabaseStorage:
     Switch to a bucket (STORAGE_BACKEND=s3) when there are many photos.
     """
 
-    def __init__(self, session_factory) -> None:
+    def __init__(self, session_factory: Callable[[], Session]) -> None:
+        """Use the given session factory for every call."""
         self._session = session_factory
 
     def put(self, key: str, data: bytes, content_type: str = "application/octet-stream") -> None:
+        """Store or replace the bytes under the key."""
         from app.db.models import StoredFile
 
         check_key(key)
@@ -27,6 +34,7 @@ class DatabaseStorage:
             db.commit()
 
     def get(self, key: str) -> bytes | None:
+        """Return the bytes for the key, or None."""
         from app.db.models import StoredFile
 
         with self._session() as db:
@@ -34,12 +42,14 @@ class DatabaseStorage:
             return bytes(row.data) if row else None
 
     def exists(self, key: str) -> bool:
+        """True when the key is stored."""
         from app.db.models import StoredFile
 
         with self._session() as db:
             return db.get(StoredFile, check_key(key)) is not None
 
     def delete(self, key: str) -> None:
+        """Remove the key, if present."""
         from app.db.models import StoredFile
 
         with self._session() as db:

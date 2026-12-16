@@ -1,6 +1,6 @@
 # Faculty demo: pages talking to the database, with three users
 
-A 7 to 10 minute demonstration that shows, live, that what users do on the pages changes real rows in the database. Everything here already works and was tested on the owner's machine (see [PROGRESS.md](PROGRESS.md)).
+A 7 to 10 minute demonstration that shows, live, that what users do on the pages changes real rows in the database. Everything here already works and was tested on the owner's machine (see [PROGRESS.md](archive/PROGRESS.md)).
 
 ## What you will show
 
@@ -28,7 +28,7 @@ thing with `sqlite3 adbanao.db "select id, email, display_name from users;"`.
 
 ### Option A: PostgreSQL with Docker (default)
 
-Set up once with [26-run-adbanao.md](26-run-adbanao.md) (`./apply-fix.sh`), start Docker, then:
+Set up once with [26-run-adbanao.md](archive/26-run-adbanao.md) (`./apply-fix.sh`), start Docker, then:
 
 ```bash
 cd adbanao && git pull

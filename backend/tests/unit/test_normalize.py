@@ -21,7 +21,7 @@ D = Decimal
 
 
 @pytest.mark.parametrize(
-    "text, amount, currency",
+    ("text", "amount", "currency"),
     [
         ("1299", "1299.00", None),
         ("1,299", "1299.00", None),
@@ -55,7 +55,7 @@ def test_parse_price_exact(text, amount, currency):
 
 
 @pytest.mark.parametrize(
-    "text, amount, qualifier",
+    ("text", "amount", "qualifier"),
     [
         ("From ৳999", "999.00", "from"),
         ("starting at $5", "5.00", "from"),
@@ -73,7 +73,7 @@ def test_parse_price_qualifiers_are_not_exact(text, amount, qualifier):
 
 
 @pytest.mark.parametrize(
-    "value, amount",
+    ("value", "amount"),
     [(12.99, "12.99"), (5, "5.00"), (D("1299"), "1299.00"), (0.1, "0.10")],
 )
 def test_parse_price_numbers(value, amount):
@@ -129,7 +129,7 @@ def test_equivalent_formats_give_the_same_amount():
 
 
 @pytest.mark.parametrize(
-    "text, value, qualifier",
+    ("text", "value", "qualifier"),
     [
         ("50% off", "50", None),
         ("৫০%", "50", None),
@@ -200,7 +200,7 @@ def test_zero_original_price_is_inconsistent():
 
 
 @pytest.mark.parametrize(
-    "a, b",
+    ("a", "b"),
     [
         ("500g", "0.5kg"),
         ("500 g", "0.5 KG"),
@@ -220,7 +220,7 @@ def test_equivalent_units_are_equal(a, b):
 
 
 @pytest.mark.parametrize(
-    "a, b",
+    ("a", "b"),
     [("500g", "1kg"), ("500g", "500ml"), ("1L", "1kg"), ("6 pcs", "12 pcs"), ("500 ml", "0.5 kg")],
 )
 def test_different_units_are_not_equal(a, b):
@@ -228,7 +228,7 @@ def test_different_units_are_not_equal(a, b):
 
 
 @pytest.mark.parametrize(
-    "text, canonical",
+    ("text", "canonical"),
     [
         ("500g", "500 g"),
         ("0.5kg", "500 g"),

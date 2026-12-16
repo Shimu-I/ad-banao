@@ -26,6 +26,12 @@ export function fitWithin(width: number, height: number, max: number): [number, 
   return [Math.max(Math.round(width * k), 1), Math.max(Math.round(height * k), 1)];
 }
 
+/** True only when the build sets VITE_FEATURE_CUTOUT=true. Off by default: the model is a 220 MB first-time download,
+and docs/archive/33-ad-tools.md says the feature is hidden rather than kept when it is too slow in the browser. */
+export function cutoutEnabled(flag: string | undefined = import.meta.env.VITE_FEATURE_CUTOUT as string | undefined): boolean {
+  return flag === "true";
+}
+
 export function cutoutSupported(): boolean {
   return typeof WebAssembly === "object" && typeof document !== "undefined";
 }
@@ -93,6 +99,7 @@ async function loadModel(lib: Lib, say: Progress): Promise<Loaded> {
 
 /** The photo with its background removed, as a transparent PNG. The input blob is not changed. */
 export async function removeBackground(photo: Blob, say: Progress = () => {}): Promise<Blob> {
+  if (!cutoutEnabled()) throw new Error("background removal is turned off");
   say("Getting ready…");
   const lib = await loadLib();
   try {

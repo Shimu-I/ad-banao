@@ -1,4 +1,4 @@
-# Tells Render how to run AdBanao. Render reads this file when you create a "Blueprint" (see docs/30-first-deployment.md).
+# Tells Render how to run AdBanao. Render reads this file when you create a "Blueprint" (see docs/07-operations.md, Deploy).
 # Free plan: the service sleeps after 15 minutes without visitors and takes about a minute to wake.
 services:
   - type: web

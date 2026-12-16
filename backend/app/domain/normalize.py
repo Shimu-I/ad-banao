@@ -15,19 +15,27 @@ class NormalizationError(ValueError):
 
 
 class PriceParseError(NormalizationError):
+    """The text is not a price we can read."""
+
     pass
 
 
 class PercentParseError(NormalizationError):
+    """The text is not a percentage we can read."""
+
     pass
 
 
 class UnitParseError(NormalizationError):
+    """The text is not a unit we can read."""
+
     pass
 
 
 _BANGLA_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
 _CENT = Decimal("0.01")
+_MAX_PERCENT = 100
+_THOUSAND = 1000  # g per kg, ml per l, mg per g
 
 # ---------------------------------------------------------------- prices
 
@@ -50,19 +58,20 @@ _NOISE_SUFFIX = re.compile(r"\s*(?:/-|only)$")
 
 # Plain (1299.50), western grouping (1,299.50) or Indian grouping (1,29,999.50).
 # Anything else with commas, such as "12,99", is ambiguous and rejected.
-_NUMBER = re.compile(
-    r"(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d+)?|\.\d+"
-)
+_NUMBER = re.compile(r"(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})(?:\.\d+)?|\.\d+")
 
 
 @dataclass(frozen=True)
 class ParsedPrice:
+    """A price read from text: the amount, the currency and how sure the reading is."""
+
     amount: Decimal
     currency: str | None  # ISO code if the text named one, otherwise None
     qualifier: str | None  # "from", "up_to" or None for an exact price
 
     @property
     def is_exact(self) -> bool:
+        """True when the text gave one exact amount (not a range or 'from' price)."""
         return self.qualifier is None
 
 
@@ -142,6 +151,8 @@ _PERCENT = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|percent|pct|শতাংশ)")
 
 @dataclass(frozen=True)
 class ParsedPercent:
+    """A percentage read from text."""
+
     value: Decimal
     qualifier: str | None  # "up_to" for "up to 50% off", otherwise None
 
@@ -170,13 +181,15 @@ def parse_percent(value: "str | int | float | Decimal") -> ParsedPercent:
     else:
         raise PercentParseError("percentage must be a number or text")
 
-    if not number.is_finite() or number < 0 or number > 100:
+    if not number.is_finite() or number < 0 or number > _MAX_PERCENT:
         raise PercentParseError("percentage must be between 0 and 100")
     return ParsedPercent(number, qualifier)
 
 
 @dataclass(frozen=True)
 class DiscountCheck:
+    """Whether a stated discount matches the price and original price."""
+
     consistent: bool
     actual_percent: Decimal | None
     reason: str
@@ -203,9 +216,7 @@ def check_discount(
         return DiscountCheck(True, actual, f"discount is {actual}%")
     if abs(actual - claimed_percent) <= tolerance:
         return DiscountCheck(True, actual, f"claimed {claimed_percent}% matches actual {actual}%")
-    return DiscountCheck(
-        False, actual, f"claimed {claimed_percent}% off but the real discount is {actual}%"
-    )
+    return DiscountCheck(False, actual, f"claimed {claimed_percent}% off but the real discount is {actual}%")
 
 
 # ------------------------------------------------------------------ units
@@ -236,6 +247,8 @@ def _format_number(value: Decimal) -> str:
 
 @dataclass(frozen=True)
 class ParsedUnit:
+    """A quantity and unit read from text, for example 500 g or 1 L."""
+
     dimension: str  # "mass", "volume" or "count"
     quantity: Decimal  # in grams, millilitres or pieces
 
@@ -243,14 +256,14 @@ class ParsedUnit:
         """The same amount in a consistent form, e.g. 0.5kg and 500g both give "500 g"."""
         q = self.quantity
         if self.dimension == "mass":
-            if q >= 1000:
-                return f"{_format_number(q / 1000)} kg"
+            if q >= _THOUSAND:
+                return f"{_format_number(q / _THOUSAND)} kg"
             if q < 1:
-                return f"{_format_number(q * 1000)} mg"
+                return f"{_format_number(q * _THOUSAND)} mg"
             return f"{_format_number(q)} g"
         if self.dimension == "volume":
-            if q >= 1000:
-                return f"{_format_number(q / 1000)} l"
+            if q >= _THOUSAND:
+                return f"{_format_number(q / _THOUSAND)} l"
             return f"{_format_number(q)} ml"
         return f"{_format_number(q)} pcs"
 

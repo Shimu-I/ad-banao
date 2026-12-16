@@ -1,11 +1,16 @@
+"""The FastAPI app: middleware, error handlers, routers, the React app at /next and the old pages at /."""
+
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from http import HTTPStatus
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import Scope
 
 from app.api.v1 import admin, ads, auth, brands, health, products
 from app.bootstrap_admin import ensure_admin
@@ -20,7 +25,8 @@ from app.demo import seed_demo
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Prepare the app at start-up: tables outside production, demo data and the bootstrap admin when configured."""
     # Development and tests build tables directly. Production uses `alembic upgrade head`.
     if get_settings().app_env != "production":
         Base.metadata.create_all(bind=engine)
@@ -35,14 +41,18 @@ async def lifespan(app: FastAPI):
 
 
 class SPAStaticFiles(StaticFiles):
-    """Serves the built React app. A path with no file (a page route such as /next/profile) gets index.html,
-    so the app's router can handle it. A missing asset (a path with a file extension) is still a real 404."""
+    """Serves the built React app.
 
-    async def get_response(self, path, scope):
+    A path with no file (a page route such as /next/profile) gets index.html, so the app's router can handle it.
+    A missing asset (a path with a file extension) is still a real 404.
+    """
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        """Serve the file, or index.html for a page route without a file so the app's router can handle it."""
         try:
             return await super().get_response(path, scope)
         except StarletteHTTPException as exc:
-            if exc.status_code == 404 and "." not in Path(path).name:
+            if exc.status_code == HTTPStatus.NOT_FOUND and "." not in Path(path).name:
                 return await super().get_response("index.html", scope)
             raise
 
@@ -59,7 +69,7 @@ LEGACY_PAGE_REDIRECTS = {
 }
 
 
-def _redirect_to(target: str):
+def _redirect_to(target: str) -> Callable[[Request], RedirectResponse]:
     def go(request: Request) -> RedirectResponse:
         query = request.url.query
         return RedirectResponse(target + (f"?{query}" if query else ""), status_code=307)
@@ -71,6 +81,7 @@ API_PREFIX = "/api/v1"  # change this, never the individual routes, when the API
 
 
 def create_app() -> FastAPI:
+    """Build the app from the settings."""
     settings = get_settings()
     check_production_settings(settings)
     configure_logging(settings.log_level, settings.log_json)
@@ -79,11 +90,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=[settings.frontend_origin],
         # Dev convenience: the page may be opened as localhost or 127.0.0.1 on any port.
-        allow_origin_regex=(
-            None
-            if settings.app_env == "production"
-            else r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
-        ),
+        allow_origin_regex=(None if settings.app_env == "production" else r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"),
         allow_credentials=True,  # the sign-in cookie
         allow_methods=["*"],
         allow_headers=["*"],

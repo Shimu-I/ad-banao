@@ -86,18 +86,14 @@ def send_email_code(db: Session, user: User) -> bool:
 def _apply_bootstrap_admin(user: User) -> None:
     """Development and test only: emails in ADMIN_EMAILS become admins."""
     settings = get_settings()
-    if user.role != ROLE_ADMIN and is_bootstrap_admin(
-        user.email, settings.admin_emails, settings.app_env
-    ):
+    if user.role != ROLE_ADMIN and is_bootstrap_admin(user.email, settings.admin_emails, settings.app_env):
         user.role = ROLE_ADMIN
     word = bootstrap_secret_word(user.email, settings.admin_emails, settings.app_env)
     if word and user.role == ROLE_ADMIN and not user.admin_secret_hash:
         user.admin_secret_hash = hash_password(word)
 
 
-def _start_session(
-    db: Session, user: User, response: Response, admin_verified: bool = False
-) -> None:
+def _start_session(db: Session, user: User, response: Response, admin_verified: bool = False) -> None:
     token = new_session_token()
     db.add(
         UserSession(
@@ -122,6 +118,7 @@ def _start_session(
 
 @router.post("/auth/signup", response_model=UserRead, status_code=201)
 def signup(body: SignupRequest, response: Response, db: Session = Depends(get_db)) -> User:
+    """Create an account, sign it in and send the email verification code when mail is set up."""
     if db.scalar(select(User).where(User.email == body.email)):
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
     user = User(
@@ -136,9 +133,7 @@ def signup(body: SignupRequest, response: Response, db: Session = Depends(get_db
         db.commit()
     except IntegrityError:  # two sign-ups with the same email at the same moment
         db.rollback()
-        raise HTTPException(
-            status_code=409, detail="An account with this email already exists."
-        ) from None
+        raise HTTPException(status_code=409, detail="An account with this email already exists.") from None
     activity.record(db, events.SIGNUP, user.id)
     if get_settings().email_enabled:
         send_email_code(db, user)  # if it fails the person can press "Send again"
@@ -148,6 +143,7 @@ def signup(body: SignupRequest, response: Response, db: Session = Depends(get_db
 
 @router.post("/auth/login", response_model=UserRead)
 def login(body: LoginRequest, response: Response, db: Session = Depends(get_db)) -> User:
+    """Sign in with email and password and set the session cookie."""
     user = db.scalar(select(User).where(User.email == body.email))
     # Always run one password check so timing does not reveal which emails exist.
     ok = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
@@ -160,9 +156,7 @@ def login(body: LoginRequest, response: Response, db: Session = Depends(get_db))
         # Only said after a correct password, so this does not reveal which emails exist.
         activity.record(db, events.LOGIN_BLOCKED, user.id)
         db.commit()
-        raise HTTPException(
-            status_code=403, detail="This account has been suspended. Contact support."
-        )
+        raise HTTPException(status_code=403, detail="This account has been suspended. Contact support.")
     _apply_bootstrap_admin(user)
     activity.record(db, events.LOGIN, user.id)
     _start_session(db, user, response)
@@ -170,33 +164,27 @@ def login(body: LoginRequest, response: Response, db: Session = Depends(get_db))
 
 
 @router.post("/auth/admin-login", response_model=UserRead)
-def admin_login(
-    body: AdminLoginRequest, response: Response, db: Session = Depends(get_db)
-) -> User:
-    """Second sign-in for admins: email, password and secret word. The three are checked
-    together and one message covers every failure, so nothing reveals which part was wrong
-    or whether the email belongs to an admin."""
+def admin_login(body: AdminLoginRequest, response: Response, db: Session = Depends(get_db)) -> User:
+    """Second sign-in for admins: email, password and secret word.
+
+    The three are checked together and one message covers every failure, so nothing reveals which part was wrong
+    or whether the email belongs to an admin.
+    """
     user = db.scalar(select(User).where(User.email == body.email))
     password_ok = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
     if user is not None and password_ok:
         _apply_bootstrap_admin(user)  # development and test only
     secret_hash = user.admin_secret_hash if user and user.admin_secret_hash else None
     secret_ok = verify_password(body.secret_word.strip(), secret_hash or DUMMY_HASH)
-    allowed = bool(
-        user and password_ok and secret_ok and secret_hash and user.role == ROLE_ADMIN
-    )
+    allowed = bool(user and password_ok and secret_ok and secret_hash and user.role == ROLE_ADMIN)
     if not allowed or user is None:
         activity.record(db, events.ADMIN_LOGIN_FAILED, user.id if user else None)
         db.commit()
-        raise HTTPException(
-            status_code=401, detail="Incorrect email, password or secret word."
-        )
+        raise HTTPException(status_code=401, detail="Incorrect email, password or secret word.")
     if not user.is_active:
         activity.record(db, events.LOGIN_BLOCKED, user.id)
         db.commit()
-        raise HTTPException(
-            status_code=403, detail="This account has been suspended. Contact support."
-        )
+        raise HTTPException(status_code=403, detail="This account has been suspended. Contact support.")
     activity.record(db, events.ADMIN_LOGIN, user.id)
     _start_session(db, user, response, admin_verified=True)
     return user
@@ -208,6 +196,7 @@ def logout(
     session: UserSession = Depends(get_current_session),
     db: Session = Depends(get_db),
 ) -> None:
+    """Sign out: delete this session and clear the cookie."""
     activity.record(db, events.LOGOUT, session.user_id)
     db.delete(session)
     db.commit()
@@ -216,6 +205,7 @@ def logout(
 
 @router.get("/users/me", response_model=UserRead)
 def read_me(user: User = Depends(get_current_user)) -> User:
+    """Return the signed-in user's account."""
     return user
 
 
@@ -225,6 +215,7 @@ def update_me(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> User:
+    """Change the signed-in user's name, business, phone or language."""
     changed = []
     for field, value in body.model_dump(exclude_unset=True).items():
         if field in ("display_name", "language") and value is None:
@@ -247,6 +238,7 @@ def upload_avatar(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> User:
+    """Store a new profile photo for the signed-in user."""
     data = read_upload(file)
     try:
         info = inspect_image(data, min_side=MIN_SIDE_LOGO, max_bytes=AVATAR_MAX_BYTES)
@@ -260,9 +252,10 @@ def upload_avatar(
 
 @router.get("/users/me/avatar")
 def read_avatar(user: User = Depends(get_current_user)) -> Response:
+    """Return the signed-in user's profile photo."""
     key = user.avatar_path
     data = get_storage().get(key) if key else None
-    if data is None:
+    if key is None or data is None:
         raise HTTPException(status_code=404, detail="No profile photo")
     media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
     return Response(content=data, media_type=media_type, headers={"Cache-Control": "private, no-cache"})
@@ -270,6 +263,7 @@ def read_avatar(user: User = Depends(get_current_user)) -> Response:
 
 @router.delete("/users/me/avatar", response_model=UserRead)
 def delete_avatar(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> User:
+    """Remove the signed-in user's profile photo."""
     if user.avatar_path is not None:
         user.avatar_path = None  # the file may be shared by hash with another upload, so it is left in storage
         activity.record(db, events.PROFILE_UPDATED, user.id, detail="photo removed")
@@ -283,14 +277,13 @@ def change_password(
     session: UserSession = Depends(get_current_session),
     db: Session = Depends(get_db),
 ) -> None:
+    """Change the password after checking the current one; other sessions are ended."""
     user = session.user
     if not verify_password(body.current_password, user.password_hash):
         raise HTTPException(status_code=400, detail="Current password is incorrect.")
     user.password_hash = hash_password(body.new_password)
     # Sign out every other browser; keep this one.
-    db.execute(
-        delete(UserSession).where(UserSession.user_id == user.id, UserSession.id != session.id)
-    )
+    db.execute(delete(UserSession).where(UserSession.user_id == user.id, UserSession.id != session.id))
     activity.record(db, events.PASSWORD_CHANGED, user.id)
     db.commit()
 
@@ -305,7 +298,9 @@ def send_code(user: User = Depends(get_current_user), db: Session = Depends(get_
     if user.email_code_sent_at is not None:
         wait = RESEND_SECONDS - (datetime.now(UTC) - _aware(user.email_code_sent_at)).total_seconds()
         if wait > 0:
-            raise HTTPException(status_code=429, detail=f"Please wait {int(wait) + 1} seconds before asking for another code.")
+            raise HTTPException(
+                status_code=429, detail=f"Please wait {int(wait) + 1} seconds before asking for another code."
+            )
     if not send_email_code(db, user):
         raise HTTPException(status_code=502, detail="We could not send the email. Try again in a minute.")
     return Response(status_code=204)

@@ -7,10 +7,13 @@ Pictures are written to visual-out/ so a person can look at them (old, new, and 
 Run after `npm run build` in web/:   python scripts/visual_match.py
 Needs: playwright with chromium, Pillow, and internet (fonts and the old page's Tailwind script).
 """
+
 from __future__ import annotations
 
+import base64
 import functools
 import http.server
+import io
 import sys
 import threading
 from pathlib import Path
@@ -23,7 +26,7 @@ OLD_DIR = ROOT / "frontend"
 NEW_DIR = ROOT / "web" / "dist"
 OUT = ROOT / "visual-out"
 VIEWS = [(1440, 900, "light"), (1440, 900, "dark"), (768, 1024, "light"), (390, 844, "light")]
-PIXEL_TOLERANCE = 8      # per-channel difference that counts as "different" (hides anti-aliasing noise)
+PIXEL_TOLERANCE = 8  # per-channel difference that counts as "different" (hides anti-aliasing noise)
 MAX_DIFFERENT_SHARE = 0.0005  # at most 0.05% of the pixels may differ
 ATTEMPTS = 3
 
@@ -35,7 +38,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path: str) -> str:
         path = path.split("?", 1)[0].split("#", 1)[0]
         if path == "/next" or path.startswith("/next/"):
-            rel = path[len("/next"):].lstrip("/")
+            rel = path[len("/next") :].lstrip("/")
             target = NEW_DIR / rel
             return str(target if target.is_file() else NEW_DIR / "index.html")
         return str(OLD_DIR / path.lstrip("/"))
@@ -43,13 +46,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 PROBE = """() => {
   const all = Array.from(getComputedStyle(document.body)).filter(k => !k.startsWith('--'));
-  const props = ['display','position','fontSize','lineHeight','fontFamily','fontWeight','marginTop','marginBottom','paddingTop','paddingBottom',
-                 'borderTopWidth','borderBottomWidth','borderTopColor','height','width','listStyleType','verticalAlign','cursor','color'];
-  return Array.from(document.querySelectorAll('header *, main *, footer *')).filter(e => !e.closest('svg') || e.tagName === 'svg').map((e, i) => {
+  const props = ['display','position','fontSize','lineHeight','fontFamily','fontWeight','marginTop','marginBottom',
+                 'paddingTop','paddingBottom','borderTopWidth','borderBottomWidth','borderTopColor','height','width','listStyleType','verticalAlign','cursor','color'];
+  return Array.from(document.querySelectorAll('header *, main *, footer *'))
+    .filter(e => !e.closest('svg') || e.tagName === 'svg').map((e, i) => {
     const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
     const st = {}; (e.closest('header') ? all : props).forEach(k => { st[k] = cs[k] || cs.getPropertyValue(k); });
-    return { i, tag: e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : ''),
-             top: Math.round((r.top + scrollY) * 10) / 10, h: Math.round(r.height * 10) / 10, w: Math.round(r.width * 10) / 10, st };
+    const tag = e.tagName.toLowerCase() + (e.id ? '#' + e.id : '')
+      + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ')[0] : '');
+    return { i, tag, top: Math.round((r.top + scrollY) * 10) / 10,
+             h: Math.round(r.height * 10) / 10, w: Math.round(r.width * 10) / 10, st };
   });
 }"""
 
@@ -57,7 +63,7 @@ PROBE = """() => {
 def probe(browser, url: str, width: int, theme: str) -> list:
     ctx = browser.new_context(viewport={"width": width, "height": 900}, reduced_motion="reduce")
     page = ctx.new_page()
-    page.add_init_script("try{localStorage.setItem('adbanao-theme','%s')}catch(e){}" % theme)
+    page.add_init_script(f"try{{localStorage.setItem('adbanao-theme','{theme}')}}catch(e){{}}")
     page.goto(url, wait_until="networkidle")
     page.wait_for_timeout(1000)
     data = page.evaluate(PROBE)
@@ -70,23 +76,30 @@ def explain(old: list, new: list) -> None:
     if len(old) != len(new):
         print(f"    element count differs: old {len(old)}, new {len(new)}")
     shown = 0
-    for a, b in zip(old, new):
+    for a, b in zip(old, new, strict=False):
         if a["tag"] != b["tag"]:
             print(f"    structure differs at element {a['i']}: old {a['tag']} / new {b['tag']}")
             return
-        styles = {k: (a["st"][k], b["st"].get(k)) for k in a["st"] if a["st"][k] != b["st"].get(k) and k not in ("height", "width")}
+        styles = {
+            k: (a["st"][k], b["st"].get(k))
+            for k in a["st"]
+            if a["st"][k] != b["st"].get(k) and k not in ("height", "width")
+        }
         if abs(a["h"] - b["h"]) > 0.5 or abs(a["w"] - b["w"]) > 0.5 or styles:
             styles = {k: v for k, v in list(styles.items())[:10]}
-            print(f"    {a['tag']} at y={a['top']}: size old {a['w']}x{a['h']} new {b['w']}x{b['h']}; style differences: {styles}")
+            size = f"size old {a['w']}x{a['h']} new {b['w']}x{b['h']}"
+            print(f"    {a['tag']} at y={a['top']}: {size}; style differences: {styles}")
             shown += 1
             if shown >= 8:
                 return
 
 
 def shoot(browser, url: str, width: int, height: int, theme: str, out: Path) -> None:
-    ctx = browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce", color_scheme="light")
+    ctx = browser.new_context(
+        viewport={"width": width, "height": height}, reduced_motion="reduce", color_scheme="light"
+    )
     page = ctx.new_page()
-    page.add_init_script("try{localStorage.setItem('adbanao-theme','%s')}catch(e){}" % theme)
+    page.add_init_script(f"try{{localStorage.setItem('adbanao-theme','{theme}')}}catch(e){{}}")
     page.goto(url, wait_until="networkidle")
     # The footer waves drift slowly even for reduced-motion, so hold them still for the picture.
     page.add_style_tag(content=".cta-ground .wv{animation:none!important;transform:none!important}")
@@ -130,8 +143,6 @@ def compare(old_png: Path, new_png: Path, diff_png: Path) -> tuple[bool, str]:
         note += "; in that band, columns x=" + ", ".join(f"{x} ({n}px)" for n, x in cols[:6])
     if different and different < 3000:
         # Print the differing area of both pages as small pictures (base64 PNG) so it can be looked at from the log.
-        import base64
-        import io
         box = mask.getbbox()
         pad = 6
         box = (max(box[0] - pad, 0), max(box[1] - pad, 0), min(box[2] + pad, a.size[0]), min(box[3] + pad, a.size[1]))
@@ -170,7 +181,9 @@ def main() -> int:
                 print(f"  try {attempt} of {ATTEMPTS} differs for {tag}: {note[:160]}")
             print(("MATCH  " if ok else "DIFFERS"), tag, "-", note)
             if "differ" in note and not note.startswith("0 of"):
-                explain(probe(browser, f"{base}/index.html", width, theme), probe(browser, f"{base}/next/", width, theme))
+                explain(
+                    probe(browser, f"{base}/index.html", width, theme), probe(browser, f"{base}/next/", width, theme)
+                )
             failed += 0 if ok else 1
         browser.close()
     server.shutdown()

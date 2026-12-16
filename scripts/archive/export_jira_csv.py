@@ -30,7 +30,10 @@ def rows():
             mark = next((k for k in STATUS if status.startswith(k)), "")
             yield {
                 "Summary": f"[{gid}] {goal}",
-                "Description": f"Milestone {milestone[0]}: {milestone[1]}\n\nDone when: {done_when}\n\nNotes from the roadmap: {status}",
+                "Description": (
+                    f"Milestone {milestone[0]}: {milestone[1]}\n\nDone when: {done_when}\n\n"
+                    f"Notes from the roadmap: {status}"
+                ),
                 "Issue Type": "Task",
                 "Status": STATUS.get(mark, "To Do"),
                 "Labels": milestone[0],

@@ -104,7 +104,7 @@ export function run(): void {
         return '<button class="tab" role="tab" data-tab="' + x[0] + '" aria-selected="' + (tab === x[0]) + '">' + x[1] + ' ' + t('tab.' + x[0]) + '</button>';
       }).join('') + '</div>' +
       '<div class="bar"><label class="search"><span aria-hidden="true">⌕</span><input id="q" type="search" value="' + esc(q) + '" placeholder="' + esc(t('ph.' + tab)) + '" aria-label="' + esc(t('search')) + '"></label>' +
-      '<button class="btn" id="new" type="button">＋ ' + t('new') + '</button></div>' +
+      '<button class="btn" id="new" data-testid="new-ad" type="button">＋ ' + t('new') + '</button></div>' +
       '<div id="g"></div>' +
       '<div class="foot"><span>' + t(tab === 'ads' ? 'foot.ads' : 'foot.live') + '</span><span>' + t('foot.links') + '</span></div>';
     grid();
@@ -157,7 +157,7 @@ export function run(): void {
 
   function adCard(a) {
     var when = a.d ? new Date(a.d).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-    return '<div class="card click" data-open="' + a.id + '" tabindex="0" role="link"><img class="th" alt="" src="' + API + '/ads/' + a.id + '/image?v=' + encodeURIComponent(a.v) + '"><div class="ct"><div><p class="nm">' + esc(a.n) + '</p><span class="meta">' + esc(a.h) + (when ? ' · ' + esc(when) : '') + '</span></div>' +
+    return '<div class="card click" data-testid="ad-card" data-open="' + a.id + '" tabindex="0" role="link"><img class="th" alt="" src="' + API + '/ads/' + a.id + '/image?v=' + encodeURIComponent(a.v) + '"><div class="ct"><div><p class="nm">' + esc(a.n) + '</p><span class="meta">' + esc(a.h) + (when ? ' · ' + esc(when) : '') + '</span></div>' +
       '<div class="row2"><span class="st ' + a.s + '">' + IC[a.s] + ' ' + t('s.' + a.s) + '</span></div></div></div>';
   }
 

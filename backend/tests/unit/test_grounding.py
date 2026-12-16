@@ -82,9 +82,18 @@ def test_empty_fields_are_ignored():
 
 def test_facts_from_product_object():
     product = SimpleNamespace(
-        name=" Mug ", price=Decimal("5"), original_price=None, currency="USD", unit=None,
-        key_features=["Ceramic"], allowed_claims=None, specs=None,
+        name=" Mug ",
+        price=Decimal("5"),
+        original_price=None,
+        currency="USD",
+        unit=None,
+        key_features=["Ceramic"],
+        allowed_claims=None,
+        specs=None,
     )
     facts = facts_from_product(product, SimpleNamespace(name="Acme", tone_notes="friendly"))
-    assert facts.name == "Mug" and facts.brand_name == "Acme" and facts.key_features == ("Ceramic",)
-    assert facts.specs == {} and facts.allowed_claims == ()
+    assert facts.name == "Mug"
+    assert facts.brand_name == "Acme"
+    assert facts.key_features == ("Ceramic",)
+    assert facts.specs == {}
+    assert facts.allowed_claims == ()

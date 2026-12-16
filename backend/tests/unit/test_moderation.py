@@ -21,7 +21,16 @@ def test_banglish_and_bangla_script_are_found():
 
 
 def test_normal_ad_words_are_not_flagged():
-    for text in ("Fresh mustard oil, class A", "Scunthorpe assassin", "Classic glass bottle", "Sale! Best price!", "Rice * 5 kg", "Great deal!!", "Cold pressed, no added colour", "ভালো মানের সরিষার তেল"):
+    for text in (
+        "Fresh mustard oil, class A",
+        "Scunthorpe assassin",
+        "Classic glass bottle",
+        "Sale! Best price!",
+        "Rice * 5 kg",
+        "Great deal!!",
+        "Cold pressed, no added colour",
+        "ভালো মানের সরিষার তেল",
+    ):
         assert find_bad_words(text) == [], text
 
 
@@ -34,7 +43,9 @@ def test_message_names_the_words():
 
 
 def test_photo_verdict_reads_the_models_json():
-    assert vision.parse_verdict('{"adult": false, "violent_or_disturbing": false, "hateful_symbols": false}') == vision.OK
+    assert (
+        vision.parse_verdict('{"adult": false, "violent_or_disturbing": false, "hateful_symbols": false}') == vision.OK
+    )
     assert vision.parse_verdict('{"adult": true, "violent_or_disturbing": false}') == vision.BLOCKED
     assert vision.parse_verdict('```json\n{"adult": false, "violent_or_disturbing": true}\n```') == vision.BLOCKED
 

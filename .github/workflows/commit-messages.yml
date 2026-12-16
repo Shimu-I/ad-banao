@@ -1,0 +1,31 @@
+name: commit-messages
+
+# Conventional Commits with a task id (P1-01): the same script the local commit-msg hook runs.
+# Pull requests only: the squash-merge subject is the PR title, checked here, so pushes to the deploy branch need no
+# extra check (and a push check would hold Render's checksPass deploys on old, pre-rule subjects).
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  commit-messages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pull request title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}  # passed through env, never inlined, so a title cannot run shell
+        run: python scripts/check_commit_msg.py --text "$TITLE"
+      - name: Commits in the pull request
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python scripts/check_commit_msg.py --range "$BASE..$HEAD"

@@ -147,7 +147,7 @@ Each ad-generation feature has its **own branch**, so people can work at the sam
 | `feature/a7-resize-replace-photo` | Resize, switch template, replace the photo (A7) |
 | `feature/ai-text-writer` | AI writes the description, headline and button text |
 | `feature/ai-designer` | AI proposes the layout (after A4) |
-| `feature/bg-removal` | Remove the photo background (optional, see `docs/33-ad-tools.md`) |
+| `feature/bg-removal` | Remove the photo background (optional, see `docs/05-ai-engine.md`) |
 | `feature/v1-verify-prices` | Check prices and details (V1) |
 | `feature/v2-verify-ocr` | Read the ad image and compare the text (V2) |
 | `feature/v3-verify-claims` | Find claims the product facts do not support (V3) |
@@ -163,7 +163,7 @@ Each ad-generation feature has its **own branch**, so people can work at the sam
 | `feature/t3-selenium` | Selenium browser tests (T3) |
 | `feature/t4-smoke-test` | Check the live site after every deploy (T4) |
 
-The goals, in order and with "done when" for each, are in `docs/07-roadmap.md`.
+The tasks, in order and with "done when" for each, are in the task ledger (`docs/agent/TASKS.md`, kept by the owner). The old goal list is `docs/archive/07-roadmap.md`.
 
 ### Your routine
 
@@ -186,7 +186,7 @@ The goals, in order and with "done when" for each, are in `docs/07-roadmap.md`.
    ```
 5. When a piece works, open a **pull request** on GitHub from your branch **into `step-01-repo-setup`**. Keep it small. Say what you tested and what you did not.
 6. Wait for the green checks. Another member reads it. Then merge.
-7. Update `docs/PROGRESS.md` in the same pull request.
+7. Name the task id in the pull request title (for example `(P1-07)`); the owner marks it done in the task ledger.
 
 Rules:
 
@@ -216,7 +216,7 @@ First time only (one person does this, once; it is already done for the team's l
 
 The free plan sleeps after 15 minutes without visitors. The first visit after that takes about a minute.
 
-Details and fixes: `docs/30-first-deployment.md` and `docs/29-deploying-the-api.md`.
+Details and fixes: `docs/07-operations.md` (Deploy).
 
 ## 7. Problems
 
@@ -231,7 +231,7 @@ Details and fixes: `docs/30-first-deployment.md` and `docs/29-deploying-the-api.
 | You still see an old page | Press `Ctrl+Shift+R` or use a private window |
 | A test fails only sometimes | Run it again. If it keeps failing, tell the team which test |
 
-More: `docs/26-run-adbanao.md` has the full guide and more fixes.
+More: `docs/07-operations.md` has the guide and more fixes.
 
 ## 8. The tools we use
 
@@ -287,7 +287,7 @@ More: `docs/26-run-adbanao.md` has the full guide and more fixes.
 | `Dockerfile` | Builds our app image | The recipe for the box: build React, install Python, start the API |
 | **Team and planning** | | |
 | `docs/` folder | Plans, decisions and guides | All project writing lives here. Start with `docs/README.md` |
-| Roadmap and tracker | Goals and progress | `docs/07-roadmap.md` lists the goals. `docs/TRACKER.md` shows how far we are |
+| Task ledger | Tasks and progress | `docs/agent/TASKS.md` (kept by the owner) is the only tracker. The old roadmap and tracker are in `docs/archive/` |
 | Jira (planned) | Task board | Shows who is doing what |
 
-Exact versions of every tool: `docs/32-tech-stack.md`. Free image and AI tools we looked at, with their licences: `docs/33-ad-tools.md`.
+The technology in use: `docs/02-architecture.md` (exact versions are in the lock files). Free image and AI tools, with their licences: `docs/05-ai-engine.md`.

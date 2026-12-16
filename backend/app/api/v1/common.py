@@ -14,11 +14,12 @@ def read_upload(file: UploadFile) -> bytes:
 
 
 def image_error(exc: ImageRejected) -> HTTPException:
+    """Turn a rejected image into an HTTP error: 413 when too large, 422 otherwise."""
     status = 413 if exc.code == "too_large" else 422
     return HTTPException(status_code=status, detail={"code": exc.code, "message": exc.message})
 
 
-def reject_bad_words(where: str, *texts) -> None:
+def reject_bad_words(where: str, *texts: object) -> None:
     """Refuse rude or inappropriate words in anything that can end up in an ad."""
     flat: list[str] = []
     for item in texts:
@@ -30,7 +31,9 @@ def reject_bad_words(where: str, *texts) -> None:
             flat.append(str(item))
     words = find_bad_words(*flat)
     if words:
-        raise HTTPException(status_code=422, detail={"code": "inappropriate_text", "message": bad_words_message(words, where)})
+        raise HTTPException(
+            status_code=422, detail={"code": "inappropriate_text", "message": bad_words_message(words, where)}
+        )
 
 
 def screen_photo(data: bytes) -> str:
@@ -41,10 +44,14 @@ def screen_photo(data: bytes) -> str:
             status_code=422,
             detail={
                 "code": "inappropriate_image",
-                "message": "This photo was not accepted because it looks adult or disturbing. Please choose a different photo.",
+                "message": (
+                    "This photo was not accepted because it looks adult or disturbing. Please choose a different photo."
+                ),
             },
         )
     return verdict
 
 
-NOT_CHECKED_MESSAGE = "The photo could not be checked for inappropriate content right now. It was saved; please make sure it is suitable."
+NOT_CHECKED_MESSAGE = (
+    "The photo could not be checked for inappropriate content right now. It was saved; please make sure it is suitable."
+)

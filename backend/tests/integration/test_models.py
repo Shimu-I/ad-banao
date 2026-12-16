@@ -5,10 +5,10 @@ import pytest
 pytest.importorskip("sqlalchemy")
 pytest.importorskip("pydantic_settings")
 
-from sqlalchemy.exc import IntegrityError  # noqa: E402
+from sqlalchemy.exc import IntegrityError
 
-from app.db import models  # noqa: E402
-from app.db.models import (  # noqa: E402
+from app.db import models
+from app.db.models import (
     Ad,
     AdStatus,
     Brand,
@@ -20,10 +20,10 @@ from app.db.models import (  # noqa: E402
     VerificationCheck,
     VerificationReport,
 )
-from app.db.session import Base, SessionLocal, engine  # noqa: E402
+from app.db.session import Base, SessionLocal, engine
 
 
-@pytest.fixture()
+@pytest.fixture
 def db():
     Base.metadata.create_all(bind=engine)
     session = SessionLocal()
@@ -105,9 +105,7 @@ def test_overall_result_worst_wins(db):
         == CheckResult.CANNOT_VERIFY
     )
     assert (
-        _report_with(
-            db, ad, [CheckResult.VERIFIED, CheckResult.CANNOT_VERIFY, CheckResult.ISSUE_FOUND]
-        ).overall_result
+        _report_with(db, ad, [CheckResult.VERIFIED, CheckResult.CANNOT_VERIFY, CheckResult.ISSUE_FOUND]).overall_result
         == CheckResult.ISSUE_FOUND
     )
 

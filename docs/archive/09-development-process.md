@@ -108,7 +108,7 @@ gitGraph
 | --- | --- |
 | Default branch | `main`, protected: no direct pushes, pull request required, CI must pass |
 | Branch names | `feat/<goal-id>-short-name`, `fix/...`, `docs/...`, `chore/...` |
-| Commits | Conventional Commits: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`, `ci:` |
+| Commits | Conventional Commits with the task id last: `fix(ai): short description (P0-01)`; checked by the commit-msg hook and CI (`scripts/check_commit_msg.py`) |
 | Size | One goal per pull request. Small enough to review in 15 minutes |
 | After every merge | Pull `main` before starting the next goal |
 | Versions | Semantic Versioning. Tags `v0.x.0` per milestone, `v1.0.0` on release |

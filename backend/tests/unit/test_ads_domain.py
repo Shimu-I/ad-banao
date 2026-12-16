@@ -9,11 +9,11 @@ import pytest
 pytest.importorskip("PIL")
 pytest.importorskip("pydantic")
 
-from PIL import Image  # noqa: E402
+from PIL import Image
 
-from app.domain.ads import SceneError, build_scene, check_choices, content_hash, render_scene, store_png  # noqa: E402
-from app.rendering.backgrounds import BACKGROUNDS, load_background  # noqa: E402
-from app.schemas.ads import AdCreate, AdUpdate  # noqa: E402
+from app.domain.ads import SceneError, build_scene, check_choices, content_hash, render_scene, store_png
+from app.rendering.backgrounds import BACKGROUNDS, load_background
+from app.schemas.ads import AdCreate, AdUpdate
 
 
 class MemoryStorage:
@@ -107,7 +107,8 @@ def test_the_hash_changes_when_the_words_or_the_picture_change():
 def test_the_picture_is_stored_under_a_key_made_from_its_own_hash():
     storage = MemoryStorage()
     key = store_png(storage, b"abc")
-    assert key.startswith("ads/") and key.endswith(".png")
+    assert key.startswith("ads/")
+    assert key.endswith(".png")
     assert store_png(storage, b"abc") == key
     assert len(storage.files) == 1
 
@@ -116,5 +117,5 @@ def test_blank_text_means_not_given_and_unknown_fields_are_refused():
     assert AdCreate(headline="   ").headline is None
     assert AdUpdate(background=None).model_dump(exclude_unset=True) == {"background": None}
     assert AdUpdate().model_dump(exclude_unset=True) == {}
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Extra inputs are not permitted"):
         AdCreate(price="1")

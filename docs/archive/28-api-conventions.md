@@ -48,7 +48,7 @@ Model names are settings because providers retire models: `gemini-2.0-flash` (th
 | `GEMINI_API_KEY` | empty | |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Google's deprecation page (updated 2026-10-22) names it, with `gemini-3.8-flash`, as the models to use for new projects. **Not yet tried with a real key.** Forum reports say some older models stopped answering before their announced shutdown date, so change this setting first if a call fails |
 | `GROQ_API_KEY` | empty | |
-| `GROQ_MODEL` | `llama-3.3-70b-versatile` | **Not re-checked** against Groq's current list. Change it if a call fails |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Groq shut down `llama-3.3-70b-versatile` on 2026-08-16 and names this as the replacement (Groq deprecations page, checked 2026-12-16). Supports JSON mode; its replies may carry a `reasoning` field, which is ignored |
 
 Without a working provider the text comes from the built-in template (source `basic`), as before.
 

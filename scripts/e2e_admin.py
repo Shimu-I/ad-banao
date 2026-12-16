@@ -56,7 +56,10 @@ check("normal sign-in is not enough for the admin area", call(admin, "GET", "/ap
 for label, body in [
     ("wrong secret word is refused", {"email": ADMIN_EMAIL, "password": PW, "secret_word": "not-the-word"}),
     ("wrong password is refused", {"email": ADMIN_EMAIL, "password": "Wrong-pass-1", "secret_word": SECRET}),
-    ("a normal user cannot use the admin sign-in", {"email": "rina@demo.adbanao.test", "password": PW, "secret_word": SECRET}),
+    (
+        "a normal user cannot use the admin sign-in",
+        {"email": "rina@demo.adbanao.test", "password": PW, "secret_word": SECRET},
+    ),
 ]:
     check(label, call(client(), "POST", "/api/v1/auth/admin-login", body)[0] == 401)
 s, me = call(admin, "POST", "/api/v1/auth/admin-login", {"email": ADMIN_EMAIL, "password": PW, "secret_word": SECRET})
@@ -89,13 +92,23 @@ s, body = call(client(), "POST", "/api/v1/auth/login", {"email": email, "passwor
 check("suspended user cannot sign in (403)", s == 403, body)
 s, row = call(admin, "PATCH", f"/api/v1/admin/users/{v['id']}", {"is_active": True})
 check("admin reactivates the user", s == 200 and row["is_active"] is True)
-check("reactivated user can sign in", call(client(), "POST", "/api/v1/auth/login", {"email": email, "password": PW})[0] == 200)
+check(
+    "reactivated user can sign in",
+    call(client(), "POST", "/api/v1/auth/login", {"email": email, "password": PW})[0] == 200,
+)
 
 me_id = me["id"]
-check("admin cannot suspend themselves", call(admin, "PATCH", f"/api/v1/admin/users/{me_id}", {"is_active": False})[0] == 409)
+check(
+    "admin cannot suspend themselves",
+    call(admin, "PATCH", f"/api/v1/admin/users/{me_id}", {"is_active": False})[0] == 409,
+)
 s, ev = call(admin, "GET", f"/api/v1/admin/activity?user_id={v['id']}&per_page=50")
 types = {e["event_type"] for e in ev["items"]} if s == 200 else set()
-check("activity log shows the suspension", {"signup", "admin_suspended", "admin_reactivated", "login_blocked"} <= types, types)
+check(
+    "activity log shows the suspension",
+    {"signup", "admin_suspended", "admin_reactivated", "login_blocked"} <= types,
+    types,
+)
 
 s, csv_text = call(admin, "GET", "/api/v1/admin/export/users.csv")
 check("users CSV downloads", s == 200 and csv_text.lstrip("﻿").startswith("id,name,email"))

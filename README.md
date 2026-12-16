@@ -30,7 +30,7 @@ flowchart LR
 
 ## Coming next
 
-Checks that show "Verified / Issue found / Cannot verify" for prices and claims, then human **approval** before export, forgot-password by email, and Sign in with Google. Full list and percentages: [docs/progress-report.md](docs/progress-report.md).
+Checks that show "Verified / Issue found / Cannot verify" for prices and claims, then human **approval** before export, forgot-password by email, and Sign in with Google. What works today: [docs/01-product.md](docs/01-product.md#what-it-does-today).
 
 ## How it is built
 
@@ -43,7 +43,7 @@ Checks that show "Verified / Issue found / Cannot verify" for prices and claims,
 | Frontend | TypeScript, Vite, TanStack Router (in `web/`); the editor runs in the browser |
 | Tooling | pytest, Ruff, vitest, GitHub Actions, Docker, Render |
 
-Reasons for each choice: [docs/32-tech-stack.md](docs/32-tech-stack.md).
+Reasons for each choice: [docs/02-architecture.md](docs/02-architecture.md#technology) and the [decision records](docs/adr/README.md).
 
 **New team member? Start with [FOR_TEAM_MEMBER.md](FOR_TEAM_MEMBER.md):** install, get the code, run, test, pick a feature branch, deploy.
 

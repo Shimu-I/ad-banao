@@ -1,4 +1,4 @@
-# What the app needs, as ranges. Edit this file, then let CI recompile requirements.txt (see docs/29-deploying-the-api.md).
+# What the app needs, as ranges. Edit this file, then run `make lock` (or let CI recompile requirements.txt; see docs/09-contributing.md, Dependencies).
 fastapi>=0.110
 uvicorn[standard]>=0.29
 sqlalchemy>=2.0

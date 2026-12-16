@@ -1,0 +1,24 @@
+name: docs
+
+# Links and anchors inside the Markdown docs must resolve (P1-07). Offline: only links within the repository are
+# checked, so a slow third-party site cannot fail the build. Same config as `make docs-links` (lychee.toml).
+on:
+  pull_request:
+  push:
+    branches: [main, step-01-repo-setup]
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check links (lychee, LINT docs)
+        uses: lycheeverse/lychee-action@v2
+        with:
+          lycheeVersion: v0.24.2
+          args: --config lychee.toml './**/*.md'
+          fail: true
+          jobSummary: true

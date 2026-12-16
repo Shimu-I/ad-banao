@@ -3,12 +3,14 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from app.domain.security import is_valid_email, normalize_email, password_problem
 
 
 class SignupRequest(BaseModel):
+    """The sign-up form."""
+
     email: str
     password: str
     display_name: str = Field(min_length=1, max_length=100)
@@ -32,7 +34,7 @@ class SignupRequest(BaseModel):
 
     @field_validator("password")
     @classmethod
-    def _password(cls, v: str, info) -> str:
+    def _password(cls, v: str, info: ValidationInfo) -> str:
         problem = password_problem(v, info.data.get("email", ""))
         if problem:
             raise ValueError(problem)
@@ -40,6 +42,8 @@ class SignupRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
+    """The sign-in form."""
+
     email: str
     password: str = Field(max_length=128)
 
@@ -50,6 +54,8 @@ class LoginRequest(BaseModel):
 
 
 class AdminLoginRequest(BaseModel):
+    """The admin sign-in form, with the secret word."""
+
     email: str
     password: str = Field(max_length=128)
     secret_word: str = Field(max_length=128)
@@ -61,6 +67,8 @@ class AdminLoginRequest(BaseModel):
 
 
 class UserRead(BaseModel):
+    """An account as the API returns it (never the password or secret hashes)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -76,6 +84,8 @@ class UserRead(BaseModel):
 
 
 class EmailCode(BaseModel):
+    """The six-digit email verification code."""
+
     model_config = ConfigDict(extra="forbid")
 
     code: str = Field(pattern=r"^\d{6}$")
@@ -101,6 +111,8 @@ class UserUpdate(BaseModel):
 
 
 class PasswordChange(BaseModel):
+    """The password change form."""
+
     current_password: str = Field(max_length=128)
     new_password: str
 

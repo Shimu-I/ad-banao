@@ -15,14 +15,18 @@ _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 PASSWORD_MIN = 8
 PASSWORD_MAX = 128
+EMAIL_MAX = 254  # the longest address SMTP allows (RFC 5321 path limit)
+_PASSWORD_MIN_DISTINCT = 3
 
 
 def normalize_email(email: str) -> str:
+    """Return the email address trimmed and in lower case."""
     return email.strip().lower()
 
 
 def is_valid_email(email: str) -> bool:
-    return len(email) <= 254 and bool(_EMAIL.match(email))
+    """True when the text looks like an email address."""
+    return len(email) <= EMAIL_MAX and bool(_EMAIL.match(email))
 
 
 def password_problem(password: str, email: str = "") -> str | None:
@@ -33,7 +37,7 @@ def password_problem(password: str, email: str = "") -> str | None:
         return f"Password must be at most {PASSWORD_MAX} characters."
     if email and password.lower() == email.lower():
         return "Password must not be the same as your email."
-    if password.isdigit() or len(set(password)) < 3:
+    if password.isdigit() or len(set(password)) < _PASSWORD_MIN_DISTINCT:
         return "Password is too easy to guess. Mix letters and numbers."
     return None
 
@@ -43,12 +47,14 @@ def _b64(raw: bytes) -> str:
 
 
 def hash_password(password: str) -> str:
+    """Return a salted scrypt hash of the password, with its parameters."""
     salt = secrets.token_bytes(16)
     digest = hashlib.scrypt(password.encode(), salt=salt, n=_N, r=_R, p=_P, dklen=32)
     return f"scrypt${_N}${_R}${_P}${_b64(salt)}${_b64(digest)}"
 
 
 def verify_password(password: str, stored: str) -> bool:
+    """True when the password matches the stored hash."""
     try:
         scheme, n, r, p, salt, digest = stored.split("$")
         if scheme != "scrypt":
@@ -72,8 +78,10 @@ DUMMY_HASH = hash_password(secrets.token_urlsafe(8))
 
 
 def new_session_token() -> str:
+    """Return a new random session token for the cookie."""
     return secrets.token_urlsafe(32)
 
 
 def hash_token(token: str) -> str:
+    """Return the SHA-256 of a session token, the only form stored."""
     return hashlib.sha256(token.encode()).hexdigest()

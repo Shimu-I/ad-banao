@@ -10,6 +10,8 @@ ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 
 
 class Settings(BaseSettings):
+    """All settings, read from the environment and `.env`; secrets default to empty."""
+
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
     app_env: str = "development"
@@ -42,9 +44,13 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     groq_api_key: str = ""
     # Model names are settings because providers retire models (gemini-2.0-flash shut down on 2026-06-01).
-    # Defaults were taken from the providers' pages on 2026-11-26 and not yet tried with a real key.
+    # gemini-3.5-flash-lite is listed as stable on the Gemini models page (checked 2026-12-16).
     gemini_model: str = "gemini-3.5-flash-lite"
-    groq_model: str = "llama-3.3-70b-versatile"
+    # Groq shut down llama-3.3-70b-versatile on 2026-08-16 and names openai/gpt-oss-120b as its replacement.
+    groq_model: str = "openai/gpt-oss-120b"
+    # AI_FAKE=true: a stand-in that writes from the product facts only, for local demos and end-to-end tests without
+    # keys or quota. Never online: production_problems() refuses it.
+    ai_fake: bool = False
     # Email, through a free web-API mail service (Render's free plan blocks SMTP, so Gmail/SMTP cannot work).
     # Either Mailjet (MAILJET_API_KEY + MAILJET_SECRET_KEY, free 6000 a month) or Brevo (BREVO_API_KEY, 300 a day),
     # plus MAIL_FROM_EMAIL: a sender address you confirmed with that service. The keys are private settings on the
@@ -69,6 +75,7 @@ class Settings(BaseSettings):
 
     @property
     def email_enabled(self) -> bool:
+        """True when a mail provider and a sender address are configured."""
         return bool(self.mail_from_email and (self.brevo_api_key or (self.mailjet_api_key and self.mailjet_secret_key)))
 
     def production_problems(self) -> list[str]:
@@ -94,15 +101,19 @@ class Settings(BaseSettings):
             )
         if self.admin_emails:
             problems.append("ADMIN_EMAILS must be empty (it is ignored online; create admins another way).")
+        if self.ai_fake:
+            problems.append("AI_FAKE must be off online (it replaces real AI text with test text).")
         return problems
 
 
 @lru_cache
 def get_settings() -> Settings:
+    """Return the settings, read once and cached."""
     return Settings()
 
 
 def check_production_settings(settings: Settings) -> None:
+    """Refuse to start in production with unsafe settings, saying which ones."""
     problems = settings.production_problems()
     if problems:
         raise RuntimeError("Unsafe production settings:\n- " + "\n- ".join(problems))

@@ -19,22 +19,62 @@ from app.domain.security import hash_password
 
 DEMO_PASSWORD = "Demo-pass-123"
 
-# (email, name, business, phone, language, brand, [(product, price, unit, features)], story)
-_USERS = [
-    ("rina@demo.adbanao.test", "Rina Akter", "Rina's Pickles", "01711000001", "bn", "Rina's Pickles",
-     [("Mango Pickle 500g", "350", "500g", ["Homemade", "No preservatives"]),
-      ("Olive Pickle 250g", "220", "250g", ["Sweet and sour", "Small batch"])], "active"),
-    ("karim@demo.adbanao.test", "Karim Hossain", "Karim Fashion House", "01711000002", "en", "Karim Fashion House",
-     [("Classic Panjabi", "1299", None, ["Premium cotton", "Regular fit"]),
-      ("Eid Panjabi", "1899", None, ["Embroidered collar", "Soft fabric"])], "active"),
-    ("nusrat@demo.adbanao.test", "Nusrat Jahan", "Nusrat Beauty Corner", "01711000003", "en", "Nusrat Beauty Corner",
-     [("Rose Face Lotion", "650", "200ml", ["Light on skin", "Rose scent"])], "newcomer"),
-    ("sabbir@demo.adbanao.test", "Sabbir Ahmed", "Sabbir Gadgets", "01711000004", "en", "Sabbir Gadgets",
-     [("Wireless Earbuds", "1450", None, ["20 hour battery"])], "suspended"),
+# Each user: email, name, business, phone, language, brand, a list of products (name, price, unit, features), story.
+DemoProduct = tuple[str, str, str | None, list[str]]  # name, price, unit, features
+DemoUser = tuple[str, str, str, str, str, str, list[DemoProduct], str]
+_USERS: list[DemoUser] = [
+    (
+        "rina@demo.adbanao.test",
+        "Rina Akter",
+        "Rina's Pickles",
+        "01711000001",
+        "bn",
+        "Rina's Pickles",
+        [
+            ("Mango Pickle 500g", "350", "500g", ["Homemade", "No preservatives"]),
+            ("Olive Pickle 250g", "220", "250g", ["Sweet and sour", "Small batch"]),
+        ],
+        "active",
+    ),
+    (
+        "karim@demo.adbanao.test",
+        "Karim Hossain",
+        "Karim Fashion House",
+        "01711000002",
+        "en",
+        "Karim Fashion House",
+        [
+            ("Classic Panjabi", "1299", None, ["Premium cotton", "Regular fit"]),
+            ("Eid Panjabi", "1899", None, ["Embroidered collar", "Soft fabric"]),
+        ],
+        "active",
+    ),
+    (
+        "nusrat@demo.adbanao.test",
+        "Nusrat Jahan",
+        "Nusrat Beauty Corner",
+        "01711000003",
+        "en",
+        "Nusrat Beauty Corner",
+        [("Rose Face Lotion", "650", "200ml", ["Light on skin", "Rose scent"])],
+        "newcomer",
+    ),
+    (
+        "sabbir@demo.adbanao.test",
+        "Sabbir Ahmed",
+        "Sabbir Gadgets",
+        "01711000004",
+        "en",
+        "Sabbir Gadgets",
+        [("Wireless Earbuds", "1450", None, ["20 hour battery"])],
+        "suspended",
+    ),
 ]
 
 
-def _ev(db: Session, kind: str, user: User, days_ago: float, detail: str | None = None, actor: User | None = None) -> None:
+def _ev(
+    db: Session, kind: str, user: User, days_ago: float, detail: str | None = None, actor: User | None = None
+) -> None:
     db.add(
         ActivityEvent(
             user_id=user.id,
@@ -46,7 +86,9 @@ def _ev(db: Session, kind: str, user: User, days_ago: float, detail: str | None 
     )
 
 
-def _make_user(db: Session, email: str, name: str, business: str | None, phone: str | None, language: str, days_ago: float) -> User:
+def _make_user(
+    db: Session, email: str, name: str, business: str | None, phone: str | None, language: str, days_ago: float
+) -> User:
     user = User(
         email=email,
         password_hash=hash_password(DEMO_PASSWORD),
@@ -82,7 +124,11 @@ def seed_demo(db: Session) -> int:
         made = []
         for i, (pname, price, unit, features) in enumerate(products):
             product = Product(
-                brand_id=brand.id, name=pname, price=Decimal(price), unit=unit, key_features=features,
+                brand_id=brand.id,
+                name=pname,
+                price=Decimal(price),
+                unit=unit,
+                key_features=features,
                 created_at=utcnow() - timedelta(days=days - 0.2 - i * 0.3),
             )
             db.add(product)

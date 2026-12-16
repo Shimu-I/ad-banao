@@ -10,26 +10,32 @@ Pure logic: no database or web imports.
 """
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from app.domain.generation import money
 from app.domain.grounding import check_generated_text, facts_from_product
+from app.domain.records import BrandRecord, ProductRecord
 
 VERIFIED, ISSUE, CANNOT = "verified", "issue_found", "cannot_verify"
 
 
 @dataclass(frozen=True)
 class Outcome:
+    """One check result: module, result, severity, message, suggestion and evidence."""
+
     module: str  # price, claims, brand, integrity
     result: str  # verified, issue_found, cannot_verify
     severity: str | None  # critical, warning, or None when verified
     message: str
     suggestion: str | None = None
-    evidence: dict = field(default_factory=dict)
+    evidence: dict[str, Any] = field(default_factory=dict)
 
 
-def _price(scene, product) -> Outcome:
+def _price(scene: dict[str, Any], product: ProductRecord) -> Outcome:
     if product.price is None:
-        return Outcome("price", CANNOT, None, "The product has no price to compare with.", "Add the price to the product.")
+        return Outcome(
+            "price", CANNOT, None, "The product has no price to compare with.", "Add the price to the product."
+        )
     now = {"price": money(product.price, product.currency), "unit": product.unit or ""}
     if product.original_price:
         now["original_price"] = money(product.original_price, product.currency)
@@ -38,16 +44,33 @@ def _price(scene, product) -> Outcome:
     shown = {key: scene.get(key, "") for key in now}
     wrong = {key: {"on_ad": shown[key], "product": now[key]} for key in now if shown[key] != now[key]}
     if wrong:
-        parts = ", ".join(f"{k.replace('_', ' ')}: ad shows {v['on_ad'] or 'nothing'}, product has {v['product'] or 'nothing'}" for k, v in wrong.items())
-        return Outcome("price", ISSUE, "critical", f"The ad no longer matches the product ({parts}).", "Create the ad again so it uses the current details.", wrong)
+        parts = ", ".join(
+            f"{k.replace('_', ' ')}: ad shows {v['on_ad'] or 'nothing'}, product has {v['product'] or 'nothing'}"
+            for k, v in wrong.items()
+        )
+        return Outcome(
+            "price",
+            ISSUE,
+            "critical",
+            f"The ad no longer matches the product ({parts}).",
+            "Create the ad again so it uses the current details.",
+            wrong,
+        )
     return Outcome("price", VERIFIED, None, f"Price {now['price']} matches the product.")
 
 
-def _claims(scene, product, brand) -> list[Outcome]:
+def _claims(scene: dict[str, Any], product: ProductRecord, brand: BrandRecord) -> list[Outcome]:
     texts = {name: scene.get(name, "") for name in ("headline", "tagline", "cta", "description")}
     issues = check_generated_text(texts, facts_from_product(product, brand))
     if not issues:
-        return [Outcome("claims", VERIFIED, None, "The words add no numbers, claims or contact details beyond the product details.")]
+        return [
+            Outcome(
+                "claims",
+                VERIFIED,
+                None,
+                "The words add no numbers, claims or contact details beyond the product details.",
+            )
+        ]
     return [
         Outcome(
             "claims",
@@ -61,27 +84,54 @@ def _claims(scene, product, brand) -> list[Outcome]:
     ]
 
 
-def _brand(scene, brand) -> Outcome:
+def _brand(scene: dict[str, Any], brand: BrandRecord) -> Outcome:
     if scene.get("brand_name") != brand.name:
-        return Outcome("brand", ISSUE, "warning", f"The ad says {scene.get('brand_name')!r} but the brand is now {brand.name!r}.", "Create the ad again.")
+        return Outcome(
+            "brand",
+            ISSUE,
+            "warning",
+            f"The ad says {scene.get('brand_name')!r} but the brand is now {brand.name!r}.",
+            "Create the ad again.",
+        )
     return Outcome("brand", VERIFIED, None, f"Brand name {brand.name!r} matches.")
 
 
-def _integrity(scene, product, photo_is_stored: bool) -> Outcome:
+def _integrity(scene: dict[str, Any], product: ProductRecord, photo_is_stored: bool) -> Outcome:
     if not scene.get("photo_key"):
         return Outcome("integrity", CANNOT, None, "The ad has no product photo to check.")
     if scene["photo_key"] != product.image_path:
-        return Outcome("integrity", ISSUE, "warning", "The product photo was changed after this ad was made.", "Create the ad again to use the new photo.")
+        return Outcome(
+            "integrity",
+            ISSUE,
+            "warning",
+            "The product photo was changed after this ad was made.",
+            "Create the ad again to use the new photo.",
+        )
     if not photo_is_stored:
-        return Outcome("integrity", ISSUE, "critical", "The original photo is missing from storage.", "Upload the product photo again.")
+        return Outcome(
+            "integrity",
+            ISSUE,
+            "critical",
+            "The original photo is missing from storage.",
+            "Upload the product photo again.",
+        )
     return Outcome("integrity", VERIFIED, None, "The ad uses your original photo, unchanged.")
 
 
-def verify_ad(scene: dict, product, brand, *, photo_is_stored: bool) -> list[Outcome]:
-    return [_price(scene, product), *_claims(scene, product, brand), _brand(scene, brand), _integrity(scene, product, photo_is_stored)]
+def verify_ad(
+    scene: dict[str, Any], product: ProductRecord, brand: BrandRecord, *, photo_is_stored: bool
+) -> list[Outcome]:
+    """Run every built check on an ad's scene against the product and brand facts."""
+    return [
+        _price(scene, product),
+        *_claims(scene, product, brand),
+        _brand(scene, brand),
+        _integrity(scene, product, photo_is_stored),
+    ]
 
 
 def overall(outcomes: list[Outcome]) -> str:
+    """Return the overall result: any issue wins, then any cannot-verify (or no checks), else verified."""
     results = {o.result for o in outcomes}
     if ISSUE in results:
         return ISSUE

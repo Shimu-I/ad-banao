@@ -5,14 +5,14 @@ pytest.importorskip("sqlalchemy")
 pytest.importorskip("pydantic_settings")
 pytest.importorskip("httpx")
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from app.main import app  # noqa: E402
+from app.main import app
 
 GOOD = {"email": "Rina@Example.com", "password": "blue-River-42", "display_name": "Rina"}
 
 
-@pytest.fixture()
+@pytest.fixture
 def client():
     with TestClient(app) as c:
         yield c
@@ -27,11 +27,14 @@ def test_signup_signs_in_and_normalizes_email(client):
     assert r.status_code == 201
     body = r.json()
     assert body["email"] == "new1@example.com"
-    assert "password" not in body and "password_hash" not in body
+    assert "password" not in body
+    assert "password_hash" not in body
     me = client.get("/api/v1/users/me")
-    assert me.status_code == 200 and me.json()["display_name"] == "Rina"
+    assert me.status_code == 200
+    assert me.json()["display_name"] == "Rina"
     cookie = r.headers["set-cookie"].lower()
-    assert "httponly" in cookie and "samesite=lax" in cookie
+    assert "httponly" in cookie
+    assert "samesite=lax" in cookie
 
 
 def test_duplicate_email_conflict_ignores_case(client):
@@ -90,7 +93,12 @@ def test_profile_update_persists_in_database(client):
     _signup(client, email="prof@example.com")
     r = client.patch(
         "/api/v1/users/me",
-        json={"display_name": "Rina Akter", "business_name": "Rina's Pickles", "phone": "01700000000", "language": "bn"},
+        json={
+            "display_name": "Rina Akter",
+            "business_name": "Rina's Pickles",
+            "phone": "01700000000",
+            "language": "bn",
+        },
     )
     assert r.status_code == 200
     # a fresh sign-in (new session, new request) reads the stored values back
@@ -107,7 +115,8 @@ def test_profile_partial_update_and_clear(client):
     _signup(client, email="part@example.com", business_name="Shop")
     client.patch("/api/v1/users/me", json={"phone": "123"})
     me = client.get("/api/v1/users/me").json()
-    assert me["business_name"] == "Shop" and me["phone"] == "123"
+    assert me["business_name"] == "Shop"
+    assert me["phone"] == "123"
     client.patch("/api/v1/users/me", json={"phone": None})
     assert client.get("/api/v1/users/me").json()["phone"] is None
 
@@ -128,15 +137,27 @@ def test_profile_needs_sign_in(client):
 
 def test_change_password(client):
     _signup(client, email="pw@example.com")
-    assert client.post(
-        "/api/v1/users/me/password", json={"current_password": "wrong", "new_password": "fresh-Pass-77"}
-    ).status_code == 400
-    assert client.post(
-        "/api/v1/users/me/password", json={"current_password": GOOD["password"], "new_password": "fresh-Pass-77"}
-    ).status_code == 204
+    assert (
+        client.post(
+            "/api/v1/users/me/password", json={"current_password": "wrong", "new_password": "fresh-Pass-77"}
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/v1/users/me/password", json={"current_password": GOOD["password"], "new_password": "fresh-Pass-77"}
+        ).status_code
+        == 204
+    )
     client.post("/api/v1/auth/logout")
-    assert client.post("/api/v1/auth/login", json={"email": "pw@example.com", "password": GOOD["password"]}).status_code == 401
-    assert client.post("/api/v1/auth/login", json={"email": "pw@example.com", "password": "fresh-Pass-77"}).status_code == 200
+    assert (
+        client.post("/api/v1/auth/login", json={"email": "pw@example.com", "password": GOOD["password"]}).status_code
+        == 401
+    )
+    assert (
+        client.post("/api/v1/auth/login", json={"email": "pw@example.com", "password": "fresh-Pass-77"}).status_code
+        == 200
+    )
 
 
 def test_users_cannot_see_each_other(client):

@@ -1,4 +1,5 @@
 """Creates (or repairs) the fixed admin account straight in the database. Safe to run any time."""
+
 import os
 import sys
 from pathlib import Path
@@ -45,4 +46,5 @@ with SessionLocal() as db:
     user.role = ROLE_ADMIN
     user.is_active = True
     db.commit()
-    print(f"OK  admin {'created' if made else 'updated'}: {EMAIL}  (database: {engine.url.render_as_string(hide_password=True)})")
+    database = engine.url.render_as_string(hide_password=True)
+    print(f"OK  admin {'created' if made else 'updated'}: {EMAIL}  (database: {database})")

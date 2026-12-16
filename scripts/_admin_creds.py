@@ -7,6 +7,7 @@ git-ignored `.env` file in the project root:
 
 If they are missing, `ensure()` makes new random ones and saves them in `.env` (once).
 """
+
 import os
 import secrets
 from pathlib import Path
@@ -64,12 +65,21 @@ def ensure(path: Path = ENV) -> bool:
         made = True
     email = (updates.get("ADBANAO_ADMIN_EMAIL") or get("ADBANAO_ADMIN_EMAIL", path)).strip().lower()
     if email in LEAKED_EMAILS:  # an old .env that still points at the published login
-        write_env({"ADBANAO_ADMIN_EMAIL": DEFAULT_EMAIL, "ADBANAO_ADMIN_PASSWORD": secrets.token_urlsafe(12),
-                   "ADBANAO_ADMIN_SECRET": secrets.token_urlsafe(9)}, path)
+        write_env(
+            {
+                "ADBANAO_ADMIN_EMAIL": DEFAULT_EMAIL,
+                "ADBANAO_ADMIN_PASSWORD": secrets.token_urlsafe(12),
+                "ADBANAO_ADMIN_SECRET": secrets.token_urlsafe(9),
+            },
+            path,
+        )
         made = True
     return made
 
 
 def load(path: Path = ENV) -> tuple[str, str, str]:
-    return (get("ADBANAO_ADMIN_EMAIL", path).strip().lower(), get("ADBANAO_ADMIN_PASSWORD", path),
-            get("ADBANAO_ADMIN_SECRET", path))
+    return (
+        get("ADBANAO_ADMIN_EMAIL", path).strip().lower(),
+        get("ADBANAO_ADMIN_PASSWORD", path),
+        get("ADBANAO_ADMIN_SECRET", path),
+    )

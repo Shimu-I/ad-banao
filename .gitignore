@@ -11,6 +11,7 @@ venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.import_linter_cache/
 *.egg-info/
 
 # Node
@@ -44,3 +45,6 @@ my-test-report.txt
 .env.bak.*
 .run-logs-start.txt
 visual-out/
+
+# Generated test reports (make demo-tests)
+reports/

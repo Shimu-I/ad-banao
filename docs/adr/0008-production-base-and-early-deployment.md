@@ -1,6 +1,6 @@
 # ADR 0008: Production base first, with automatic deployment
 
-Status: **proposed** (2026-11-25). Becomes accepted when the owner answers the decisions in [27-production-plan.md](../27-production-plan.md) section 9.
+Status: **proposed** (2026-11-25). Becomes accepted when the owner answers the decisions in [27-production-plan.md](../archive/27-production-plan.md) section 9.
 
 ## Context
 The faculty asked for a production-ready stack (React and PostgreSQL) and for early deployment, so that new work reaches production by itself. Today the frontend is plain HTML and JavaScript, SQLite is the default database, nothing is deployed, and CI only tests.

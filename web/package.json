@@ -13,7 +13,10 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src",
     "test": "vitest run",
-    "preview": "vite preview"
+    "test:coverage": "vitest run --coverage",
+    "preview": "vite preview",
+    "test:api": "newman run ../tests/postman/AdBanao.postman_collection.json --working-dir ../tests/postman --reporters cli,junit,htmlextra -e ../tests/postman/local.postman_environment.json --reporter-junit-export ../reports/newman/junit.xml --reporter-htmlextra-export ../reports/newman/index.html",
+    "test:api:live": "newman run ../tests/postman/AdBanao.postman_collection.json --working-dir ../tests/postman --reporters cli,junit,htmlextra -e ../tests/postman/live.postman_environment.json --folder Smoke --timeout-request 60000 --reporter-junit-export ../reports/newman-live/junit.xml --reporter-htmlextra-export ../reports/newman-live/index.html"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.10",
@@ -39,7 +42,10 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.0.1",
+    "newman": "^6.2.3",
+    "newman-reporter-htmlextra": "^1.23.1",
     "oxlint": "^1.96.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",

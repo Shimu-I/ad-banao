@@ -1,0 +1,19 @@
+# Link check for the Markdown docs (P1-07): `make docs-links` locally (Docker), the lychee action in CI.
+# Offline: only links inside the repository are checked, so the gate never fails because another site is slow.
+offline = true
+# Anchors (#section) inside Markdown files must exist too.
+include_fragments = "anchor-only"
+no_progress = true
+# The archive is frozen history (its inner links are not maintained), docs/agent, docs/testing and CLAUDE.md are not
+# part of the published repository, and the rest are generated or third-party files.
+exclude_path = [
+  "docs/archive",
+  "docs/agent",
+  "docs/testing",
+  "CLAUDE.md",
+  "node_modules",
+  ".venv",
+  "reports",
+  "web/dist",
+  ".pytest_cache",
+]

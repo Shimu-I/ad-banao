@@ -9,7 +9,21 @@ TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "").strip()
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL or "sqlite://"
 os.environ["APP_ENV"] = "test"
 os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="adbanao-test-uploads-")
-os.environ["ADMIN_EMAILS"] = "boss@example.com=boss-secret-1, Second.Boss@Example.com=second-secret-1, nosecret@example.com"
+os.environ["ADMIN_EMAILS"] = (
+    "boss@example.com=boss-secret-1, Second.Boss@Example.com=second-secret-1, nosecret@example.com"
+)
+# Settings also read the developer's repo-root .env, which may hold real provider keys. Blank them so a
+# test never calls an outside service or spends free quota; a test that needs a key sets its own.
+for _name in (
+    "GEMINI_API_KEY",
+    "GROQ_API_KEY",
+    "CLOUDFLARE_ACCOUNT_ID",
+    "CLOUDFLARE_API_TOKEN",
+    "MAILJET_API_KEY",
+    "MAILJET_SECRET_KEY",
+    "BREVO_API_KEY",
+):
+    os.environ[_name] = ""
 
 
 import pytest  # noqa: E402
@@ -27,4 +41,3 @@ def _clean_test_database():
         Base.metadata.drop_all(bind=engine)
         with engine.begin() as conn:
             conn.execute(text("drop table if exists alembic_version"))
-    yield

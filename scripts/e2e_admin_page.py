@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Open the real admin page in a browser. Needs the API on :8000 started with
-ADMIN_EMAILS=admin@demo.adbanao.test=banao-demo-secret, the pages on :5173 and the demo users (seed_demo.py).
+"""Open the real admin page in a browser.
+
+Needs the API on :8000 started with ADMIN_EMAILS=admin@demo.adbanao.test=banao-demo-secret, the pages on :5173
+and the demo users (seed_demo.py).
 
     python scripts/e2e_admin_page.py
 """
@@ -111,7 +113,9 @@ def main() -> int:
         page.set_viewport_size({"width": 390, "height": 844})
         page.click("#menuBtn")
         expect(page.locator("#side")).to_have_class("side open")
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), "page scrolls sideways on mobile"
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), (
+            "page scrolls sideways on mobile"
+        )
         print("PASS  mobile menu opens, no sideways scroll")
         assert not errors, errors
         browser.close()

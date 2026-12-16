@@ -52,6 +52,7 @@ The same split the ChatGPT notes suggested, matching our [roadmap](07-roadmap.md
 | [BRIA RMBG 2.0](https://huggingface.co/briaai/RMBG-2.0) | Background removal model | **CC BY-NC 4.0**; commercial use needs a paid agreement with BRIA | ❌ non-commercial only | None | Bria README |
 
 **Decision rule:** background removal is optional in the editor ("Remove background" button). If BiRefNet-lite is too slow in the browser, the feature is hidden, not paid for.
+It is hidden by default: the button shows and the model can load only in a web build made with `VITE_FEATURE_CUTOUT=true`.
 
 ## 2. Ad composition and editing
 

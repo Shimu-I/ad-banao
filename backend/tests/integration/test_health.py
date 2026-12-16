@@ -9,9 +9,9 @@ try:  # the upload routes need python-multipart (module name differs between ver
 except ImportError:
     pytest.importorskip("multipart")
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from app.main import app  # noqa: E402
+from app.main import app
 
 
 def test_health_ok():

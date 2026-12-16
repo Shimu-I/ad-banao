@@ -7,6 +7,7 @@ Needs the GitHub CLI (`gh`) signed in with access to the repository.
     python3 scripts/create_github_issues.py OWNER/REPO [--dry-run]
 """
 
+import contextlib
 import json
 import re
 import subprocess
@@ -25,7 +26,7 @@ DONE = {"F1", "F2", "F3", "F4"}  # merged earlier
 
 
 def gh(*args: str, stdin: str | None = None) -> str:
-    r = subprocess.run(["gh", *args], input=stdin, capture_output=True, text=True)
+    r = subprocess.run(["gh", *args], input=stdin, capture_output=True, text=True, check=False)
     if r.returncode:
         raise RuntimeError(r.stderr.strip() or r.stdout.strip())
     return r.stdout
@@ -51,15 +52,24 @@ def main() -> None:
             print(f"  [{gid}] {goal}")
         return
 
-    have_ms = {m["title"]: m["number"] for m in json.loads(gh("api", f"repos/{repo}/milestones?state=all&per_page=100"))}
+    have_ms = {
+        m["title"]: m["number"] for m in json.loads(gh("api", f"repos/{repo}/milestones?state=all&per_page=100"))
+    }
     for key, (title, desc, color) in MILESTONES.items():
         if title not in have_ms:
             out = gh("api", f"repos/{repo}/milestones", "-f", f"title={title}", "-f", f"description={desc}")
             have_ms[title] = json.loads(out)["number"]
-        try:
-            gh("api", f"repos/{repo}/labels", "-f", f"name=goal:{key}", "-f", f"color={color}", "-f", f"description={title}")
-        except RuntimeError:
-            pass  # already exists
+        with contextlib.suppress(RuntimeError):  # the label already exists
+            gh(
+                "api",
+                f"repos/{repo}/labels",
+                "-f",
+                f"name=goal:{key}",
+                "-f",
+                f"color={color}",
+                "-f",
+                f"description={title}",
+            )
 
     existing = {
         m.group(1)
@@ -75,8 +85,16 @@ def main() -> None:
             "One goal, one pull request. Details: docs/07-roadmap.md"
         )
         out = gh(
-            "api", f"repos/{repo}/issues", "-f", f"title=[{gid}] {goal}", "-f", f"body={body}",
-            "-F", f"milestone={have_ms[ms_title]}", "-f", f"labels[]=goal:{gid[0]}",
+            "api",
+            f"repos/{repo}/issues",
+            "-f",
+            f"title=[{gid}] {goal}",
+            "-f",
+            f"body={body}",
+            "-F",
+            f"milestone={have_ms[ms_title]}",
+            "-f",
+            f"labels[]=goal:{gid[0]}",
         )
         number = json.loads(out)["number"]
         if gid in DONE:

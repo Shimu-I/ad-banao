@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { ApiError, apiBase, createAdsApi, dashStatus, errorText, showNavAvatar } from "./adsApi";
+import {
+  ApiError,
+  apiBase,
+  approvalState,
+  createAdsApi,
+  dashStatus,
+  errorText,
+  errorWithRequestId,
+  showNavAvatar,
+  type Verification,
+} from "./adsApi";
 
 type Call = { url: string; method: string; body: unknown; credentials?: RequestCredentials };
 
@@ -158,5 +168,95 @@ describe("navbar avatar", () => {
     showNavAvatar(btn, { has_avatar: false });
     expect(btn.classList.contains("has-photo")).toBe(false);
     expect(btn.style.backgroundImage).toBe("");
+  });
+});
+
+const REPORT: Verification = {
+  ad_id: 7,
+  result: "verified",
+  current: true,
+  checked_at: "2026-12-16T10:00:00Z",
+  checks: [{ module: "price", result: "verified", severity: null, message: "The price matches.", suggestion: null, evidence: null }],
+  not_checked: ["OCR is not built yet."],
+};
+
+describe("verification, approval and download", () => {
+  it("runs the server's checks and returns its report", async () => {
+    const { api, calls } = fake([[200, REPORT]]);
+    expect(await api.verifyAd(7)).toEqual(REPORT);
+    expect(calls[0]).toMatchObject({ url: "/api/v1/ads/7/verify", method: "POST", credentials: "include" });
+  });
+
+  it("asks the server to approve, and keeps its code and request id when it refuses", async () => {
+    const { api, calls } = fake([
+      [200, { id: 7, approved: true, status: "approved" }],
+      [409, { detail: { code: "not_verified", message: "Check the ad first." }, code: "not_verified", request_id: "rq1" }],
+    ]);
+    expect((await api.approveAd(7)).approved).toBe(true);
+    expect(calls[0]).toMatchObject({ url: "/api/v1/ads/7/approve", method: "POST" });
+    const err = await api.approveAd(7).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).code).toBe("not_verified");
+    expect((err as ApiError).requestId).toBe("rq1");
+    expect(errorWithRequestId(err)).toBe("Check the ad first. (request id rq1)");
+    expect(errorWithRequestId(new Error("x"))).toBe(errorText(new Error("x")));
+  });
+
+  it("downloads the approved picture from the gated address, and reports a refusal", async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const urls: string[] = [];
+    const replies = [
+      new Response(png, { status: 200, headers: { "Content-Type": "image/png" } }),
+      new Response(JSON.stringify({ detail: { code: "not_approved", message: "Approve the ad first." }, code: "not_approved", request_id: "rq2" }), {
+        status: 409,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ];
+    const api = createAdsApi(async (url) => {
+      urls.push(url);
+      return replies.shift() as Response;
+    }, "/api/v1");
+    const blob = await api.downloadAd(7);
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(png);
+    expect(urls[0]).toBe("/api/v1/ads/7/download");
+    const err = (await api.downloadAd(7).catch((e: unknown) => e)) as ApiError;
+    expect(err.status).toBe(409);
+    expect(err.code).toBe("not_approved");
+    expect(errorWithRequestId(err)).toBe("Approve the ad first. (request id rq2)");
+  });
+});
+
+describe("approvalState", () => {
+  const base = { phase: "done", adId: 7, report: REPORT, approved: false, busy: false };
+
+  it("allows Approve only for a current, verified report, and Download only after approval", () => {
+    expect(approvalState(base)).toMatchObject({ canApprove: true, canDownload: false });
+    expect(approvalState({ ...base, approved: true })).toMatchObject({ canApprove: false, canDownload: true });
+  });
+
+  it("blocks both while there is no ad, no report, a stale or failed report, or work in progress", () => {
+    const blocked = [
+      { ...base, phase: "empty" },
+      { ...base, adId: null },
+      { ...base, report: null },
+      { ...base, report: { ...REPORT, current: false } },
+      { ...base, report: { ...REPORT, result: "issue_found" as const } },
+      { ...base, report: { ...REPORT, result: "cannot_verify" as const } },
+      { ...base, busy: true },
+    ];
+    for (const state of blocked) expect(approvalState(state), JSON.stringify(state)).toMatchObject({ canApprove: false, canDownload: false });
+    expect(approvalState({ ...base, approved: true, busy: true }).canDownload).toBe(false);
+  });
+
+  it("says what to do next", () => {
+    expect(approvalState({ ...base, phase: "empty" }).hint).toBe("Create your ad first.");
+    expect(approvalState({ ...base, report: null }).hint).toBe("Checking your ad…");
+    expect(approvalState(base).hint).toBe("All checks passed. Approve the ad to download it.");
+    expect(approvalState({ ...base, report: { ...REPORT, result: "issue_found" } }).hint).toBe("Fix the problems above, then check again.");
+    expect(approvalState({ ...base, report: { ...REPORT, result: "cannot_verify" } }).hint).toBe(
+      "Some checks could not be done, so the ad cannot be approved yet.",
+    );
+    expect(approvalState({ ...base, report: { ...REPORT, current: false } }).hint).toBe("You changed the ad. It is checked again once it is saved.");
+    expect(approvalState({ ...base, approved: true }).hint).toBe("Approved. You can download it now.");
   });
 });

@@ -1,0 +1,867 @@
+{
+  "info": {
+    "name": "AdBanao",
+    "description": "API tests from docs/testing/postman.md (cases marked P0*). Run: `npm --prefix web run test:api` (local stack on :8000) or `make demo-tests`. Environments: local (all folders), live (Smoke folder only; the smoke account comes from --env-var, never from a file).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Every request: X-Request-ID present and a quick answer (the wake-up call to a sleeping free server may take 60 s).",
+          "const name = pm.info.requestName;",
+          "pm.test(\"X-Request-ID present\", () => pm.expect(pm.response.headers.has(\"X-Request-ID\")).to.be.true);",
+          "const limit = name.includes(\"Health\") ? 60000 : 2000;",
+          "pm.test(`response time < ${limit} ms`, () => pm.expect(pm.response.responseTime).to.be.below(limit));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "brand_id",
+      "value": ""
+    },
+    {
+      "key": "product_id",
+      "value": ""
+    },
+    {
+      "key": "ad_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "PM-AUTH-001 Sign up",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A fresh user per folder, so each folder runs on its own (pm+<timestamp>@adbanao.test).",
+                  "pm.collectionVariables.set(\"email\", `pm+${Date.now()}${Math.floor(Math.random() * 1000)}@adbanao.test`);",
+                  "pm.collectionVariables.set(\"password\", \"blue-River-42\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"schema user\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"id\", \"email\", \"display_name\", \"role\", \"needs_email_verification\"], \"properties\": {\"id\": {\"type\": \"integer\"}, \"email\": {\"type\": \"string\"}, \"display_name\": {\"type\": [\"string\", \"null\"]}, \"role\": {\"type\": \"string\"}, \"needs_email_verification\": {\"type\": \"boolean\"}}, \"not\": {\"anyOf\": [{\"required\": [\"password\"]}, {\"required\": [\"password_hash\"]}]}}));",
+                  "pm.test(\"session cookie set\", () => pm.expect(pm.response.headers.get(\"Set-Cookie\") || \"\").to.include(\"adbanao_session=\"));",
+                  "pm.test(\"email is the one signed up with, lower-case\", () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get(\"email\").toLowerCase()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/signup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "signup"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"display_name\": \"Postman Tester\"\n}"
+            }
+          }
+        },
+        {
+          "name": "PM-AUTH-002 Me",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"schema user\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"id\", \"email\", \"display_name\", \"role\", \"needs_email_verification\"], \"properties\": {\"id\": {\"type\": \"integer\"}, \"email\": {\"type\": \"string\"}, \"display_name\": {\"type\": [\"string\", \"null\"]}, \"role\": {\"type\": \"string\"}, \"needs_email_verification\": {\"type\": \"boolean\"}}, \"not\": {\"anyOf\": [{\"required\": [\"password\"]}, {\"required\": [\"password_hash\"]}]}}));",
+                  "pm.test(\"email equals variable\", () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get(\"email\").toLowerCase()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "me"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Catalogue",
+      "item": [
+        {
+          "name": "Setup: sign up (Catalogue)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A fresh user per folder, so each folder runs on its own (pm+<timestamp>@adbanao.test).",
+                  "pm.collectionVariables.set(\"email\", `pm+${Date.now()}${Math.floor(Math.random() * 1000)}@adbanao.test`);",
+                  "pm.collectionVariables.set(\"password\", \"blue-River-42\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"schema user\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"id\", \"email\", \"display_name\", \"role\", \"needs_email_verification\"], \"properties\": {\"id\": {\"type\": \"integer\"}, \"email\": {\"type\": \"string\"}, \"display_name\": {\"type\": [\"string\", \"null\"]}, \"role\": {\"type\": \"string\"}, \"needs_email_verification\": {\"type\": \"boolean\"}}, \"not\": {\"anyOf\": [{\"required\": [\"password\"]}, {\"required\": [\"password_hash\"]}]}}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/signup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "signup"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"display_name\": \"Postman Tester\"\n}"
+            }
+          }
+        },
+        {
+          "name": "PM-CAT-001 Create brand",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"schema brand\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"id\", \"name\", \"is_archived\"], \"properties\": {\"id\": {\"type\": \"integer\"}, \"name\": {\"type\": \"string\"}, \"is_archived\": {\"type\": \"boolean\"}}}));",
+                  "pm.collectionVariables.set(\"brand_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/brands",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "brands"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Brand {{$timestamp}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "PM-CAT-003 Create product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"schema product\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"id\", \"brand_id\", \"name\", \"price\", \"currency\", \"key_features\"], \"properties\": {\"id\": {\"type\": \"integer\"}, \"brand_id\": {\"type\": \"integer\"}, \"name\": {\"type\": \"string\"}, \"price\": {\"type\": [\"string\", \"null\"]}, \"currency\": {\"type\": \"string\"}, \"key_features\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}}));",
+                  "pm.test(\"price is 285.00\", () => pm.expect(pm.response.json().price).to.eql(\"285.00\"));",
+                  "pm.collectionVariables.set(\"product_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/products",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"brand_id\": {{brand_id}},\n  \"name\": \"Mustard Oil\",\n  \"price\": \"285\",\n  \"unit\": \"500 g\",\n  \"key_features\": [\n    \"Cold pressed\",\n    \"No added colour\"\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "PM-CAT-005 Upload photo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"schema upload\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"product\", \"warnings\"], \"properties\": {\"product\": {\"type\": \"object\"}, \"warnings\": {\"type\": \"array\"}}}));",
+                  "pm.test(\"warnings is an array\", () => pm.expect(pm.response.json().warnings).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/products/{{product_id}}/image",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{{product_id}}",
+                "image"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "fixtures/product-800.jpg"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ads",
+      "item": [
+        {
+          "name": "Setup: sign up (Ads)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A fresh user per folder, so each folder runs on its own (pm+<timestamp>@adbanao.test).",
+                  "pm.collectionVariables.set(\"email\", `pm+${Date.now()}${Math.floor(Math.random() * 1000)}@adbanao.test`);",
+                  "pm.collectionVariables.set(\"password\", \"blue-River-42\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"schema user\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"id\", \"email\", \"display_name\", \"role\", \"needs_email_verification\"], \"properties\": {\"id\": {\"type\": \"integer\"}, \"email\": {\"type\": \"string\"}, \"display_name\": {\"type\": [\"string\", \"null\"]}, \"role\": {\"type\": \"string\"}, \"needs_email_verification\": {\"type\": \"boolean\"}}, \"not\": {\"anyOf\": [{\"required\": [\"password\"]}, {\"required\": [\"password_hash\"]}]}}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/signup",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "signup"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"display_name\": \"Postman Tester\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Setup: create brand (Ads)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"schema brand\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"id\", \"name\", \"is_archived\"], \"properties\": {\"id\": {\"type\": \"integer\"}, \"name\": {\"type\": \"string\"}, \"is_archived\": {\"type\": \"boolean\"}}}));",
+                  "pm.collectionVariables.set(\"brand_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/brands",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "brands"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Brand {{$timestamp}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Setup: create product (Ads)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"schema product\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"id\", \"brand_id\", \"name\", \"price\", \"currency\", \"key_features\"], \"properties\": {\"id\": {\"type\": \"integer\"}, \"brand_id\": {\"type\": \"integer\"}, \"name\": {\"type\": \"string\"}, \"price\": {\"type\": [\"string\", \"null\"]}, \"currency\": {\"type\": \"string\"}, \"key_features\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}}}));",
+                  "pm.test(\"price is 285.00\", () => pm.expect(pm.response.json().price).to.eql(\"285.00\"));",
+                  "pm.collectionVariables.set(\"product_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/products",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"brand_id\": {{brand_id}},\n  \"name\": \"Mustard Oil\",\n  \"price\": \"285\",\n  \"unit\": \"500 g\",\n  \"key_features\": [\n    \"Cold pressed\",\n    \"No added colour\"\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Setup: upload photo (Ads)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"schema upload\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"product\", \"warnings\"], \"properties\": {\"product\": {\"type\": \"object\"}, \"warnings\": {\"type\": \"array\"}}}));",
+                  "pm.test(\"warnings is an array\", () => pm.expect(pm.response.json().warnings).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/products/{{product_id}}/image",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{{product_id}}",
+                "image"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "fixtures/product-800.jpg"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "PM-AD-001 Create ad",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"schema ad\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"id\", \"product_id\", \"status\", \"headline\", \"image_url\", \"approved\", \"copy_source\"], \"properties\": {\"id\": {\"type\": \"integer\"}, \"product_id\": {\"type\": \"integer\"}, \"status\": {\"enum\": [\"draft\", \"needs_fix\", \"verified\", \"approved\"]}, \"headline\": {\"type\": [\"string\", \"null\"]}, \"image_url\": {\"type\": \"string\"}, \"approved\": {\"type\": \"boolean\"}, \"copy_source\": {\"type\": \"string\"}}}));",
+                  "pm.test(\"status draft\", () => pm.expect(pm.response.json().status).to.eql(\"draft\"));",
+                  "pm.collectionVariables.set(\"ad_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/products/{{product_id}}/ads",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products",
+                "{{product_id}}",
+                "ads"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "PM-AD-002 Get image",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Content-Type image/png\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"image/png\"));",
+                  "pm.test(\"body length > 10,000\", () => pm.expect(pm.response.responseSize).to.be.above(10000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/ads/{{ad_id}}/image",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ads",
+                "{{ad_id}}",
+                "image"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PM-AD-004 Verify",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"schema verification\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"ad_id\", \"result\", \"current\", \"checks\", \"not_checked\"], \"properties\": {\"ad_id\": {\"type\": \"integer\"}, \"result\": {\"enum\": [\"verified\", \"issue_found\", \"cannot_verify\"]}, \"current\": {\"type\": \"boolean\"}, \"checks\": {\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"module\", \"result\", \"message\"], \"properties\": {\"result\": {\"enum\": [\"verified\", \"issue_found\", \"cannot_verify\"]}}}}}}));",
+                  "pm.test(\"result verified\", () => pm.expect(pm.response.json().result).to.eql(\"verified\"));",
+                  "pm.test(\"4 checks\", () => pm.expect(pm.response.json().checks).to.have.lengthOf(4));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/ads/{{ad_id}}/verify",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ads",
+                "{{ad_id}}",
+                "verify"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PM-AD-005 Approve",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"schema ad\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"id\", \"product_id\", \"status\", \"headline\", \"image_url\", \"approved\", \"copy_source\"], \"properties\": {\"id\": {\"type\": \"integer\"}, \"product_id\": {\"type\": \"integer\"}, \"status\": {\"enum\": [\"draft\", \"needs_fix\", \"verified\", \"approved\"]}, \"headline\": {\"type\": [\"string\", \"null\"]}, \"image_url\": {\"type\": \"string\"}, \"approved\": {\"type\": \"boolean\"}, \"copy_source\": {\"type\": \"string\"}}}));",
+                  "pm.test(\"approved true\", () => pm.expect(pm.response.json().approved).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/ads/{{ad_id}}/approve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ads",
+                "{{ad_id}}",
+                "approve"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PM-AD-006 Download",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Content-Disposition attachment\", () => pm.expect(pm.response.headers.get(\"Content-Disposition\") || \"\").to.match(/^attachment/));",
+                  "pm.test(\"Content-Type image/png\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"image/png\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/ads/{{ad_id}}/download",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ads",
+                "{{ad_id}}",
+                "download"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PM-AD-007 Edit then download (edit)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"schema ad\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"id\", \"product_id\", \"status\", \"headline\", \"image_url\", \"approved\", \"copy_source\"], \"properties\": {\"id\": {\"type\": \"integer\"}, \"product_id\": {\"type\": \"integer\"}, \"status\": {\"enum\": [\"draft\", \"needs_fix\", \"verified\", \"approved\"]}, \"headline\": {\"type\": [\"string\", \"null\"]}, \"image_url\": {\"type\": \"string\"}, \"approved\": {\"type\": \"boolean\"}, \"copy_source\": {\"type\": \"string\"}}}));",
+                  "pm.test(\"approval cancelled by the edit\", () => pm.expect(pm.response.json().approved).to.be.false);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/ads/{{ad_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ads",
+                "{{ad_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"headline\": \"Edited after approval\"\n}"
+            }
+          }
+        },
+        {
+          "name": "PM-AD-007 Edit then download (download)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"schema error\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"detail\", \"code\", \"request_id\"], \"properties\": {\"code\": {\"type\": \"string\"}, \"request_id\": {\"type\": \"string\"}}}));",
+                  "pm.test(\"code not_approved\", () => pm.expect(pm.response.json().code).to.eql(\"not_approved\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/ads/{{ad_id}}/download",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ads",
+                "{{ad_id}}",
+                "download"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Smoke",
+      "item": [
+        {
+          "name": "PM-SMOKE-001 Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"schema health\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"status\"], \"properties\": {\"status\": {\"const\": \"ok\"}}}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PM-SMOKE-002 Sign in smoke account",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"smoke_email\")) { pm.execution.skipRequest(); }  // only the live run has a smoke account"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"schema user\", () => pm.response.to.have.jsonSchema({\"type\": \"object\", \"required\": [\"id\", \"email\", \"display_name\", \"role\", \"needs_email_verification\"], \"properties\": {\"id\": {\"type\": \"integer\"}, \"email\": {\"type\": \"string\"}, \"display_name\": {\"type\": [\"string\", \"null\"]}, \"role\": {\"type\": \"string\"}, \"needs_email_verification\": {\"type\": \"boolean\"}}, \"not\": {\"anyOf\": [{\"required\": [\"password\"]}, {\"required\": [\"password_hash\"]}]}}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{smoke_email}}\",\n  \"password\": \"{{smoke_password}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "PM-SMOKE-002 List ads",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"smoke_email\")) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"schema ad_list\", () => pm.response.to.have.jsonSchema({\"type\": \"array\", \"items\": {\"type\": \"object\", \"required\": [\"id\", \"status\"]}}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/ads",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "ads"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

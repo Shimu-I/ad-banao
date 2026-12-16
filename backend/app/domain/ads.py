@@ -12,6 +12,7 @@ from typing import Any
 
 from app.domain.ai_background import KEY_PATTERN
 from app.domain.generation import money
+from app.domain.records import BlobStore, BrandRecord, ProductRecord
 from app.rendering.backgrounds import BACKGROUNDS, load_background
 from app.rendering.render import render_ad
 from app.rendering.scene import SIZES, TEMPLATES, AdScene
@@ -25,8 +26,8 @@ class SceneError(Exception):
 
 
 def build_scene(
-    product,
-    brand,
+    product: ProductRecord,
+    brand: BrandRecord,
     *,
     size: str,
     template: str,
@@ -35,7 +36,15 @@ def build_scene(
     texts: dict[str, str],
     copy_source: str,
 ) -> dict[str, Any]:
-    """Everything needed to draw the ad. Prices are written as text now, so a later price change does not rewrite an old ad."""
+    """Everything needed to draw the ad.
+
+    Prices are written as text now, so a later price change does not rewrite an old ad.
+
+    Raises:
+        SceneError: The product has no price (the readiness check blocks this before an ad is made).
+    """
+    if product.price is None:
+        raise SceneError("The product has no price. Add the price first.")
     return {
         "version": SCENE_VERSION,
         "product_id": product.id,
@@ -58,6 +67,7 @@ def build_scene(
 
 
 def check_choices(size: str, template: str, background: str | None) -> None:
+    """Raise SceneError unless the size, colour set and background are ones the renderer knows."""
     if size not in SIZES:
         raise SceneError(f"Unknown size {size!r}. Choose one of: {', '.join(SIZES)}.")
     if template not in TEMPLATES:
@@ -66,7 +76,7 @@ def check_choices(size: str, template: str, background: str | None) -> None:
         raise SceneError(f"Unknown background {background!r}. Choose one of: {', '.join(BACKGROUNDS)}.")
 
 
-def _background_bytes(key: str | None, storage) -> bytes | None:
+def _background_bytes(key: str | None, storage: BlobStore) -> bytes | None:
     if not key:
         return None
     if KEY_PATTERN.match(key):  # a picture an AI painted for this ad
@@ -77,7 +87,7 @@ def _background_bytes(key: str | None, storage) -> bytes | None:
     return load_background(key)
 
 
-def render_scene(scene: dict[str, Any], storage) -> bytes:
+def render_scene(scene: dict[str, Any], storage: BlobStore) -> bytes:
     """Draw the saved scene as PNG bytes."""
     check_choices(scene["size"], scene["template"], scene.get("background"))
     photo = storage.get(scene["photo_key"]) if scene.get("photo_key") else None
@@ -112,7 +122,7 @@ def content_hash(scene: dict[str, Any], png: bytes) -> str:
     return digest.hexdigest()
 
 
-def store_png(storage, png: bytes) -> str:
+def store_png(storage: BlobStore, png: bytes) -> str:
     """Keep the picture under a key made from its own hash, and return the key."""
     key = f"ads/{hashlib.sha256(png).hexdigest()}.png"
     if not storage.exists(key):

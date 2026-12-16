@@ -143,5 +143,5 @@ Planned endpoint groups:
 | Text | `POST /products/{id}/generate-copy` | Written |
 | Ads | `POST /ads` (render from product and text), `GET /ads/{id}`, `PATCH /ads/{id}/layers`, `POST /ads/{id}/undo`, `POST /ads/{id}/resize`, `POST /ads/{id}/template` | Planned |
 | Verification | `POST /ads/{id}/verify`, `GET /ads/{id}/reports/latest`, `POST /checks/{id}/override` | Planned |
-| Approval and export | `POST /ads/{id}/approve`, `GET /ads/{id}/export` | Planned |
+| Approval and export | `POST /ads/{id}/approve` (409 `not_verified` unless the latest check is current and verified), `GET /ads/{id}/download` (409 `not_approved` unless the approval matches the content) | Written (minimal; version-based approval in P3-07) |
 | Auth | Handled by the auth provider, plus `GET /me` | Planned |

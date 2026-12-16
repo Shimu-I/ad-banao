@@ -20,7 +20,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Exact, hash-checked packages only (see requirements.in and docs/29-deploying-the-api.md).
+# Exact, hash-checked packages only (see requirements.in and docs/07-operations.md).
 COPY backend/requirements.txt .
 RUN pip install --require-hashes -r requirements.txt
 

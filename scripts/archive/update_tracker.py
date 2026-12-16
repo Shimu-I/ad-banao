@@ -45,15 +45,20 @@ def block(goals):
         sub = [g for g in goals if g[0] == ms]
         c = {k: sum(1 for g in sub if g[2] == k) for k in ("done", "partial", "todo")}
         lines.append(f"| {ms} | {c['done']} | {c['partial']} | {c['todo']} | {len(sub)} |")
-    lines += ["", "Done: " + ", ".join(g[1] for g in goals if g[2] == "done"),
-              "Partly done: " + ", ".join(g[1] for g in goals if g[2] == "partial")]
+    lines += [
+        "",
+        "Done: " + ", ".join(g[1] for g in goals if g[2] == "done"),
+        "Partly done: " + ", ".join(g[1] for g in goals if g[2] == "partial"),
+    ]
     return "\n".join(lines)
 
 
 def main():
     path = ROOT / "docs" / "TRACKER.md"
     text = path.read_text(encoding="utf-8")
-    new = re.sub(re.escape(START) + r".*?" + re.escape(END), START + "\n" + block(read_goals()) + "\n" + END, text, flags=re.S)
+    new = re.sub(
+        re.escape(START) + r".*?" + re.escape(END), START + "\n" + block(read_goals()) + "\n" + END, text, flags=re.S
+    )
     path.write_text(new, encoding="utf-8")
     print("Scoreboard updated.")
 

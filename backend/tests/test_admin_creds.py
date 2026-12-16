@@ -1,4 +1,5 @@
 """The local admin login must never be written into the repository."""
+
 import importlib.util
 import subprocess
 from pathlib import Path
@@ -19,7 +20,8 @@ def test_ensure_makes_random_values_once(tmp_path, monkeypatch):
     mod, env = load(), tmp_path / ".env"
     assert mod.ensure(env) is True
     first = mod.load(env)
-    assert all(first) and first[1] != first[2]
+    assert all(first)
+    assert first[1] != first[2]
     assert mod.ensure(env) is False  # second run keeps the same login
     assert mod.load(env) == first
 

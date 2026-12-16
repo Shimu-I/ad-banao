@@ -85,7 +85,7 @@ with sync_playwright() as p:
 
     # header changes, profile page works
     page.goto(f"{WEB}/index.html", wait_until="domcontentloaded")
-    page.wait_for_selector('#avatarWrap.on', timeout=10000)
+    page.wait_for_selector("#avatarWrap.on", timeout=10000)
     check("header shows the avatar badge when signed in", True)
     page.goto(f"{WEB}/profile.html", wait_until="domcontentloaded")
     page.wait_for_function("document.getElementById('who').textContent.includes('@')", timeout=10000)
@@ -95,8 +95,10 @@ with sync_playwright() as p:
     page.wait_for_selector("#profile-msg.ok", timeout=10000)
     page.reload()
     page.wait_for_function("document.getElementById('biz').value !== ''", timeout=10000)
-    check("profile changes survive a reload (read back from the database)",
-          page.input_value("#biz") == "E2E Shop" and page.input_value("#phone") == "01711111111")
+    check(
+        "profile changes survive a reload (read back from the database)",
+        page.input_value("#biz") == "E2E Shop" and page.input_value("#phone") == "01711111111",
+    )
 
     # sign out
     page.click("#avatarBtn")  # the Sign out button lives inside the avatar menu

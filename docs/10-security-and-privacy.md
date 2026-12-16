@@ -1,0 +1,62 @@
+# Security and privacy
+
+The controls that protect accounts, data, uploads and secrets, what is promised about privacy and legal wording, and
+what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+
+## Controls in place
+
+| Area | Control |
+| --- | --- |
+| Passwords | scrypt with a random salt per password (standard library); at least 8 characters, not all digits, at least 3 different characters |
+| Sessions | Random token in an httpOnly, `SameSite=Lax` cookie (`Secure` in production), 14 days; only its SHA-256 is stored; sign-out deletes the session |
+| Email | Verification by a short code (stored as SHA-256, expires, limited tries); creating content and approving need a verified address |
+| Authorisation | Every business query is filtered by the owner; another person's id answers 404. Tests prove one user cannot read another's brand, product or ad |
+| Roles | Stored only in the database; sign-up, profile and every user-facing route ignore a `role` field (tested) |
+| Uploads | Size limit (12 MB), pixel limit (25 MP), type checked from the content, not the name; original bytes stored under their SHA-256; never executed or served from the app folder |
+| Photo content | Gemini vision check when a key is set; the upload is marked "not checked" otherwise |
+| Text | Rude-word filter on names, descriptions and ad text; user text is quoted as data in AI prompts and prompt-injection phrases are flagged |
+| Injection | Parameterised queries only (SQLAlchemy) |
+| CSV export | Spreadsheet formulas neutralised |
+| Errors and logs | Generic message and a request id to the client; stack traces only in the log; no query strings, secrets or personal data in logs |
+| Production start | The API refuses to start with unsafe settings (non-https origin, development database password, local storage, `ADMIN_EMAILS` set) |
+| Container | Runs as a normal user, never root; hash-checked packages only |
+| Secrets | Environment variables only; `.env` ignored by git; secret scanning on GitHub |
+| Dependencies | Pinned lock files with hashes; Renovate updates with security fixes at once ([09-contributing.md](09-contributing.md#dependencies)) |
+
+## Admin access
+
+- Admins sign in on a separate page with email, password and a secret word (scrypt hash, case sensitive, 6 to 128
+  characters, set on the server only). Only a session made there opens the admin area; an admin's normal sign-in does
+  not. Every failure gives the same message, so emails cannot be probed. Failed admin sign-ins are logged.
+- Admin routes answer 401 when signed out and 403 for everyone else (tested for every route).
+- `ADMIN_EMAILS` works only in development and tests. In production the first admin is made on the command line by
+  whoever runs the server (`make admin EMAIL=...`).
+- Suspending ends the person's sessions at once. Nobody can suspend or demote themselves or the last active admin.
+- Every admin action is written to the activity log with the admin's identity.
+
+## Privacy
+
+- People are told plainly that free AI providers may use what they submit; nothing confidential is promised on free
+  tiers. Prompts to AI providers never contain secrets.
+- Only what the service needs is stored: account details, the brand and product facts, uploaded images and the ads.
+- Data export and account deletion are planned before public launch.
+
+## Legal wording
+
+- The tool flags likely issues; it is not legal advice. Results say "no issues detected", never "guaranteed compliant".
+- Planned, not built yet: people confirm that they own the photos and logos they upload, and restricted products
+  (alcohol, tobacco, medicine) get a warning.
+- Approvals and who made them are recorded.
+
+## Open items
+
+| Item | Task |
+| --- | --- |
+| Rate limits on sign-in and AI routes (wrong guesses are not limited yet) | P2-09 |
+| Security pipeline: Semgrep, pip-audit, osv-scanner, npm audit, gitleaks, Trivy, Hadolint, ZAP | P1-17 |
+| `npm audit` reports high and critical findings in the Newman test tooling (dev only, not shipped) | P1-17 |
+| Workspaces: tenant isolation by `workspace_id` | P3-03 |
+| Refuse disposable and undeliverable email domains at sign-up | P3-13 |
+| Revoke every key used during development and turn Renovate on | P8-03 |
+
+The earlier table is in the archive: [11-security-and-legal.md](archive/11-security-and-legal.md).

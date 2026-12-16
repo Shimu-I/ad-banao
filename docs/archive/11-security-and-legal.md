@@ -11,7 +11,7 @@ Controls for accounts, uploads, secrets, privacy and legal wording.
 | Secrets | Environment variables only. `.env` ignored. Secret scanning on GitHub |
 | Rate limiting | Per-user limits on generation and upload |
 | Transport | HTTPS only in staging and production. CORS limited to the frontend origin |
-| Dependencies | Dependabot updates, `pip-audit` and `npm audit` in CI |
+| Dependencies | Renovate updates (policy in [CONTRIBUTING.md](CONTRIBUTING.md#dependencies)), `pip-audit` and `npm audit` in CI |
 | Privacy | Plain notice that free AI providers may use submitted data. Do not upload confidential material on free tiers. Data export and account deletion planned before public launch |
 | Legal | The tool flags issues and is not legal advice. Wording is "no issues detected", not "guaranteed compliant". Users confirm they own the images and logos they upload. Restricted products (alcohol, tobacco, medicine) get a warning |
 | Audit | Approvals, overrides and who did them are recorded |

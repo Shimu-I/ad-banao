@@ -12,10 +12,14 @@ access_log = logging.getLogger("app.access")
 
 
 class RequestIdMiddleware:
+    """Gives every request an id, puts it on the response and logs one access line per request."""
+
     def __init__(self, app: ASGIApp) -> None:
+        """Wrap the next ASGI app."""
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Handle one ASGI call: set the request id, pass the call on, add the header and log the access line."""
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -41,7 +45,11 @@ class RequestIdMiddleware:
                 scope["method"],
                 scope["path"],
                 status,
-                extra={"method": scope["method"], "path": scope["path"], "status": status,
-                       "duration_ms": round((time.perf_counter() - started) * 1000, 1)},
+                extra={
+                    "method": scope["method"],
+                    "path": scope["path"],
+                    "status": status,
+                    "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+                },
             )
             request_id_var.reset(token)

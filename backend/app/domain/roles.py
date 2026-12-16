@@ -5,7 +5,7 @@ ROLE_ADMIN = "admin"
 ROLES = (ROLE_USER, ROLE_ADMIN)
 
 # Sign-up and sign-in only honor the ADMIN_EMAILS list in these environments.
-# In production an admin is made on purpose with the command line (see docs/22-admin.md).
+# In production an admin is made on purpose with the command line (see docs/07-operations.md, Admin console).
 BOOTSTRAP_ENVS = ("development", "test")
 
 DEMO_EMAIL_DOMAIN = "@demo.adbanao.test"
@@ -18,8 +18,8 @@ SECRET_MAX = 128
 def _entries(raw: str) -> dict[str, str | None]:
     """'A@x.com=word, b@y.com' -> {'a@x.com': 'word', 'b@y.com': None}."""
     out: dict[str, str | None] = {}
-    for part in (raw or "").split(","):
-        part = part.strip()
+    for piece in (raw or "").split(","):
+        part = piece.strip()
         if not part:
             continue
         email, sep, word = part.partition("=")
@@ -61,6 +61,7 @@ def is_bootstrap_admin(email: str, raw_list: str, app_env: str) -> bool:
 
 
 def is_demo_email(email: str) -> bool:
+    """True when the address belongs to a seeded demo account."""
     return email.strip().lower().endswith(DEMO_EMAIL_DOMAIN)
 
 

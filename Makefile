@@ -2,9 +2,11 @@
 VENV    := .venv
 PY      := $(VENV)/bin/python
 PIP     := $(VENV)/bin/pip
+RENOVATE_VERSION := 45
+LYCHEE_VERSION := 0.24.2
 
 .DEFAULT_GOAL := help
-.PHONY: help setup test test-pg lint fix run db-up db-viewer admin admin-secret seed db-down clean
+.PHONY: help setup test test-pg lint fix run db-up db-viewer admin admin-secret seed db-down clean demo-tests coverage lock renovate-check docs-links
 
 help:  ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -20,12 +22,32 @@ setup:  ## Create .venv and install dependencies and hooks
 test:  ## Run all backend
 	$(PY) -m pytest
 
-lint:  ## Lint (ruff) and type-check (mypy)
-	$(VENV)/bin/ruff check backend
-	-$(VENV)/bin/mypy
+coverage:  ## Backend tests with branch coverage; fails under 85% total or 95% for app/domain
+	$(PY) -m pytest --cov --cov-report=term:skip-covered --cov-report=html:reports/coverage
+	$(PY) scripts/check_coverage.py
 
-fix:  ## Auto-fix what ruff can fix
-	$(VENV)/bin/ruff check --fix backend
+demo-tests:  ## Evaluator mode: unit, API, Newman, Selenium (visible), then reports/index.html. On Windows: .venv/Scripts/python scripts/demo_tests.py
+	$(PY) scripts/demo_tests.py
+
+lint:  ## Ruff (lint, format, docstrings), mypy, layer contracts (lint-imports) and `TODO` tags
+	$(VENV)/bin/ruff check backend scripts
+	$(VENV)/bin/ruff format --check backend scripts
+	$(VENV)/bin/mypy
+	PYTHONPATH=backend $(VENV)/bin/lint-imports
+	$(PY) scripts/check_todos.py
+
+lock:  ## Recompile backend/requirements*.txt after editing a .in file (keeps existing pins)
+	cd backend && UV=../$(VENV)/bin/uv sh ../scripts/compile_locks.sh
+
+renovate-check:  ## Validate .github/renovate.json with Renovate's own validator (downloads Renovate via npx)
+	npx --yes --package renovate@$(RENOVATE_VERSION) -- renovate-config-validator --strict .github/renovate.json
+
+docs-links:  ## Check links and anchors in the Markdown docs (lychee in Docker, offline; config in lychee.toml)
+	MSYS_NO_PATHCONV=1 docker run --rm -v "$(CURDIR):/input" -w /input lycheeverse/lychee:$(LYCHEE_VERSION) --config lychee.toml './**/*.md'
+
+fix:  ## Auto-fix what ruff can fix and format the code
+	$(VENV)/bin/ruff check --fix backend scripts
+	$(VENV)/bin/ruff format backend scripts
 
 run:  ## Start the API at http://localhost:8000 (docs at /docs)
 	cd backend && ../$(VENV)/bin/uvicorn app.main:app --reload
@@ -57,7 +79,7 @@ db-down:  ## Stop local PostgreSQL
 
 clean:  ## Remove caches
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
-	rm -rf .pytest_cache .ruff_cache .mypy_cache
+	rm -rf .pytest_cache .ruff_cache .mypy_cache .import_linter_cache
 
 start:  ## One command: fix ports, migrate, set admin, run everything
 	./start-adbanao.sh

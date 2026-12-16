@@ -20,7 +20,7 @@ The faculty asked for four things. Each has one lead and one supporter.
 | --- | --- | --- | --- |
 | Project management setup | **Half done.** 38 goals and five milestones exist on GitHub. The Jira board is **not** set up yet | A | B |
 | Repository setup | Done and merged. Folder structure, short README, `docs/`, CI, templates | E | D |
-| Database setup | Done. Schema, migrations, PostgreSQL and SQLite, tests. Passed on the owner's PC. Explained as a story in [24-database-story.md](24-database-story.md) | D | B |
+| Database setup | Done. Schema, migrations, PostgreSQL and SQLite, tests. Passed on the owner's PC. Explained as a story in [24-database-story.md](archive/24-database-story.md) | D | B |
 | User sign-up, sign-in and profile (full stack) | Done. Pages, API and database work together. Passed on the owner's PC | D (API) and E (pages) | C (look and feel) |
 
 Also built beyond the four: an admin console with its own sign-in (email, password, secret word). It passed GitHub's checks and has **not** been run on the owner's PC yet.
@@ -49,11 +49,11 @@ No code. No GitHub account needed beyond read access.
 
 | Task | Hours | Hand in |
 | --- | --- | --- |
-| Create the Jira project (Scrum). Five epics named like the milestones M0 to M4 in [07-roadmap.md](07-roadmap.md). Workflow: To Do, In Progress, In Review, Done | 2 | Board screenshot |
-| Import the goals from [jira-import.csv](jira-import.csv) (38 rows, made from the roadmap). Check the statuses against [PROGRESS.md](PROGRESS.md) and group them under the epics by the `M0` to `M4` label | 3 | The board with all goals |
+| Create the Jira project (Scrum). Five epics named like the milestones M0 to M4 in [07-roadmap.md](archive/07-roadmap.md). Workflow: To Do, In Progress, In Review, Done | 2 | Board screenshot |
+| Import the goals from [jira-import.csv](archive/jira-import.csv) (38 rows, made from the roadmap). Check the statuses against [PROGRESS.md](archive/PROGRESS.md) and group them under the epics by the `M0` to `M4` label | 3 | The board with all goals |
 | Plan Sprint 1 = the first update. Add one task per row in this page's tables, assigned to the right person | 3 | Sprint 1 screenshot |
 | Run three short stand-ups and keep notes: what was done, what is next, what is blocked | 3 | Meeting log |
-| Keep a risk and issue list. Start from [13-corner-cases.md](13-corner-cases.md), [14-limitations-and-evaluation.md](14-limitations-and-evaluation.md) and the open items in PROGRESS.md | 2 | Risk list |
+| Keep a risk and issue list. Start from [13-corner-cases.md](archive/13-corner-cases.md), [14-limitations-and-evaluation.md](archive/14-limitations-and-evaluation.md) and the open items in PROGRESS.md | 2 | Risk list |
 | Put the Jira key in each pull request title once Jira exists (for example `ADB-12: ...`) so the board and GitHub match | 2 | Linked examples |
 | Sprint report: done versus not done, using PROGRESS.md as the truth | 3 | Sprint report |
 | Present the project management part | 2 | Demo slot |
@@ -66,10 +66,10 @@ No code. Reads the docs and tests the running system as a user.
 
 | Task | Hours | Hand in |
 | --- | --- | --- |
-| One-page brief: the problem, who it is for, what the first update covers. Start from [01-project-overview.md](01-project-overview.md) and [02-features-and-requirements.md](02-features-and-requirements.md) | 3 | One page |
+| One-page brief: the problem, who it is for, what the first update covers. Start from [01-project-overview.md](archive/01-project-overview.md) and [02-features-and-requirements.md](archive/02-features-and-requirements.md) | 3 | One page |
 | User stories with "Given, When, Then" checks for: sign up, sign in, sign out, edit profile, change password, wrong password, admin sign-in | 5 | Story list |
-| Traceability table: each story to its page, its API route, its database table and its test. Start from [18-pages-and-user-flow.md](18-pages-and-user-flow.md) and [19-database.md](19-database.md) | 4 | Table |
-| Review the corner cases for sign-in and profile in [13-corner-cases.md](13-corner-cases.md) and add any that are missing | 3 | List of additions |
+| Traceability table: each story to its page, its API route, its database table and its test. Start from [18-pages-and-user-flow.md](archive/18-pages-and-user-flow.md) and [19-database.md](archive/19-database.md) | 4 | Table |
+| Review the corner cases for sign-in and profile in [13-corner-cases.md](archive/13-corner-cases.md) and add any that are missing | 3 | List of additions |
 | Run the acceptance tests by hand on the running demo, with the three demo users, and record pass or fail with a screenshot | 3 | Test results |
 | Rehearse the demo with a stopwatch using [21-faculty-demo.md](21-faculty-demo.md) | 2 | Timed script |
 
@@ -83,21 +83,21 @@ No code. Works from screenshots and the running pages.
 | Design review of home, sign in and sign up, profile, admin sign-in and admin dashboard against your mockups. Check light, dark, desktop, phone, English and Bangla. List each difference with a screenshot | 6 | Defect list |
 | Read every on-screen text in Bangla and mark anything wrong or unnatural | 3 | Text corrections |
 | Accessibility check: contrast, keyboard use, focus outline, text size on a phone | 3 | Checklist |
-| Wireframes for the next update: brand and product form, and the ad editor (see [08-ui-and-home-page.md](08-ui-and-home-page.md)) | 4 | Wireframes |
+| Wireframes for the next update: brand and product form, and the ad editor (see [08-ui-and-home-page.md](archive/08-ui-and-home-page.md)) | 4 | Wireframes |
 
 Known differences from the admin mockup, so you do not report them as new: no "Pending" status (accounts are Active or Suspended), Analytics and Settings are placeholders marked "Soon", a simpler sidebar picture, the home page logo instead of a leaf.
 
 ### D. Database lead and backend developer
 
-Uses GitHub and a terminal. **In charge of the database**: nothing about the schema changes without D's approval, and D keeps [19-database.md](19-database.md) and [24-database-story.md](24-database-story.md) true. The rules D enforces are at the end of the story page.
+Uses GitHub and a terminal. **In charge of the database**: nothing about the schema changes without D's approval, and D keeps [19-database.md](archive/19-database.md) and [24-database-story.md](archive/24-database-story.md) true. The rules D enforces are at the end of the story page.
 
 | Task | Hours | Hand in |
 | --- | --- | --- |
-| Own the database. Learn [24-database-story.md](24-database-story.md) and [19-database.md](19-database.md) well enough to tell the story of one user across all eight tables without notes, and say which tables are not used by a page yet. Draw one diagram in your own words | 4 | Diagram and the story told aloud |
+| Own the database. Learn [24-database-story.md](archive/24-database-story.md) and [19-database.md](archive/19-database.md) well enough to tell the story of one user across all eight tables without notes, and say which tables are not used by a page yet. Draw one diagram in your own words | 4 | Diagram and the story told aloud |
 | Run the migrations on SQLite and PostgreSQL, including downgrade and upgrade again, and keep the output | 3 | Run log |
 | Explain sign-up, sign-in and sessions: scrypt hashing, the session cookie, the token stored only as a hash. Show it live in Adminer | 4 | Notes and live demo |
 | Explain ownership: every brand belongs to a user, other users get "not found". Run `make test` and show the result | 3 | Test output |
-| Explain the admin side: roles, suspension, activity log, and the admin sign-in with the secret word ([22-admin.md](22-admin.md)) | 3 | Notes |
+| Explain the admin side: roles, suspension, activity log, and the admin sign-in with the secret word ([22-admin.md](archive/22-admin.md)) | 3 | Notes |
 | Fix any backend problems the other four find, through pull requests | 3 | Merged pull requests |
 
 ### E. Frontend, testing and CI developer

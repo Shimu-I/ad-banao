@@ -2,7 +2,7 @@
 
 Goal: run the checks on your Linux machine and send the result back, so the project status rests on a real run and not on guesses.
 
-The automated checks in GitHub (see [PROGRESS.md](PROGRESS.md)) already pass. They run on a GitHub machine, on SQLite and on PostgreSQL 19. What nobody has done yet is run it **on your machine** and **against a real PostgreSQL**. This guide does that. (To just run the app with no Docker, use [26-run-adbanao.md](26-run-adbanao.md); SQLite is its default.)
+The automated checks in GitHub (see [PROGRESS.md](archive/PROGRESS.md)) already pass. They run on a GitHub machine, on SQLite and on PostgreSQL 19. What nobody has done yet is run it **on your machine** and **against a real PostgreSQL**. This guide does that. (To just run the app with no Docker, use [26-run-adbanao.md](archive/26-run-adbanao.md); SQLite is its default.)
 
 ## The short way: one command
 
@@ -47,7 +47,7 @@ Already cloned? Run `git pull` first.
 
 ## The longer way: try it by hand
 
-This also ticks your checklist in [PROGRESS.md](PROGRESS.md). Use two terminals.
+This also ticks your checklist in [PROGRESS.md](archive/PROGRESS.md). Use two terminals.
 
 ```bash
 # one time
@@ -83,7 +83,7 @@ In `.env` set:
 DATABASE_URL=postgresql://adbanao:adbanao@localhost:5432/adbanao
 ```
 
-Then `make migrate` and `make run` as above. To look inside: `docker compose exec db psql -U adbanao -d adbanao -c "\dt"`. More in [19-database.md](19-database.md).
+Then `make migrate` and `make run` as above. To look inside: `docker compose exec db psql -U adbanao -d adbanao -c "\dt"`. More in [19-database.md](archive/19-database.md).
 
 ### Use a real AI key (optional)
 

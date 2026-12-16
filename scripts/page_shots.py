@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Open every React page at several window sizes, signed in as the demo users, and report whether it
-fits the window (no scrolling) and whether any script error appeared. Saves a picture of each.
+"""Open every React page at several window sizes, signed in as the demo users, and check the layout.
+
+Reports whether each page fits the window (no scrolling) and whether any script error appeared. Saves a picture of each.
 
     python scripts/page_shots.py [http://localhost:8000]
 
@@ -15,7 +16,11 @@ from playwright.sync_api import sync_playwright
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000").rstrip("/")
 PW = "Demo-pass-123"
-ADMIN = (os.environ.get("SHOTS_ADMIN_EMAIL", ""), os.environ.get("SHOTS_ADMIN_PASSWORD", ""), os.environ.get("SHOTS_ADMIN_SECRET", ""))
+ADMIN = (
+    os.environ.get("SHOTS_ADMIN_EMAIL", ""),
+    os.environ.get("SHOTS_ADMIN_PASSWORD", ""),
+    os.environ.get("SHOTS_ADMIN_SECRET", ""),
+)
 OUT = pathlib.Path("page-shots")
 SIZES = [(1920, 935), (1536, 730), (1366, 650), (390, 844)]
 # name, path, who is signed in, must fit one window on a desktop screen
@@ -33,7 +38,9 @@ PAGES = [
 
 def sign_in(ctx, who):
     if who == "admin":
-        r = ctx.request.post(f"{BASE}/api/v1/auth/admin-login", data={"email": ADMIN[0], "password": ADMIN[1], "secret_word": ADMIN[2]})
+        r = ctx.request.post(
+            f"{BASE}/api/v1/auth/admin-login", data={"email": ADMIN[0], "password": ADMIN[1], "secret_word": ADMIN[2]}
+        )
     else:
         r = ctx.request.post(f"{BASE}/api/v1/auth/login", data={"email": who, "password": PW})
     assert r.ok, f"sign-in as {who} failed: {r.status}"
@@ -52,13 +59,14 @@ def main() -> int:
                     sign_in(ctx, who)
                 page = ctx.new_page()
                 errors = []
-                page.on("pageerror", lambda e: errors.append(str(e)[:120]))
+                page.on("pageerror", lambda e, errors=errors: errors.append(str(e)[:120]))
                 page.goto(BASE + path)
                 page.wait_for_timeout(3500)
                 # how far the page (or the sign-in frame) scrolls beyond the window, in screen pixels
                 info = page.evaluate(
                     """() => { const d = document.documentElement; const f = document.getElementById('authFrame');
-                    const inner = f && !f.closest('[hidden]') && f.contentDocument ? f.contentDocument.documentElement : null;
+                    const inner = f && !f.closest('[hidden]') && f.contentDocument
+                        ? f.contentDocument.documentElement : null;
                     return { page: d.getBoundingClientRect().height, win: innerHeight,
                              frame: inner ? inner.scrollHeight - inner.clientHeight : 0 }; }"""
                 )

@@ -11,6 +11,8 @@ from dataclasses import dataclass
 
 from PIL import Image, UnidentifiedImageError
 
+from app.domain.records import BlobStore
+
 # "MPO" is what many phone cameras write for ordinary JPEG photos.
 ALLOWED_FORMATS = {"JPEG": ".jpg", "MPO": ".jpg", "PNG": ".png", "WEBP": ".webp"}
 
@@ -27,7 +29,8 @@ _EXIF_ORIENTATION = 0x0112
 class ImageRejected(ValueError):
     """The upload cannot be accepted. ``code`` is stable for clients and tests."""
 
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str) -> None:
+        """Keep a stable code for programs and a message for people."""
         super().__init__(message)
         self.code = code
         self.message = message
@@ -35,12 +38,16 @@ class ImageRejected(ValueError):
 
 @dataclass(frozen=True)
 class ImageWarning:
+    """Something about an accepted image that the person may want to fix (for example a small size)."""
+
     code: str
     message: str
 
 
 @dataclass(frozen=True)
 class ImageInfo:
+    """What was learned about an accepted image: format, size, content type, hash and warnings."""
+
     width: int
     height: int
     format: str
@@ -51,16 +58,12 @@ class ImageInfo:
     warnings: tuple[ImageWarning, ...]
 
 
-def inspect_image(
-    data: bytes, *, min_side: int = MIN_SIDE_PRODUCT, max_bytes: int = MAX_BYTES
-) -> ImageInfo:
+def inspect_image(data: bytes, *, min_side: int = MIN_SIDE_PRODUCT, max_bytes: int = MAX_BYTES) -> ImageInfo:
     """Validate an upload. Raises ImageRejected, or returns info with any warnings."""
     if not data:
         raise ImageRejected("empty", "The uploaded file is empty.")
     if len(data) > max_bytes:
-        raise ImageRejected(
-            "too_large", f"The image is larger than {max_bytes // (1024 * 1024)} MB."
-        )
+        raise ImageRejected("too_large", f"The image is larger than {max_bytes // (1024 * 1024)} MB.")
     sha256 = hashlib.sha256(data).hexdigest()
 
     try:
@@ -111,13 +114,9 @@ def inspect_image(
                 )
             )
         if mode == "CMYK":
-            warnings.append(
-                ImageWarning("cmyk", "CMYK image: colors may shift when shown on screen.")
-            )
+            warnings.append(ImageWarning("cmyk", "CMYK image: colors may shift when shown on screen."))
         if getattr(image, "n_frames", 1) > 1:
-            warnings.append(
-                ImageWarning("animated", "The image is animated; only the first frame is used.")
-            )
+            warnings.append(ImageWarning("animated", "The image is animated; only the first frame is used."))
         try:
             orientation = image.getexif().get(_EXIF_ORIENTATION, 1)
         except Exception:  # damaged metadata must not reject an otherwise good photo
@@ -145,7 +144,7 @@ def inspect_image(
 CONTENT_TYPES = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
 
 
-def save_image(data: bytes, info: ImageInfo, storage, subdir: str) -> str:
+def save_image(data: bytes, info: ImageInfo, storage: BlobStore, subdir: str) -> str:
     """Store the untouched bytes under the key ``subdir/<sha256><ext>`` and return that key.
 
     The name comes from the content hash, never from the user's file name, so there is no

@@ -39,11 +39,11 @@
       <div class="hdr-right">
         <button type="button" id="langBtn" class="pill" data-i18n-aria="aria.lang" aria-label="Switch language"><span data-l="en" class="on">EN</span> / <span data-l="bn">বাংলা</span></button>
         <button type="button" id="themeBtn" class="ic-btn theme-btn" data-i18n-aria="aria.theme" aria-label="Switch between light and dark"><svg class="sun" aria-hidden="true"><use href="#i-sun"/></svg><svg class="moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
-        <a href="/next/dashboard" id="dashBtn" class="btn-line sm sans dash-btn" data-i18n="dash">Dashboard</a>
+        <a href="/next/dashboard" id="dashBtn" data-testid="dashboard-link" class="btn-line sm sans dash-btn" data-i18n="dash">Dashboard</a>
         <div class="avatar-wrap" id="avatarWrap">
-          <button type="button" class="avatar" id="avatarBtn" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">?</button>
+          <button type="button" class="avatar" id="avatarBtn" data-testid="avatar" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">?</button>
           <div class="avatar-menu" id="avatarMenu" hidden role="menu">
-            <div class="who"><b id="avName"></b><span id="avEmail"></span></div>
+            <div class="who"><b id="avName" data-testid="account-name"></b><span id="avEmail"></span></div>
             <a href="/next/dashboard" id="avDash" role="menuitem">Dashboard</a>
             <a href="/next/create" id="avCreate" role="menuitem">Create ad</a>
             <a href="/next/profile" id="avProfile" role="menuitem">Profile</a>
@@ -449,25 +449,25 @@ html{font-size:125%}
 <div class="fc">
 <form id="fin" novalidate>
 <h1 data-i="wb">Welcome back</h1><p class="sub" data-i="wbs">Sign in to continue your ads.</p>
-<label for="e1" data-i="em">Email</label><input class="in" id="e1" type="email" autocomplete="email" data-p="emp" placeholder="you@example.com"><div class="err" id="x1"></div>
-<label for="p1" data-i="pw">Password</label><div class="pw"><input class="in" id="p1" type="password" autocomplete="current-password" data-p="pwp" placeholder="Enter your password"><button class="eye" type="button" aria-label="Show password"><svg viewBox="0 0 24 24"><g class="shown"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g><g class="off"><path d="M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 7.6A16 16 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4-.9"/></g></svg></button></div><div class="err" id="y1"></div>
+<label for="e1" data-i="em">Email</label><input class="in" id="e1" data-testid="signin-email" type="email" autocomplete="email" data-p="emp" placeholder="you@example.com"><div class="err" id="x1"></div>
+<label for="p1" data-i="pw">Password</label><div class="pw"><input class="in" id="p1" data-testid="signin-password" type="password" autocomplete="current-password" data-p="pwp" placeholder="Enter your password"><button class="eye" type="button" aria-label="Show password"><svg viewBox="0 0 24 24"><g class="shown"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g><g class="off"><path d="M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 7.6A16 16 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4-.9"/></g></svg></button></div><div class="err" id="y1"></div>
 <div class="fgt"><a href="#" data-i="fg">Forgot password?</a></div>
-<button class="btn" type="submit" data-i="si">Sign in</button>
+<button class="btn" type="submit" data-testid="signin-submit" data-i="si">Sign in</button>
 <p class="alt"><span data-i="nw">New to AdBanao?</span> <a href="#signup" data-i="ca">Create an account</a></p>
 <p class="skip"><a href="#home" data-i="skip">Continue to the website without signing in</a></p>
 </form>
 <form id="fup" novalidate hidden>
 <h1 data-i="cy">Create your account</h1><p class="sub" data-i="cys">Free to start. No card needed.</p>
-<label for="e2" data-i="em">Email</label><input class="in" id="e2" type="email" autocomplete="email" data-p="emp" placeholder="you@example.com"><div class="err" id="x2"></div>
-<label for="p2" data-i="pw">Password</label><div class="pw"><input class="in" id="p2" type="password" autocomplete="new-password" data-p="cpp" placeholder="Create a password"><button class="eye" type="button" aria-label="Show password"><svg viewBox="0 0 24 24"><g class="shown"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g><g class="off"><path d="M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 7.6A16 16 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4-.9"/></g></svg></button></div>
+<label for="e2" data-i="em">Email</label><input class="in" id="e2" data-testid="signup-email" type="email" autocomplete="email" data-p="emp" placeholder="you@example.com"><div class="err" id="x2"></div>
+<label for="p2" data-i="pw">Password</label><div class="pw"><input class="in" id="p2" data-testid="signup-password" type="password" autocomplete="new-password" data-p="cpp" placeholder="Create a password"><button class="eye" type="button" aria-label="Show password"><svg viewBox="0 0 24 24"><g class="shown"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g><g class="off"><path d="M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 7.6A16 16 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4-.9"/></g></svg></button></div>
 <div class="hint"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span id="y2" data-i="hint">Use at least 8 characters</span></div>
-<label class="agree"><input type="checkbox" id="t2"><span data-h="agree">I agree to the <a href="#">Terms</a> and <a href="#">Privacy notice</a></span></label><div class="err" id="z2" style="margin:-.7rem 0 .9rem"></div>
-<button class="btn" type="submit" data-i="cacc">Create account</button>
+<label class="agree"><input type="checkbox" id="t2" data-testid="signup-terms"><span data-h="agree">I agree to the <a href="#">Terms</a> and <a href="#">Privacy notice</a></span></label><div class="err" id="z2" style="margin:-.7rem 0 .9rem"></div>
+<button class="btn" type="submit" data-testid="signup-submit" data-i="cacc">Create account</button>
 <p class="alt"><span data-i="ah">Already have an account?</span> <a href="#signin" data-i="si">Sign in</a></p>
 <p class="skip"><a href="#home" data-i="skip">Continue to the website without signing in</a></p>
 <p class="note" data-i="note">AdBanao uses free AI services that may use what you submit. Please do not upload confidential material.</p>
 </form>
-<div class="done" id="done" hidden><div class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h1 data-i="dn">You’re all set</h1><p class="sub" data-i="dns">This is a prototype. Nothing you type here is saved or sent.</p><a class="btn" href="#start" data-i="go">Make your first ad →</a></div>
+<div class="done" id="done" data-testid="signup-done" hidden><div class="chk"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h1 data-i="dn">You’re all set</h1><p class="sub" data-i="dns">This is a prototype. Nothing you type here is saved or sent.</p><a class="btn" href="#start" data-testid="signup-go" data-i="go">Make your first ad →</a></div>
 </div>
 </div>
 <div class="right">

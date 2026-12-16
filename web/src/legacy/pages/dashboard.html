@@ -16,14 +16,14 @@
         </button>
         <a href="/next/dashboard" id="dashBtn" class="btn-line sm dash-btn cur" aria-current="page" data-i18n="dash">Dashboard</a>
         <div class="avatar-wrap" id="avatarWrap">
-          <button type="button" class="avatar" id="avatarBtn" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">?</button>
+          <button type="button" class="avatar" id="avatarBtn" data-testid="avatar" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">?</button>
           <div class="avatar-menu" id="avatarMenu" hidden role="menu">
-            <div class="who"><b id="avName"></b><span id="avEmail"></span></div>
+            <div class="who"><b id="avName" data-testid="account-name"></b><span id="avEmail"></span></div>
             <a href="/next/dashboard" id="avDash" role="menuitem" aria-current="page" data-i18n="dash">Dashboard</a>
             <a href="/next/create" role="menuitem" data-i18n="menu.create">Create ad</a>
             <a href="/next/profile" role="menuitem" data-i18n="menu.profile">Profile</a>
             <a href="/next/admin" id="avAdmin" role="menuitem" hidden data-i18n="menu.admin">Admin</a>
-            <button type="button" id="avOut" role="menuitem" data-i18n="menu.out">Sign out</button>
+            <button type="button" id="avOut" data-testid="sign-out" role="menuitem" data-i18n="menu.out">Sign out</button>
           </div>
         </div>
         <button type="button" id="menuBtn" class="ic-btn menu-btn" aria-expanded="false" aria-controls="mobileNav" data-i18n-aria="aria.menu" aria-label="Open menu">
@@ -45,5 +45,5 @@
   </div>
 </header>
 
-<main class="wrap db" id="db" aria-live="polite" hidden></main>
+<main class="wrap db" id="db" data-testid="dashboard" aria-live="polite" hidden></main>
 <div class="toast" id="toast" role="status"></div>

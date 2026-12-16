@@ -1,3 +1,5 @@
+"""Brand routes: create, list, read, change, archive, restore, and the brand logo."""
+
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -47,9 +49,8 @@ def _ensure_editable(brand: Brand) -> None:
 
 
 @router.post("", response_model=BrandRead, status_code=201)
-def create_brand(
-    payload: BrandCreate, db: Session = Depends(get_db), user: User = Depends(get_verified_user)
-):
+def create_brand(payload: BrandCreate, db: Session = Depends(get_db), user: User = Depends(get_verified_user)) -> Brand:
+    """Create a brand owned by the signed-in user."""
     _ensure_name_free(db, user, payload.name)
     reject_bad_words("brand details", payload.name, payload.tone_notes)
     brand = Brand(user_id=user.id, **payload.model_dump())
@@ -68,7 +69,8 @@ def list_brands(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> list[Brand]:
+    """List the signed-in user's brands, optionally including archived ones."""
     stmt = select(Brand).where(Brand.user_id == user.id).order_by(Brand.id).limit(limit).offset(offset)
     if not include_archived:
         stmt = stmt.where(Brand.is_archived.is_(False))
@@ -76,9 +78,8 @@ def list_brands(
 
 
 @router.get("/{brand_id}", response_model=BrandRead)
-def get_brand(
-    brand_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def get_brand(brand_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Brand:
+    """Return one of the signed-in user's brands."""
     return _get_brand(db, user, brand_id)
 
 
@@ -88,7 +89,8 @@ def update_brand(
     payload: BrandUpdate,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> Brand:
+    """Change a brand's name, colours, fonts or tone notes."""
     brand = _get_brand(db, user, brand_id)
     _ensure_editable(brand)
     changes = payload.model_dump(exclude_unset=True)
@@ -104,9 +106,8 @@ def update_brand(
 
 
 @router.post("/{brand_id}/archive", response_model=BrandRead)
-def archive_brand(
-    brand_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def archive_brand(brand_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Brand:
+    """Archive a brand: hidden from lists, kept for the ads that use it."""
     # Archived rather than deleted: products and ads keep pointing at it.
     brand = _get_brand(db, user, brand_id)
     brand.is_archived = True
@@ -117,9 +118,8 @@ def archive_brand(
 
 
 @router.post("/{brand_id}/restore", response_model=BrandRead)
-def restore_brand(
-    brand_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def restore_brand(brand_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Brand:
+    """Bring an archived brand back."""
     brand = _get_brand(db, user, brand_id)
     if brand.is_archived:
         _ensure_name_free(db, user, brand.name, exclude_id=brand.id)
@@ -131,11 +131,12 @@ def restore_brand(
 
 
 @router.get("/{brand_id}/logo")
-def get_logo(brand_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def get_logo(brand_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Response:
+    """Return the brand's logo image."""
     brand = _get_brand(db, user, brand_id)
     key = brand.logo_path
     data = get_storage().get(key) if key else None
-    if data is None:
+    if key is None or data is None:
         raise HTTPException(status_code=404, detail="This brand has no logo")
     media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
     return Response(content=data, media_type=media_type, headers={"Cache-Control": "private, no-cache"})
@@ -147,7 +148,8 @@ def upload_logo(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> BrandLogoResult:
+    """Upload a brand logo after checking the image."""
     brand = _get_brand(db, user, brand_id)
     _ensure_editable(brand)
     data = read_upload(file)

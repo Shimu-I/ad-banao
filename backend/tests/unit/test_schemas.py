@@ -21,7 +21,7 @@ def errors(exc_info):
 
 
 @pytest.mark.parametrize(
-    "raw, expected",
+    ("raw", "expected"),
     [("#abc", "#AABBCC"), ("ff0000", "#FF0000"), ("  #1a2b3c ", "#1A2B3C"), ("FFF", "#FFFFFF")],
 )
 def test_hex_colors_are_normalized(raw, expected):
@@ -30,7 +30,7 @@ def test_hex_colors_are_normalized(raw, expected):
 
 @pytest.mark.parametrize("raw", ["red", "#12", "#1234", "#GG0000", "", "#1234567"])
 def test_bad_hex_colors_are_rejected(raw):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="is not a hex color"):
         normalize_hex_color(raw)
 
 

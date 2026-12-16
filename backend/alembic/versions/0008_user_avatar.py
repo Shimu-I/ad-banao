@@ -15,8 +15,10 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Add the profile photo path to users."""
     op.add_column("users", sa.Column("avatar_path", sa.String(300), nullable=True))
 
 
 def downgrade() -> None:
+    """Remove the profile photo path from users."""
     op.drop_column("users", "avatar_path")

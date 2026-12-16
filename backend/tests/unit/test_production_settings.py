@@ -27,7 +27,7 @@ def test_a_correct_production_setup_passes():
 
 
 @pytest.mark.parametrize(
-    "over, word",
+    ("over", "word"),
     [
         ({"frontend_origin": "http://app.example.com"}, "https"),
         ({"database_url": "sqlite:///x.db"}, "PostgreSQL"),

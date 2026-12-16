@@ -1,8 +1,8 @@
 /* oxlint-disable */
 // @ts-nocheck
 /* The behaviour of the old create.html page, copied unchanged. It is replaced piece by piece with React components. */
-import { cutoutSupported, removeBackground } from './cutout';
-import { createAdsApi, errorText, showNavAvatar } from './adsApi';
+import { cutoutEnabled, cutoutSupported, removeBackground } from './cutout';
+import { approvalState, createAdsApi, errorText, errorWithRequestId, showNavAvatar } from './adsApi';
 import { prepareForUpload } from './photoPrep';
 import { showEmailGate } from './emailGate';
 import { buildPost, PLATFORMS } from './postText';
@@ -71,6 +71,7 @@ const FIELDS = [['desc','Description',true],['headline','Headline'],['tagline','
 
 /* ---------- state ---------- */
 let lastSel=null, lang='en', size='fb', tpl=0, sel=null, phase='empty', hasPhoto=false, photoUrl=null, approved=false, aiLimit=false, ocrAck=false, demoName='';
+let report=null, checking=false, approving=false;  // the server's latest check of this ad; approval is the server's answer, never set here
 let adId=null, productId=null, copySource='basic', saveTimer=null, saveSeq=0, creating=false, productNote=false;  // the saved draft
 /* backgrounds the user can choose; -1 means the plain colour of the chosen colour set. Nothing is picked for them. */
 const BGS = [ {n:'Autumn leaves',k:'autumn-leaves',u:bgGingko}, {n:'Teal wash',k:'teal-wash',u:bgTeal}, {n:'Tricolour brush',k:'tricolour-brush',u:bgTricolour}, {n:'Green and yellow',k:'green-yellow',u:bgGreenYellow} ];
@@ -266,10 +267,17 @@ function computeChecks(){ const bad=findClaim(), later='Not checked yet. This ch
         : {id:'claim',s:'pass',t:'Risky phrases',r:'No phrases like “best in Bangladesh”, “number 1” or “cheapest” were found.'},
     {id:'price',s:'unk',t:'Price matches',r:later}, {id:'spell',s:'unk',t:'Text spelling',r:later},
     {id:'brand',s:'unk',t:'Brand colors and logo',r:later}, {id:'photo',s:'unk',t:'Photo unchanged',r:later}, {id:'ocr',s:'unk',t:'Text in the picture',r:later} ]; }
-const canApprove = () => false;  // turned on when the real checks exist
+const approval = () => approvalState({ phase, adId, report, approved, busy: !!saveTimer || checking || approving || exporting });
+const CHECK_NAMES = { price:'Price', claims:'Claims', brand:'Brand', integrity:'Photo unchanged' };
+const RESULT_NAMES = { verified:'passed', issue_found:'problem found', cannot_verify:'could not be checked' };
+/* Ask the server to check the saved ad. A reply that arrives after a newer edit is shown as out of date. */
+async function runChecks(){ if(!adId||phase!=='done') return; const id=adId; checking=true; renderStatus(); renderApprove();
+  try { const r=await api.verifyAd(id); if(id!==adId) return; report = saveTimer ? { ...r, current:false } : r; }
+  catch(e){ if(id===adId) toast('Could not check the ad: '+errorWithRequestId(e)); }
+  finally { checking=false; renderStatus(); renderApprove(); renderStepper(); } }
 /* The status card shows only what needs the person: nothing when all is well. */
 const OKI='<svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>', WARNI='<svg viewBox="0 0 24 24"><path d="M12 5v8M12 17v.5"/></svg>', IDLEI='<svg viewBox="0 0 24 24"><path d="M12 6v6l3 2"/></svg>';
-const AI_NAMES = { groq:'Groq', gemini:'Gemini' };
+const AI_NAMES = { groq:'Groq', gemini:'Gemini', fake:'test stand-in, AI_FAKE' };
 function renderAiNote(){ const n=$('aiNote'); if(phase!=='done'){ n.textContent=''; n.className='ai-note'; return; }
   const ai = AI_NAMES[copySource];
   n.className = 'ai-note ' + (ai ? 'on' : 'off');
@@ -278,17 +286,19 @@ function renderStatus(){
   renderAiNote();
   const m=$('statusMain');
   if(phase!=='done'){ m.innerHTML=`<div class="st-head"><span class="st-dot idle">${IDLEI}</span>${phase==='generating'?'Making your ad…':'Your ad will appear here'}</div>`; return; }
-  const issues=computeChecks().filter(c=>c.s==='attn');
-  if(!issues.length){ m.innerHTML=`<div class="st-head"><span class="st-dot idle">${IDLEI}</span>Draft saved.</div>`; return; }
-  m.innerHTML=`<div class="st-head"><span class="st-dot warn">${WARNI}</span>${issues.length===1?'1 thing to look at':issues.length+' things to look at'}</div>`+
-    issues.map(c=>`<div class="st-issue"><span><b>${c.t}.</b> ${c.r}</span>${c.fix?'<button type="button" class="btn-line" data-fix>Fix it</button>':''}</div>`).join(''); }
-$('status').onclick = e => { if(e.target.closest('[data-fix]')){ stripClaims(); edited(); renderAll(); commit(); toast('Claim removed.'); } // TODO: POST /ads/{id}/checks/claim/fix
+  const issues=computeChecks().filter(c=>c.s==='attn');  // a risky claim can be removed here before the server checks again
+  const fixes=issues.map(c=>`<div class="st-issue"><span><b>${c.t}.</b> ${c.r}</span>${c.fix?'<button type="button" class="btn-line" data-fix>Fix it</button>':''}</div>`).join('');
+  if(!report){ m.innerHTML=`<div class="st-head"><span class="st-dot idle">${IDLEI}</span>${checking?'Checking your ad…':'Draft saved.'}</div>`+fixes; return; }
+  const ok=report.result==='verified', title={verified:'All checks passed', issue_found:'Problems found', cannot_verify:'Some checks could not be done'}[report.result]||'Checked';
+  m.innerHTML=`<div class="st-head" data-testid="check-result" data-result="${esc(report.result)}"><span class="st-dot ${ok?'ok':'warn'}">${ok?OKI:WARNI}</span>${title}${report.current?'':' (before your last change)'}</div>`+fixes+
+    `<ul class="st-checks" data-testid="checks">`+report.checks.map(c=>`<li class="st-check ${c.result==='verified'?'ok':'warn'}" data-check="${esc(c.module)}" data-result="${esc(c.result)}"><b>${esc(CHECK_NAMES[c.module]||c.module)}: ${esc(RESULT_NAMES[c.result]||c.result)}.</b> ${esc(c.message)}${c.suggestion?` <span class="st-sug">${esc(c.suggestion)}</span>`:''}</li>`).join('')+`</ul>`; }
+$('status').onclick = e => { if(e.target.closest('[data-fix]')){ stripClaims(); edited(); renderAll(); commit(); toast('Claim removed.'); } // TODO(P4-12): POST /ads/{id}/checks/claim/fix
   if(e.target.closest('[data-ack]')){ ocrAck=true; edited(true); renderStatus(); renderApprove(); } };
 
 /* ---------- text results ---------- */
 $('texts').innerHTML = FIELDS.map(([k,l,area]) => `<div><div class="tx-head"><label for="f_${k}">${l}</label><span data-badge class="badge"></span>
   <button type="button" class="btn-line" data-regen="${k}" aria-label="Regenerate ${l}">Rewrite</button></div>
-  ${area?`<textarea id="f_${k}" rows="3" class="inp"></textarea>`:`<input id="f_${k}" class="inp">`}</div>`).join('');
+  ${area?`<textarea id="f_${k}" data-testid="field-${k}" rows="3" class="inp"></textarea>`:`<input id="f_${k}" data-testid="field-${k}" class="inp">`}</div>`).join('');
 FIELDS.forEach(([k]) => $('f_'+k).addEventListener('input', e => { txt[k]=e.target.value; edited(); renderCanvas(); }));
 FIELDS.forEach(([k]) => $('f_'+k).addEventListener('change', commit));
 $('texts').onclick = async e => { const b=e.target.closest('[data-regen]'); if(!b || !adId || b.disabled) return; const k={headline:'headline',tagline:'tagline',button:'cta',desc:'description'}[b.dataset.regen];
@@ -300,24 +310,25 @@ function syncFields(){ const dis = phase!=='done'; FIELDS.forEach(([k]) => { con
   document.querySelectorAll('[data-badge]').forEach(b => b.textContent = copySource==='you' ? 'Edited by you' : copySource==='basic' ? 'Basic text' : copySource==='mixed' ? 'Partly AI, partly you' : 'Written by AI'); document.querySelectorAll('[data-regen]').forEach(b => b.disabled = dis); }
 
 /* ---------- approval, banners, stepper ---------- */
-function renderApprove(){ $('approve').disabled = true; $('approve').textContent = 'Next: approve'; $('export').disabled = phase!=='done' || !adId || exporting;  // approval is built after the checks; download works on the saved draft
-  $('appHint').textContent = phase!=='done' ? 'Create your ad first.' : 'Your draft is saved. You can download it now. Checking and approving come next.'; }
-$('approve').onclick = () => { if(!canApprove()) return; approved=true; renderAll(); toast('Ad approved.'); }; // TODO: POST /ads/{id}/approve
+function renderApprove(){ const a=approval(); $('approve').disabled = !a.canApprove; $('approve').textContent = approved ? 'Approved' : approving ? 'Approving…' : 'Approve';
+  $('export').disabled = !a.canDownload; $('appHint').textContent = a.hint; }
+$('approve').onclick = async () => { if(!approval().canApprove) return; approving=true; renderApprove();
+  try { const ad=await api.approveAd(adId); approved=!!ad.approved; toast('Ad approved. You can download it now.'); }
+  catch(e){ toast('Could not approve: '+errorWithRequestId(e)); }
+  finally { approving=false; renderStatus(); renderApprove(); renderStepper(); } };
 let exporting=false;
-$('export').onclick = async () => { if(phase!=='done' || !adId || exporting) return;
+$('export').onclick = async () => { if(!approval().canDownload) return;
   exporting=true; const b=$('export'), label=b.textContent; b.textContent='Preparing…'; renderApprove();
   try {
     if(saveTimer) await saveNow(); else if(saving) await saving;  // the file must be the ad as it looks now
-    const res = await fetch(api.imageUrl(adId, String(Date.now())), { credentials:'include' });
-    if(!res.ok) throw new Error('The picture could not be fetched (error '+res.status+').');
-    const url = URL.createObjectURL(await res.blob()), a = document.createElement('a');
+    const url = URL.createObjectURL(await api.downloadAd(adId)), a = document.createElement('a');  // the server sends it only while the approval is valid
     const slug = ($('pname').value.trim() || 'ad').toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]+/g,'-').replace(/^-+|-+$/g,'') || 'ad';
     a.href=url; a.download = `${slug}-${size}.png`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 4000);
     toast('Downloaded to your device.');
-  } catch(err){ toast('Could not download: '+(err && err.message ? err.message : errorText(err))); }
+  } catch(err){ toast('Could not download: '+errorWithRequestId(err)); }
   finally { exporting=false; b.textContent=label; renderApprove(); } };
 $('jump').onclick = e => { const b=e.target.closest('[data-go]'); if(!b) return; const d=$(b.dataset.go); if(!d) return; d.open=true; d.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block:'start'}); };
-function edited(silent){ refreshPost(); scheduleSave(); if(approved){ approved=false; if(!silent) toast('Approval cancelled because you edited the ad.'); } if(phase==='done'){ renderStatus(); renderApprove(); renderBanners(); renderStepper(); } }
+function edited(silent){ refreshPost(); scheduleSave(); if(report) report={ ...report, current:false }; if(approved){ approved=false; if(!silent) toast('Approval cancelled because you edited the ad.'); } if(phase==='done'){ renderStatus(); renderApprove(); renderBanners(); renderStepper(); } }
 function renderBanners(){ $('banners').innerHTML = (aiLimit?`<div class="banner warn">Free AI limit reached, using basic text.</div>`:''); }
 function renderStepper(){ const t = approved ? ['3 of 3','Approve and download'] : phase==='done' ? ['2 of 3','Check your ad and approve it'] : ['1 of 3','Add your product'];
   $('stepLine').innerHTML = `Step <b>${t[0]}</b> · ${t[1]}`; $('cr').dataset.phase = phase; }
@@ -341,7 +352,7 @@ function applyAd(ad){ adId=ad.id; productId=ad.product_id; copySource=ad.copy_so
   txt={headline:ad.headline, tagline:ad.tagline, button:ad.cta, desc:ad.description};
   size=ad.size; tpl=Math.max(TPL.findIndex(t => t.n.toLowerCase()===ad.template),0); bgAi = ad.background && ad.background.startsWith('ai:') ? ad.background : null; bg=BGS.findIndex(b => b.k===ad.background); lang=ad.language;
   document.querySelectorAll('[data-lang]').forEach(x => x.setAttribute('aria-pressed', x.dataset.lang===lang)); document.documentElement.lang = lang==='bn'?'bn':'en';
-  phase='done'; approved=false; ocrAck=false; sel=null; initEls(); panelOn=true; bgColor=null; loadLayout(ad.layout); loadPost(ad.post); hist=[]; hi=-1; setSavedPic(ad); setSave('Saved to your account.'); renderAll(); commit();
+  phase='done'; approved=!!ad.approved; report=null; ocrAck=false; sel=null; initEls(); panelOn=true; bgColor=null; loadLayout(ad.layout); loadPost(ad.post); hist=[]; hi=-1; setSavedPic(ad); setSave('Saved to your account.'); renderAll(); commit();
   try { history.replaceState(history.state, '', location.pathname+'?ad='+ad.id); } catch(e) {} }
 async function createDraft(){
   if(creating) return;
@@ -357,7 +368,7 @@ async function createDraft(){
     brandId = brand.id; if(logoFile){ await api.uploadLogo(brand.id, logoFile); logoFile=null; }
     if(photoFile) await api.uploadPhoto(product.id, await prepareForUpload(photoFile));  // the original file (a big one is shrunk to a smaller copy first), never the cut-out
     const ad = await api.createAd(product.id, { size, template:TPL[tpl].n.toLowerCase(), background: bgKey(), language:lang });
-    clearInterval(prog); $('progress').hidden=true; productNote=false; applyAd(ad);
+    clearInterval(prog); $('progress').hidden=true; productNote=false; applyAd(ad); runChecks();
     toast(cutKept ? 'Draft saved. The saved picture uses your original photo; the cut-out only shows in the preview for now.' : 'Draft saved to your account.');
   } catch(e){
     console.warn(e); phase = adId ? 'done' : before==='done' ? 'done' : 'empty'; setSave('Could not create the ad: '+errorText(e), true); toast('Could not create the ad.');
@@ -368,7 +379,7 @@ let saving=null;
 function saveNow(){ saving=saveNow_(); return saving; }
 async function saveNow_(){ if(!adId||phase!=='done') return; clearTimeout(saveTimer); saveTimer=null; const mine=++saveSeq, body={ size, template:TPL[tpl].n.toLowerCase(), background: bgKey(), layout: buildLayout(), post: buildPostSaved() };
   [['headline','headline'],['tagline','tagline'],['cta','button'],['description','desc']].forEach(([k,f]) => { const v=(txt[f]||'').trim(); if(v) body[k]=v; });  // an empty box is not sent, the server keeps the old words
-  try { const ad=await api.updateAd(adId, body); if(mine!==saveSeq) return; copySource=ad.copy_source; setSavedPic(ad); setSave('Saved to your account.'); syncFields(); }
+  try { const ad=await api.updateAd(adId, body); if(mine!==saveSeq) return; copySource=ad.copy_source; approved=!!ad.approved; setSavedPic(ad); setSave('Saved to your account.'); syncFields(); if(!saveTimer) runChecks(); }
   catch(e){ if(mine!==saveSeq) return; setSave('Not saved: '+errorText(e), true); } }
 document.addEventListener('visibilitychange', () => { if(document.hidden && saveTimer) saveNow(); });
 /* Open a saved draft from the dashboard (?ad=ID): fill the form from the saved product and show the draft. */
@@ -380,12 +391,13 @@ async function openDraft(id){
     $('unit').value=p.unit||''; { const b=brands.find(b => b.id===p.brand_id)||{}; $('brand').value=b.name||''; brandId=b.id||null; logoUrl=b.logo_path?api.logoUrl(b.id):null; setLogoUi(); }
     feat.splice(0,feat.length,...p.key_features); claims.splice(0,claims.length,...p.allowed_claims); drawFeat(); drawClaims();  // phase is not "done" yet, so this does not save anything
     photoUrl=api.photoUrl(p.id); hasPhoto=!!p.image_path; setThumb(); applyAd(ad);
+    report = await api.getVerification(ad.id).catch(() => null); renderStatus(); renderApprove(); renderStepper();
   } catch(e){ phase='empty'; renderAll(); setSave('Could not open this ad: '+errorText(e), true); } }
 
 /* ---------- remove background (BiRefNet-lite in the browser; only when the user presses the button) ---------- */
 function dropCut(){ if(cutKept) URL.revokeObjectURL(cutKept); if(cutPend) URL.revokeObjectURL(cutPend.url); cutKept=null; cutPend=null; cutBusy=false; }
 function renderCut(){
-  const box=$('cut'); box.hidden = !cutoutSupported() || !hasPhoto || !photoFile;
+  const box=$('cut'); box.hidden = !cutoutEnabled() || !cutoutSupported() || !hasPhoto || !photoFile;
   $('rmBg').hidden = !!(cutPend || cutKept); $('rmBg').disabled = cutBusy;
   $('cutPrev').hidden = !cutPend; if(cutPend) $('cutImg').src = cutPend.url;
   $('cutRevert').hidden = !cutKept;
@@ -405,7 +417,7 @@ $('cutRevert').onclick = () => { if(!cutKept) return; URL.revokeObjectURL(cutKep
 
 /* ---------- form ---------- */
 function setThumb(){ $('thumb').innerHTML = hasPhoto ? photoSVG() : `<svg class="m-auto mt-5 h-6 w-6 opacity-60" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 16V5M7 9l5-5 5 5M5 19h14"/></svg>`; }
-function takeFile(f){ if(!f||!f.type.startsWith('image/')) return; if(adId) toast('The new photo is used when you press “Create my ad” again.'); dropCut(); photoFile=f; photoUrl=URL.createObjectURL(f); hasPhoto=true; setThumb(); renderCut(); if(phase==='done'){ edited(); } renderCanvas(); /* TODO: POST /products/{id}/photo */ }
+function takeFile(f){ if(!f||!f.type.startsWith('image/')) return; if(adId) toast('The new photo is used when you press “Create my ad” again.'); dropCut(); photoFile=f; photoUrl=URL.createObjectURL(f); hasPhoto=true; setThumb(); renderCut(); if(phase==='done'){ edited(); } renderCanvas(); /* TODO(P4-12): POST /products/{id}/photo */ }
 $('photo').onchange = e => takeFile(e.target.files[0]);
 ['dragover','drop'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); if(ev==='drop') takeFile(e.dataTransfer.files[0]); }));
 $('form').addEventListener('input', e => { if(['price','cur','orig','unit','brand','pname'].includes(e.target.id)){ if(adId&&!productNote){ productNote=true; toast('Product details are saved when you press “Create my ad” again.'); } edited(); renderCanvas(); } });
@@ -449,7 +461,7 @@ initEls(); txt={headline:'',tagline:'',button:'',desc:''}; renderAll(); commit()
     dlg.appendChild(ol);
         var foot = el('div', 'gd-foot'), lab = el('label', 'gd-chk');
     never.type = 'checkbox'; never.id = 'gdNever'; never.checked = get() === '1'; lab.appendChild(never); lab.appendChild(el('span', null, 'Don’t show this again'));
-    var btns = el('div', 'gd-btns'), skip = el('button', 'btn-line', 'Skip'), go = el('button', 'btn', 'Start'); skip.type = 'button'; go.type = 'button'; go.id = 'gdGo';
+    var btns = el('div', 'gd-btns'), skip = el('button', 'btn-line', 'Skip'), go = el('button', 'btn', 'Start'); skip.type = 'button'; go.type = 'button'; go.id = 'gdGo'; skip.dataset.testid = 'guide-skip';
     skip.addEventListener('click', close); go.addEventListener('click', close);
     btns.appendChild(skip); btns.appendChild(go); foot.appendChild(lab); foot.appendChild(btns); dlg.appendChild(foot);
     back.appendChild(dlg);

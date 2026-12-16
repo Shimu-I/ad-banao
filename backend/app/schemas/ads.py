@@ -1,7 +1,7 @@
 """Request and response shapes for ads. Only pydantic is needed, so this can be tested without a database."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
@@ -40,7 +40,10 @@ Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
 
 
 class PieceLayout(BaseModel):
-    """Where one piece of the ad sits. All numbers are percentages of the picture; anything left out keeps its default."""
+    """Where one piece of the ad sits.
+
+    All numbers are percentages of the picture; anything left out keeps its default.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -58,6 +61,8 @@ class PieceLayout(BaseModel):
 
 
 class ExtraText(BaseModel):
+    """A text the user added to the ad, with its place and width in percent."""
+
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(max_length=20)
@@ -126,6 +131,8 @@ class AdRewrite(BaseModel):
 
 
 class AdRead(BaseModel):
+    """An ad as the API returns it."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -140,8 +147,8 @@ class AdRead(BaseModel):
     size: str
     template: str
     background: str | None
-    layout: dict | None = None  # the user's own placement, as saved
-    post: dict | None = None  # the social-media post texts and their extra details, as saved
+    layout: dict[str, Any] | None = None  # the user's own placement, as saved
+    post: dict[str, Any] | None = None  # the social-media post texts and their extra details, as saved
     copy_source: str  # "you", "basic", or the name of the AI provider that wrote the text
     image_url: str
     approved: bool  # True only while the approval still matches the ad as it is now
@@ -150,15 +157,19 @@ class AdRead(BaseModel):
 
 
 class CheckRead(BaseModel):
+    """One check result as the API returns it."""
+
     module: str  # price, claims, brand, integrity
     result: str  # verified, issue_found, cannot_verify
     severity: str | None
     message: str
     suggestion: str | None
-    evidence: dict | None
+    evidence: dict[str, Any] | None
 
 
 class VerificationRead(BaseModel):
+    """The latest check run for an ad: overall result, each check, and what is not checked."""
+
     ad_id: int
     result: str  # worst result of the checks
     current: bool  # False if the ad was edited after this check, so it must be run again

@@ -6,6 +6,7 @@ on the create page.
 """
 
 from dataclasses import dataclass
+from typing import Any
 
 # key -> (width, height, label)
 SIZES: dict[str, tuple[int, int, str]] = {
@@ -25,7 +26,7 @@ TEMPLATES: dict[str, tuple[str, str, str]] = {
 }
 
 # Each entry is (x%, y%, width%) of the picture; the photo is (x%, y%, width%, height%).
-LAYOUTS: dict[str, dict[str, tuple]] = {
+LAYOUTS: dict[str, dict[str, tuple[float, ...]]] = {
     "fb": {
         "photo": (0, 0, 44, 100),
         "logo": (50, 8),
@@ -71,6 +72,8 @@ FONT_PCT: dict[str, dict[str, float]] = {
 
 @dataclass
 class AdScene:
+    """Everything the renderer needs to draw one ad."""
+
     headline: str
     tagline: str
     cta: str
@@ -83,9 +86,10 @@ class AdScene:
     photo: bytes | None = None  # the user's original bytes; they are only cropped for display, never changed
     background: bytes | None = None  # an image used behind the whole ad instead of the plain template colour
     logo: bytes | None = None  # the brand's own logo; without one no brand tag is drawn
-    layout: dict | None = None  # the user's own placement: see app.rendering.layout
+    layout: dict[str, Any] | None = None  # the user's own placement: see app.rendering.layout
 
     def __post_init__(self) -> None:
+        """Refuse an unknown size or template."""
         if self.size not in SIZES:
             raise ValueError(f"unknown size {self.size!r}")
         if self.template not in TEMPLATES:

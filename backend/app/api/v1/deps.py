@@ -18,6 +18,7 @@ def get_current_session(
     token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
     db: Session = Depends(get_db),
 ) -> UserSession:
+    """Return the session for the cookie, or raise 401 (missing, unknown, expired) or 403 (suspended)."""
     if not token:
         raise HTTPException(status_code=401, detail="Not signed in")
     row = db.scalar(select(UserSession).where(UserSession.token_hash == hash_token(token)))
@@ -36,6 +37,7 @@ def get_current_session(
 
 
 def get_current_user(session: UserSession = Depends(get_current_session)) -> User:
+    """Return the signed-in user."""
     return session.user
 
 
@@ -46,7 +48,8 @@ def require_admin(session: UserSession = Depends(get_current_session)) -> User:
     """Only active admins who signed in on the admin page (email, password and secret word).
 
     Signed out: 401. Not an admin: 403 "Admins only." An admin who signed in on the normal
-    page: 403 "Admin sign-in required." so the page can send them to the admin sign-in."""
+    page: 403 "Admin sign-in required." so the page can send them to the admin sign-in.
+    """
     user = session.user
     if user.role != ROLE_ADMIN:
         raise HTTPException(status_code=403, detail="Admins only.")

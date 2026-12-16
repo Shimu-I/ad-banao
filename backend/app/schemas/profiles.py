@@ -19,17 +19,25 @@ DEFAULT_CURRENCY = "BDT"
 MAX_PRICE = Decimal("9999999999.99")  # fits Numeric(12, 2)
 
 _HEX_COLOR = re.compile(r"^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+_SHORT_HEX_DIGITS = 3
+MAX_BRAND_NAME = 200
+MAX_COLORS = 12
+MAX_PRODUCT_NAME = 300
+MAX_SPECS = 50
+MAX_SPEC_NAME = 100
+MAX_SPEC_VALUE = 500
 
 
 # ---------------------------------------------------------------- helpers
 
 
 def normalize_hex_color(value: str) -> str:
+    """Return the colour as #RRGGBB in upper case, or raise ValueError."""
     match = _HEX_COLOR.match(value.strip())
     if not match:
         raise ValueError(f"{value!r} is not a hex color such as #1A2B3C")
     digits = match.group(1).upper()
-    if len(digits) == 3:
+    if len(digits) == _SHORT_HEX_DIGITS:
         digits = "".join(ch * 2 for ch in digits)
     return "#" + digits
 
@@ -53,7 +61,7 @@ def _clean_texts(values: list[str], *, max_items: int, max_length: int, label: s
     return cleaned
 
 
-def _normalize_money(data: Any, default_currency: str | None) -> Any:
+def _normalize_money(data: object, default_currency: str | None) -> object:
     """Parse price strings and settle the currency before field validation runs."""
     if not isinstance(data, dict):
         return data
@@ -107,8 +115,8 @@ class _BrandFields(BaseModel):
         if value is None or not value.strip():
             raise ValueError("name cannot be blank")
         value = value.strip()
-        if len(value) > 200:
-            raise ValueError("name must be at most 200 characters")
+        if len(value) > MAX_BRAND_NAME:
+            raise ValueError(f"name must be at most {MAX_BRAND_NAME} characters")
         return value
 
     @field_validator("primary_colors", "secondary_colors")
@@ -117,8 +125,8 @@ class _BrandFields(BaseModel):
         if value is None:
             raise ValueError("cannot be null; send an empty list to clear")
         colors = list(dict.fromkeys(normalize_hex_color(item) for item in value))
-        if len(colors) > 12:
-            raise ValueError("at most 12 colors are allowed")
+        if len(colors) > MAX_COLORS:
+            raise ValueError(f"at most {MAX_COLORS} colors are allowed")
         return colors
 
     @field_validator("fonts")
@@ -135,6 +143,8 @@ class _BrandFields(BaseModel):
 
 
 class BrandCreate(_BrandFields):
+    """The brand creation form."""
+
     name: str = Field(min_length=1, max_length=200)
     primary_colors: list[str] = Field(default_factory=list)
     secondary_colors: list[str] = Field(default_factory=list)
@@ -146,6 +156,8 @@ class BrandUpdate(_BrandFields):
 
 
 class BrandRead(BaseModel):
+    """A brand as the API returns it."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -182,8 +194,8 @@ class _ProductFields(BaseModel):
         if value is None or not value.strip():
             raise ValueError("name cannot be blank")
         value = value.strip()
-        if len(value) > 300:
-            raise ValueError("name must be at most 300 characters")
+        if len(value) > MAX_PRODUCT_NAME:
+            raise ValueError(f"name must be at most {MAX_PRODUCT_NAME} characters")
         return value
 
     @field_validator("description")
@@ -220,16 +232,16 @@ class _ProductFields(BaseModel):
 
     @field_validator("specs")
     @classmethod
-    def _specs(cls, value: dict | None) -> dict:
+    def _specs(cls, value: dict[str, Any] | None) -> dict[str, Any]:
         if value is None:
             raise ValueError("cannot be null; send an empty object to clear")
-        if len(value) > 50:
-            raise ValueError("at most 50 specs are allowed")
+        if len(value) > MAX_SPECS:
+            raise ValueError(f"at most {MAX_SPECS} specs are allowed")
         for key, item in value.items():
-            if not key.strip() or len(key) > 100:
-                raise ValueError("spec names must be 1-100 characters")
-            if isinstance(item, str) and len(item) > 500:
-                raise ValueError("spec values must be at most 500 characters")
+            if not key.strip() or len(key) > MAX_SPEC_NAME:
+                raise ValueError(f"spec names must be 1-{MAX_SPEC_NAME} characters")
+            if isinstance(item, str) and len(item) > MAX_SPEC_VALUE:
+                raise ValueError(f"spec values must be at most {MAX_SPEC_VALUE} characters")
         return value
 
     @field_validator("allowed_claims")
@@ -248,6 +260,8 @@ class _ProductFields(BaseModel):
 
 
 class ProductCreate(_ProductFields):
+    """The product creation form."""
+
     brand_id: int
     name: str = Field(min_length=1, max_length=300)
     currency: str = DEFAULT_CURRENCY
@@ -257,21 +271,25 @@ class ProductCreate(_ProductFields):
 
     @model_validator(mode="before")
     @classmethod
-    def _money(cls, data: Any) -> Any:
+    def _money(cls, data: object) -> object:
         return _normalize_money(data, DEFAULT_CURRENCY)
 
 
 class ProductUpdate(_ProductFields):
-    """Only fields that are sent are changed. A price with a currency symbol
-    (for example "$12.99") also sets the currency, because the user typed it."""
+    """Only fields that are sent are changed.
+
+    A price with a currency symbol (for example "$12.99") also sets the currency, because the user typed it.
+    """
 
     @model_validator(mode="before")
     @classmethod
-    def _money(cls, data: Any) -> Any:
+    def _money(cls, data: object) -> object:
         return _normalize_money(data, None)
 
 
 class ProductRead(BaseModel):
+    """A product as the API returns it; prices as strings with two decimals."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -282,7 +300,7 @@ class ProductRead(BaseModel):
     original_price: Decimal | None
     currency: str
     unit: str | None
-    specs: dict
+    specs: dict[str, Any]
     allowed_claims: list[str]
     key_features: list[str]
     image_path: str | None
@@ -296,21 +314,29 @@ class ProductRead(BaseModel):
 
 
 class ImageWarningRead(BaseModel):
+    """A note about an accepted image."""
+
     code: str
     message: str
 
 
 class ProductImageResult(BaseModel):
+    """The result of a product photo upload."""
+
     product: ProductRead
     warnings: list[ImageWarningRead]
 
 
 class BrandLogoResult(BaseModel):
+    """The result of a brand logo upload."""
+
     brand: BrandRead
     warnings: list[ImageWarningRead]
 
 
 class ReadinessIssue(BaseModel):
+    """One missing or doubtful fact."""
+
     code: str
     field: str
     message: str
@@ -319,12 +345,16 @@ class ReadinessIssue(BaseModel):
 
 
 class Readiness(BaseModel):
+    """Whether a product has what an ad needs, and what is missing."""
+
     can_generate: bool
     can_render: bool
     issues: list[ReadinessIssue]
 
 
 class GroundingIssueRead(BaseModel):
+    """One place where generated text strays from the facts."""
+
     code: str
     field: str
     message: str
@@ -332,6 +362,8 @@ class GroundingIssueRead(BaseModel):
 
 
 class GeneratedCopyRead(BaseModel):
+    """Generated ad words, their source and any warnings."""
+
     description: str
     headline: str
     tagline: str
@@ -343,6 +375,8 @@ class GeneratedCopyRead(BaseModel):
 
 
 class GenerateCopyRequest(BaseModel):
+    """Which language to write the ad words in."""
+
     model_config = ConfigDict(extra="forbid")
 
     language: str = "en"

@@ -1,16 +1,17 @@
 """Repairs .env once so every tool uses the same database and the same admin.
 
-    python scripts/fix_env.py             keep the current database (a new .env gets PostgreSQL)
-    python scripts/fix_env.py --postgres  use PostgreSQL in Docker (the default for a new setup)
-    python scripts/fix_env.py --sqlite    switch to a local SQLite file (optional quick start, no Docker)
+python scripts/fix_env.py             keep the current database (a new .env gets PostgreSQL)
+python scripts/fix_env.py --postgres  use PostgreSQL in Docker (the default for a new setup)
+python scripts/fix_env.py --sqlite    switch to a local SQLite file (optional quick start, no Docker)
 """
+
 import shutil
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import _admin_creds as creds  # noqa: E402
+import _admin_creds as creds
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV = ROOT / ".env"
@@ -49,7 +50,10 @@ if "--sqlite" in sys.argv or cur.startswith(("sqlite:///./", "sqlite:///adbanao"
         shutil.copy(old, ROOT / "adbanao.db")  # keep users created earlier
 elif "--postgres" in sys.argv or not cur or "user:password@" in cur:
     if cur.startswith("sqlite"):
-        print("NOTE  switching to PostgreSQL. Users created in the SQLite file are not copied; run `make seed` for demo users.")
+        print(
+            "NOTE  switching to PostgreSQL. Users created in the SQLite file are not copied; "
+            "run `make seed` for demo users."
+        )
     put("DATABASE_URL", PG)  # also replaces the placeholder from an old .env.example
 
 put("APP_ENV", "development")

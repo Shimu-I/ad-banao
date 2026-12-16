@@ -68,7 +68,7 @@
             <label id="drop" class="drop">
               <span id="thumb" class="thumb"></span>
               <span class="drop-t"><b>Add a photo</b><small>JPG or PNG</small></span>
-              <input id="photo" type="file" accept="image/*" class="sr-only" aria-labelledby="lPhoto">
+              <input id="photo" data-testid="photo-input" type="file" accept="image/*" class="sr-only" aria-labelledby="lPhoto">
             </label>
             <div id="cut" class="cut" hidden>
               <button type="button" id="rmBg" class="btn-line sm">Remove background</button>
@@ -83,17 +83,17 @@
               <p id="cutMsg" class="sec-t" aria-live="polite"></p>
             </div>
           </div>
-          <div class="field"><label class="lbl" for="pname">Product name</label><input id="pname" class="inp" placeholder="e.g. Pure mustard oil"></div>
+          <div class="field"><label class="lbl" for="pname">Product name</label><input id="pname" data-testid="product-name" class="inp" placeholder="e.g. Pure mustard oil"></div>
           <div class="row2">
-            <div class="field"><label class="lbl" for="price">Price</label><input id="price" inputmode="decimal" class="inp" placeholder="e.g. 285"></div>
+            <div class="field"><label class="lbl" for="price">Price</label><input id="price" data-testid="product-price" inputmode="decimal" class="inp" placeholder="e.g. 285"></div>
             <div class="field"><label class="lbl" for="cur">Currency</label>
               <select id="cur" class="inp"><option>BDT</option><option>USD</option><option>EUR</option><option>GBP</option><option>INR</option></select></div>
           </div>
           <details class="more">
-            <summary>More options</summary>
+            <summary data-testid="more-options">More options</summary>
             <div class="more-body">
               <div class="field"><label class="lbl" for="brand">Brand</label>
-                <input id="brand" class="inp" list="brandList" placeholder="Your shop or brand name" autocomplete="off"><datalist id="brandList"></datalist></div>
+                <input id="brand" data-testid="brand-name" class="inp" list="brandList" placeholder="Your shop or brand name" autocomplete="off"><datalist id="brandList"></datalist></div>
               <div class="field"><span class="lbl" id="lLogo">Brand logo <small>(shown on the ad)</small></span>
                 <label class="logo-pick"><span id="logoThumb" class="logo-thumb">+</span><span class="drop-t"><b id="logoName">Add your logo</b><small>PNG with a clear background looks best</small></span>
                   <input id="logoIn" type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" aria-labelledby="lLogo"></label></div>
@@ -118,13 +118,13 @@
               </div>
             </div>
           </details>
-          <button id="createBtn" type="button" class="btn big">Create my ad</button>
+          <button id="createBtn" data-testid="create-ad" type="button" class="btn big">Create my ad</button>
           <p class="note">The AI never changes your photo or price.</p>
         </form>
       </details>
 
       <div class="cr-card cr-status" id="status" aria-live="polite">
-        <p id="aiNote" class="ai-note"></p>
+        <p id="aiNote" data-testid="ai-note" class="ai-note"></p>
         <div id="statusMain" class="st-main"></div>
       </div>
 
@@ -213,15 +213,15 @@
           </div>
         </div>
         <div class="cv-wrap">
-          <div id="canvas" class="cv"></div>
+          <div id="canvas" data-testid="ad-canvas" class="cv"></div>
         </div>
         <p id="progress" class="progress" hidden aria-live="polite"></p>
-        <div class="save-row"><p id="saveState" class="sec-t" aria-live="polite"></p><a id="savedPic" class="btn-line sm" href="#" target="_blank" rel="noopener" hidden>See the saved picture</a></div>
+        <div class="save-row"><p id="saveState" data-testid="save-state" class="sec-t" aria-live="polite"></p><a id="savedPic" data-testid="saved-picture" class="btn-line sm" href="#" target="_blank" rel="noopener" hidden>See the saved picture</a></div>
         <div class="st-actions">
-          <button id="approve" type="button" class="btn">Next: approve</button>
-          <button id="export" type="button" class="btn-line">Download PNG</button>
+          <button id="approve" data-testid="approve" type="button" class="btn">Approve</button>
+          <button id="export" data-testid="download" type="button" class="btn-line">Download PNG</button>
         </div>
-        <p id="appHint" class="sec-t"></p>
+        <p id="appHint" data-testid="approval-hint" class="sec-t"></p>
         <p class="hint">Drag to move. Click text to edit. Delete key removes.</p>
       </div>
 
@@ -230,5 +230,5 @@
 
 </main>
 
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="toast" data-testid="toast" class="toast" role="status" aria-live="polite"></div>
 <div class="gd-back" id="guide" hidden></div>

@@ -58,15 +58,39 @@ export type AdChoices = {
   post?: PostSaved | null;
 };
 export type AdText = { headline?: string; tagline?: string; cta?: string; description?: string };
+export type CheckResult = "verified" | "issue_found" | "cannot_verify";
+export type Check = {
+  module: string;
+  result: CheckResult;
+  severity: string | null;
+  message: string;
+  suggestion: string | null;
+  evidence: Record<string, unknown> | null;
+};
+/** The server's latest check of an ad. `current` is false once the ad changed after the check. */
+export type Verification = {
+  ad_id: number;
+  result: CheckResult;
+  current: boolean;
+  checked_at: string;
+  checks: Check[];
+  not_checked: string[];
+};
 
 export class ApiError extends Error {
   status: number;
   detail: unknown;
+  /** The server's machine-readable reason, e.g. "not_verified". */
+  code: string | null;
+  /** Quoted when asking for help; the same id is in the server's log. */
+  requestId: string | null;
 
-  constructor(status: number, detail: unknown) {
+  constructor(status: number, detail: unknown, code: string | null = null, requestId: string | null = null) {
     super(typeof detail === "string" ? detail : `HTTP ${status}`);
     this.status = status;
     this.detail = detail;
+    this.code = code;
+    this.requestId = requestId;
   }
 }
 
@@ -105,6 +129,38 @@ export function errorText(error: unknown): string {
   return `The server could not do that (error ${error.status}).`;
 }
 
+/** errorText plus the request id, so a person who reports the problem can quote it. */
+export function errorWithRequestId(error: unknown): string {
+  const text = errorText(error);
+  return error instanceof ApiError && error.requestId ? `${text} (request id ${error.requestId})` : text;
+}
+
+export type ApprovalInput = {
+  phase: string;
+  adId: number | null;
+  report: Verification | null;
+  approved: boolean;
+  busy: boolean;
+};
+
+/** Which of Approve and Download the create page offers, and the sentence under them. The server enforces the same
+rules (POST /ads/{id}/approve, GET /ads/{id}/download); this only keeps the buttons honest. */
+export function approvalState(s: ApprovalInput): { canApprove: boolean; canDownload: boolean; hint: string } {
+  const ready = s.phase === "done" && s.adId != null && !s.busy;
+  const passed = !!s.report && s.report.current && s.report.result === "verified";
+  const canApprove = ready && !s.approved && passed;
+  const canDownload = ready && s.approved;
+  let hint: string;
+  if (s.phase !== "done" || s.adId == null) hint = "Create your ad first.";
+  else if (s.approved) hint = "Approved. You can download it now.";
+  else if (!s.report) hint = "Checking your ad…";
+  else if (!s.report.current) hint = "You changed the ad. It is checked again once it is saved.";
+  else if (s.report.result === "verified") hint = "All checks passed. Approve the ad to download it.";
+  else if (s.report.result === "issue_found") hint = "Fix the problems above, then check again.";
+  else hint = "Some checks could not be done, so the ad cannot be approved yet.";
+  return { canApprove, canDownload, hint };
+}
+
 /** The dashboard's short status name for a saved ad. */
 export function dashStatus(status: Ad["status"]): "dr" | "fix" | "ver" | "ok" {
   return { draft: "dr", needs_fix: "fix", verified: "ver", approved: "ok" }[status] as "dr" | "fix" | "ver" | "ok";
@@ -113,20 +169,24 @@ export function dashStatus(status: Ad["status"]): "dr" | "fix" | "ver" | "ok" {
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export function createAdsApi(fetchFn: Fetch = (i, o) => fetch(i, o), base: string = apiBase()) {
-  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  async function send(path: string, init: RequestInit = {}): Promise<Response> {
     const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
     if (typeof init.body === "string") headers["Content-Type"] = "application/json";
     const res = await fetchFn(base + path, { ...init, headers, credentials: "include" });
     if (!res.ok) {
-      let detail: unknown = null;
+      let body: { detail?: unknown; code?: unknown; request_id?: unknown } = {};
       try {
-        detail = ((await res.json()) as { detail?: unknown }).detail ?? null;
+        body = (await res.json()) as typeof body;
       } catch {
         /* not JSON */
       }
-      throw new ApiError(res.status, detail);
+      const requestId = typeof body.request_id === "string" ? body.request_id : res.headers?.get("X-Request-ID") ?? null;
+      throw new ApiError(res.status, body.detail ?? null, typeof body.code === "string" ? body.code : null, requestId);
     }
-    return (await res.json()) as T;
+    return res;
+  }
+  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    return (await (await send(path, init)).json()) as T;
   }
   const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
@@ -185,6 +245,16 @@ export function createAdsApi(fetchFn: Fetch = (i, o) => fetch(i, o), base: strin
     rewriteText: (id: number, field: "headline" | "tagline" | "cta" | "description") =>
       request<Ad>(`/ads/${id}/rewrite`, json("POST", { field })),
     getAd: (id: number) => request<Ad>(`/ads/${id}`),
+    verifyAd: (id: number) => request<Verification>(`/ads/${id}/verify`, { method: "POST" }),
+    /** The latest check, or null when the ad was never checked. */
+    getVerification: (id: number) =>
+      request<Verification>(`/ads/${id}/verification`).catch((e: unknown) => {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      }),
+    approveAd: (id: number) => request<Ad>(`/ads/${id}/approve`, { method: "POST" }),
+    /** The approved picture as a file; the server refuses (409 not_approved) unless the approval is still valid. */
+    downloadAd: async (id: number) => (await send(`/ads/${id}/download`)).blob(),
     listAds: () => request<Ad[]>("/ads?limit=200"),
     imageUrl: (adId: number, version?: string) =>
       `${base}/ads/${adId}/image${version ? `?v=${encodeURIComponent(version)}` : ""}`,
