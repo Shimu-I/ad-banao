@@ -48,3 +48,6 @@ visual-out/
 
 # Generated test reports (make demo-tests)
 reports/
+
+#md files
+claude.md
