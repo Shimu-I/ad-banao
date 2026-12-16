@@ -49,5 +49,7 @@ visual-out/
 # Generated test reports (make demo-tests)
 reports/
 
-#md files
-claude.md
+# Local agent notes, never committed
+CLAUDE.md
+docs/agent/
+docs/testing/
