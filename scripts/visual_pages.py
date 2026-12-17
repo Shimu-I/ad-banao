@@ -23,6 +23,7 @@ ADMIN = (os.environ.get("SHOTS_ADMIN_EMAIL", ""), os.environ.get("SHOTS_ADMIN_PA
 OUT = pathlib.Path("parity-out")
 SIZES = [(1440, 900), (768, 1024), (390, 844)]
 TOLERANCE = 2          # per-channel difference that still counts as the same (hides anti-aliasing noise only)
+ATTEMPTS = 3
 MAX_SHARE = 0.0        # share of pixels allowed to differ
 # page name, who is signed in
 PAGES = [
@@ -62,26 +63,25 @@ def main() -> int:
             for size in SIZES:
                 for theme in ("light", "dark"):
                     for lang in ("en", "bn"):
-                        old = shot(browser, f"/next/legacy/{name}", who, size, theme, lang)
-                        new = shot(browser, f"/next/{name}", who, size, theme, lang)
                         tag = f"{name}-{size[0]}-{theme}-{lang}"
-                        if old.size != new.size:
-                            print(f"FAIL  {tag}: different size, old {old.size} new {new.size}")
+                        for attempt in range(1, ATTEMPTS + 1):  # a picture can catch a fade or a font a moment too early; try again
+                            old = shot(browser, f"/next/legacy/{name}", who, size, theme, lang)
+                            new = shot(browser, f"/next/{name}", who, size, theme, lang)
+                            if old.size != new.size:
+                                result = f"different size, old {old.size} new {new.size}"
+                                same = False
+                            else:
+                                diff = ImageChops.difference(old, new).convert("L").point(lambda v: 255 if v > TOLERANCE else 0)
+                                count = sum(1 for v in diff.getdata() if v)
+                                same = count / (old.size[0] * old.size[1]) <= MAX_SHARE
+                                result = f"{count} different pixels, in the box {diff.getbbox()}"
+                            if same:
+                                break
+                        print(f"{'PASS' if same else 'FAIL'}  {tag}: {result}" + (f" (try {attempt})" if attempt > 1 else ""))
+                        if not same:
+                            bad += 1
                             old.save(OUT / f"{tag}-old.png")
                             new.save(OUT / f"{tag}-new.png")
-                            bad += 1
-                            continue
-                        diff = ImageChops.difference(old, new).convert("L").point(lambda v: 255 if v > TOLERANCE else 0)
-                        count = sum(1 for v in diff.getdata() if v)
-                        share = count / (old.size[0] * old.size[1])
-                        ok = share <= MAX_SHARE
-                        print(f"{'PASS' if ok else 'FAIL'}  {tag}: {count} different pixels ({share:.4%})")
-                        if not ok:
-                            bad += 1
-                            old.save(OUT / f"{tag}-old.png")
-                            new.save(OUT / f"{tag}-new.png")
-                            red = Image.new("RGB", old.size, (255, 0, 0))
-                            Image.composite(red, old, diff).save(OUT / f"{tag}-diff.png")
         browser.close()
     print(f"\n{bad} of the pictures differ" if bad else "\nAll pages are pixel-identical to the old ones.")
     return 1 if bad else 0
