@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Pixel comparison of each page rewritten in React with its old copy (served at /next/legacy/<name>).
+
+For every pair it opens both in Chromium at three window sizes, in light and dark and in English and Bangla,
+takes full-page pictures and counts the pixels that differ. Exits with 1 when any pair is not identical.
+Pictures go to parity-out/ (old, new, and a red map of the differences).
+
+    python scripts/visual_pages.py http://localhost:8000
+
+Needs the API on :8000 started with SEED_DEMO=true and the React app built (web/dist), playwright and Pillow.
+"""
+import io
+import os
+import pathlib
+import sys
+
+from PIL import Image, ImageChops
+from playwright.sync_api import sync_playwright
+
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000").rstrip("/")
+PW = "Demo-pass-123"
+ADMIN = (os.environ.get("SHOTS_ADMIN_EMAIL", ""), os.environ.get("SHOTS_ADMIN_PASSWORD", ""), os.environ.get("SHOTS_ADMIN_SECRET", ""))
+OUT = pathlib.Path("parity-out")
+SIZES = [(1440, 900), (768, 1024), (390, 844)]
+TOLERANCE = 2          # per-channel difference that still counts as the same (hides anti-aliasing noise only)
+MAX_SHARE = 0.0        # share of pixels allowed to differ
+# page name, who is signed in
+PAGES = [
+    ("admin-login", None),
+]
+
+
+def sign_in(ctx, who):
+    if who == "admin":
+        r = ctx.request.post(f"{BASE}/api/v1/auth/admin-login", data={"email": ADMIN[0], "password": ADMIN[1], "secret_word": ADMIN[2]})
+    else:
+        r = ctx.request.post(f"{BASE}/api/v1/auth/login", data={"email": who, "password": PW})
+    assert r.ok, f"sign-in as {who} failed: {r.status}"
+
+
+def shot(browser, path, who, size, theme, lang):
+    ctx = browser.new_context(viewport={"width": size[0], "height": size[1]}, color_scheme=theme, reduced_motion="reduce")
+    ctx.add_init_script(
+        f"try {{ localStorage.setItem('adbanao-theme', '{theme}'); localStorage.setItem('adbanao-lang', '{lang}'); localStorage.setItem('adbanao-guide-hidden', '1'); }} catch (e) {{}}"
+    )
+    if who:
+        sign_in(ctx, who)
+    page = ctx.new_page()
+    page.goto(BASE + path, wait_until="networkidle")
+    page.wait_for_timeout(1500)
+    png = page.screenshot(full_page=True)
+    ctx.close()
+    return Image.open(io.BytesIO(png)).convert("RGB")
+
+
+def main() -> int:
+    OUT.mkdir(exist_ok=True)
+    bad = 0
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        for name, who in PAGES:
+            for size in SIZES:
+                for theme in ("light", "dark"):
+                    for lang in ("en", "bn"):
+                        old = shot(browser, f"/next/legacy/{name}", who, size, theme, lang)
+                        new = shot(browser, f"/next/{name}", who, size, theme, lang)
+                        tag = f"{name}-{size[0]}-{theme}-{lang}"
+                        if old.size != new.size:
+                            print(f"FAIL  {tag}: different size, old {old.size} new {new.size}")
+                            old.save(OUT / f"{tag}-old.png")
+                            new.save(OUT / f"{tag}-new.png")
+                            bad += 1
+                            continue
+                        diff = ImageChops.difference(old, new).convert("L").point(lambda v: 255 if v > TOLERANCE else 0)
+                        count = sum(1 for v in diff.getdata() if v)
+                        share = count / (old.size[0] * old.size[1])
+                        ok = share <= MAX_SHARE
+                        print(f"{'PASS' if ok else 'FAIL'}  {tag}: {count} different pixels ({share:.4%})")
+                        if not ok:
+                            bad += 1
+                            old.save(OUT / f"{tag}-old.png")
+                            new.save(OUT / f"{tag}-new.png")
+                            red = Image.new("RGB", old.size, (255, 0, 0))
+                            Image.composite(red, old, diff).save(OUT / f"{tag}-diff.png")
+        browser.close()
+    print(f"\n{bad} of the pictures differ" if bad else "\nAll pages are pixel-identical to the old ones.")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
