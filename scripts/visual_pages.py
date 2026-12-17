@@ -43,6 +43,9 @@ PROBE = """() => {
     out.push([e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ').join('.') : ''),
       r(b.x), r(b.y), r(b.width), r(b.height), c.fontFamily.slice(0, 40), c.fontSize, c.fontWeight, c.color, c.backgroundColor, c.display].join(' | '));
   });
+  const rules = [];
+  [...document.styleSheets].forEach((sh, si) => { try { [...sh.cssRules].forEach((ru) => { if (ru.selectorText && /(^|[ ,])header($|[ ,.:])/.test(ru.selectorText) && ru.style && ru.style.background) rules.push(si + ':' + ru.selectorText + '{' + ru.style.background.slice(0, 60) + '}'); }); } catch (e) {} });
+  out.push('sheets: ' + document.styleSheets.length + ' header rules: ' + rules.join(' ; '));
   out.push('fonts: ' + [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family + ' ' + f.weight).join(', '));
   return out;
 }"""
@@ -103,7 +106,7 @@ def main() -> int:
                                 if a != b and shown < 3:
                                     print(f"      old: {a}\n      new: {b}")
                                     shown += 1
-                            print(f"      {old_probe[-1]}\n      {new_probe[-1]}")
+                            print(f"      {old_probe[-2]}\n      {new_probe[-2]}\n      {old_probe[-1]}\n      {new_probe[-1]}")
                             old.save(OUT / f"{tag}-old.png")
                             new.save(OUT / f"{tag}-new.png")
         browser.close()
