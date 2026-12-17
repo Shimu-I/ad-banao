@@ -39,6 +39,7 @@ PROBE = """() => {
   document.querySelectorAll('body *').forEach((e, i) => {
     if (i > 400) return;
     const b = e.getBoundingClientRect(), c = getComputedStyle(e);
+    if (c.display === 'contents') return;
     out.push([e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ').join('.') : ''),
       r(b.x), r(b.y), r(b.width), r(b.height), c.fontFamily.slice(0, 40), c.fontSize, c.fontWeight, c.color, c.backgroundColor, c.display].join(' | '));
   });
@@ -97,10 +98,12 @@ def main() -> int:
                         print(f"{'PASS' if same else 'FAIL'}  {tag}: {result}" + (f" (try {attempt})" if attempt > 1 else ""))
                         if not same:
                             bad += 1
+                            shown = 0
                             for a, b in zip(old_probe, new_probe):
-                                if a != b:
+                                if a != b and shown < 3:
                                     print(f"      old: {a}\n      new: {b}")
-                                    break
+                                    shown += 1
+                            print(f"      {old_probe[-1]}\n      {new_probe[-1]}")
                             old.save(OUT / f"{tag}-old.png")
                             new.save(OUT / f"{tag}-new.png")
         browser.close()
