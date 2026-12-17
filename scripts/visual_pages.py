@@ -28,6 +28,7 @@ MAX_SHARE = 0.0        # share of pixels allowed to differ
 # page name, who is signed in
 PAGES = [
     ("admin-login", None),
+    ("profile", "rina@demo.adbanao.test"),
 ]
 
 
