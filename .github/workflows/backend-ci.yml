@@ -123,6 +123,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: "Selenium browser test (sign up, sign in, sign out)"
+        run: |
+          pip install selenium
+          python scripts/selenium_auth.py http://localhost:8000
+      - name: "Postman collection (positive and negative API cases) with Newman"
+        run: npx --yes newman run docs/postman/AdBanao.postman_collection.json --env-var baseUrl=http://localhost:8000
       - name: Build the React app (the Create page lives there)
         working-directory: web
         run: |
