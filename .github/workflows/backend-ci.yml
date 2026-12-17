@@ -120,6 +120,8 @@ jobs:
         run: python scripts/e2e_auth.py http://localhost:8000
       - name: "Admin checks (privileges, suspend, activity log, CSV)"
         run: python scripts/e2e_admin.py http://localhost:8000
+      - name: "Browser test of the core feature (make an ad, edit it, download it)"
+        run: python scripts/e2e_ad.py http://localhost:8000
       - name: Browser test of the admin page
         run: python scripts/e2e_admin_page.py
       - name: Server log (on failure)
