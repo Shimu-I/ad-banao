@@ -68,7 +68,11 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(f"{WEB}/create.html?ad={ad['id']}", wait_until="domcontentloaded")
     headline = page.locator('#canvas [data-ed="headline"]')
-    headline.wait_for(timeout=15000)
+    try:
+        headline.wait_for(timeout=15000)
+    except Exception:
+        print("page url:", page.url, "| errors:", errors, "| text:", page.inner_text("body")[:300].replace("\n", " "))
+        raise
     check("the Create page shows the saved ad's headline", (headline.text_content() or "").strip() == ad["headline"], headline.text_content())
     check("the price badge is on the ad", page.locator('#canvas [data-ed="price"]').count() == 1)
 

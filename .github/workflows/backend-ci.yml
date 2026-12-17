@@ -120,13 +120,28 @@ jobs:
         run: python scripts/e2e_auth.py http://localhost:8000
       - name: "Admin checks (privileges, suspend, activity log, CSV)"
         run: python scripts/e2e_admin.py http://localhost:8000
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Build the React app (the Create page lives there)
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
       - name: "Browser test of the core feature (make an ad, edit it, download it)"
-        run: python scripts/e2e_ad.py http://localhost:8000
+        working-directory: backend
+        env:
+          UPLOAD_DIR: ./e2e-uploads
+          WEB_DIR: ../web/dist
+        run: |
+          nohup python -m uvicorn app.main:app --port 8001 > ../api2.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8001/health && break; sleep 1; done
+          cd .. && python scripts/e2e_ad.py http://localhost:8001
       - name: Browser test of the admin page
         run: python scripts/e2e_admin_page.py
       - name: Server log (on failure)
         if: failure()
-        run: cat api.log
+        run: cat api.log api2.log
 
   start-script:
     # The one-command start the owner uses (apply-fix.sh, start-adbanao.sh, stop-adbanao.sh) on a fresh database:
