@@ -63,6 +63,7 @@ with sync_playwright() as p:
     ad = ok_json(api.post(f"{WEB}/api/v1/products/{product['id']}/ads", data={}), "make ad")
     check("an ad was made from the product", bool(ad.get("id")) and bool(ad.get("headline")), str(ad)[:200])
 
+    context.add_init_script("try { localStorage.setItem('adbanao-guide-hidden', '1'); } catch (e) {}")  # no first-visit tour in the way
     page = context.new_page()
     errors: list[str] = []
     page.on("pageerror", lambda e: errors.append(str(e)))
