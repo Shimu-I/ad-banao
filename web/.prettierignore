@@ -1,0 +1,3 @@
+# Frozen copies of the old HTML pages, served at /next/legacy/ for the React parity check. Reformatting them can move
+# inline whitespace and change pixels, so they stay byte-for-byte as copied.
+src/legacy/**/*.html

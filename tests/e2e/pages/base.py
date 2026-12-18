@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from selenium.common.exceptions import StaleElementReferenceException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.support import expected_conditions as ec
@@ -73,8 +74,12 @@ class Page:
         return str(self.present(name).get_attribute("textContent") or "")
 
     def wait_content(self, name: str, words: str, timeout: float = WAIT) -> str:
-        """Wait until the element's textContent holds the words; return it (toasts fade in and out)."""
-        self.wait(timeout).until(lambda d: words in (d.find_element(*tid(name)).get_attribute("textContent") or ""))
+        """Wait until the element's textContent holds the words; return it (toasts fade in and out).
+
+        A page that reloads while we wait (the dashboard after the email code) replaces the element; read it again.
+        """
+        wait = WebDriverWait(self.driver, timeout, ignored_exceptions=[StaleElementReferenceException])
+        wait.until(lambda d: words in (d.find_element(*tid(name)).get_attribute("textContent") or ""))
         return self.content_of(name)
 
     def visible_text(self) -> str:

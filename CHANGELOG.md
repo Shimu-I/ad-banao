@@ -5,6 +5,9 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed
+- CI after the quality-gates merge (#149): the React dashboard, admin sign-in and admin console carry the `data-testid` hooks the Selenium tests use again, and the dashboard shows "Email confirmed" after the emailed code, as the old page did. The golden ad pictures are redrawn from the test's own fixture photo, Prettier skips the frozen copies in `web/src/legacy/*.html`, the React parity job installs Playwright, and `docs/testing/` is no longer git-ignored so the catalogue the checks read can be committed.
+
 ### Security
 - The local admin login is no longer written in the repository. It is made randomly on first start, saved in the git-ignored `.env`, and `setup_admin.py` refuses to run when `APP_ENV=production`. The old published admin account is switched off on machines that used it. Change that password anywhere it was reused.
 

@@ -61,4 +61,4 @@ mutants/
 # Local agent notes, never committed
 CLAUDE.md
 docs/agent/
-docs/testing/
+# docs/testing/ is NOT ignored: scripts/verify.py, traceability.py and security_gate.py read it, and CI needs it.

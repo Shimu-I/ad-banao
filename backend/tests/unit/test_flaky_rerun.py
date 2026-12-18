@@ -120,7 +120,7 @@ def test_the_rerun_command_keeps_the_tests_and_drops_coverage_testmon_and_allure
 
 @pytest.mark.tc(CASE)
 def test_pytest_steps_record_their_failures_for_the_rerun():
-    step = verify.stage_steps("full", verify.Context())[7]  # backend tests
+    step = next(step for step in verify.stage_steps("full", verify.Context()) if step.name == "backend tests")
 
     assert step.rerun
     assert any(word.startswith("--failed-ids-out=") for word in step.command)
