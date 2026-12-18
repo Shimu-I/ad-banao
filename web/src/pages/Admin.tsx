@@ -1626,10 +1626,11 @@ export function Admin() {
           <h2 id="cTitle">{confirmText.title}</h2>
           <p id="cBody">{confirmText.body}</p>
           <div className="dlg-actions">
-            <button className="btn" value="no">
+            <button type="submit" className="btn" value="no">
               {t("cancel")}
             </button>
             <button
+              type="submit"
               className={"btn " + (confirmText.danger ? "danger" : "primary")}
               id="cYes"
               data-testid="confirm-yes"
