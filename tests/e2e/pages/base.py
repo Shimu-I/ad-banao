@@ -26,8 +26,12 @@ class Page:
         self.driver, self.base_url = driver, base_url
 
     def wait(self, timeout: float = WAIT) -> WebDriverWait:
-        """An explicit wait on this browser."""
-        return WebDriverWait(self.driver, timeout)
+        """An explicit wait on this browser.
+
+        An element read while the page re-renders it (the editor after a double-click, the dashboard reloading after
+        the email code) goes stale; that means "not yet", so the wait reads it again instead of failing.
+        """
+        return WebDriverWait(self.driver, timeout, ignored_exceptions=[StaleElementReferenceException])
 
     def visible(self, name: str, timeout: float = WAIT) -> WebElement:
         """The element once it is shown."""
@@ -74,12 +78,8 @@ class Page:
         return str(self.present(name).get_attribute("textContent") or "")
 
     def wait_content(self, name: str, words: str, timeout: float = WAIT) -> str:
-        """Wait until the element's textContent holds the words; return it (toasts fade in and out).
-
-        A page that reloads while we wait (the dashboard after the email code) replaces the element; read it again.
-        """
-        wait = WebDriverWait(self.driver, timeout, ignored_exceptions=[StaleElementReferenceException])
-        wait.until(lambda d: words in (d.find_element(*tid(name)).get_attribute("textContent") or ""))
+        """Wait until the element's textContent holds the words; return it (toasts fade in and out)."""
+        self.wait(timeout).until(lambda d: words in (d.find_element(*tid(name)).get_attribute("textContent") or ""))
         return self.content_of(name)
 
     def visible_text(self) -> str:
