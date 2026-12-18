@@ -211,7 +211,7 @@ function ChartCard({ c, id, k, mode, setMode, titleKey, iconId, points, kind }: 
                   const r = Math.min(4, bw / 2, hgt);
                   return (
                     <g key={idx}>
-                      <rect className="hit" x={L + step * idx} y={Tp} width={step} height={ih} tabIndex={0} {...tipProps(c.fmtDay(p.date, true) + ": " + c.nf(p.count))} />
+                      <rect className="hit" x={L + step * idx} y={Tp} width={step} height={ih} tabIndex={0} {...c.tipProps(c.fmtDay(p.date, true) + ": " + c.nf(p.count))} />
                       {p.count > 0 && (
                         <path className="mark" d={`M${cx - bw / 2} ${Tp + ih}V${top + r}Q${cx - bw / 2} ${top} ${cx - bw / 2 + r} ${top}H${cx + bw / 2 - r}Q${cx + bw / 2} ${top} ${cx + bw / 2} ${top + r}V${Tp + ih}Z`} />
                       )}
@@ -225,7 +225,7 @@ function ChartCard({ c, id, k, mode, setMode, titleKey, iconId, points, kind }: 
                       <polyline className="line" points={pts.map((q) => q[0] + "," + q[1]).join(" ")} />
                       {points.map((p, idx) => (
                         <Fragment key={idx}>
-                          <circle className="hit" cx={pts[idx][0]} cy={pts[idx][1]} r={16} tabIndex={0} {...tipProps(c.fmtDay(p.date, true) + ": " + c.nf(p.count))} />
+                          <circle className="hit" cx={pts[idx][0]} cy={pts[idx][1]} r={16} tabIndex={0} {...c.tipProps(c.fmtDay(p.date, true) + ": " + c.nf(p.count))} />
                           <circle className="pt" cx={pts[idx][0]} cy={pts[idx][1]} r={4.5} />
                         </Fragment>
                       ))}
