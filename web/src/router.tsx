@@ -6,6 +6,7 @@ import { Admin } from "@/pages/Admin";
 import { AdminLogin } from "@/pages/AdminLogin";
 import { Create } from "@/pages/Create";
 import { Dashboard } from "@/pages/Dashboard";
+import { Home } from "@/pages/Home";
 import { ForgotPassword, ResetPassword } from "@/pages/PasswordReset";
 import { Privacy } from "@/pages/Privacy";
 import { Profile } from "@/pages/Profile";
@@ -24,13 +25,14 @@ function NotFound() {
 }
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
-const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: LegacyHome });
+const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home });
 
 const page = (path: string, component: () => ReactElement) =>
   createRoute({ getParentRoute: () => rootRoute, path, component });
 
 const routeTree = rootRoute.addChildren([
   homeRoute,
+  page("/legacy/home", LegacyHome),
   page("/privacy", Privacy),
   page("/forgot", ForgotPassword),
   page("/reset", ResetPassword),

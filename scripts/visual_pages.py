@@ -31,8 +31,12 @@ SIZES = [(1440, 900), (768, 1024), (390, 844)]
 TOLERANCE = 2  # per-channel difference that still counts as the same (hides anti-aliasing noise only)
 ATTEMPTS = 3
 MAX_SHARE = 0.0  # share of pixels allowed to differ
-# page name, who is signed in
+# page name (with the address's #part, if any), who is signed in
 PAGES = [
+    ("home", None),
+    ("home#signin", None),
+    ("home#signup", None),
+    ("home", "rina@demo.adbanao.test"),
     ("admin-login", None),
     ("profile", "rina@demo.adbanao.test"),
     ("dashboard", "rina@demo.adbanao.test"),
@@ -71,6 +75,13 @@ PROBE = """() => {
 }"""
 
 
+REDRAW_IMAGES = """() => Promise.all([...document.images].map((img) => {
+  const copy = img.cloneNode(true);
+  img.replaceWith(copy);
+  return copy.decode().catch(() => null);
+}))"""
+
+
 def sign_in(ctx: BrowserContext, who: str) -> None:
     """Sign the browser context in as a demo user, or as the admin when who is "admin"."""
     if who == "admin":
@@ -100,11 +111,24 @@ def shot(
     page.goto(BASE + path, wait_until="networkidle")
     page.wait_for_timeout(1500)
     page.evaluate("document.fonts.ready.then(() => 1)")
+    # Chromium draws a photo that arrived in pieces a shade differently from one it had whole, and which one
+    # happens depends on when the page set its address. Swap each picture for a fresh copy drawn from the
+    # finished file, so the comparison is about the page and not about network timing.
+    for frame in page.frames:
+        frame.evaluate(REDRAW_IMAGES)
     page.wait_for_timeout(1000)
-    png = page.screenshot(full_page=True)
+    # looping decorations (the closing band's waves) stop at their first frame, so both pictures match
+    png = page.screenshot(full_page=True, animations="disabled")
     probe = page.evaluate(PROBE)
     ctx.close()
     return Image.open(io.BytesIO(png)).convert("RGB"), probe
+
+
+def paths(name: str) -> tuple[str, str]:
+    """The old copy's address and the React page's address for a page name such as "home#signin"."""
+    base, _, part = name.partition("#")
+    part = "#" + part if part else ""
+    return f"/next/legacy/{base}{part}", ("/next/" if base == "home" else f"/next/{base}") + part
 
 
 def main() -> int:
@@ -117,14 +141,16 @@ def main() -> int:
             for size in SIZES:
                 for theme in ("light", "dark"):
                     for lang in ("en", "bn"):
-                        tag = f"{name}-{size[0]}-{theme}-{lang}"
+                        signed_in = "-in" if who and name == "home" else ""  # home is shown signed out and signed in
+                        tag = f"{name.replace('#', '-')}{signed_in}-{size[0]}-{theme}-{lang}"
+                        old_path, new_path = paths(name)
                         view = (size, theme, lang)
                         tries = 0
                         # a picture can catch a fade or a font a moment too early; try again
                         for _ in range(ATTEMPTS):
                             tries += 1
-                            old, old_probe = shot(browser, f"/next/legacy/{name}", who, view)
-                            new, new_probe = shot(browser, f"/next/{name}", who, view)
+                            old, old_probe = shot(browser, old_path, who, view)
+                            new, new_probe = shot(browser, new_path, who, view)
                             if old.size != new.size:
                                 result = f"different size, old {old.size} new {new.size}"
                                 same = False
