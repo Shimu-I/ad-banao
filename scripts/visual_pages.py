@@ -36,6 +36,7 @@ PAGES = [
     ("admin-login", None),
     ("profile", "rina@demo.adbanao.test"),
     ("dashboard", "rina@demo.adbanao.test"),
+    ("create", "rina@demo.adbanao.test"),
     ("admin", "admin"),
 ]
 

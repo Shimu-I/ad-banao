@@ -4,6 +4,7 @@ import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/re
 import { LegacyHome } from "@/legacy/LegacyHome";
 import { Admin } from "@/pages/Admin";
 import { AdminLogin } from "@/pages/AdminLogin";
+import { Create } from "@/pages/Create";
 import { Dashboard } from "@/pages/Dashboard";
 import { ForgotPassword, ResetPassword } from "@/pages/PasswordReset";
 import { Privacy } from "@/pages/Privacy";
@@ -37,7 +38,8 @@ const routeTree = rootRoute.addChildren([
   page("/legacy/profile", LegacyProfile),
   page("/dashboard", Dashboard),
   page("/legacy/dashboard", LegacyDashboard),
-  page("/create", LegacyCreate),
+  page("/create", Create),
+  page("/legacy/create", LegacyCreate),
   page("/admin-login", AdminLogin),
   page("/legacy/admin-login", LegacyAdminLogin), // the old copy, kept only so scripts/visual_pages.py can compare it with the React page
   page("/admin", Admin),
