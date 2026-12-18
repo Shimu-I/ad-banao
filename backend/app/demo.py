@@ -2,12 +2,13 @@
 
 Switched on with SEED_DEMO=true. It runs when the API starts and is safe to repeat: an account
 that already exists is left alone (nothing is added twice, nothing is reset). The passwords are
-public on purpose (see docs/35-demo-accounts.md), so never use them anywhere real.
+public on purpose (see docs/archive/35-demo-accounts.md), so never use them anywhere real.
 """
 
 import secrets
 from datetime import timedelta
 from decimal import Decimal
+from typing import NamedTuple
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -19,26 +20,76 @@ from app.domain.security import hash_password
 
 DEMO_PASSWORD = "Demo-pass-123"
 
-# (email, name, business, phone, language, brand, [(product, price, unit, features)], story)
-_USERS = [
-    ("rina@demo.adbanao.test", "Rina Akter", "Rina's Pickles", "01711000001", "bn", "Rina's Pickles",
-     [("Mango Pickle 500g", "350", "500g", ["Homemade", "No preservatives"]),
-      ("Olive Pickle 250g", "220", "250g", ["Sweet and sour", "Small batch"])], "active"),
-    ("karim@demo.adbanao.test", "Karim Hossain", "Karim Fashion House", "01711000002", "en", "Karim Fashion House",
-     [("Classic Panjabi", "1299", None, ["Premium cotton", "Regular fit"]),
-      ("Eid Panjabi", "1899", None, ["Embroidered collar", "Soft fabric"])], "active"),
-    ("nusrat@demo.adbanao.test", "Nusrat Jahan", "Nusrat Beauty Corner", "01711000003", "en", "Nusrat Beauty Corner",
-     [("Rose Face Lotion", "650", "200ml", ["Light on skin", "Rose scent"])], "newcomer"),
-    ("sabbir@demo.adbanao.test", "Sabbir Ahmed", "Sabbir Gadgets", "01711000004", "en", "Sabbir Gadgets",
-     [("Wireless Earbuds", "1450", None, ["20 hour battery"])], "suspended"),
+DemoProduct = tuple[str, str, str | None, list[str]]  # name, price, unit, features
+
+
+class DemoUser(NamedTuple):
+    """One demo account, its brand and products, and the story its activity history tells."""
+
+    email: str
+    name: str
+    business: str
+    phone: str
+    language: str
+    brand_name: str
+    products: list[DemoProduct]
+    story: str  # "active", "newcomer" or "suspended"
+
+
+_USERS: list[DemoUser] = [
+    DemoUser(
+        "rina@demo.adbanao.test",
+        "Rina Akter",
+        "Rina's Pickles",
+        "01711000001",
+        "bn",
+        "Rina's Pickles",
+        [
+            ("Mango Pickle 500g", "350", "500g", ["Homemade", "No preservatives"]),
+            ("Olive Pickle 250g", "220", "250g", ["Sweet and sour", "Small batch"]),
+        ],
+        "active",
+    ),
+    DemoUser(
+        "karim@demo.adbanao.test",
+        "Karim Hossain",
+        "Karim Fashion House",
+        "01711000002",
+        "en",
+        "Karim Fashion House",
+        [
+            ("Classic Panjabi", "1299", None, ["Premium cotton", "Regular fit"]),
+            ("Eid Panjabi", "1899", None, ["Embroidered collar", "Soft fabric"]),
+        ],
+        "active",
+    ),
+    DemoUser(
+        "nusrat@demo.adbanao.test",
+        "Nusrat Jahan",
+        "Nusrat Beauty Corner",
+        "01711000003",
+        "en",
+        "Nusrat Beauty Corner",
+        [("Rose Face Lotion", "650", "200ml", ["Light on skin", "Rose scent"])],
+        "newcomer",
+    ),
+    DemoUser(
+        "sabbir@demo.adbanao.test",
+        "Sabbir Ahmed",
+        "Sabbir Gadgets",
+        "01711000004",
+        "en",
+        "Sabbir Gadgets",
+        [("Wireless Earbuds", "1450", None, ["20 hour battery"])],
+        "suspended",
+    ),
 ]
 
 
-def _ev(db: Session, kind: str, user: User, days_ago: float, detail: str | None = None, actor: User | None = None) -> None:
+def _ev(db: Session, kind: str, user: User, days_ago: float, detail: str | None = None) -> None:
     db.add(
         ActivityEvent(
             user_id=user.id,
-            actor_id=actor.id if actor else None,
             event_type=kind,
             detail=events.clean_detail(detail),
             created_at=utcnow() - timedelta(days=days_ago),
@@ -46,14 +97,14 @@ def _ev(db: Session, kind: str, user: User, days_ago: float, detail: str | None 
     )
 
 
-def _make_user(db: Session, email: str, name: str, business: str | None, phone: str | None, language: str, days_ago: float) -> User:
+def _make_user(db: Session, account: DemoUser, days_ago: float) -> User:
     user = User(
-        email=email,
+        email=account.email,
         password_hash=hash_password(DEMO_PASSWORD),
-        display_name=name,
-        business_name=business,
-        phone=phone,
-        language=language,
+        display_name=account.name,
+        business_name=account.business,
+        phone=account.phone,
+        language=account.language,
         email_verified_at=utcnow(),  # demo accounts have made-up addresses, so they are never asked for a code
         created_at=utcnow() - timedelta(days=days_ago),
     )
@@ -68,11 +119,12 @@ def seed_demo(db: Session) -> int:
     created = 0
     existing = set(db.scalars(select(User.email)))
 
-    for email, name, business, phone, language, brand_name, products, story in _USERS:
+    for account in _USERS:
+        email, brand_name, products, story = account.email, account.brand_name, account.products, account.story
         if email in existing:
             continue
         days = {"active": 12, "newcomer": 2, "suspended": 9}[story]
-        user = _make_user(db, email, name, business, phone, language, days)
+        user = _make_user(db, account, days)
         created += 1
 
         brand = Brand(user_id=user.id, name=brand_name, created_at=utcnow() - timedelta(days=days - 0.1))
@@ -82,7 +134,11 @@ def seed_demo(db: Session) -> int:
         made = []
         for i, (pname, price, unit, features) in enumerate(products):
             product = Product(
-                brand_id=brand.id, name=pname, price=Decimal(price), unit=unit, key_features=features,
+                brand_id=brand.id,
+                name=pname,
+                price=Decimal(price),
+                unit=unit,
+                key_features=features,
                 created_at=utcnow() - timedelta(days=days - 0.2 - i * 0.3),
             )
             db.add(product)

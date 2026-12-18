@@ -47,7 +47,8 @@ def test_previous_range_same_length_and_adjacent():
 def test_pct_change():
     assert pct_change(14, 10) == 40
     assert pct_change(5, 10) == -50
-    assert pct_change(0, 0) is None and pct_change(3, 0) is None
+    assert pct_change(0, 0) is None
+    assert pct_change(3, 0) is None
 
 
 def test_fill_days_has_every_day():
@@ -92,12 +93,11 @@ _BASE = dict(actor_id=1, target_id=2, target_role="user", target_active=True)
 
 def test_role_safeguards():
     assert role_change_problem(**_BASE, new_role="admin", active_admins=1) is None
-    assert role_change_problem(**{**_BASE, "target_id": 1, "target_role": "admin"},
-                               new_role="user", active_admins=2)  # not yourself
-    assert role_change_problem(**{**_BASE, "target_role": "admin"},
-                               new_role="user", active_admins=1)  # last admin
-    assert role_change_problem(**{**_BASE, "target_role": "admin"},
-                               new_role="user", active_admins=2) is None
+    assert role_change_problem(
+        **{**_BASE, "target_id": 1, "target_role": "admin"}, new_role="user", active_admins=2
+    )  # not yourself
+    assert role_change_problem(**{**_BASE, "target_role": "admin"}, new_role="user", active_admins=1)  # last admin
+    assert role_change_problem(**{**_BASE, "target_role": "admin"}, new_role="user", active_admins=2) is None
     assert role_change_problem(**_BASE, new_role="root", active_admins=2)
 
 
@@ -108,13 +108,17 @@ def test_status_safeguards():
     assert status_change_problem(**{**_BASE, "target_active": False}, new_active=True, active_admins=1) is None
 
 
+@pytest.mark.tc("UT-CSV-001", "SEC-INJ-003")
 def test_csv_cells_cannot_run_as_formulas():
     assert csv_safe("=1+1") == "'=1+1"
     assert csv_safe("@SUM(A1)") == "'@SUM(A1)"
-    assert csv_safe("-5") == "'-5" and csv_safe("+1") == "'+1"
-    assert csv_safe("Rina") == "Rina" and csv_safe(None) == "" and csv_safe(7) == "7"
+    assert csv_safe("-5") == "'-5"
+    assert csv_safe("+1") == "'+1"
+    assert csv_safe("Rina") == "Rina"
+    assert csv_safe(None) == ""
+    assert csv_safe(7) == "7"
     out = to_csv(["a", "b"], [["=cmd", "x,y"]])
-    assert out.splitlines()[1] == "'=cmd,\"x,y\""
+    assert out.splitlines()[1] == '\'=cmd,"x,y"'
 
 
 def test_event_groups_are_known_and_activity_excludes_failures():
@@ -126,6 +130,7 @@ def test_event_groups_are_known_and_activity_excludes_failures():
 
 
 def test_clean_detail():
-    assert events.clean_detail(None) is None and events.clean_detail("  \n ") is None
+    assert events.clean_detail(None) is None
+    assert events.clean_detail("  \n ") is None
     assert events.clean_detail("a\nb\tc") == "a b c"
     assert len(events.clean_detail("x" * 500)) == 300

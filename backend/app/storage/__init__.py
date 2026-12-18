@@ -7,23 +7,34 @@ so moving from disk to a bucket changes no database rows.
 from functools import lru_cache
 from typing import Protocol
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.storage.database import DatabaseStorage
 from app.storage.local import LocalStorage
 from app.storage.s3 import S3Storage
 
 
 class Storage(Protocol):
-    def put(self, key: str, data: bytes, content_type: str) -> None: ...
+    """Where uploaded bytes are kept: a local folder, the database or an S3 bucket."""
 
-    def get(self, key: str) -> bytes | None: ...
+    def put(self, key: str, data: bytes, content_type: str) -> None:
+        """Store the bytes under the key."""
+        ...
 
-    def exists(self, key: str) -> bool: ...
+    def get(self, key: str) -> bytes | None:
+        """Return the bytes for the key, or None when there are none."""
+        ...
 
-    def delete(self, key: str) -> None: ...
+    def exists(self, key: str) -> bool:
+        """True when something is stored under the key."""
+        ...
+
+    def delete(self, key: str) -> None:
+        """Remove what is stored under the key, if anything."""
+        ...
 
 
-def build_storage(settings) -> Storage:
+def build_storage(settings: Settings) -> Storage:
+    """Return the storage chosen by STORAGE_BACKEND."""
     if settings.storage_backend == "s3":
         return S3Storage(
             bucket=settings.s3_bucket,
@@ -41,4 +52,5 @@ def build_storage(settings) -> Storage:
 
 @lru_cache
 def get_storage() -> Storage:
+    """Return the app's storage, built once from the settings."""
     return build_storage(get_settings())

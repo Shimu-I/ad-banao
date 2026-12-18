@@ -12,15 +12,17 @@ def normalize_database_url(url: str) -> str:
     """
     url = url.strip()
     if url.startswith("postgres://"):
-        url = "postgresql://" + url[len("postgres://"):]
+        url = "postgresql://" + url[len("postgres://") :]
     if url.startswith("postgresql://"):
-        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+        url = "postgresql+psycopg://" + url[len("postgresql://") :]
     return url
 
 
 def is_sqlite(url: str) -> bool:
+    """True when the URL points to SQLite."""
     return url.startswith("sqlite")
 
 
 def is_in_memory_sqlite(url: str) -> bool:
+    """True when the URL is an in-memory SQLite database."""
     return url in ("sqlite://", "sqlite:///:memory:")

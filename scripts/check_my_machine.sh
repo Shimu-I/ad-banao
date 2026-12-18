@@ -3,7 +3,7 @@
 #
 #   ./scripts/check_my_machine.sh                 basic: install, lint, tests, migrations, API check
 #   ./scripts/check_my_machine.sh --postgres      also use a real PostgreSQL from Docker
-#   ./scripts/check_my_machine.sh --browser       also click through sign up and sign in in a browser
+#   ./scripts/check_my_machine.sh --browser       also run the Selenium journeys in Chrome (desktop and mobile)
 #   ./scripts/check_my_machine.sh --postgres --browser
 #
 # Output: my-test-report.txt (contains no passwords or keys). Full logs are in .check-logs/
@@ -28,9 +28,11 @@ step() {
 }
 skip() { echo "SKIP  $1"; ROWS+=("SKIP  $1   ($2)"); }
 
-wait_for_api() { for _ in $(seq 1 40); do curl -sf http://localhost:8000/health >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
-start_api() {  # start_api <database url> <log name>
-  ( cd backend && DATABASE_URL="$1" UPLOAD_DIR="$LOGS/uploads" exec "$PY" -m uvicorn app.main:app --port 8000 >"$LOGS/$2" 2>&1 ) &
+wait_for_api() {  # wait_for_api [port]
+  for _ in $(seq 1 40); do curl -sf "http://localhost:${1:-8000}/health" >/dev/null 2>&1 && return 0; sleep 1; done; return 1
+}
+start_api() {  # start_api <database url> <log name> [port]
+  ( cd backend && DATABASE_URL="$1" UPLOAD_DIR="$LOGS/uploads" exec "$PY" -m uvicorn app.main:app --port "${3:-8000}" >"$LOGS/$2" 2>&1 ) &
   PIDS+=($!); API_PID=$!
 }
 stop_api() { [ -n "${API_PID:-}" ] && kill "$API_PID" 2>/dev/null; wait "$API_PID" 2>/dev/null; API_PID=""; sleep 1; }
@@ -90,13 +92,17 @@ else skip "PostgreSQL checks" "add --postgres to run them"; fi
 
 # 4. browser
 if [ "$WANT_BROWSER" = 1 ]; then
-  step "Install browser test tools" playwright.log bash -c '.venv/bin/pip install -q playwright && .venv/bin/playwright install chromium'
+  # The Selenium journeys need Chrome (Selenium Manager fetches the driver) and the built web app with axe-core.
+  if [ ! -f web/node_modules/axe-core/axe.min.js ]; then step "Install web packages" npm-ci.log bash -c 'cd web && npm ci'; fi
+  step "Build the web app" web-build.log bash -c 'cd web && npm run build'
   rm -f "$DB"; (cd backend && DATABASE_URL=sqlite:///$DB ../.venv/bin/alembic upgrade head >/dev/null 2>&1)
-  start_api "sqlite:///$DB" api-browser.log
-  ( cd frontend && exec "$PY" -m http.server 5173 >"$LOGS/web.log" 2>&1 ) & PIDS+=($!)
-  if wait_for_api; then step "Browser: sign up, sign in, profile, sign out" e2e.log "$PY" scripts/e2e_auth.py
-    step "Demo users for the admin page" seed-browser.log "$PY" scripts/seed_demo.py http://localhost:8000
-    step "Browser: admin page (access, search, panel, dark, Bangla, mobile)" e2e-admin.log "$PY" scripts/e2e_admin_page.py
+  APP_ENV=test AI_FAKE=true MAIL_SINK=file MAIL_SINK_DIR="$LOGS/mail" \
+    ADMIN_EMAILS=e2e-admin@adbanao.test=e2e-secret-word start_api "sqlite:///$DB" api-browser.log 8001
+  if wait_for_api 8001; then
+    step "Browser: Selenium journeys (desktop)" e2e.log "$PY" -m pytest tests/e2e --base-url http://localhost:8001 \
+      --axe-js web/node_modules/axe-core/axe.min.js
+    step "Browser: Selenium journeys (mobile)" e2e-mobile.log "$PY" -m pytest tests/e2e --device mobile \
+      --base-url http://localhost:8001 --axe-js web/node_modules/axe-core/axe.min.js
   else ROWS+=("FAIL  API starts for the browser test"); fi
   stop_api
 else skip "Browser test" "add --browser to run it"; fi

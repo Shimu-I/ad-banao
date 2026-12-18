@@ -121,7 +121,7 @@
             </div>
             <div class="table-wrap">
               <table id="usersTable">
-                <thead><tr id="usersHead"></tr></thead>
+                <thead><tr id="usersHead"><th scope="col"></th></tr></thead>
                 <tbody id="usersBody"></tbody>
               </table>
             </div>
@@ -149,7 +149,7 @@
 <aside class="panel" id="panel" aria-label="User details" hidden>
   <div class="panel-in" role="dialog" aria-modal="true" aria-labelledby="pName" tabindex="-1">
     <button class="icon-btn close" id="panelClose" type="button" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
-    <div class="p-head"><span class="av big" id="pAv"></span><div><h2 id="pName"></h2><div class="p-mail" id="pMail"></div><div class="badges" id="pBadges"></div></div></div>
+    <div class="p-head"><span class="av big" id="pAv"></span><div><h2 id="pName">User</h2><div class="p-mail" id="pMail"></div><div class="badges" id="pBadges"></div></div></div>
     <dl class="facts" id="pFacts"></dl>
     <div class="p-actions" id="pActions"></div>
     <h3 data-i="p.recent">Recent activity</h3>
@@ -160,7 +160,7 @@
 
 <dialog id="confirm" aria-labelledby="cTitle">
   <form method="dialog">
-    <h2 id="cTitle"></h2>
+    <h2 id="cTitle">Confirm</h2>
     <p id="cBody"></p>
     <div class="dlg-actions"><button class="btn" value="no" data-i="cancel">Cancel</button><button class="btn primary" id="cYes" value="yes"></button></div>
   </form>

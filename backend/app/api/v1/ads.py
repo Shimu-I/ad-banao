@@ -1,15 +1,18 @@
 """Ads: create a draft from a product, read it, change it, and fetch its picture.
 
 A draft belongs to the user who owns the product's brand. Others get 404, as if it did not exist. Every change
-draws the ad again and gives it a new content hash, so an earlier approval stops being valid."""
+draws the ad again and gives it a new content hash, so an earlier approval stops being valid.
+"""
 
 from dataclasses import asdict
+from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.v1.common import reject_bad_words
+from app.api.v1.common import UPLOADED_IMAGE, Offset, PathId, QueryId, binary_route, reject_bad_words
 from app.api.v1.deps import get_current_user, get_verified_user
 from app.core.config import get_settings
 from app.db import activity
@@ -87,7 +90,7 @@ def _read(ad: Ad) -> AdRead:
     )
 
 
-def _draw(ad: Ad, scene: dict) -> None:
+def _draw(ad: Ad, scene: dict[str, Any]) -> None:
     """Draw the scene, keep the picture, and copy the scene's values onto the ad. The caller commits."""
     storage = get_storage()
     try:
@@ -106,11 +109,11 @@ def _draw(ad: Ad, scene: dict) -> None:
 
 @router.post("/products/{product_id}/ads", response_model=AdRead, status_code=201)
 def create_ad(
-    product_id: int,
+    product_id: PathId,
     payload: AdCreate | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_verified_user),
-):
+) -> AdRead:
     """Write the ad text from the product's facts (unless the user gave it), draw the ad and save it as a draft."""
     payload = payload or AdCreate()
     product = _get_product(db, user, product_id)
@@ -160,12 +163,12 @@ def create_ad(
 
 @router.get("/ads", response_model=list[AdRead])
 def list_ads(
-    product_id: int | None = None,
+    product_id: QueryId = None,
     limit: int = Query(50, ge=1, le=200),
-    offset: int = Query(0, ge=0),
+    offset: Offset = 0,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> list[AdRead]:
     """The signed-in user's ads, newest first."""
     stmt = (
         select(Ad)
@@ -182,12 +185,14 @@ def list_ads(
 
 
 @router.get("/ads/{ad_id}", response_model=AdRead)
-def get_ad(ad_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def get_ad(ad_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> AdRead:
+    """Return one of the signed-in user's ads."""
     return _read(_get_ad(db, user, ad_id))
 
 
-@router.get("/ads/{ad_id}/image")
-def get_ad_image(ad_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+@router.get("/ads/{ad_id}/image", **binary_route("image/png", description="The rendered ad."))
+def get_ad_image(ad_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Response:
+    """Return the ad's rendered PNG."""
     ad = _get_ad(db, user, ad_id)
     png = get_storage().get(ad.rendered_image_path) if ad.rendered_image_path else None
     if png is None:
@@ -201,11 +206,11 @@ def get_ad_image(ad_id: int, db: Session = Depends(get_db), user: User = Depends
 
 @router.patch("/ads/{ad_id}", response_model=AdRead)
 def update_ad(
-    ad_id: int,
+    ad_id: PathId,
     payload: AdUpdate,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> AdRead:
     """Change the words or the choices and draw the ad again. An approved ad goes back to draft."""
     ad = _get_ad(db, user, ad_id)
     if ad.scene is None:
@@ -251,8 +256,8 @@ def update_ad(
     return _read(ad)
 
 
-@router.get("/ai/backgrounds")
-def ai_background_options(user: User = Depends(get_current_user)):
+@router.get("/ai/backgrounds", response_model=None)  # a plain dict, as before; no response model
+def ai_background_options(user: User = Depends(get_current_user)) -> dict[str, Any]:
     """Whether AI backgrounds are switched on for this site, and the moods to choose from."""
     return {
         "available": ai_background.available(),
@@ -263,11 +268,11 @@ def ai_background_options(user: User = Depends(get_current_user)):
 
 @router.post("/ads/{ad_id}/ai-background", response_model=AdRead)
 def make_ai_background(
-    ad_id: int,
+    ad_id: PathId,
     payload: AdAiBackground,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> AdRead:
     """Paint a creative background for this ad with an AI and use it. The photo, words and price are not touched."""
     ad = _get_ad(db, user, ad_id)
     if ad.scene is None:
@@ -297,12 +302,12 @@ def make_ai_background(
     return _read(ad)
 
 
-@router.get("/ads/{ad_id}/background")
+@router.get("/ads/{ad_id}/background", **binary_route(*UPLOADED_IMAGE, description="The AI background."))
 def ad_background_image(
-    ad_id: int,
+    ad_id: PathId,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> Response:
     """The AI background of this ad (only for its owner)."""
     ad = _get_ad(db, user, ad_id)
     key = (ad.scene or {}).get("background") or ""
@@ -317,15 +322,16 @@ def ad_background_image(
 
 @router.post("/ads/{ad_id}/rewrite", response_model=AdRead)
 def rewrite_ad_text(
-    ad_id: int,
+    ad_id: PathId,
     payload: AdRewrite,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> AdRead:
     """Ask an AI for new wording of one text and draw the ad again.
 
     If no AI answers (no key, free limit reached, or its text invented facts) nothing changes and we say so:
-    the basic template text is never passed off as a rewrite. The ad goes back to draft like any other edit."""
+    the basic template text is never passed off as a rewrite. The ad goes back to draft like any other edit.
+    """
     ad = _get_ad(db, user, ad_id)
     if ad.scene is None:
         raise HTTPException(status_code=409, detail="This ad has no saved design and cannot be edited")
@@ -337,7 +343,10 @@ def rewrite_ad_text(
     if copy.source == "basic":
         raise HTTPException(
             status_code=409,
-            detail="The AI could not write new text right now (it may not be set up, or its free limit is used). Your text is unchanged.",
+            detail=(
+                "The AI could not write new text right now (it may not be set up, or its free limit is used). "
+                "Your text is unchanged."
+            ),
         )
     before = ad.scene.get("copy_source", "basic")
     scene = {**ad.scene, payload.field: copy.fields()[payload.field]}
@@ -378,7 +387,9 @@ def _report_read(ad: Ad, report: VerificationReport) -> VerificationRead:
 
 
 @router.post("/ads/{ad_id}/verify", response_model=VerificationRead)
-def verify_ad_route(ad_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def verify_ad_route(
+    ad_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+) -> VerificationRead:
     """Check the ad against the product's details. Problems mark it "needs_fix"; a clean result marks it "verified"."""
     ad = _get_ad(db, user, ad_id)
     if ad.scene is None:
@@ -412,9 +423,59 @@ def verify_ad_route(ad_id: int, db: Session = Depends(get_db), user: User = Depe
 
 
 @router.get("/ads/{ad_id}/verification", response_model=VerificationRead)
-def get_verification(ad_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def get_verification(
+    ad_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+) -> VerificationRead:
     """The latest check of this ad. "current" is False once the ad has been edited since."""
     ad = _get_ad(db, user, ad_id)
     if not ad.reports:
         raise HTTPException(status_code=404, detail="This ad has not been checked yet")
     return _report_read(ad, ad.reports[-1])
+
+
+# TODO(P3-07): approval moves to immutable ad versions; this stores it on the ad, bound to its content hash.
+@router.post("/ads/{ad_id}/approve", response_model=AdRead)
+def approve_ad(ad_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_verified_user)) -> AdRead:
+    """Approve the ad as it is now. Allowed only when the latest check covers this exact content and found nothing."""
+    ad = _get_ad(db, user, ad_id)
+    report = ad.reports[-1] if ad.reports else None
+    if report is None or report.content_hash != ad.content_hash or report.overall_result != CheckResult.VERIFIED:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "not_verified",
+                "message": "Check the ad first. Only an ad whose latest check passed can be approved.",
+            },
+        )
+    ad.status = AdStatus.APPROVED
+    ad.approved_content_hash = ad.content_hash
+    ad.approved_at = datetime.now(UTC)
+    activity.record(db, events.AD_APPROVED, user.id, detail=ad.product.name)
+    db.commit()
+    db.refresh(ad)
+    return _read(ad)
+
+
+@router.get("/ads/{ad_id}/download", **binary_route("image/png", description="The approved ad as a file."))
+def download_ad(ad_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Response:
+    """The finished picture as a file, only while the approval still matches the ad's content."""
+    ad = _get_ad(db, user, ad_id)
+    if not ad.approval_is_valid:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "not_approved",
+                "message": "Approve the ad before downloading it. Any edit needs a new approval.",
+            },
+        )
+    png = get_storage().get(ad.rendered_image_path) if ad.rendered_image_path else None
+    if png is None:
+        raise HTTPException(status_code=404, detail="The picture of this ad is missing")
+    return Response(
+        content=png,
+        media_type="image/png",
+        headers={
+            "Content-Disposition": f'attachment; filename="adbanao-ad-{ad.id}.png"',
+            "Cache-Control": "private, no-store",
+        },
+    )

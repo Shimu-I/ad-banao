@@ -18,6 +18,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Add the brand owner and give existing brands to the oldest user."""
     with op.batch_alter_table("brands") as batch:
         batch.add_column(sa.Column("user_id", sa.Integer(), nullable=True))
 
@@ -34,13 +35,12 @@ def upgrade() -> None:
 
     with op.batch_alter_table("brands") as batch:
         batch.alter_column("user_id", existing_type=sa.Integer(), nullable=False)
-        batch.create_foreign_key(
-            "fk_brands_user_id_users", "users", ["user_id"], ["id"], ondelete="RESTRICT"
-        )
+        batch.create_foreign_key("fk_brands_user_id_users", "users", ["user_id"], ["id"], ondelete="RESTRICT")
         batch.create_index("ix_brands_user_id", ["user_id"])
 
 
 def downgrade() -> None:
+    """Remove the brand owner column."""
     with op.batch_alter_table("brands") as batch:
         batch.drop_index("ix_brands_user_id")
         batch.drop_constraint("fk_brands_user_id_users", type_="foreignkey")

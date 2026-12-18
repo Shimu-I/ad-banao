@@ -35,9 +35,18 @@ const STYLE = `
 .eg-msg.bad{color:#b3261e}
 `;
 
+const CONFIRMED_KEY = "adbanao.emailConfirmed";
+
+/** True once after a code was accepted, so the page that reloads can say the email is confirmed. */
+export function takeConfirmedNotice(storage: Storage = sessionStorage): boolean {
+  const on = storage.getItem(CONFIRMED_KEY) === "1";
+  storage.removeItem(CONFIRMED_KEY);
+  return on;
+}
+
 export function showEmailGate(
   user: { email: string },
-  opts: { post?: Doer; onDone?: () => void; onSignOut?: () => void; doc?: Document } = {},
+  opts: { post?: Doer; onDone?: () => void; onSignOut?: () => void; doc?: Document; storage?: Storage } = {},
 ): HTMLElement {
   const doc = opts.doc ?? document;
   const post = opts.post ?? makePost();
@@ -56,6 +65,7 @@ export function showEmailGate(
   const back = el("div", "eg-back");
   back.setAttribute("role", "dialog");
   back.setAttribute("aria-modal", "true");
+  back.dataset.testid = "email-gate";
   const card = el("div", "eg-card");
   const input = el("input");
   input.inputMode = "numeric";
@@ -63,14 +73,24 @@ export function showEmailGate(
   input.autocomplete = "one-time-code";
   input.placeholder = "000000";
   input.setAttribute("aria-label", "6-digit code");
+  input.dataset.testid = "email-code";
   const msg = el("div", "eg-msg");
   msg.setAttribute("role", "status");
+  msg.dataset.testid = "email-message";
   const go = el("button", "eg-go", "Confirm");
+  go.dataset.testid = "email-confirm";
   const again = el("button", "", "Send the code again");
   const out = el("button", "", "Sign out");
   const row = el("div", "eg-row");
   row.append(again, out);
-  card.append(el("h2", "", "Confirm your email"), el("p", "", `We sent a 6-digit code to ${user.email}. It works for 10 minutes.`), input, go, msg, row);
+  card.append(
+    el("h2", "", "Confirm your email"),
+    el("p", "", `We sent a 6-digit code to ${user.email}. It works for 10 minutes.`),
+    input,
+    go,
+    msg,
+    row,
+  );
   back.appendChild(card);
   doc.body.appendChild(back);
 
@@ -87,6 +107,7 @@ export function showEmailGate(
     try {
       await post("/auth/email/verify", { code: input.value });
       say("Confirmed. Thank you!");
+      (opts.storage ?? sessionStorage).setItem(CONFIRMED_KEY, "1");
       back.remove();
       opts.onDone?.();
     } catch (e) {

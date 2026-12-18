@@ -1,10 +1,24 @@
+"""Product routes: create, list, read, change, archive, restore, photo upload, readiness and generated copy."""
+
 from dataclasses import asdict
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.v1.common import NOT_CHECKED_MESSAGE, image_error, read_upload, reject_bad_words, screen_photo
+from app.api.v1.common import (
+    NOT_CHECKED_MESSAGE,
+    UPLOADED_IMAGE,
+    Offset,
+    PathId,
+    QueryId,
+    binary_route,
+    image_error,
+    read_upload,
+    reject_bad_words,
+    screen_photo,
+)
 from app.api.v1.deps import get_current_user, get_verified_user
 from app.core.config import get_settings
 from app.db import activity
@@ -14,6 +28,7 @@ from app.domain import events
 from app.domain.generation import generate_copy
 from app.domain.grounding import facts_from_product
 from app.domain.images import CONTENT_TYPES, MIN_SIDE_PRODUCT, ImageRejected, inspect_image, save_image
+from app.domain.normalize import price_pair_problem
 from app.domain.profile_checks import blocked_for, check_product
 from app.providers.llm import providers_from_settings
 from app.schemas.profiles import (
@@ -46,12 +61,16 @@ def _ensure_editable(product: Product) -> None:
         raise HTTPException(status_code=409, detail="Product is archived; restore it first")
 
 
-def _check_words(fields: dict) -> None:
+def _check_words(fields: dict[str, Any]) -> None:
     reject_bad_words(
         "product details",
-        fields.get("name"), fields.get("description"), fields.get("unit"),
-        fields.get("key_features") or [], fields.get("allowed_claims") or [],
-        [str(v) for v in (fields.get("specs") or {}).values()], list((fields.get("specs") or {}).keys()),
+        fields.get("name"),
+        fields.get("description"),
+        fields.get("unit"),
+        fields.get("key_features") or [],
+        fields.get("allowed_claims") or [],
+        [str(v) for v in (fields.get("specs") or {}).values()],
+        list((fields.get("specs") or {}).keys()),
     )
 
 
@@ -70,7 +89,8 @@ def _ensure_name_free(db: Session, brand_id: int, name: str, exclude_id: int | N
 @router.post("", response_model=ProductRead, status_code=201)
 def create_product(
     payload: ProductCreate, db: Session = Depends(get_db), user: User = Depends(get_verified_user)
-):
+) -> Product:
+    """Create a product under one of the signed-in user's brands."""
     brand = db.get(Brand, payload.brand_id)
     if brand is None or brand.user_id != user.id:
         raise HTTPException(status_code=404, detail="Brand not found")
@@ -88,13 +108,14 @@ def create_product(
 
 @router.get("", response_model=list[ProductRead])
 def list_products(
-    brand_id: int | None = None,
+    brand_id: QueryId = None,
     include_archived: bool = False,
     limit: int = Query(50, ge=1, le=200),
-    offset: int = Query(0, ge=0),
+    offset: Offset = 0,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> list[Product]:
+    """List the signed-in user's products, optionally for one brand or including archived ones."""
     stmt = (
         select(Product)
         .join(Brand, Product.brand_id == Brand.id)
@@ -111,25 +132,30 @@ def list_products(
 
 
 @router.get("/{product_id}", response_model=ProductRead)
-def get_product(
-    product_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def get_product(product_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Product:
+    """Return one of the signed-in user's products."""
     return _get_product(db, user, product_id)
 
 
 @router.patch("/{product_id}", response_model=ProductRead)
 def update_product(
-    product_id: int,
+    product_id: PathId,
     payload: ProductUpdate,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> Product:
+    """Change a product's facts; prices and units are normalised."""
     product = _get_product(db, user, product_id)
     _ensure_editable(product)
     changes = payload.model_dump(exclude_unset=True)
     _check_words(changes)
     if "name" in changes and changes["name"].lower() != product.name.lower():
         _ensure_name_free(db, product.brand_id, changes["name"], exclude_id=product.id)
+    problem = price_pair_problem(
+        changes.get("price", product.price), changes.get("original_price", product.original_price)
+    )
+    if problem:
+        raise HTTPException(status_code=422, detail=problem)
     for field, value in changes.items():
         setattr(product, field, value)
     activity.record(db, events.PRODUCT_UPDATED, user.id, detail=product.name)
@@ -140,8 +166,9 @@ def update_product(
 
 @router.post("/{product_id}/archive", response_model=ProductRead)
 def archive_product(
-    product_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+    product_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+) -> Product:
+    """Archive a product: hidden from lists, kept for the ads that use it."""
     # Archived rather than deleted: existing ads keep pointing at it.
     product = _get_product(db, user, product_id)
     product.is_archived = True
@@ -153,8 +180,9 @@ def archive_product(
 
 @router.post("/{product_id}/restore", response_model=ProductRead)
 def restore_product(
-    product_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+    product_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+) -> Product:
+    """Bring an archived product back."""
     product = _get_product(db, user, product_id)
     if product.is_archived:
         if product.brand.is_archived:
@@ -169,11 +197,12 @@ def restore_product(
 
 @router.post("/{product_id}/image", response_model=ProductImageResult)
 def upload_product_image(
-    product_id: int,
+    product_id: PathId,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> ProductImageResult:
+    """Upload the original product photo after checking it; the bytes are stored unchanged."""
     product = _get_product(db, user, product_id)
     _ensure_editable(product)
     data = read_upload(file)
@@ -211,13 +240,15 @@ def upload_product_image(
     return ProductImageResult(product=ProductRead.model_validate(product), warnings=warnings)
 
 
-@router.get("/{product_id}/photo")
-def get_product_photo(product_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+@router.get("/{product_id}/photo", **binary_route(*UPLOADED_IMAGE, description="The original photo."))
+def get_product_photo(
+    product_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+) -> Response:
     """The original photo exactly as it was uploaded (the create page shows it when a saved draft is reopened)."""
     product = _get_product(db, user, product_id)
     key = product.image_path
     data = get_storage().get(key) if key else None
-    if data is None:
+    if key is None or data is None:
         raise HTTPException(status_code=404, detail="This product has no photo")
     media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
     return Response(content=data, media_type=media_type, headers={"Cache-Control": "private, no-cache"})
@@ -225,8 +256,9 @@ def get_product_photo(product_id: int, db: Session = Depends(get_db), user: User
 
 @router.get("/{product_id}/readiness", response_model=Readiness)
 def product_readiness(
-    product_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+    product_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+) -> Readiness:
+    """Say which facts are missing before an ad can be made."""
     product = _get_product(db, user, product_id)
     issues = check_product(product, product.brand)
     return Readiness(
@@ -238,15 +270,16 @@ def product_readiness(
 
 @router.post("/{product_id}/generate-copy", response_model=GeneratedCopyRead)
 def generate_product_copy(
-    product_id: int,
+    product_id: PathId,
     payload: GenerateCopyRequest | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> GeneratedCopyRead:
     """Write the description, headline, tagline and button text from the entered facts.
 
     Nothing is saved: the user reviews the text first. If AI writing is unavailable
-    or invents facts, plain template text is returned and labelled source "basic"."""
+    or invents facts, plain template text is returned and labelled source "basic".
+    """
     product = _get_product(db, user, product_id)
     issues = check_product(product, product.brand)
     if blocked_for(issues, "generation"):

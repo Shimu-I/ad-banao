@@ -9,6 +9,7 @@ import io
 import threading
 from functools import lru_cache
 from pathlib import Path
+from typing import cast
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
@@ -18,6 +19,7 @@ from app.rendering.scene import FONT_PCT, LAYOUTS, SIZES, TEMPLATES, AdScene
 FONT_FILE = Path(__file__).parent / "fonts" / "DMSans-Variable.ttf"
 SCALE = 2
 MIN_SHRINK = 0.55
+_FULL_WIDTH = 100  # percent: a photo this wide leaves no room beside it for the panel
 # The bundled font has no taka sign yet (Bangla fonts come later), so it is written as "Tk" instead of drawing a box.
 GLYPH_FALLBACKS = {"৳": "Tk "}
 
@@ -76,11 +78,12 @@ def _focus_offset(img: Image.Image, excess: int, horizontal: bool) -> int:
     """Where to cut when the photo is larger than its box: keep the busiest part (the product or the person).
 
     A plain studio background has few edges, so the strip with the most edges is where the subject is. A small
-    pull towards the middle stops odd picks on very flat photos."""
+    pull towards the middle stops odd picks on very flat photos.
+    """
     if excess <= 0:
         return 0
     small = ImageOps.grayscale(img).resize((64, 64)).filter(ImageFilter.FIND_EDGES)
-    px = list(small.getdata())
+    px = cast("list[int]", list(small.get_flattened_data()))  # one channel: one int per pixel
     cells = 64
     profile = []
     for i in range(cells):
@@ -92,7 +95,7 @@ def _focus_offset(img: Image.Image, excess: int, horizontal: bool) -> int:
     window = max(round((total_len - excess) / total_len * cells), 1)
     best, best_score = 0, -1.0
     for start in range(0, cells - window + 1):
-        score = sum(profile[start : start + window])
+        score = float(sum(profile[start : start + window]))
         middle = abs((start + window / 2) - cells / 2) / (cells / 2)
         score *= 1 - 0.08 * middle
         if score > best_score:
@@ -113,7 +116,11 @@ def _cover(photo: bytes, box_w: int, box_h: int, focus: tuple[float, float, floa
             src.draft("RGB", (max(round(src.size[0] * want), 1), max(round(src.size[1] * want), 1)))
         img = ImageOps.exif_transpose(src).convert("RGB")
     ratio = max(box_w / img.width, box_h / img.height) * (focus[2] if focus else 1.0)
-    img = img.resize((max(round(img.width * ratio), 1), max(round(img.height * ratio), 1)), Image.LANCZOS, reducing_gap=3.0)
+    img = img.resize(
+        (max(round(img.width * ratio), 1), max(round(img.height * ratio), 1)),
+        Image.Resampling.LANCZOS,
+        reducing_gap=3.0,
+    )
     if focus:  # the user chose which part shows: the same maths as the editor (object-position)
         left = round((img.width - box_w) * focus[0] / 100)
         top = round((img.height - box_h) * focus[1] / 100)
@@ -135,10 +142,13 @@ def _placeholder(box_w: int, box_h: int) -> Image.Image:
     return img
 
 
-_RENDER_LOCK = threading.Lock()  # one picture at a time, so quick edits cannot pile up and run the small server out of memory
+_RENDER_LOCK = (
+    threading.Lock()
+)  # one picture at a time, so quick edits cannot pile up and run the small server out of memory
 
 
 def render_ad(scene: AdScene) -> bytes:
+    """Draw the scene and return the ad as PNG bytes; the photo bytes are only cropped, never changed."""
     with _RENDER_LOCK:
         return _render_ad(scene)
 
@@ -170,7 +180,11 @@ def _render_ad(scene: AdScene) -> bytes:
             img.paste(full, (0, 0))
             # a soft panel of the template colour behind the words, so they stay readable on any picture
             if ov.panel:
-                x0, y0 = (box[0] + box[2], 0) if pw < 100 and show_photo else (0, box[1] + box[3] if show_photo else 0)
+                x0, y0 = (
+                    (box[0] + box[2], 0)
+                    if pw < _FULL_WIDTH and show_photo
+                    else (0, box[1] + box[3] if show_photo else 0)
+                )
                 x0, y0 = min(x0, W - 1), min(y0, H - 1)
                 panel = Image.new("RGBA", (W - x0, H - y0), canvas + "e0")
                 img.paste(panel, (x0, y0), panel)
@@ -190,7 +204,9 @@ def _render_ad(scene: AdScene) -> bytes:
             mark = Image.open(io.BytesIO(scene.logo)).convert("RGBA")
             target_h = max(round(px("logo") * 2.6), 8)
             ratio = min(target_h / mark.height, (W * 0.3) / mark.width)
-            mark = mark.resize((max(round(mark.width * ratio), 1), max(round(mark.height * ratio), 1)), Image.LANCZOS)
+            mark = mark.resize(
+                (max(round(mark.width * ratio), 1), max(round(mark.height * ratio), 1)), Image.Resampling.LANCZOS
+            )
             img.paste(mark, (lx, ly), mark)
         except Exception:  # an unreadable logo must not stop the ad
             pass
@@ -213,7 +229,9 @@ def _render_ad(scene: AdScene) -> bytes:
     )
 
     # price
-    price_box = None
+    price_box: tuple[float, float, float, float] | None = None
+    x: float
+    y: float
     if "price" not in hidden:
         x, y = at("price")
         pf, unit_f = _font(px("price"), 700), _font(round(px("price") * 0.5), 500)
@@ -254,7 +272,7 @@ def _render_ad(scene: AdScene) -> bytes:
             and y < price_box[3] + gap
             and y + btn_h > price_box[1] - gap
         )
-        if overlaps:  # a long price pushes the button under it instead of on top of it
+        if overlaps and price_box is not None:  # a long price pushes the button under it instead of on top of it
             x, y = price_box[0], price_box[3] + H * 0.02
         x = min(x, W * 0.97 - btn_w)
         d.rounded_rectangle((x, y, x + btn_w, y + btn_h), radius=em * 0.6, fill=ov.fills.get("button", accent))
@@ -270,5 +288,5 @@ def _render_ad(scene: AdScene) -> bytes:
             d.text((ex, ey + n * line_h), line, font=font, fill=extra["color"] or fg)
 
     out = io.BytesIO()
-    img.resize((width, height), Image.LANCZOS).save(out, format="PNG")
+    img.resize((width, height), Image.Resampling.LANCZOS).save(out, format="PNG")
     return out.getvalue()

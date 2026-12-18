@@ -21,7 +21,7 @@ def errors(exc_info):
 
 
 @pytest.mark.parametrize(
-    "raw, expected",
+    ("raw", "expected"),
     [("#abc", "#AABBCC"), ("ff0000", "#FF0000"), ("  #1a2b3c ", "#1A2B3C"), ("FFF", "#FFFFFF")],
 )
 def test_hex_colors_are_normalized(raw, expected):
@@ -30,7 +30,7 @@ def test_hex_colors_are_normalized(raw, expected):
 
 @pytest.mark.parametrize("raw", ["red", "#12", "#1234", "#GG0000", "", "#1234567"])
 def test_bad_hex_colors_are_rejected(raw):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="is not a hex color"):
         normalize_hex_color(raw)
 
 
@@ -55,6 +55,7 @@ def test_brand_requires_a_real_name():
         BrandCreate()
 
 
+@pytest.mark.tc("SEC-AUTHZ-003")
 def test_brand_rejects_bad_color_and_unknown_fields():
     with pytest.raises(ValidationError) as bad_color:
         BrandCreate(name="X", primary_colors=["blue"])
@@ -118,6 +119,7 @@ def test_currency_conflicts_are_rejected():
         make(price="$12", original_price="৳2000")
 
 
+@pytest.mark.tc("API-PROD-002")
 def test_unsupported_currency_is_rejected():
     with pytest.raises(ValidationError) as bad:
         make(price="5", currency="XYZ")
@@ -132,6 +134,7 @@ def test_inexact_prices_cannot_be_stored(price):
 
 
 @pytest.mark.parametrize("price", ["12,99", "abc", "0", 0, -5, "12.999", True])
+@pytest.mark.tc("API-PROD-002")
 def test_bad_prices_are_rejected(price):
     with pytest.raises(ValidationError):
         make(price=price)
@@ -180,6 +183,7 @@ def test_name_and_description_are_trimmed():
     assert ProductCreate(brand_id=1, name="X", description="   ").description is None
 
 
+@pytest.mark.tc("API-PROD-002", "SEC-AUTHZ-003")
 def test_product_requires_brand_and_name_and_forbids_unknown_fields():
     with pytest.raises(ValidationError):
         ProductCreate(name="X")
@@ -220,6 +224,16 @@ def test_product_update_can_clear_price_but_not_name_or_currency():
         ProductUpdate(currency=None)
 
 
+@pytest.mark.tc("SEC-AUTHZ-003")
 def test_product_update_cannot_move_a_product_to_another_brand():
     with pytest.raises(ValidationError):
         ProductUpdate(brand_id=2)
+
+
+@pytest.mark.tc("REG-015")
+@pytest.mark.parametrize("currency", [[None, None], {"code": "BDT"}, 5])
+def test_a_currency_that_is_not_text_is_a_validation_error(currency):
+    with pytest.raises(ValidationError):
+        ProductCreate(brand_id=1, name="Ghee", price=900, currency=currency)
+    with pytest.raises(ValidationError):
+        ProductUpdate(currency=currency)

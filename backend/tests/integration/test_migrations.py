@@ -6,18 +6,18 @@ pytest.importorskip("sqlalchemy")
 pytest.importorskip("alembic")
 pytest.importorskip("pydantic_settings")
 
-import os  # noqa: E402
-import uuid  # noqa: E402
-from pathlib import Path  # noqa: E402
+import os
+import uuid
+from pathlib import Path
 
-from alembic.autogenerate import compare_metadata  # noqa: E402
-from alembic.config import Config  # noqa: E402
-from alembic.migration import MigrationContext  # noqa: E402
-from sqlalchemy import create_engine, inspect  # noqa: E402
+from alembic.autogenerate import compare_metadata
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from sqlalchemy import create_engine, inspect
 
-from alembic import command  # noqa: E402
-from app.db import models  # noqa: E402,F401
-from app.db.session import Base  # noqa: E402
+from alembic import command
+from app.db import models  # noqa: F401
+from app.db.session import Base
 
 BACKEND = Path(__file__).resolve().parents[2]
 
@@ -58,6 +58,7 @@ def db_url(request, tmp_path):
         admin.dispose()
 
 
+@pytest.mark.tc("IT-DB-001", "LINT-DB-012", "LINT-DB-013")
 def test_upgrade_matches_models_and_downgrades(db_url):
     url = db_url
     command.upgrade(_config(url), "head")
@@ -87,6 +88,7 @@ _USER = (
 )
 
 
+@pytest.mark.tc("IT-DB-003")
 def test_old_brands_are_given_to_the_oldest_user(db_url):
     from sqlalchemy import text
 
@@ -104,6 +106,7 @@ def test_old_brands_are_given_to_the_oldest_user(db_url):
     engine.dispose()
 
 
+@pytest.mark.tc("IT-DB-003")
 def test_old_brands_without_any_user_stop_the_migration(db_url):
     from sqlalchemy import text
 
@@ -117,6 +120,7 @@ def test_old_brands_without_any_user_stop_the_migration(db_url):
     engine.dispose()
 
 
+@pytest.mark.tc("IT-DB-003")
 def test_0004_adds_secret_word_columns_and_unverifies_old_sessions(db_url):
     from sqlalchemy import text
 
@@ -125,10 +129,12 @@ def test_0004_adds_secret_word_columns_and_unverifies_old_sessions(db_url):
     engine = create_engine(url)
     with engine.begin() as conn:
         conn.execute(text(_USER))
-        conn.execute(text(
-            "insert into user_sessions (user_id, token_hash, created_at, expires_at) "
-            "values (1, 'h', '2026-01-01', '2030-01-01')"
-        ))
+        conn.execute(
+            text(
+                "insert into user_sessions (user_id, token_hash, created_at, expires_at) "
+                "values (1, 'h', '2026-01-01', '2030-01-01')"
+            )
+        )
     command.upgrade(_config(url), "head")
     with engine.connect() as conn:
         assert conn.execute(text("select admin_secret_hash from users")).scalar() is None
@@ -139,6 +145,7 @@ def test_0004_adds_secret_word_columns_and_unverifies_old_sessions(db_url):
     engine.dispose()
 
 
+@pytest.mark.tc("IT-DB-003")
 def test_0003_keeps_existing_users_and_logs_their_signup(db_url):
     from sqlalchemy import text
 
@@ -151,20 +158,35 @@ def test_0003_keeps_existing_users_and_logs_their_signup(db_url):
     with engine.connect() as conn:
         role, active = conn.execute(text("select role, is_active from users")).one()
         events = conn.execute(text("select event_type, user_id from activity_events")).all()
-    assert role == "user" and bool(active) is True
+    assert role == "user"
+    assert bool(active) is True
     assert [e[0] for e in events] == ["signup"]
 
     command.downgrade(_config(url), "0002")
     cols = {c["name"] for c in inspect(engine).get_columns("users")}
-    assert "role" not in cols and "is_active" not in cols
+    assert "role" not in cols
+    assert "is_active" not in cols
     assert "activity_events" not in inspect(engine).get_table_names()
     engine.dispose()
 
 
+@pytest.mark.tc("IT-DB-003")
 def test_0005_adds_and_removes_the_stored_files_table(db_url):
     command.upgrade(_config(db_url), "head")
     engine = create_engine(db_url)
     assert "stored_files" in inspect(engine).get_table_names()
     command.downgrade(_config(db_url), "0004")
     assert "stored_files" not in inspect(engine).get_table_names()
+    engine.dispose()
+
+
+@pytest.mark.tc("IT-DB-001")
+def test_0009_adds_and_removes_the_one_time_codes_table_and_upgrades_again(db_url):
+    command.upgrade(_config(db_url), "head")
+    engine = create_engine(db_url)
+    assert "one_time_codes" in inspect(engine).get_table_names()
+    command.downgrade(_config(db_url), "0008")
+    assert "one_time_codes" not in inspect(engine).get_table_names()
+    command.upgrade(_config(db_url), "head")
+    assert "one_time_codes" in inspect(engine).get_table_names()
     engine.dispose()

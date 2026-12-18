@@ -1,0 +1,22 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "{{smoke_email}}",
+      "password": "{{smoke_password}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: if (!pm.environment.get("smoke_email")) { pm.execution.skipRequest(); }  // only the live run has a smoke account
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-SMOKE-002] status 200", () => pm.response.to.have.status(200));
+      pm.test("[PM-SMOKE-002] schema UserRead", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_UserRead"))));
+    language: text/javascript
+order: 2000

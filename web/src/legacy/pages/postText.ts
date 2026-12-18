@@ -114,7 +114,10 @@ export function buildPost(platform: PlatformId, f: PostFacts): string {
   if (platform === "fbreels") {
     L.push(w.rSpecial, "", `${w.rIntro} ${f.name} ✨`, "");
     if (blurb) L.push(blurb, "");
-    if (features.length) { list("✔️", 2); L.push(""); }
+    if (features.length) {
+      list("✔️", 2);
+      L.push("");
+    }
     L.push(`💰 ${w.only} ${priceText(f)}`, "");
     L.push(`🚚 ${delivery}`, "");
     L.push(`📩 ${order || w.rOrder}`, "");
@@ -125,7 +128,10 @@ export function buildPost(platform: PlatformId, f: PostFacts): string {
   if (platform === "igreels") {
     L.push(w.igMeet, "", f.name, "");
     if (blurb) L.push(blurb, "");
-    if (features.length) { list("♡", 3); L.push(""); }
+    if (features.length) {
+      list("♡", 3);
+      L.push("");
+    }
     L.push(`💰 ${priceText(f)}`, "");
     L.push(`🚚 ${f.delivery.trim() || w.igDelivery}`, "");
     L.push(order || w.igOrder, "", w.igSave, "");
@@ -139,7 +145,11 @@ export function buildPost(platform: PlatformId, f: PostFacts): string {
   else L.push(`🔥 ${f.name} 🔥`);
   L.push("", w.need.replace("{n}", f.name), "");
   if (desc) L.push(`✨ ${w.details}:`, desc, "");
-  if (features.length) { L.push(`🌟 ${w.love}:`); list("✅", 3); L.push(""); }
+  if (features.length) {
+    L.push(`🌟 ${w.love}:`);
+    list("✅", 3);
+    L.push("");
+  }
   L.push(`💰 ${w.price}: ${priceText(f)}`);
   if (f.variations.trim()) L.push(`🎨 ${w.avail}: ${f.variations.trim()}`);
   L.push(`🚚 ${w.delivery}: ${delivery}`, "");

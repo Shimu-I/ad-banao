@@ -1,0 +1,3 @@
+$kind: collection
+description: "Sign-up email rules (P3-13): disposable, reserved and typo domains are refused with a clear code. The positive case is Auth / PM-AUTH-001."
+order: 2000

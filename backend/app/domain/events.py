@@ -6,6 +6,7 @@ LOGIN_FAILED = "login_failed"
 LOGIN_BLOCKED = "login_blocked"  # right password, but the account is suspended
 LOGOUT = "logout"
 PASSWORD_CHANGED = "password_changed"
+PASSWORD_RESET = "password_reset"  # set a new password from an emailed link
 EMAIL_VERIFIED = "email_verified"
 PROFILE_UPDATED = "profile_updated"
 BRAND_CREATED = "brand_created"
@@ -19,6 +20,7 @@ PRODUCT_RESTORED = "product_restored"
 AD_CREATED = "ad_created"
 AD_UPDATED = "ad_updated"
 AD_VERIFIED = "ad_verified"
+AD_APPROVED = "ad_approved"
 ADMIN_ROLE_CHANGED = "admin_role_changed"
 ADMIN_SUSPENDED = "admin_suspended"
 ADMIN_REACTIVATED = "admin_reactivated"
@@ -27,9 +29,11 @@ ADMIN_LOGIN = "admin_login"
 ADMIN_LOGIN_FAILED = "admin_login_failed"
 
 ALL_EVENTS = (
-    SIGNUP, LOGIN, LOGIN_FAILED, LOGIN_BLOCKED, LOGOUT, PASSWORD_CHANGED, EMAIL_VERIFIED, PROFILE_UPDATED,
+    SIGNUP, LOGIN, LOGIN_FAILED, LOGIN_BLOCKED, LOGOUT, PASSWORD_CHANGED, PASSWORD_RESET, EMAIL_VERIFIED,
+    PROFILE_UPDATED,
     BRAND_CREATED, BRAND_UPDATED, BRAND_ARCHIVED, BRAND_RESTORED,
-    PRODUCT_CREATED, PRODUCT_UPDATED, PRODUCT_ARCHIVED, PRODUCT_RESTORED, AD_CREATED, AD_UPDATED, AD_VERIFIED,
+    PRODUCT_CREATED, PRODUCT_UPDATED, PRODUCT_ARCHIVED, PRODUCT_RESTORED,
+    AD_CREATED, AD_UPDATED, AD_VERIFIED, AD_APPROVED,
     ADMIN_ROLE_CHANGED, ADMIN_SUSPENDED, ADMIN_REACTIVATED, ADMIN_SIGNED_OUT_USER,
     ADMIN_LOGIN, ADMIN_LOGIN_FAILED,
 )  # fmt: skip
@@ -39,14 +43,15 @@ GROUPS: dict[str, tuple[str, ...]] = {
     "signin": (LOGIN, LOGIN_FAILED, LOGIN_BLOCKED, LOGOUT, SIGNUP),
     "content": (
         BRAND_CREATED, BRAND_UPDATED, BRAND_ARCHIVED, BRAND_RESTORED,
-        PRODUCT_CREATED, PRODUCT_UPDATED, PRODUCT_ARCHIVED, PRODUCT_RESTORED, AD_CREATED, AD_UPDATED, AD_VERIFIED,
-    ),  # fmt: skip
-    "account": (PASSWORD_CHANGED, EMAIL_VERIFIED, PROFILE_UPDATED),
+        PRODUCT_CREATED, PRODUCT_UPDATED, PRODUCT_ARCHIVED, PRODUCT_RESTORED,
+        AD_CREATED, AD_UPDATED, AD_VERIFIED, AD_APPROVED,
+    ),
+    "account": (PASSWORD_CHANGED, PASSWORD_RESET, EMAIL_VERIFIED, PROFILE_UPDATED),
     "admin": (
         ADMIN_ROLE_CHANGED, ADMIN_SUSPENDED, ADMIN_REACTIVATED, ADMIN_SIGNED_OUT_USER,
         ADMIN_LOGIN, ADMIN_LOGIN_FAILED,
-    ),  # fmt: skip
-}
+    ),
+}  # fmt: skip
 
 # Events that show a person actually used the product. Failed or blocked sign-ins and things
 # an admin did *to* someone do not make that person "active".

@@ -32,12 +32,18 @@ export function frameStyle(natW: number, natH: number, crop: Crop, frame: number
   return { width: natW * scale, height: natH * scale, left: -sx * scale, top: -sy * scale };
 }
 
-export function cutSquare(img: CanvasImageSource & { naturalWidth: number; naturalHeight: number }, crop: Crop, out = 512): Promise<Blob> {
+export function cutSquare(
+  img: CanvasImageSource & { naturalWidth: number; naturalHeight: number },
+  crop: Crop,
+  out = 512,
+): Promise<Blob> {
   const { sx, sy, side } = cropSquare(img.naturalWidth, img.naturalHeight, crop);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = out;
   const ctx = canvas.getContext("2d");
   if (!ctx) return Promise.reject(new Error("no canvas"));
   ctx.drawImage(img, sx, sy, side, side, 0, 0, out, out);
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("could not make the picture"))), "image/jpeg", 0.92));
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("could not make the picture"))), "image/jpeg", 0.92),
+  );
 }

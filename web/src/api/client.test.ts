@@ -3,9 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "./client";
 
 function respond(status: number, body: unknown, headers: Record<string, string> = {}) {
-  return vi.fn().mockResolvedValue(
-    new Response(body === null ? null : JSON.stringify(body), { status, headers }),
-  );
+  return vi.fn().mockResolvedValue(new Response(body === null ? null : JSON.stringify(body), { status, headers }));
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -31,20 +29,31 @@ describe("api", () => {
     await expect(api("/auth/logout", { method: "POST" })).resolves.toBeUndefined();
   });
 
-  it("turns the standard error body into an ApiError with the request id", async () => {
+  it("[UT-WEB-002] turns the standard error body into an ApiError with the request id", async () => {
     vi.stubGlobal("fetch", respond(401, { detail: "Not signed in.", code: "unauthorized", request_id: "abc-12345" }));
     const error = await api("/users/me").catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
-    expect(error).toMatchObject({ status: 401, code: "unauthorized", requestId: "abc-12345", message: "Not signed in." });
+    expect(error).toMatchObject({
+      status: 401,
+      code: "unauthorized",
+      requestId: "abc-12345",
+      message: "Not signed in.",
+    });
   });
 
-  it("reads the message from an error detail object", async () => {
-    vi.stubGlobal("fetch", respond(422, { detail: { code: "not_an_image", message: "Not an image." }, code: "not_an_image" }));
+  it("[UT-WEB-002] reads the message from an error detail object", async () => {
+    vi.stubGlobal(
+      "fetch",
+      respond(422, { detail: { code: "not_an_image", message: "Not an image." }, code: "not_an_image" }),
+    );
     await expect(api("/x")).rejects.toMatchObject({ message: "Not an image." });
   });
 
-  it("still gives an error when the body is not JSON", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("Bad gateway", { status: 502, headers: { "X-Request-ID": "rid-99999" } })));
+  it("[UT-WEB-002] still gives an error when the body is not JSON", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("Bad gateway", { status: 502, headers: { "X-Request-ID": "rid-99999" } })),
+    );
     await expect(api("/x")).rejects.toMatchObject({ status: 502, requestId: "rid-99999" });
   });
 });

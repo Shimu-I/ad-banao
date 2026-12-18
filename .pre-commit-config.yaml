@@ -1,3 +1,8 @@
+# `pre-commit install` installs both the pre-commit and the commit-msg hook.
+# The code checks are `make verify-fast`, the same command as after each edit and as CI's first stage (P1-09), so a
+# commit runs exactly what the developer and CI run. On this shared Windows/Linux checkout, point it at a Linux web
+# install with ARGS in the environment, for example ARGS="--web ~/.cache/adbanao-web-linux/web".
+default_install_hook_types: [pre-commit, commit-msg]
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
@@ -8,8 +13,17 @@ repos:
       - id: check-added-large-files
         args: ["--maxkb=1000"]
       - id: detect-private-key
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.16.9
+  - repo: local
     hooks:
-      - id: ruff
-        args: ["--fix"]
+      - id: verify-fast
+        name: make verify-fast (format, lint, types, contracts, `TODO` tags, affected tests)
+        entry: make verify-fast
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: commit-message
+        name: commit message (Conventional Commits + task id)
+        entry: python scripts/check_commit_msg.py
+        language: python
+        stages: [commit-msg]

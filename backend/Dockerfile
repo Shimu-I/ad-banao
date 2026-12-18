@@ -1,6 +1,7 @@
 # Builds the AdBanao image (API + pages). Build from the repository root:  docker build -f backend/Dockerfile -t adbanao .
 # Stage 1: build the React app (Node is only needed here, not in the final image).
-FROM node:26-slim AS web
+# Base images are pinned by digest (SEC-SCAN-010); Renovate moves tag and digest together.
+FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
@@ -8,7 +9,7 @@ COPY web/ ./
 RUN npm run build
 
 # Stage 2: the API image.
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -20,7 +21,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Exact, hash-checked packages only (see requirements.in and docs/29-deploying-the-api.md).
+# Debian's security fixes often land before a new base image is published (SEC-SCAN-006: no fixable high/critical).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
+# Exact, hash-checked packages only (see requirements.in and docs/07-operations.md).
 COPY backend/requirements.txt .
 RUN pip install --require-hashes -r requirements.txt
 
@@ -40,10 +46,11 @@ RUN useradd --system --uid 10001 --home-dir /app adbanao \
 ENV UPLOAD_DIR=/data/uploads \
     FRONTEND_DIR=/app/frontend \
     WEB_DIR=/app/web-dist
-USER adbanao
+# By uid, so the runtime can tell the user is not root without reading /etc/passwd.
+USER 10001
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-    CMD python -c "import os,urllib.request;urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ.get('PORT','8000'),timeout=4)"
+    CMD ["python", "-c", "import os,urllib.request;urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ.get('PORT','8000'),timeout=4)"]
 
 ENTRYPOINT ["./docker-entrypoint.sh"]

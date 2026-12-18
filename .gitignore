@@ -11,6 +11,7 @@ venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.import_linter_cache/
 *.egg-info/
 
 # Node
@@ -44,3 +45,16 @@ my-test-report.txt
 .env.bak.*
 .run-logs-start.txt
 visual-out/
+page-shots/
+.tools/
+
+# Generated test reports (make demo-tests)
+reports/
+
+
+# SonarQube scanner work folder (scripts/sonar.sh)
+.scannerwork/
+.env.sonar.tmp
+
+# mutmut working copy (make mutation, P1-19)
+mutants/

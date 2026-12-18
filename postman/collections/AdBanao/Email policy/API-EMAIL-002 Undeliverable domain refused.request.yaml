@@ -1,0 +1,22 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/auth/signup"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "pm+{{$timestamp}}@no-mx-domain.invalid",
+      "password": "blue-River-42",
+      "display_name": "Postman Tester"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("[API-EMAIL-002] status 422", () => pm.response.to.have.status(422));
+      pm.test("[API-EMAIL-002] schema ErrorBody", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_ErrorBody"))));
+      pm.test("[API-EMAIL-002] code undeliverable_domain", () => pm.expect(pm.response.json().code).to.eql("undeliverable_domain"));
+      pm.test("[API-EMAIL-002] no session cookie (no account)", () => pm.expect(pm.response.headers.get("Set-Cookie") || "").not.to.include("adbanao_session="));
+    language: text/javascript
+order: 2000

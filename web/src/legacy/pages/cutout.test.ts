@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { applyMask, fitWithin } from "./cutout";
+import { applyMask, cutoutEnabled, fitWithin, removeBackground } from "./cutout";
 
 describe("applyMask", () => {
   it("writes the mask into the alpha channel and leaves the colours alone", () => {
@@ -22,5 +22,31 @@ describe("fitWithin", () => {
 
   it("never scales a small photo up", () => {
     expect(fitWithin(800, 600, 1600)).toEqual([800, 600]);
+  });
+});
+
+describe("the VITE_FEATURE_CUTOUT flag", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('is off unless it is exactly "true"', () => {
+    expect(cutoutEnabled(undefined)).toBe(false);
+    expect(cutoutEnabled("")).toBe(false);
+    expect(cutoutEnabled("false")).toBe(false);
+    expect(cutoutEnabled("1")).toBe(false);
+    expect(cutoutEnabled("true")).toBe(true);
+  });
+
+  it("is off by default and on when the build sets it", () => {
+    vi.stubEnv("VITE_FEATURE_CUTOUT", "");
+    expect(cutoutEnabled()).toBe(false);
+    vi.stubEnv("VITE_FEATURE_CUTOUT", "true");
+    expect(cutoutEnabled()).toBe(true);
+  });
+
+  it("when off, removeBackground refuses before loading the library or the model", async () => {
+    vi.stubEnv("VITE_FEATURE_CUTOUT", "");
+    const say = vi.fn();
+    await expect(removeBackground(new Blob(["x"]), say)).rejects.toThrow("turned off");
+    expect(say).not.toHaveBeenCalled();
   });
 });

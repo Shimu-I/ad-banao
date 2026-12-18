@@ -1,0 +1,18 @@
+$kind: http-request
+name: "Setup: create ad (Security)"
+url: "{{base_url}}/api/v1/products/{{product_id}}/ads"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: "{}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("status 201", () => pm.response.to.have.status(201));
+      pm.test("schema AdRead", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_AdRead"))));
+      pm.test("status draft", () => pm.expect(pm.response.json().status).to.eql("draft"));
+      pm.collectionVariables.set("ad_id", pm.response.json().id);
+    language: text/javascript
+order: 5000

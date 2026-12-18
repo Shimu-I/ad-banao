@@ -1,0 +1,48 @@
+# Test files that still have tests without a case ID (traceability gate, scripts/traceability.py; P1-11).
+# Each line: a path, then a comment naming the task that clears it, as `# TODO(P1-25): reason` below. The gate fails
+# on an entry with no untagged test left, so this list only shrinks: tag a file's tests (docs/08-testing.md, "Case IDs
+# in tests") and delete its line. Never add a file.
+backend/tests/integration/test_admin_api.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/integration/test_ads_api.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/integration/test_ai_smoke.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/integration/test_api_foundations.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/integration/test_auth_api.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/integration/test_big_photo_check.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/integration/test_bootstrap_admin.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/integration/test_demo_seed.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/integration/test_email_verification.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/integration/test_models.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/integration/test_ownership.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/integration/test_profiles_api.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/integration/test_serving_pages.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/integration/test_serving_web.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/test_admin_creds.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/test_free_port.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_admin_domain.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_ads_domain.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_check_commit_msg.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_config_paths.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_db_url.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_demo_tests.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_generation.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_grounding.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_images.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_moderation.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_normalize.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_profile_checks.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_render.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_schemas.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_storage.py  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/unit/test_verify_ad.py  # TODO(P1-25): legacy tests written before the catalogue
+web/src/api/client.test.ts  # TODO(P1-25): legacy tests written before the catalogue
+web/src/legacy/LegacyHome.test.tsx  # TODO(P1-25): legacy tests written before the catalogue
+web/src/legacy/LegacyPages.test.tsx  # TODO(P1-25): legacy tests written before the catalogue
+web/src/legacy/pages/adsApi.test.ts  # TODO(P1-25): legacy tests written before the catalogue
+web/src/legacy/pages/avatarCrop.test.ts  # TODO(P1-25): legacy tests written before the catalogue
+web/src/legacy/pages/cutout.test.ts  # TODO(P1-25): legacy tests written before the catalogue
+web/src/legacy/pages/emailGate.test.ts  # TODO(P1-25): legacy tests written before the catalogue
+web/src/legacy/pages/photoPrep.test.ts  # TODO(P1-25): legacy tests written before the catalogue
+web/src/legacy/pages/postText.test.ts  # TODO(P1-25): legacy tests written before the catalogue
+web/src/lib/utils.test.ts  # TODO(P1-25): legacy tests written before the catalogue
+web/src/locales/locales.test.ts  # TODO(P1-25): legacy tests written before the catalogue
+web/src/pages/Privacy.test.tsx  # TODO(P1-25): legacy tests written before the catalogue

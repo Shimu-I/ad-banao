@@ -1,0 +1,78 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "AdBanao dependency updates (P1-06). Policy: docs/09-contributing.md, section Dependencies. Turned on in P8-03.",
+  "extends": ["config:recommended", ":semanticCommitTypeAll(chore)", "helpers:pinGitHubActionDigests"],
+  "timezone": "Asia/Dhaka",
+  "schedule": ["before 6am on monday"],
+  "labels": ["dependencies"],
+  "commitMessageSuffix": "(P1-06)",
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "minimumReleaseAge": "3 days",
+  "rangeStrategy": "bump",
+  "dependencyDashboard": { "enabled": true },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on monday"]
+  },
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "schedule": ["at any time"],
+    "minimumReleaseAge": null,
+    "labels": ["dependencies", "security"],
+    "commitMessageSuffix": "[security] (P1-06)"
+  },
+  "osvVulnerabilityAlerts": true,
+  "pip-compile": {
+    "managerFilePatterns": ["/(^|/)backend/requirements(-dev)?\\.txt$/"]
+  },
+  "pip_requirements": {
+    "enabled": false
+  },
+  "pre-commit": {
+    "enabled": true
+  },
+  "packageRules": [
+    {
+      "description": "One weekly pull request for Python minor and patch updates.",
+      "matchManagers": ["pip-compile"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "python dependencies"
+    },
+    {
+      "description": "One weekly pull request for web minor and patch updates.",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "web dependencies"
+    },
+    {
+      "description": "One weekly pull request for CI actions and pre-commit hooks.",
+      "matchManagers": ["github-actions", "pre-commit"],
+      "groupName": "ci tooling"
+    },
+    {
+      "description": "One weekly pull request for container image updates within a major version.",
+      "matchManagers": ["dockerfile", "docker-compose"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "container images"
+    },
+    {
+      "description": "Major updates open only after someone approves them on the dependency dashboard.",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "The backend runs Python 3.12 (CLAUDE.md, pyproject, CI); moving up is a decision with an ADR.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["python"],
+      "allowedVersions": "<3.13"
+    },
+    {
+      "description": "PostgreSQL major follows production (Neon); never bumped by a bot.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["postgres"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}

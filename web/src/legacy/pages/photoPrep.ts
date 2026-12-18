@@ -8,7 +8,11 @@ export const MAX_PIXELS = 24_000_000; // a little under the server's 25 megapixe
 const LOOK_ABOVE_BYTES = 2 * 1024 * 1024; // smaller files cannot be that many pixels, so they are not even decoded
 const QUALITIES = [0.95, 0.9, 0.85, 0.8];
 
-export type Decoded = { width: number; height: number; draw: (w: number, h: number) => Promise<(q: number) => Promise<Blob | null>> };
+export type Decoded = {
+  width: number;
+  height: number;
+  draw: (w: number, h: number) => Promise<(q: number) => Promise<Blob | null>>;
+};
 
 /** Real browser version: decode with the camera's rotation applied, then draw on a canvas. */
 export async function browserDecode(file: Blob): Promise<Decoded> {
@@ -32,7 +36,10 @@ export async function browserDecode(file: Blob): Promise<Decoded> {
 
 /** Returns the same file when it already fits; otherwise a smaller JPEG copy. If anything goes wrong the
  *  original is returned, and the server's own message explains the problem. */
-export async function prepareForUpload(file: File, decode: (f: Blob) => Promise<Decoded> = browserDecode): Promise<File> {
+export async function prepareForUpload(
+  file: File,
+  decode: (f: Blob) => Promise<Decoded> = browserDecode,
+): Promise<File> {
   if (file.size <= LOOK_ABOVE_BYTES) return file;
   try {
     const img = await decode(file);

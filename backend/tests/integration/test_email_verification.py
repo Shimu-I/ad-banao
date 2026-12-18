@@ -8,25 +8,33 @@ pytest.importorskip("sqlalchemy")
 pytest.importorskip("pydantic_settings")
 pytest.importorskip("httpx")
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from app.core.config import get_settings  # noqa: E402
-from app.db.models import User  # noqa: E402
-from app.db.session import SessionLocal  # noqa: E402
-from app.main import app  # noqa: E402
-from app.providers.mail import MailError  # noqa: E402
+from app.core.config import get_settings
+from app.db.models import User
+from app.db.session import Base, SessionLocal, engine
+from app.main import app
+from app.providers.mail import MailError
 
 PASSWORD = "blue-River-42"
 
 
-@pytest.fixture()
+@pytest.fixture(autouse=True)
+def _tables():
+    """These tests use the app's own engine; create its tables so the file also passes when run on its own."""
+    Base.metadata.create_all(bind=engine)
+
+
+@pytest.fixture
 def mail(monkeypatch):
     """Email switched on, with a fake sender that keeps what would have been sent."""
     monkeypatch.setenv("BREVO_API_KEY", "test-key")
     monkeypatch.setenv("MAIL_FROM_EMAIL", "hello@example.com")
     get_settings.cache_clear()
     sent = []
-    monkeypatch.setattr("app.api.v1.auth.send_mail", lambda settings, to, subject, text: sent.append((to, subject, text)))
+    monkeypatch.setattr(
+        "app.api.v1.auth.send_mail", lambda settings, to, subject, text: sent.append((to, subject, text))
+    )
     yield sent
     get_settings.cache_clear()
 
@@ -57,19 +65,24 @@ def test_without_email_set_up_nobody_is_asked_to_confirm():
     assert c.post("/api/v1/auth/email/send").status_code == 503
 
 
+@pytest.mark.tc("API-EMAIL-003", "API-EMAIL-005")
 def test_signup_emails_a_code_and_the_right_code_confirms(mail):
     c, user = _signup("ev_ok")
     assert user["needs_email_verification"] is True
-    assert len(mail) == 1 and mail[0][0] == "ev_ok@example.com"
+    assert len(mail) == 1
+    assert mail[0][0] == "ev_ok@example.com"
     # until confirmed, nothing can be created
     r = c.post("/api/v1/brands", json={"name": "Shop"})
-    assert r.status_code == 403 and "Confirm your email" in r.json()["detail"]
+    assert r.status_code == 403
+    assert "Confirm your email" in r.json()["detail"]
     r = c.post("/api/v1/auth/email/verify", json={"code": _code(mail)})
-    assert r.status_code == 200 and r.json()["needs_email_verification"] is False
+    assert r.status_code == 200
+    assert r.json()["needs_email_verification"] is False
     assert c.post("/api/v1/brands", json={"name": "Shop"}).status_code == 201
     assert c.get("/api/v1/users/me").json()["needs_email_verification"] is False
 
 
+@pytest.mark.tc("API-EMAIL-007", "SEC-EMAIL-001")
 def test_a_wrong_code_is_refused_and_five_wrong_tries_kill_the_code(mail):
     c, _ = _signup("ev_wrong")
     good = _code(mail)
@@ -83,6 +96,7 @@ def test_a_wrong_code_is_refused_and_five_wrong_tries_kill_the_code(mail):
     assert c.post("/api/v1/auth/email/verify", json={"code": _code(mail)}).status_code == 200
 
 
+@pytest.mark.tc("API-EMAIL-008", "API-EMAIL-009")
 def test_the_code_expires_and_resends_wait_a_minute(mail):
     c, _ = _signup("ev_time")
     assert c.post("/api/v1/auth/email/send").status_code == 429  # just sent at sign-up
@@ -92,9 +106,11 @@ def test_the_code_expires_and_resends_wait_a_minute(mail):
         user.email_code_expires_at = datetime.now(UTC) - timedelta(minutes=1)
         db.commit()
     r = c.post("/api/v1/auth/email/verify", json={"code": code})
-    assert r.status_code == 400 and "expired" in r.json()["detail"]
+    assert r.status_code == 400
+    assert "expired" in r.json()["detail"]
 
 
+@pytest.mark.tc("API-EMAIL-005")
 def test_a_code_must_be_six_digits_and_you_must_be_signed_in(mail):
     c, _ = _signup("ev_shape")
     assert c.post("/api/v1/auth/email/verify", json={"code": "12ab56"}).status_code == 422

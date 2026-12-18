@@ -1,0 +1,3 @@
+$kind: collection
+description: Read-only checks, the only folder the live environment runs (PM-SMOKE-*).
+order: 8000

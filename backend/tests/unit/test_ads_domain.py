@@ -9,11 +9,11 @@ import pytest
 pytest.importorskip("PIL")
 pytest.importorskip("pydantic")
 
-from PIL import Image  # noqa: E402
+from PIL import Image
 
-from app.domain.ads import SceneError, build_scene, check_choices, content_hash, render_scene, store_png  # noqa: E402
-from app.rendering.backgrounds import BACKGROUNDS, load_background  # noqa: E402
-from app.schemas.ads import AdCreate, AdUpdate  # noqa: E402
+from app.domain.ads import SceneError, build_scene, check_choices, content_hash, render_scene, store_png
+from app.rendering.backgrounds import BACKGROUNDS, load_background
+from app.schemas.ads import AdCreate, AdUpdate
 
 
 class MemoryStorage:
@@ -52,6 +52,7 @@ def make_scene(storage, **kw):
     return build_scene(product, brand, **{**base, **kw})
 
 
+@pytest.mark.tc("UT-AD-001")
 def test_the_scene_keeps_the_price_as_text_and_the_photo_key():
     scene = make_scene(MemoryStorage())
     assert scene["price"] == "৳285"
@@ -75,6 +76,7 @@ def test_every_listed_background_exists_and_can_be_drawn(key):
     assert with_picture != plain
 
 
+@pytest.mark.tc("UT-AD-002")
 def test_an_unknown_background_is_refused_and_cannot_name_a_path():
     with pytest.raises(KeyError):
         load_background("../../etc/passwd")
@@ -94,6 +96,7 @@ def test_a_missing_photo_is_a_clear_error():
         render_scene(scene, storage)
 
 
+@pytest.mark.tc("UT-AD-003")
 def test_the_hash_changes_when_the_words_or_the_picture_change():
     storage = MemoryStorage()
     scene = make_scene(storage)
@@ -104,17 +107,20 @@ def test_the_hash_changes_when_the_words_or_the_picture_change():
     assert content_hash(scene, png + b"x") != base
 
 
+@pytest.mark.tc("UT-AD-004")
 def test_the_picture_is_stored_under_a_key_made_from_its_own_hash():
     storage = MemoryStorage()
     key = store_png(storage, b"abc")
-    assert key.startswith("ads/") and key.endswith(".png")
+    assert key.startswith("ads/")
+    assert key.endswith(".png")
     assert store_png(storage, b"abc") == key
     assert len(storage.files) == 1
 
 
+@pytest.mark.tc("SEC-AUTHZ-003")
 def test_blank_text_means_not_given_and_unknown_fields_are_refused():
     assert AdCreate(headline="   ").headline is None
     assert AdUpdate(background=None).model_dump(exclude_unset=True) == {"background": None}
     assert AdUpdate().model_dump(exclude_unset=True) == {}
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Extra inputs are not permitted"):
         AdCreate(price="1")

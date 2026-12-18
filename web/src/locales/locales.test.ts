@@ -4,7 +4,7 @@ import { bn } from "./bn";
 import { en } from "./en";
 
 describe("locales", () => {
-  it("English and Bangla have the same keys", () => {
+  it("[UT-WEB-003] English and Bangla have the same keys", () => {
     expect(Object.keys(bn).sort()).toEqual(Object.keys(en).sort());
   });
 

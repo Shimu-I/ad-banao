@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ApiError } from "./adsApi";
-import { makePost, showEmailGate } from "./emailGate";
+import { makePost, showEmailGate, takeConfirmedNotice } from "./emailGate";
 
 function setup(replies: Array<unknown | ApiError>) {
   const calls: Array<{ path: string; body?: unknown }> = [];
@@ -71,7 +71,7 @@ describe("email code box", () => {
 });
 
 describe("makePost", () => {
-  it("sends cookies and JSON, and turns an error reply into ApiError", async () => {
+  it("[UT-WEB-002] sends cookies and JSON, and turns an error reply into ApiError", async () => {
     const seen: RequestInit[] = [];
     const f = (async (_u: string, init: RequestInit) => {
       seen.push(init);
@@ -81,5 +81,37 @@ describe("makePost", () => {
     await expect(post("/auth/email/verify", { code: "123456" })).rejects.toMatchObject({ status: 400, detail: "no" });
     expect(seen[0].credentials).toBe("include");
     expect(seen[0].body).toBe('{"code":"123456"}');
+  });
+});
+
+describe("confirmed notice", () => {
+  it("is set once the code is accepted and read only once", async () => {
+    const { post } = setup([{}]);
+    const storage = new Map<string, string>();
+    const fake = {
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => void storage.set(k, v),
+      removeItem: (k: string) => void storage.delete(k),
+    } as unknown as Storage;
+    const box = showEmailGate({ email: "rina@example.com" }, { post, storage: fake });
+    const input = q<HTMLInputElement>(box, '[data-testid="email-code"]');
+    input.value = "123456";
+    await press(q<HTMLElement>(box, '[data-testid="email-confirm"]'));
+    expect(takeConfirmedNotice(fake)).toBe(true);
+    expect(takeConfirmedNotice(fake)).toBe(false);
+  });
+
+  it("is not set when the code is refused", async () => {
+    const { post } = setup([new ApiError(400, "wrong code")]);
+    const storage = new Map<string, string>();
+    const fake = {
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => void storage.set(k, v),
+      removeItem: (k: string) => void storage.delete(k),
+    } as unknown as Storage;
+    const box = showEmailGate({ email: "rina@example.com" }, { post, storage: fake });
+    q<HTMLInputElement>(box, '[data-testid="email-code"]').value = "123456";
+    await press(q<HTMLElement>(box, '[data-testid="email-confirm"]'));
+    expect(takeConfirmedNotice(fake)).toBe(false);
   });
 });

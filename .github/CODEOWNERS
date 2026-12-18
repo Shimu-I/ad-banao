@@ -1,1 +1,22 @@
-* @Shimu-I
+# Reviewers GitHub requests automatically (P1-01). The last matching pattern wins, so specific paths come last.
+# Branch protection that requires these reviews is P8-02. Add teammates' GitHub handles next to the owner as they join.
+
+*                       @Shimu-I
+
+# Test catalogue and tests: expected results change only with human approval (docs/testing/README.md).
+/docs/testing/          @Shimu-I
+/backend/tests/         @Shimu-I
+/tests/                 @Shimu-I
+
+# Rules, decisions and the gates that enforce them.
+/docs/adr/              @Shimu-I
+/.github/               @Shimu-I
+/.pre-commit-config.yaml @Shimu-I
+/pyproject.toml         @Shimu-I
+/Makefile               @Shimu-I
+
+# Security-sensitive code, migrations and deploy settings.
+/backend/app/core/      @Shimu-I
+/backend/alembic/       @Shimu-I
+/render.yaml            @Shimu-I
+/docker-compose.yml     @Shimu-I

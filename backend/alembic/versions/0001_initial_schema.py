@@ -26,6 +26,7 @@ def _timestamps() -> list[sa.Column]:
 
 
 def upgrade() -> None:
+    """Create the first tables."""
     op.create_table(
         "users",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -124,9 +125,7 @@ def upgrade() -> None:
             _enum("checkmodule", "price", "ocr", "claims", "brand", "integrity", "quality"),
             nullable=False,
         ),
-        sa.Column(
-            "result", _enum("checkresult", "verified", "issue_found", "cannot_verify"), nullable=False
-        ),
+        sa.Column("result", _enum("checkresult", "verified", "issue_found", "cannot_verify"), nullable=False),
         sa.Column("severity", _enum("severity", "critical", "warning", "suggestion")),
         sa.Column("message", sa.Text(), nullable=False),
         sa.Column("suggestion", sa.Text()),
@@ -136,6 +135,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Drop the first tables."""
     for table in (
         "verification_checks",
         "verification_reports",

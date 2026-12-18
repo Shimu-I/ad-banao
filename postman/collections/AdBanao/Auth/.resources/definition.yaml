@@ -1,0 +1,3 @@
+$kind: collection
+description: Sign up, who am I, wrong password, sign out (PM-AUTH-*).
+order: 1000

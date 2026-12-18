@@ -1,4 +1,5 @@
 """free_port.py must only ever stop AdBanao's own servers."""
+
 import importlib.util
 import socket
 import subprocess
@@ -34,15 +35,18 @@ def free_port():
 
 def test_a_foreign_program_is_left_running():
     port = free_port()
-    other = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1"],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    other = subprocess.Popen(
+        [sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     try:
         for _ in range(50):
             time.sleep(0.1)
             with socket.socket() as s:
                 if s.connect_ex(("127.0.0.1", port)) == 0:
                     break
-        r = subprocess.run([sys.executable, str(SCRIPT), str(port)], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, str(SCRIPT), str(port)], capture_output=True, text=True, check=False)
         assert r.returncode == 2
         assert "did not touch it" in r.stdout
         assert other.poll() is None  # still running
@@ -53,15 +57,18 @@ def test_a_foreign_program_is_left_running():
 
 def test_our_own_page_server_is_stopped():
     port = free_port()
-    ours = subprocess.Popen([sys.executable, str(ROOT / "scripts" / "serve_frontend.py"), str(port), "127.0.0.1"],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    ours = subprocess.Popen(
+        [sys.executable, str(ROOT / "scripts" / "serve_frontend.py"), str(port), "127.0.0.1"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     try:
         for _ in range(50):
             time.sleep(0.1)
             with socket.socket() as s:
                 if s.connect_ex(("127.0.0.1", port)) == 0:
                     break
-        r = subprocess.run([sys.executable, str(SCRIPT), str(port)], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, str(SCRIPT), str(port)], capture_output=True, text=True, check=False)
         assert r.returncode == 0, r.stdout
         assert "stopped the old AdBanao server" in r.stdout
         ours.wait(timeout=5)

@@ -1,0 +1,27 @@
+$kind: http-request
+name: "Setup: sign up (Catalogue)"
+url: "{{base_url}}/api/v1/auth/signup"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "{{email}}",
+      "password": "{{password}}",
+      "display_name": "Postman Tester"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // A fresh user per folder, so each folder runs on its own (pm+<timestamp>@adbanao.test).
+      pm.collectionVariables.set("email", `pm+${Date.now()}${Math.floor(Math.random() * 1000)}@adbanao.test`);
+      pm.collectionVariables.set("password", "blue-River-42");
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("status 201", () => pm.response.to.have.status(201));
+      pm.test("schema UserRead", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_UserRead"))));
+    language: text/javascript
+order: 1000

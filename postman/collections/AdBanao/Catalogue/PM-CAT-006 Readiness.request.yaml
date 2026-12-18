@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/products/{{product_id}}/readiness"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-CAT-006] status 200", () => pm.response.to.have.status(200));
+      pm.test("[PM-CAT-006] schema Readiness", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_Readiness"))));
+      pm.test("[PM-CAT-006] can_render true", () => pm.expect(pm.response.json().can_render).to.be.true);
+    language: text/javascript
+order: 7000

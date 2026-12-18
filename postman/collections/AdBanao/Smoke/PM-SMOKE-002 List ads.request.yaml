@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/ads"
+method: GET
+scripts:
+  - type: beforeRequest
+    code: if (!pm.environment.get("smoke_email")) { pm.execution.skipRequest(); }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-SMOKE-002] status 200", () => pm.response.to.have.status(200));
+      pm.test("[PM-SMOKE-002] schema AdReadList", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_AdReadList"))));
+    language: text/javascript
+order: 3000

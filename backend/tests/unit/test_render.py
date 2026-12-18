@@ -6,10 +6,10 @@ import pytest
 
 pytest.importorskip("PIL")
 
-from PIL import Image  # noqa: E402
+from PIL import Image
 
-from app.rendering.render import render_ad  # noqa: E402
-from app.rendering.scene import SIZES, TEMPLATES, AdScene  # noqa: E402
+from app.rendering.render import render_ad
+from app.rendering.scene import SIZES, TEMPLATES, AdScene
 
 
 def scene(**kw) -> AdScene:
@@ -48,7 +48,9 @@ def test_the_photo_is_placed_in_its_box_and_not_changed():
     before = bytes(photo)
     img = decode(render_ad(scene(photo=photo, size="fb")))
     r, g, b = img.getpixel((100, 300))  # inside the photo box on the left
-    assert r > 190 and g < 30 and b < 30
+    assert r > 190
+    assert g < 30
+    assert b < 30
     assert photo == before
 
 
@@ -62,6 +64,7 @@ def test_a_broken_photo_does_not_stop_the_ad():
     assert img.size == SIZES["fb"][:2]
 
 
+@pytest.mark.tc("UT-RND-001")
 def test_a_very_long_headline_stays_inside_the_picture():
     long = "word " * 80
     img = decode(render_ad(scene(headline=long, tagline=long, size="banner")))
@@ -72,9 +75,10 @@ def test_a_very_long_headline_stays_inside_the_picture():
 
 
 def test_same_input_gives_the_same_bytes():
-    assert render_ad(scene(original_price="৳350", unit="500 g")) == render_ad(
-        scene(original_price="৳350", unit="500 g")
-    )
+    first = render_ad(scene(original_price="৳350", unit="500 g"))
+    second = render_ad(scene(original_price="৳350", unit="500 g"))
+
+    assert first == second
 
 
 def test_the_taka_sign_is_written_as_text_the_font_can_draw():
@@ -84,9 +88,9 @@ def test_the_taka_sign_is_written_as_text_the_font_can_draw():
 
 
 def test_unknown_size_or_template_is_refused():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unknown size"):
         scene(size="poster")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unknown template"):
         scene(template="neon")
 
 
@@ -107,7 +111,7 @@ def test_the_crop_keeps_the_busy_part_of_the_photo():
     from app.rendering.render import _cover
 
     crop = _cover(_busy_right_photo(), 528, 630)
-    reds = sum(1 for px in crop.getdata() if px[0] > 150 and px[1] < 60)
+    reds = sum(1 for px in crop.get_flattened_data() if px[0] > 150 and px[1] < 60)
     assert reds > 2000  # a plain middle crop would show none of the stripes
 
 
@@ -134,6 +138,7 @@ def test_no_background_keeps_the_plain_template_colour():
     assert img.getpixel((SIZES["fb"][0] - 5, 5)) == (0x1D, 0x4A, 0x37)
 
 
+@pytest.mark.tc("UT-RND-002")
 def test_a_layout_changes_the_picture_and_a_bad_one_changes_nothing():
     plain = render_ad(scene())
     custom = render_ad(
@@ -151,6 +156,7 @@ def test_a_layout_changes_the_picture_and_a_bad_one_changes_nothing():
     assert junk == plain
 
 
+@pytest.mark.tc("UT-RND-003")
 def test_every_piece_can_be_hidden_without_breaking_the_picture():
     hidden = {k: {"hidden": True} for k in ("photo", "logo", "headline", "tagline", "price", "button")}
     for key in SIZES:
@@ -186,7 +192,8 @@ def test_the_user_can_choose_which_part_of_the_photo_shows():
     zoomed = render_ad(scene(photo=photo, layout={"photo": {"x": 0, "y": 0, "w": 100, "h": 100, "fy": 0, "zoom": 2}}))
     assert len({top, bottom, zoomed}) == 3
     red_top = decode(top).getpixel((50, 10))
-    assert red_top[0] > 150 and red_top[1] < 80  # the top of the picture shows the red band
+    assert red_top[0] > 150
+    assert red_top[1] < 80
 
 
 def test_a_very_large_jpeg_is_still_cut_to_the_box_size():
@@ -208,7 +215,9 @@ def test_the_user_can_colour_the_badge_the_button_and_the_ad():
     out = Image.open(io.BytesIO(render_ad(s))).convert("RGB")
     assert out.getpixel((out.width - 3, out.height - 3)) == (255, 0, 0)  # the ad itself
     colours = {c for _, c in out.getcolors(10_000_000)}
-    assert (0, 0, 255) in colours and (0, 255, 0) in colours and (255, 255, 0) in colours
+    assert (0, 0, 255) in colours
+    assert (0, 255, 0) in colours
+    assert (255, 255, 0) in colours
     assert plain != render_ad(s)
     s.layout = {"bg_color": "not a colour", "price": {"fill": "red"}}
     back = Image.open(io.BytesIO(render_ad(s))).convert("RGB")

@@ -1,26 +1,33 @@
+"""The FastAPI app: middleware, error handlers, routers, the React app at /next and the old pages at /."""
+
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from http import HTTPStatus
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import Scope
 
-from app.api.v1 import admin, ads, auth, brands, health, products
+from app.api.v1 import admin, ads, auth, brands, health, products, testing
 from app.bootstrap_admin import ensure_admin
 from app.core.config import ENV_FILE, check_production_settings, get_settings
-from app.core.errors import install_error_handlers
+from app.core.errors import ERROR_RESPONSES, install_error_handlers
 from app.core.logging import configure_logging
-from app.core.middleware import RequestIdMiddleware
+from app.core.middleware import BodySizeLimitMiddleware, RequestIdMiddleware, SecurityHeadersMiddleware
 from app.core.request_context import REQUEST_ID_HEADER
 from app.db import models  # noqa: F401  (importing registers the tables on Base)
 from app.db.session import Base, SessionLocal, engine
 from app.demo import seed_demo
+from app.domain.images import MAX_BYTES
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Prepare the app at start-up: tables outside production, demo data and the bootstrap admin when configured."""
     # Development and tests build tables directly. Production uses `alembic upgrade head`.
     if get_settings().app_env != "production":
         Base.metadata.create_all(bind=engine)
@@ -35,14 +42,18 @@ async def lifespan(app: FastAPI):
 
 
 class SPAStaticFiles(StaticFiles):
-    """Serves the built React app. A path with no file (a page route such as /next/profile) gets index.html,
-    so the app's router can handle it. A missing asset (a path with a file extension) is still a real 404."""
+    """Serves the built React app.
 
-    async def get_response(self, path, scope):
+    A path with no file (a page route such as /next/profile) gets index.html, so the app's router can handle it.
+    A missing asset (a path with a file extension) is still a real 404.
+    """
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        """Serve the file, or index.html for a page route without a file so the app's router can handle it."""
         try:
             return await super().get_response(path, scope)
         except StarletteHTTPException as exc:
-            if exc.status_code == 404 and "." not in Path(path).name:
+            if exc.status_code == HTTPStatus.NOT_FOUND and "." not in Path(path).name:
                 return await super().get_response("index.html", scope)
             raise
 
@@ -59,7 +70,7 @@ LEGACY_PAGE_REDIRECTS = {
 }
 
 
-def _redirect_to(target: str):
+def _redirect_to(target: str) -> Callable[[Request], RedirectResponse]:
     def go(request: Request) -> RedirectResponse:
         query = request.url.query
         return RedirectResponse(target + (f"?{query}" if query else ""), status_code=307)
@@ -67,33 +78,40 @@ def _redirect_to(target: str):
     return go
 
 
+MAX_REQUEST_BYTES = MAX_BYTES + 1024 * 1024  # the largest photo plus room for the form around it
 API_PREFIX = "/api/v1"  # change this, never the individual routes, when the API gets a version 2
 
 
 def create_app() -> FastAPI:
+    """Build the app from the settings."""
     settings = get_settings()
     check_production_settings(settings)
     configure_logging(settings.log_level, settings.log_json)
     app = FastAPI(title="AdBanao", version="0.1.0", lifespan=lifespan)
+    # Added first, so it sits inside RequestIdMiddleware and its 413 answers carry the request id.
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=MAX_REQUEST_BYTES)
+    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(RequestIdMiddleware)
+    # CORS is added last, so it is outermost: every answer from the layers inside, errors included, carries the CORS
+    # headers the page needs to read it. Preflight answers come from CORS itself and so carry no request id.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.frontend_origin],
         # Dev convenience: the page may be opened as localhost or 127.0.0.1 on any port.
-        allow_origin_regex=(
-            None
-            if settings.app_env == "production"
-            else r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
-        ),
+        allow_origin_regex=(None if settings.app_env == "production" else r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"),
         allow_credentials=True,  # the sign-in cookie
         allow_methods=["*"],
         allow_headers=["*"],
         expose_headers=[REQUEST_ID_HEADER],  # so the page can show the id when something fails
     )
-    app.add_middleware(RequestIdMiddleware)  # added last = outermost, so even preflight answers carry an id
     install_error_handlers(app)
-    app.include_router(health.router)  # /health stays at the root: hosting services and monitors probe it
+    app.include_router(
+        health.router, responses=ERROR_RESPONSES
+    )  # /health stays at the root: hosting services and monitors probe it
     for router in (auth.router, admin.router, brands.router, products.router, ads.router):
-        app.include_router(router, prefix=API_PREFIX)
+        app.include_router(router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
+    if settings.app_env == "test":
+        app.include_router(testing.router)  # before the page mounts below, which would answer every other path
     web = Path(settings.web_dir) if settings.web_dir else ENV_FILE.parent / "web" / "dist"
     if (web / "index.html").is_file():
         for old, new in LEGACY_PAGE_REDIRECTS.items():

@@ -11,6 +11,7 @@ request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
 
 def new_request_id() -> str:
+    """Return a new random request id."""
     return uuid.uuid4().hex
 
 

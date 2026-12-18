@@ -9,11 +9,12 @@ try:  # the upload routes need python-multipart (module name differs between ver
 except ImportError:
     pytest.importorskip("multipart")
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from app.main import app  # noqa: E402
+from app.main import app
 
 
+@pytest.mark.tc("API-HEALTH-001")
 def test_health_ok():
     with TestClient(app) as client:
         response = client.get("/health")
@@ -21,6 +22,7 @@ def test_health_ok():
     assert response.json() == {"status": "ok", "environment": "test"}
 
 
+@pytest.mark.tc("API-HEALTH-001")
 def test_health_db_ok():
     with TestClient(app) as client:
         response = client.get("/health/db")

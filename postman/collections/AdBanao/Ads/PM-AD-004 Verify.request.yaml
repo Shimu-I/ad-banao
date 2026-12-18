@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/ads/{{ad_id}}/verify"
+method: POST
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-AD-004] status 200", () => pm.response.to.have.status(200));
+      pm.test("[PM-AD-004] schema VerificationRead", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_VerificationRead"))));
+      pm.test("[PM-AD-004] result verified", () => pm.expect(pm.response.json().result).to.eql("verified"));
+      pm.test("[PM-AD-004] every check is verified, issue_found or cannot_verify", () => pm.response.json().checks.forEach((check) => pm.expect(["verified", "issue_found", "cannot_verify"]).to.include(check.result)));
+      pm.test("[PM-AD-004] 4 checks", () => pm.expect(pm.response.json().checks).to.have.lengthOf(4));
+    language: text/javascript
+order: 8000

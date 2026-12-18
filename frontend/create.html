@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Create an ad – AdBanao</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="/vendor/tailwindcss-play-3.4.17.min.js"></script>
 <script>
   tailwind.config = { darkMode: 'class', theme: { extend: {
     fontFamily: { sans: ['"DM Sans"', '"Hind Siliguri"', 'sans-serif'], serif: ['"Source Serif 4"', 'Georgia', 'serif'] },
@@ -146,7 +146,7 @@
           <span class="mb-1.5 block text-sm font-medium" id="lLang">Ad language</span>
           <div class="flex gap-2" role="group" aria-labelledby="lLang">
             <button type="button" class="seg pill" data-lang="en" aria-pressed="true">English</button>
-            <button type="button" class="seg pill" data-lang="bn" aria-pressed="false" style="font-family:'Hind Siliguri'">বাংলা</button>
+            <button type="button" class="seg pill" data-lang="bn" aria-pressed="false" style="font-family:'Hind Siliguri',sans-serif">বাংলা</button>
           </div>
         </div>
         <div>
@@ -254,7 +254,7 @@ const FIELDS = [['desc','Description',true],['headline','Headline'],['tagline','
 const DEMOS = [['empty','Empty'],['generating','Generating'],['ready','Ready'],['attention','Needs attention'],['approved','Approved'],['limit','AI limit reached']];
 
 /* ---------- state ---------- */
-let lang='en', size='fb', tpl=0, zoom=1, sel=null, phase='done', hasPhoto=true, photoUrl=null, approved=false, aiLimit=false, ocrAck=false, demoName='attention';
+let lang='en', size='fb', tpl=0, zoom=1, sel=null, phase='done', hasPhoto=true, photoUrl=null, approved=false, aiLimit=false, ocrAck=false, demoName='ready';
 let txt = {}, els = {}, hist = [], hi = -1, prog = null, progStep = 0, altIdx = {};
 const feat = ['Cold pressed','No added colour','500 g bottle','Glass bottle'], claims = ['Cold pressed','No added colour'];
 
@@ -275,7 +275,7 @@ $('redo').onclick = () => hi<hist.length-1 && restore(hi+1);
 function renderTools(){ $('undo').disabled = hi<=0; $('redo').disabled = hi>=hist.length-1; $('zv').textContent = Math.round(zoom*100)+'%'; }
 $('zin').onclick = () => { zoom=Math.min(2,zoom+.25); renderCanvas(); renderTools(); };
 $('zout').onclick = () => { zoom=Math.max(.5,zoom-.25); renderCanvas(); renderTools(); };
-$('ver').onchange = e => toast('Showing “' + e.target.value + '” (mock only)'); // TODO: GET /ads/{id}/versions/{n}
+$('ver').onchange = e => toast('Showing “' + e.target.value + '” (mock only)'); // TODO(P4-12): GET /ads/{id}/versions/{n}
 
 /* ---------- canvas ---------- */
 function renderCanvas(){
@@ -350,7 +350,7 @@ function renderChecks(){
    computeChecks().map(c => { const [cl,lb,path]=ICON[c.s]; return `<li class="flex gap-3 py-3"><svg class="mt-0.5 h-5 w-5 shrink-0 ${cl}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>
     <div class="min-w-0 flex-1 text-sm"><p class="font-semibold">${c.t} <span class="${cl} text-xs font-medium">· ${lb}</span></p><p class="sec">${c.r}${c.h?` <code class="rounded bg-forest/10 px-1 dark:bg-white/10">${c.h}</code>`:''}</p>
     ${c.fix?`<button class="btn btn-o mt-2 !min-h-[44px]" data-fix>Fix it</button>`:''}${c.ack?(ocrAck?`<p class="mt-1 text-xs font-medium">You checked this yourself.</p>`:`<button class="btn btn-o mt-2" data-ack>I checked it myself</button>`):''}</div></li>`; }).join('') + '</ul>'; }
-$('checks').onclick = e => { if(e.target.closest('[data-fix]')){ stripClaims(); edited(); renderAll(); commit(); toast('Claim removed.'); } // TODO: POST /ads/{id}/checks/claim/fix
+$('checks').onclick = e => { if(e.target.closest('[data-fix]')){ stripClaims(); edited(); renderAll(); commit(); toast('Claim removed.'); } // TODO(P4-12): POST /ads/{id}/checks/claim/fix
   if(e.target.closest('[data-ack]')){ ocrAck=true; edited(true); renderChecks(); renderApprove(); } };
 
 /* ---------- text results ---------- */
@@ -361,7 +361,7 @@ FIELDS.forEach(([k]) => $('f_'+k).addEventListener('input', e => { txt[k]=e.targ
 FIELDS.forEach(([k]) => $('f_'+k).addEventListener('change', commit));
 $('texts').onclick = e => { const b=e.target.closest('[data-regen]'); if(!b) return; const k=b.dataset.regen;
   if (aiLimit) { toast('Free AI limit reached, using basic text.'); return; }
-  const a=ALT[lang][k]; altIdx[k]=((altIdx[k]||0)+1)%(a.length+1); txt[k]= altIdx[k]===0 ? defaults(lang,false)[k] : a[altIdx[k]-1]; // TODO: POST /ads/{id}/text/{field}/regenerate
+  const a=ALT[lang][k]; altIdx[k]=((altIdx[k]||0)+1)%(a.length+1); txt[k]= altIdx[k]===0 ? defaults(lang,false)[k] : a[altIdx[k]-1]; // TODO(P4-12): POST /ads/{id}/text/{field}/regenerate
   edited(); renderAll(); commit(); };
 function syncFields(){ const dis = phase!=='done'; FIELDS.forEach(([k]) => { const f=$('f_'+k); if(f.value!==(txt[k]||'')&&document.activeElement!==f) f.value = dis?'':txt[k]; f.disabled=dis; f.placeholder=dis?'Appears after you create your ad':''; f.style.fontFamily = lang==='bn'?"'Hind Siliguri'":''; });
   document.querySelectorAll('[data-badge]').forEach(b => b.textContent = aiLimit ? 'Basic text' : 'Written by AI'); document.querySelectorAll('[data-regen]').forEach(b => b.disabled = dis); }
@@ -369,8 +369,8 @@ function syncFields(){ const dis = phase!=='done'; FIELDS.forEach(([k]) => { con
 /* ---------- approval, banners, stepper ---------- */
 function renderApprove(){ const ok=canApprove(); $('approve').disabled = !ok && !approved; $('approve').textContent = approved ? 'Approved ✓' : 'Approve ad'; $('export').disabled = !approved;
   $('appHint').textContent = approved ? 'Approved. You can export now.' : phase!=='done' ? 'Create your ad first.' : ok ? 'Everything is checked. You can approve now.' : 'Fix or acknowledge every check to approve.'; }
-$('approve').onclick = () => { if(!canApprove()) return; approved=true; renderAll(); toast('Ad approved.'); }; // TODO: POST /ads/{id}/approve
-$('export').onclick = () => toast('Export would start here.'); // TODO: GET /ads/{id}/export?format=png
+$('approve').onclick = () => { if(!canApprove()) return; approved=true; renderAll(); toast('Ad approved.'); }; // TODO(P4-12): POST /ads/{id}/approve
+$('export').onclick = () => toast('Export would start here.'); // TODO(P4-12): GET /ads/{id}/export?format=png
 function edited(silent){ if(approved){ approved=false; if(!silent) toast('Approval cancelled because you edited the ad.'); } if(phase==='done'){ renderChecks(); renderApprove(); renderBanners(); renderStepper(); } }
 function renderBanners(){ $('banners').innerHTML = (approved?`<div class="rounded-xl border border-green-700/30 bg-green-100 px-4 py-3 text-sm font-medium text-green-900 dark:bg-green-900/30 dark:text-green-200">Approved. Your ad is ready to export.</div>`:'') +
   (aiLimit?`<div class="rounded-xl border border-amber-700/30 bg-amber-100 px-4 py-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">Free AI limit reached, using basic text.</div>`:''); }
@@ -389,12 +389,12 @@ function demo(n){ demoName=n; clearInterval(prog); sel=null; approved=false; aiL
 $('demo').innerHTML = DEMOS.map(([k,l]) => `<button type="button" class="pill !min-h-[44px]" data-d="${k}">${l}</button>`).join('');
 $('demo').onclick = e => { const b=e.target.closest('[data-d]'); if(b) demo(b.dataset.d); };
 $('createBtn').onclick = () => { if(!hasPhoto){ toast('Add a product photo first.'); $('photo').focus(); return; }
-  phase='generating'; approved=false; sel=null; demoName=''; startProgress(); renderAll(); // TODO: POST /products/{id}/generate
-  setTimeout(() => { clearInterval(prog); $('progress').classList.add('hidden'); phase='done'; txt=defaults(lang,true); ocrAck=false; initEls(); hist=[]; hi=-1; renderAll(); commit(); toast('Your ad is ready to check.'); }, 2600); };
+  phase='generating'; approved=false; sel=null; demoName=''; startProgress(); renderAll(); // TODO(P4-12): POST /products/{id}/generate
+  setTimeout(() => { clearInterval(prog); $('progress').classList.add('hidden'); phase='done'; txt=defaults(lang,false); ocrAck=false; initEls(); hist=[]; hi=-1; renderAll(); commit(); toast('Your ad is ready to check.'); }, 2600); };
 
 /* ---------- form ---------- */
 function setThumb(){ $('thumb').innerHTML = hasPhoto ? photoSVG() : `<svg class="m-auto mt-5 h-6 w-6 opacity-60" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 16V5M7 9l5-5 5 5M5 19h14"/></svg>`; }
-function takeFile(f){ if(!f||!f.type.startsWith('image/')) return; photoUrl=URL.createObjectURL(f); hasPhoto=true; setThumb(); if(phase==='done'){ edited(); } renderCanvas(); /* TODO: POST /products/{id}/photo */ }
+function takeFile(f){ if(!f||!f.type.startsWith('image/')) return; photoUrl=URL.createObjectURL(f); hasPhoto=true; setThumb(); if(phase==='done'){ edited(); } renderCanvas(); /* TODO(P4-12): POST /products/{id}/photo */ }
 $('photo').onchange = e => takeFile(e.target.files[0]);
 ['dragover','drop'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); if(ev==='drop') takeFile(e.dataTransfer.files[0]); }));
 $('form').addEventListener('input', e => { if(['price','cur','orig','unit','brand','pname'].includes(e.target.id)){ edited(); renderCanvas(); } });
@@ -415,7 +415,7 @@ document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => setTab(b.
 let tt; function toast(m){ const t=$('toast'); t.textContent=m; t.classList.remove('hidden'); clearTimeout(tt); tt=setTimeout(() => t.classList.add('hidden'), 2600); }
 function renderAll(){ renderStepper(); renderBanners(); renderPickers(); renderCanvas(); renderChecks(); syncFields(); renderApprove(); renderTools(); setThumb();
   document.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', b.dataset.d===demoName)); }
-initEls(); txt=defaults(lang,true); setTab('details'); renderAll(); commit();
+initEls(); txt=defaults(lang,false); setTab('details'); renderAll(); commit();
 </script>
 
 <!-- ============ How to start (can be turned off with "Don't show this again") ============ -->

@@ -1,0 +1,113 @@
+# Operations
+
+How to run AdBanao on your computer, look after the database, use the admin console, deploy it, and what it costs.
+
+## Run it locally
+
+You need Python 3.12, Docker (for PostgreSQL) and Git; Node 24+ only to work on the React app. Run every command in
+the project folder (the one with `Makefile`, `backend` and `frontend`).
+
+| Step | Linux / macOS | Windows (PowerShell) |
+| --- | --- | --- |
+| Once: virtual environment, packages, `.env` | `./apply-fix.sh` | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, then `.\apply-fix.ps1` |
+| Every day: start everything | `./start-adbanao.sh` | `.\start-adbanao.ps1` |
+| Stop | `Ctrl+C`, or `./stop-adbanao.sh` | `Ctrl+C`, or `.\stop-adbanao.ps1` |
+| No Docker: SQLite quick start | `./apply-fix.sh --sqlite` | `.\apply-fix.ps1 -Sqlite` |
+
+The start script frees ports 8000 and 5173, starts PostgreSQL, runs migrations, makes the local admin and starts the
+API and the pages. After a `git pull`, run it again (and `apply-fix` first if `backend/requirements.txt` changed).
+
+| What | Address |
+| --- | --- |
+| App (old pages) | http://127.0.0.1:5173/ (use `127.0.0.1`, not `localhost`) |
+| React app in development | `cd web && npm run dev`, then http://localhost:5174/next/ |
+| API reference | http://127.0.0.1:8000/docs |
+| Admin sign-in | http://127.0.0.1:5173/admin-login.html |
+
+The first start writes a local admin email, password and secret word into `.env` (`ADBANAO_ADMIN_EMAIL`,
+`ADBANAO_ADMIN_PASSWORD`, `ADBANAO_ADMIN_SECRET`); `.env` is never committed. The start script refuses to make this
+admin when `APP_ENV=production`. Demo users: [35-demo-accounts.md](archive/35-demo-accounts.md) (`make seed` with the API
+running).
+
+Everyday commands (Linux; on Windows use `.venv\Scripts\python -m ...`):
+
+| Command | Does |
+| --- | --- |
+| `make run` | API only, with reload |
+| `make test` / `make test-pg` | Backend tests on SQLite / on PostgreSQL in Docker |
+| `make lint` | Ruff, format check, mypy strict, import contracts |
+| `make coverage` | Tests with the coverage gates |
+| `make migrate` | Upgrade the database |
+| `make db-viewer` | Adminer on http://localhost:8080 (server `db`, user, password and database `adbanao`) |
+| `make lock` | Recompile `backend/requirements*.txt` after editing a `.in` file |
+| `make demo-tests` | The evaluator run: unit, API, Newman, Selenium, then `reports/index.html` |
+| `make evidence` | Every suite, then the evidence site `reports/site/index.html` (opens offline; `make evidence-tools` once) |
+
+| Problem | Fix |
+| --- | --- |
+| `Cannot reach the server` | Use `http://127.0.0.1:5173` and keep the start script's terminal open |
+| `Docker could not start the database` | Start Docker Desktop (or `sudo systemctl start docker`), then start again |
+| Signed in but back on the login page | Private window or `Ctrl+Shift+R` (an old page is cached) |
+| Admin sign-in says incorrect | Retype all three fields by hand; the start script recreates the admin |
+| `Running scripts is disabled` (Windows) | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
+| `Permission denied` on a `.sh` (Linux, ZIP download) | `chmod +x *.sh` or `bash apply-fix.sh` |
+| API will not start | Read `.run-logs/api.log` (Windows: `.run-logs\api.err`) |
+
+Never run `docker compose down -v`: it deletes the local database. Longer step-by-step guides are in the archive:
+[26-run-adbanao.md](archive/26-run-adbanao.md), [36-run-locally-and-check-the-database.md](archive/36-run-locally-and-check-the-database.md),
+[16-linux-setup.md](archive/16-linux-setup.md). The one-command check of a fresh machine is
+[20-test-on-your-pc.md](archive/20-test-on-your-pc.md).
+
+## Admin console
+
+Admins sign in on their own page with email, password and a secret word; only a session made there opens `/admin`.
+
+| How someone becomes admin | Where it works |
+| --- | --- |
+| `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD`, `ADMIN_BOOTSTRAP_SECRET_WORD` (host settings) | Anywhere, at start-up |
+| `ADMIN_EMAILS=email=secretword,...` in `.env` | Development and tests only; ignored in production |
+| `make admin EMAIL=...` (`python -m app.cli make-admin`, asks for the secret word) | Everywhere; the person must have signed up |
+| Another admin, from the Users panel | Everywhere; the new admin has no secret word until the server owner runs `make admin` |
+
+`make admin-secret EMAIL=...` sets a new secret word. Controls: suspend and reactivate (ends sessions at once, keeps
+data), make or remove admin, sign out everywhere, users and activity as CSV (current filters, up to 50,000 rows). Every
+control is logged with the admin's name. Safeguards and the security side: [10-security-and-privacy.md](10-security-and-privacy.md#admin-access).
+The full description is in the archive: [22-admin.md](archive/22-admin.md).
+
+## Deploy
+
+One Docker image (`backend/Dockerfile`: builds the React app, then the API image) runs on Render's free plan,
+described in `render.yaml`, with PostgreSQL on Neon's free plan, both in Singapore. Render deploys the branch
+`step-01-repo-setup` after its CI checks pass (`autoDeployTrigger: checksPass`). Until go-live (P8, ADR 0013) work is
+local first: nothing is pushed to that branch.
+
+Settings online (secret values are typed into Render, never committed):
+
+| Variable | Meaning |
+| --- | --- |
+| `APP_ENV` | `production` (set by the image): secure cookie, no bootstrap from `ADMIN_EMAILS`, tables only by migrations |
+| `DATABASE_URL` | The Neon connection string (direct, `?sslmode=require`) |
+| `FRONTEND_ORIGIN` | The service's own `https://` address |
+| `STORAGE_BACKEND` | `database` (photos in PostgreSQL) or `s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL`, `S3_REGION`; never `local` online |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Known issue: `httpx` is missing from `backend/requirements.txt`, so these cannot run in the image yet (P1-22) |
+| `LOG_JSON`, `LOG_LEVEL`, `PORT`, `WEB_CONCURRENCY`, `RUN_MIGRATIONS` | Logging and process settings |
+
+With `APP_ENV=production` the API refuses to start, and says why, if `FRONTEND_ORIGIN` is not `https://`,
+`DATABASE_URL` is not PostgreSQL or still has the development password, storage is `local` (or `s3` without its
+settings), or `ADMIN_EMAILS` is set. The container runs `alembic upgrade head` before serving; set
+`RUN_MIGRATIONS=false` when several copies start at once and migrate as a separate step.
+
+The free plan sleeps after 15 minutes idle; the first visit then takes about a minute. The first-deployment walkthrough
+and the image details are in the archive: [30-first-deployment.md](archive/30-first-deployment.md),
+[29-deploying-the-api.md](archive/29-deploying-the-api.md), [27-production-plan.md](archive/27-production-plan.md).
+
+## Backups
+
+Not set up yet. Planned with go-live: a daily database backup to free object storage with one restore tried (P8).
+
+## Costs
+
+Everything runs on free tiers with no card: Render, Neon, GitHub Actions, the Gemini, Groq and Cloudflare Workers AI
+free allowances, Brevo or Mailjet free mail. Limits that follow from this: services sleep when idle, AI calls are rate
+limited, and free AI providers may use submitted data. Paid upgrades (always-on hosting, paid AI, cloud OCR) are not
+planned; the old cost survey is in [12-deployment-and-costs.md](archive/12-deployment-and-costs.md).

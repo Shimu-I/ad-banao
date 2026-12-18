@@ -1,0 +1,76 @@
+# The end-to-end test stack (P1-15): PostgreSQL plus the app image with fake providers. `make verify-e2e` starts it
+# when Docker runs (otherwise two throw-away local APIs on the same ports), and stops it afterwards.
+#
+#   docker compose -f compose.test.yml up -d --wait --build
+#   docker compose -f compose.test.yml down -v
+#
+# The API serves the built web app at /next/ itself (backend/Dockerfile builds it), so the pages and the API share one
+# address and the sign-in cookie works: there is no separate web container.
+#
+# Two API services, each on its own database in one PostgreSQL (REG-023: on a shared database the e2e admin Newman signs
+# up without email confirmation already exists when Selenium runs, so no code email is sent):
+#   api       :8000  email off, the admin by ADMIN_EMAILS (PM-ADMIN-001). Newman runs here: the collection confirms email only from PM-AUTH-004 (P3); then it
+#                    moves to api-mail and this service goes.
+#   api-mail  :8001  APP_ENV=test with a mail sink (GET /test/mail/latest) and the same admin. Selenium
+#                    runs here. DNS_FAKE and OAUTH_FAKE_IDP join when the app has DNS checks and Google sign-in (P3).
+# Values here are for this throw-away stack only; none of them is a secret.
+
+# Its own project name, so `docker compose up db` (compose.yml, the dev database) never replaces this stack's db.
+name: adbanao-test
+
+x-api: &api
+  image: adbanao-test  # built once, by the api service (REG-024: two builds of one image name race)
+  depends_on:
+    db:
+      condition: service_healthy
+  environment: &api-env
+    APP_ENV: development
+    DATABASE_URL: postgresql://adbanao:adbanao@db:5432/adbanao_e2e
+    AI_FAKE: "true"
+    GEMINI_API_KEY: ""
+    GROQ_API_KEY: ""
+    LOG_JSON: "false"
+    # The e2e admin (Selenium, Newman) and the demo admin (scripts/e2e_admin.py); development and test only.
+    ADMIN_EMAILS: e2e-admin@adbanao.test=e2e-secret-word,admin@demo.adbanao.test=banao-demo-secret
+
+services:
+  db:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: adbanao
+      POSTGRES_PASSWORD: adbanao
+      POSTGRES_DB: adbanao_e2e
+    tmpfs:
+      - /var/lib/postgresql  # thrown away with the stack
+    configs:
+      - source: mail-database
+        target: /docker-entrypoint-initdb.d/10-mail-database.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adbanao -d adbanao_e2e"]
+      interval: 2s
+      retries: 30
+
+  api:
+    <<: *api
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "8000:8000"
+
+  api-mail:
+    <<: *api
+    pull_policy: never  # the image the api service built
+    environment:
+      <<: *api-env
+      APP_ENV: test
+      DATABASE_URL: postgresql://adbanao:adbanao@db:5432/adbanao_e2e_mail  # its own database, migrated by itself
+      MAIL_SINK: file
+      MAIL_SINK_DIR: /data/mail
+    ports:
+      - "8001:8000"
+
+configs:
+  mail-database:
+    content: |
+      CREATE DATABASE adbanao_e2e_mail OWNER adbanao;

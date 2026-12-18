@@ -29,13 +29,19 @@ class ProviderError(Exception):
 
 
 class Provider(Protocol):
+    """Anything that can turn a prompt into a reply (a real AI service or a fake one)."""
+
     name: str
 
-    def complete(self, prompt: str) -> str: ...
+    def complete(self, prompt: str) -> str:
+        """Return the model's reply text for the prompt."""
+        ...
 
 
 @dataclass
 class GeneratedCopy:
+    """Generated ad words, where they came from (`ai` or `basic`), and any warnings or rejected issues."""
+
     description: str
     headline: str
     tagline: str
@@ -46,10 +52,12 @@ class GeneratedCopy:
     issues: list[GroundingIssue] = field(default_factory=list)  # problems found in rejected attempts
 
     def fields(self) -> dict[str, str]:
+        """Return only the four text fields: description, headline, tagline and button."""
         return {name: getattr(self, name) for name in FIELDS}
 
 
 def money(amount: Decimal, currency: str) -> str:
+    """Format an amount with its currency mark, for example ৳1,299."""
     text = f"{amount:,.2f}".removesuffix(".00")
     symbol = CURRENCY_SYMBOL.get(currency)
     return f"{symbol}{text}" if symbol else f"{currency} {text}"
@@ -86,7 +94,8 @@ def build_prompt(facts: Facts, language: str = "en") -> str:
 def parse_reply(raw: str) -> dict[str, str]:
     """Pull the four fields out of a model reply. Raises ProviderError if unusable."""
     text = (raw or "").strip()
-    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.I)
+    text = re.sub(r"^```(?:json)?", "", text, flags=re.I).strip()  # a code fence around the JSON
+    text = re.sub(r"```$", "", text).strip()
     start, end = text.find("{"), text.rfind("}")
     if start == -1 or end <= start:
         raise ProviderError("the reply was not JSON")
@@ -104,7 +113,12 @@ def parse_reply(raw: str) -> dict[str, str]:
 
 
 def too_long(texts: dict[str, str]) -> list[str]:
-    return [f"The {name} is {len(texts[name])} characters; the limit is {limit}." for name, limit in MAX_LENGTHS.items() if len(texts[name]) > limit]
+    """Return one message for each text that is longer than its limit."""
+    return [
+        f"The {name} is {len(texts[name])} characters; the limit is {limit}."
+        for name, limit in MAX_LENGTHS.items()
+        if len(texts[name]) > limit
+    ]
 
 
 def basic_copy(facts: Facts, language: str = "en") -> GeneratedCopy:
@@ -158,9 +172,12 @@ def generate_copy(facts: Facts, providers: list[Provider], language: str = "en")
             problems = check_generated_text(texts, facts)
             length_problems = too_long(texts)
             if not problems and not length_problems:
-                return GeneratedCopy(**texts, source=provider.name, language=language, warnings=warnings, issues=rejected)
+                return GeneratedCopy(
+                    **texts, source=provider.name, language=language, warnings=warnings, issues=rejected
+                )
             rejected.extend(problems)
-            warnings.append(f"{provider.name}: attempt {attempt + 1} was rejected ({len(problems) + len(length_problems)} problem(s)).")
+            count = len(problems) + len(length_problems)
+            warnings.append(f"{provider.name}: attempt {attempt + 1} was rejected ({count} problem(s)).")
     if providers:
         logger.warning("AI writing failed, basic text used: %s", "; ".join(warnings) or "no reason recorded")
     else:

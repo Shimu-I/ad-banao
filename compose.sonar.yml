@@ -1,0 +1,21 @@
+# Local SonarQube Community Build for code-quality analysis (bugs, vulnerabilities, code smells, coverage, duplication,
+# Quality Gate). Free, no account. Needs about 2 GB RAM; on Linux first run: sudo sysctl -w vm.max_map_count=524288
+#   make sonar-up      then open http://localhost:9000
+#   make sonar         coverage reports + scan (scripts/sonar.sh)
+# The embedded database is fine for a single local server; data stays in the named volumes below.
+name: adbanao-sonar
+services:
+  sonarqube:
+    image: sonarqube:community
+    ports:
+      - "${SONAR_PORT:-9000}:9000"
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+      - sonar_logs:/opt/sonarqube/logs
+volumes:
+  sonar_data:
+  sonar_extensions:
+  sonar_logs:

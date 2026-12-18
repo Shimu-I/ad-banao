@@ -8,7 +8,9 @@ services:
       POSTGRES_PASSWORD: adbanao
       POSTGRES_DB: adbanao
     ports:
-      - "5432:5432"
+      # DB_PORT (read from .env) moves it when 5432 is taken, e.g. by a PostgreSQL installed on Windows.
+      # Then use the same port in DATABASE_URL.
+      - "${DB_PORT:-5432}:5432"
     volumes:
       # PostgreSQL 18 and newer keep their data under /var/lib/postgresql (a folder per major version).
       # The volume has a new name on purpose: the old one holds PostgreSQL 16 files that 19 cannot open.

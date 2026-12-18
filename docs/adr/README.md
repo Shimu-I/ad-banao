@@ -1,4 +1,33 @@
 # Architecture decision records
 
-One short file per decision: context, decision, consequences. Add a new numbered file when
-a technical choice is made, and never rewrite an old one: write a new record that replaces it.
+One short file per decision: context, decision, alternatives, consequences. Add a new numbered file when a technical
+choice is made, and never rewrite an old one: write a new record that replaces it, and note the replacement here.
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-ad-stored-as-layers.md) | The ad is stored as layers, and the server render is final | Accepted |
+| [0002](0002-photo-never-regenerated.md) | The original product photo is never regenerated | Accepted |
+| [0003](0003-three-state-results.md) | Every check returns Verified, Issue found or Cannot verify | Accepted |
+| [0004](0004-approval-tied-to-content-hash.md) | Approval is tied to a content hash | Accepted; replaced by 0011 when P3-07 is done |
+| [0005](0005-vite-spa-frontend.md) | Vite single-page app for the frontend | Accepted |
+| [0006](0006-archive-not-delete.md) | Archive, do not delete | Accepted |
+| [0007](0007-ad-engine-ai-designer.md) | The AI proposes the design, our code renders and checks it | Accepted |
+| [0008](0008-production-base-and-early-deployment.md) | Production base first, with automatic deployment | Proposed; its "deploy on every merge" part replaced by 0013, platform choices kept |
+| [0009](0009-layered-backend-and-import-contracts.md) | A layered backend, enforced by import contracts | Accepted |
+| [0010](0010-workspace-tenancy.md) | Workspaces own all business data | Accepted |
+| [0011](0011-immutable-ad-versions.md) | Immutable ad versions; approval belongs to one version | Accepted (replaces 0004 at P3-07) |
+| [0012](0012-postgres-job-queue.md) | A PostgreSQL job queue instead of a message broker | Accepted |
+| [0013](0013-local-first-single-go-live.md) | Build and verify locally first, go live once at the end | Accepted |
+
+Template (from `docs/agent/STANDARDS.md`):
+
+```markdown
+# ADR NNNN: <decision in one line>
+
+Status: proposed | accepted (date, by whom) | replaced by NNNN
+
+## Context       what forces the decision
+## Decision      what we do
+## Alternatives  what we rejected and why
+## Consequences  good, bad, follow-ups (task ids)
+```

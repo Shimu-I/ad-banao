@@ -1,12 +1,15 @@
 """Shapes returned and accepted by the admin routes. Never includes password hashes."""
 
-from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from app.schemas.types import UtcDateTime
+
 
 class UserBrief(BaseModel):
+    """A user's id, name and email, for lists."""
+
     id: int
     display_name: str
     email: str
@@ -14,23 +17,31 @@ class UserBrief(BaseModel):
 
 
 class Stat(BaseModel):
+    """One dashboard number and its change against the previous period."""
+
     value: int
     previous: int
     change_pct: float | None  # None = nothing to compare to
 
 
 class DayCount(BaseModel):
+    """A count for one day."""
+
     date: str
     count: int
 
 
 class TopUser(BaseModel):
+    """A user with their activity count in the period."""
+
     user: UserBrief
     sign_ins: int
     actions: int
 
 
 class Overview(BaseModel):
+    """The admin dashboard for one period."""
+
     start: str
     end: str
     total_users: Stat
@@ -44,6 +55,8 @@ class Overview(BaseModel):
 
 
 class AdminUserRow(BaseModel):
+    """One row of the admin user list."""
+
     id: int
     display_name: str
     email: str
@@ -52,14 +65,16 @@ class AdminUserRow(BaseModel):
     role: str
     is_active: bool
     is_demo: bool
-    created_at: datetime
-    last_active: datetime | None
+    created_at: UtcDateTime
+    last_active: UtcDateTime | None
     sign_ins: int
     brands: int
     products: int
 
 
 class UserPage(BaseModel):
+    """One page of the admin user list."""
+
     items: list[AdminUserRow]
     total: int
     page: int
@@ -67,8 +82,10 @@ class UserPage(BaseModel):
 
 
 class EventRead(BaseModel):
+    """One activity log entry."""
+
     id: int
-    created_at: datetime
+    created_at: UtcDateTime
     event_type: str
     detail: str | None
     user: UserBrief | None
@@ -76,6 +93,8 @@ class EventRead(BaseModel):
 
 
 class EventPage(BaseModel):
+    """One page of the activity log."""
+
     items: list[EventRead]
     total: int
     page: int
@@ -83,6 +102,8 @@ class EventPage(BaseModel):
 
 
 class AdminUserDetail(AdminUserRow):
+    """One user's admin view: the list row plus counts and recent activity."""
+
     model_config = ConfigDict(from_attributes=True)
 
     phone: str | None

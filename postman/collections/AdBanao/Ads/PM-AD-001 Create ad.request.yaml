@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/products/{{product_id}}/ads"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: "{}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-AD-001] status 201", () => pm.response.to.have.status(201));
+      pm.test("[PM-AD-001] schema AdRead", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_AdRead"))));
+      pm.test("[PM-AD-001] status draft", () => pm.expect(pm.response.json().status).to.eql("draft"));
+      pm.collectionVariables.set("ad_id", pm.response.json().id);
+    language: text/javascript
+order: 5000

@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/products"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "brand_id": {{brand_id}},
+      "name": "Mustard Oil",
+      "price": "285",
+      "unit": "500 g",
+      "key_features": [
+        "Cold pressed",
+        "No added colour"
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-CAT-003] status 201", () => pm.response.to.have.status(201));
+      pm.test("[PM-CAT-003] schema ProductRead", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_ProductRead"))));
+      pm.test("[PM-CAT-003] price is 285.00", () => pm.expect(pm.response.json().price).to.eql("285.00"));
+      pm.collectionVariables.set("product_id", pm.response.json().id);
+    language: text/javascript
+order: 4000

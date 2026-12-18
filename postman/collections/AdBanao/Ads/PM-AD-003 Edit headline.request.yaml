@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/ads/{{ad_id}}"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "headline": "Cold Pressed Mustard Oil"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-AD-003] status 200", () => pm.response.to.have.status(200));
+      pm.test("[PM-AD-003] schema AdRead", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_AdRead"))));
+      pm.test("[PM-AD-003] headline updated", () => pm.expect(pm.response.json().headline).to.eql("Cold Pressed Mustard Oil"));
+      pm.test("[PM-AD-003] approved false", () => pm.expect(pm.response.json().approved).to.be.false);
+    language: text/javascript
+order: 7000

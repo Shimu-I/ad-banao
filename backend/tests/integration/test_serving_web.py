@@ -7,7 +7,7 @@ from app.core.config import get_settings
 from app.main import create_app
 
 
-@pytest.fixture()
+@pytest.fixture
 def client(tmp_path, monkeypatch):
     (tmp_path / "assets").mkdir()
     (tmp_path / "index.html").write_text("<!doctype html><html><body>REACT-APP</body></html>")
@@ -21,12 +21,14 @@ def client(tmp_path, monkeypatch):
 
 def test_the_app_is_served_at_next(client):
     r = client.get("/next/")
-    assert r.status_code == 200 and "REACT-APP" in r.text
+    assert r.status_code == 200
+    assert "REACT-APP" in r.text
 
 
 def test_a_page_route_gets_index_html_so_the_router_can_handle_it(client):
     r = client.get("/next/profile/settings")
-    assert r.status_code == 200 and "REACT-APP" in r.text
+    assert r.status_code == 200
+    assert "REACT-APP" in r.text
 
 
 def test_assets_are_served_and_missing_assets_are_404(client):
@@ -48,7 +50,8 @@ def test_assets_are_served_and_missing_assets_are_404(client):
 )
 def test_the_old_page_addresses_lead_to_the_react_app(client, old, new):
     r = client.get(old, follow_redirects=False)
-    assert r.status_code == 307 and r.headers["location"] == new
+    assert r.status_code == 307
+    assert r.headers["location"] == new
     assert "REACT-APP" in client.get(old).text
 
 

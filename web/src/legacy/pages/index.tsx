@@ -24,8 +24,10 @@ export function LegacyProfile() {
       html={profileHtml}
       css={profileCss}
       run={profileRun}
-      fonts={["https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap"]}
-      htmlAttrs={{"lang": "en"}}
+      fonts={[
+        "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap",
+      ]}
+      htmlAttrs={{ lang: "en" }}
     />
   );
 }
@@ -38,8 +40,10 @@ export function LegacyDashboard() {
       html={dashboardHtml}
       css={dashboardCss}
       run={dashboardRun}
-      fonts={["https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&display=swap"]}
-      htmlAttrs={{"lang": "en", "data-theme": "light"}}
+      fonts={[
+        "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&display=swap",
+      ]}
+      htmlAttrs={{ lang: "en", "data-theme": "light" }}
     />
   );
 }
@@ -52,9 +56,11 @@ export function LegacyCreate() {
       html={createHtml}
       css={createCss}
       run={createRun}
-      fonts={["https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap"]}
+      fonts={[
+        "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap",
+      ]}
 
-      htmlAttrs={{"lang": "en"}}
+      htmlAttrs={{ lang: "en" }}
     />
   );
 }
@@ -67,8 +73,10 @@ export function LegacyAdmin() {
       html={adminHtml}
       css={adminCss}
       run={adminRun}
-      fonts={["https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&display=swap"]}
-      htmlAttrs={{"lang": "en", "data-theme": "light"}}
+      fonts={[
+        "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&display=swap",
+      ]}
+      htmlAttrs={{ lang: "en", "data-theme": "light" }}
     />
   );
 }
@@ -81,8 +89,10 @@ export function LegacyAdminLogin() {
       html={admin_loginHtml}
       css={admin_loginCss}
       run={admin_loginRun}
-      fonts={["https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600;700&family=Hind+Siliguri:wght@400;500;600&family=Noto+Serif+Bengali:wght@600;700&display=swap"]}
-      htmlAttrs={{"lang": "en", "data-theme": "light"}}
+      fonts={[
+        "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600;700&family=Hind+Siliguri:wght@400;500;600&family=Noto+Serif+Bengali:wght@600;700&display=swap",
+      ]}
+      htmlAttrs={{ lang: "en", "data-theme": "light" }}
     />
   );
 }
