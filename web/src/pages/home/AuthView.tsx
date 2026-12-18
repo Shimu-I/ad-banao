@@ -10,12 +10,15 @@ import {
 import { createPortal } from "react-dom";
 
 import { ApiError, login, signup } from "@/lib/auth";
-import css from "./auth-frame.css?raw";
+import homeHtml from "@/legacy/home.html?raw";
 import { AUTH, type Lang } from "./copy";
 import { SunMoon } from "@/components/SunMoon";
 
 export type AuthMode = "in" | "up";
 type Theme = "light" | "dark";
+
+/** The sign-in card's styles: the old page's frame stylesheet, reused as it is (like home.css for the page). */
+const css = homeHtml.slice(homeHtml.indexOf("<style>") + "<style>".length, homeHtml.indexOf("</style>"));
 
 /** The frame starts as this empty page; React then renders the card into its body. */
 const SKELETON = `<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8">
