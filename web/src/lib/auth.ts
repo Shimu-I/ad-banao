@@ -48,3 +48,31 @@ export async function request<T = unknown>(method: string, path: string, data?: 
 
 export const adminLogin = (email: string, password: string, secretWord: string) =>
   request("POST", "/auth/admin-login", { email, password, secret_word: secretWord });
+
+export interface User {
+  id: number;
+  email: string;
+  display_name: string | null;
+  business_name: string | null;
+  phone: string | null;
+  language: string | null;
+  role: string;
+  has_avatar?: boolean;
+  needs_email_verification?: boolean;
+}
+
+export const me = () => request<User>("GET", "/users/me");
+export const logout = () => request("POST", "/auth/logout");
+export const updateProfile = (fields: Record<string, unknown>) => request<User>("PATCH", "/users/me", fields);
+export const changePassword = (current: string, next: string) =>
+  request("POST", "/users/me/password", { current_password: current, new_password: next });
+
+/** For pages that need a signed-in person: sends visitors who are not signed in to the sign-in page. */
+export function requireUser(signinUrl = "/index.html#signin"): Promise<User> {
+  return me().catch((err: unknown) => {
+    if (err instanceof ApiError && err.status === 401) window.location.href = signinUrl;
+    throw err;
+  });
+}
+
+export { apiBase };

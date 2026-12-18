@@ -3,6 +3,7 @@ import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/re
 
 import { LegacyHome } from "@/legacy/LegacyHome";
 import { AdminLogin } from "@/pages/AdminLogin";
+import { Profile } from "@/pages/Profile";
 import { Privacy } from "@/pages/Privacy";
 import { LegacyAdmin, LegacyAdminLogin, LegacyCreate, LegacyDashboard, LegacyProfile } from "@/legacy/pages";
 
@@ -26,7 +27,8 @@ const page = (path: string, component: () => ReactElement) => createRoute({ getP
 const routeTree = rootRoute.addChildren([
   homeRoute,
   page("/privacy", Privacy),
-  page("/profile", LegacyProfile),
+  page("/profile", Profile),
+  page("/legacy/profile", LegacyProfile),
   page("/dashboard", LegacyDashboard),
   page("/create", LegacyCreate),
   page("/admin-login", AdminLogin),

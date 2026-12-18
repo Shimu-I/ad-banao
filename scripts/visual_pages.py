@@ -28,7 +28,27 @@ MAX_SHARE = 0.0        # share of pixels allowed to differ
 # page name, who is signed in
 PAGES = [
     ("admin-login", None),
+    ("profile", "rina@demo.adbanao.test"),
 ]
+
+
+# What the browser made of the page: for the first elements, their place, size and text style. Used to explain a difference.
+PROBE = """() => {
+  const out = [];
+  const r = (n) => Math.round(n * 100) / 100;
+  document.querySelectorAll('body *').forEach((e, i) => {
+    if (i > 400) return;
+    const b = e.getBoundingClientRect(), c = getComputedStyle(e);
+    if (c.display === 'contents') return;
+    out.push([e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ').join('.') : ''),
+      r(b.x), r(b.y), r(b.width), r(b.height), c.fontFamily.slice(0, 40), c.fontSize, c.fontWeight, c.color, c.backgroundColor, c.display].join(' | '));
+  });
+  const rules = [];
+  [...document.styleSheets].forEach((sh, si) => { try { [...sh.cssRules].forEach((ru) => { if (ru.selectorText && /(^|[ ,])header($|[ ,.:])/.test(ru.selectorText) && ru.style && ru.style.background) rules.push(si + ':' + ru.selectorText + '{' + ru.style.background.slice(0, 60) + '}'); }); } catch (e) {} });
+  out.push('sheets: ' + document.styleSheets.length + ' header rules: ' + rules.join(' ; '));
+  out.push('fonts: ' + [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family + ' ' + f.weight).join(', '));
+  return out;
+}"""
 
 
 def sign_in(ctx, who):
@@ -50,8 +70,9 @@ def shot(browser, path, who, size, theme, lang):
     page.goto(BASE + path, wait_until="networkidle")
     page.wait_for_timeout(1500)
     png = page.screenshot(full_page=True)
+    probe = page.evaluate(PROBE)
     ctx.close()
-    return Image.open(io.BytesIO(png)).convert("RGB")
+    return Image.open(io.BytesIO(png)).convert("RGB"), probe
 
 
 def main() -> int:
@@ -65,8 +86,8 @@ def main() -> int:
                     for lang in ("en", "bn"):
                         tag = f"{name}-{size[0]}-{theme}-{lang}"
                         for attempt in range(1, ATTEMPTS + 1):  # a picture can catch a fade or a font a moment too early; try again
-                            old = shot(browser, f"/next/legacy/{name}", who, size, theme, lang)
-                            new = shot(browser, f"/next/{name}", who, size, theme, lang)
+                            old, old_probe = shot(browser, f"/next/legacy/{name}", who, size, theme, lang)
+                            new, new_probe = shot(browser, f"/next/{name}", who, size, theme, lang)
                             if old.size != new.size:
                                 result = f"different size, old {old.size} new {new.size}"
                                 same = False
@@ -80,6 +101,12 @@ def main() -> int:
                         print(f"{'PASS' if same else 'FAIL'}  {tag}: {result}" + (f" (try {attempt})" if attempt > 1 else ""))
                         if not same:
                             bad += 1
+                            shown = 0
+                            for a, b in zip(old_probe, new_probe):
+                                if a != b and shown < 3:
+                                    print(f"      old: {a}\n      new: {b}")
+                                    shown += 1
+                            print(f"      {old_probe[-2]}\n      {new_probe[-2]}\n      {old_probe[-1]}\n      {new_probe[-1]}")
                             old.save(OUT / f"{tag}-old.png")
                             new.save(OUT / f"{tag}-new.png")
         browser.close()
