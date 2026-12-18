@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { flushSync } from "react-dom";
 
 import type { Lang } from "./copy";
+import { useReveal } from "./reveal";
 
 type T = (k: string) => string;
 type K = 1 | 2 | 3 | 4;
@@ -34,8 +35,8 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 export function Features({ t, lang }: { t: T; lang: Lang }) {
   const [cards, setCards] = useState<Record<K, CardState>>({ 1: START, 2: START, 3: START, 4: START });
   const [fmt, setFmt] = useState(0);
-  const [reveal, setReveal] = useState("");
-  const stack = useRef<HTMLDivElement>(null);
+  // the cards rise in once, when they first scroll into view
+  const [stack, reveal] = useReveal<HTMLDivElement>(0.25);
   const els = useRef<Record<number, HTMLElement | null>>({});
   const timers = useRef<Record<number, Array<ReturnType<typeof setTimeout>>>>({});
   const ptype = useRef("mouse");
@@ -136,24 +137,6 @@ export function Features({ t, lang }: { t: T; lang: Lang }) {
     // runs on a language change only
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [lang]);
-
-  // the cards rise in once, when they first scroll into view
-  useEffect(() => {
-    const st = stack.current;
-    if (!st || !("IntersectionObserver" in window) || reducedMotion()) return;
-    setReveal(" pre");
-    const io = new IntersectionObserver(
-      (es) => {
-        if (es.some((e) => e.isIntersecting)) {
-          setReveal(" in");
-          io.disconnect();
-        }
-      },
-      { threshold: 0.25 },
-    );
-    io.observe(st);
-    return () => io.disconnect();
-  }, []);
 
   useEffect(
     () => () => KEYS.forEach(clear),

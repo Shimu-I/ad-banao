@@ -13,6 +13,7 @@ import { Features } from "./home/Features";
 import { Showcase } from "./home/Showcase";
 import { Sprite } from "./home/Sprite";
 import { Steps } from "./home/Steps";
+import { useReveal } from "./home/reveal";
 
 type AdKey = "name" | "feature" | "price";
 const ACCOUNT: Record<Lang, Record<string, string>> = {
@@ -80,7 +81,6 @@ export function Home() {
   const [tourAt, setTourAt] = useState<number | null>(null);
   const [authMode, setAuthMode] = useState<AuthMode | null>(null);
   const [authSeq, setAuthSeq] = useState(0);
-  const [assureReveal, setAssureReveal] = useState("");
   const [, paint] = useReducer((n: number) => n + 1, 0);
   const t = (k: string, v?: Record<string, string | number>) => translate(lang, k, v);
 
@@ -106,7 +106,7 @@ export function Home() {
   const approveRef = useRef<HTMLButtonElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const winRef = useRef<HTMLDivElement>(null);
-  const bandRef = useRef<HTMLElement>(null);
+  const [bandRef, assureReveal] = useReveal<HTMLElement>(0.25);
   const artRef = useRef<SVGSVGElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const avatarWrap = useRef<HTMLDivElement>(null);
@@ -335,22 +335,6 @@ export function Home() {
     void a.getBoundingClientRect();
     a.classList.add("redraw");
   };
-  useEffect(() => {
-    const band = bandRef.current;
-    if (!band || !("IntersectionObserver" in window) || reducedMotion()) return;
-    setAssureReveal(" pre");
-    const io = new IntersectionObserver(
-      (es) => {
-        if (es.some((e) => e.isIntersecting)) {
-          setAssureReveal(" in");
-          io.disconnect();
-        }
-      },
-      { threshold: 0.25 },
-    );
-    io.observe(band);
-    return () => io.disconnect();
-  }, []);
 
   /* one horizontal 360° turn of the ad card on the first scroll */
   useEffect(() => {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } f
 
 import type { Lang } from "./copy";
 import { bnDigits, EXAMPLES, fmt, OPOS, ORDER, PHOTOS } from "./demo";
+import { useReveal } from "./reveal";
 
 type T = (k: string) => string;
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -19,8 +20,7 @@ export function Showcase({ t, lang, onTry }: { t: T; lang: Lang; onTry: (key: st
     { key: null, n: 0 },
   ]);
   const [front, setFront] = useState(0);
-  const [reveal, setReveal] = useState("");
-  const root = useRef<HTMLDivElement>(null);
+  const [root, reveal] = useReveal<HTMLDivElement>(0.15);
   const frame = useRef<HTMLButtonElement>(null);
   const chip = useRef<HTMLSpanElement>(null);
   const dots = useRef<Array<HTMLButtonElement | null>>([]);
@@ -31,23 +31,6 @@ export function Showcase({ t, lang, onTry }: { t: T; lang: Lang; onTry: (key: st
 
   // a language change redraws without the animations
   useEffect(() => setAnimate(false), [lang]);
-
-  useEffect(() => {
-    const el = root.current;
-    if (!el || !("IntersectionObserver" in window) || reducedMotion()) return;
-    setReveal(" pre");
-    const io = new IntersectionObserver(
-      (es) => {
-        if (es.some((e) => e.isIntersecting)) {
-          setReveal(" in");
-          io.disconnect();
-        }
-      },
-      { threshold: 0.15 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
 
   const select = (i: number) => {
     if (i === sel) return;
