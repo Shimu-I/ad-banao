@@ -163,7 +163,6 @@ function ChartCard({ c, id, k, mode, setMode, titleKey, iconId, points, kind }: 
     const w = box.current ? box.current.clientWidth : 0;
     if (w !== width) setWidth(w);
   });
-  const mode = chartMode[k];
   let body: ReactNode;
   if (!points.length) body = <div className="empty">{c.t("noData")}</div>;
   else if (mode === "table") {
