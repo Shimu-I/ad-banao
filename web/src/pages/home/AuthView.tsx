@@ -42,19 +42,47 @@ const FRAME_STYLE: CSSProperties = {
 
 type EmailError = { text: string } | { typo: string };
 
-function Eye({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+/** A password box with its show / hide button. */
+function PasswordBox(p: {
+  inputRef: RefObject<HTMLInputElement | null>;
+  bad: boolean;
+  id: string;
+  testid: string;
+  auto: string;
+  placeholder: string;
+  eyeLabel: (shown: boolean) => string;
+  onInput?: () => void;
+}) {
+  const [shown, setShown] = useState(false);
   return (
-    <button className={on ? "eye on" : "eye"} type="button" aria-label={label} onClick={onClick}>
-      <svg viewBox="0 0 24 24">
-        <g className="shown">
-          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-          <circle cx="12" cy="12" r="3" />
-        </g>
-        <g className="off">
-          <path d="M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 7.6A16 16 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4-.9" />
-        </g>
-      </svg>
-    </button>
+    <div className="pw">
+      <input
+        ref={p.inputRef}
+        className={p.bad ? "in bad" : "in"}
+        id={p.id}
+        data-testid={p.testid}
+        type={shown ? "text" : "password"}
+        autoComplete={p.auto}
+        placeholder={p.placeholder}
+        onInput={p.onInput}
+      />
+      <button
+        className={shown ? "eye on" : "eye"}
+        type="button"
+        aria-label={p.eyeLabel(shown)}
+        onClick={() => setShown(!shown)}
+      >
+        <svg viewBox="0 0 24 24">
+          <g className="shown">
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+            <circle cx="12" cy="12" r="3" />
+          </g>
+          <g className="off">
+            <path d="M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.6 7.6A16 16 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4-.9" />
+          </g>
+        </svg>
+      </button>
+    </div>
   );
 }
 
@@ -87,8 +115,6 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
   const [fMode, setFMode] = useState<AuthMode>("in");
   const [done, setDone] = useState(false);
   const [menu, setMenu] = useState(false);
-  const [eye1, setEye1] = useState(false);
-  const [eye2, setEye2] = useState(false);
   const [bad, setBad] = useState({ e1: false, p1: false, e2: false, p2: false });
   const [x1, setX1] = useState("");
   const [y1, setY1] = useState("");
@@ -394,18 +420,15 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
                     {x1}
                   </div>{" "}
                   <label htmlFor="p1">{t("pw")}</label>
-                  <div className="pw">
-                    <input
-                      ref={p1}
-                      className={cls("in", bad.p1)}
-                      id="p1"
-                      data-testid="signin-password"
-                      type={eye1 ? "text" : "password"}
-                      autoComplete="current-password"
-                      placeholder={t("pwp")}
-                    />
-                    <Eye on={eye1} label={t(eye1 ? "hide" : "show")} onClick={() => setEye1(!eye1)} />
-                  </div>
+                  <PasswordBox
+                    inputRef={p1}
+                    bad={bad.p1}
+                    id="p1"
+                    testid="signin-password"
+                    auto="current-password"
+                    placeholder={t("pwp")}
+                    eyeLabel={(on) => t(on ? "hide" : "show")}
+                  />
                   <div className="err" id="y1" data-testid="signin-error">
                     {y1}
                   </div>{" "}
@@ -442,24 +465,21 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
                     {emailError}
                   </div>{" "}
                   <label htmlFor="p2">{t("pw")}</label>
-                  <div className="pw">
-                    <input
-                      ref={p2}
-                      className={cls("in", bad.p2)}
-                      id="p2"
-                      data-testid="signup-password"
-                      type={eye2 ? "text" : "password"}
-                      autoComplete="new-password"
-                      placeholder={t("cpp")}
-                      onInput={() => {
-                        if (p2.current!.value.length >= 8) {
-                          setBad((s) => ({ ...s, p2: false }));
-                          setY2Red(false);
-                        }
-                      }}
-                    />
-                    <Eye on={eye2} label={t(eye2 ? "hide" : "show")} onClick={() => setEye2(!eye2)} />
-                  </div>{" "}
+                  <PasswordBox
+                    inputRef={p2}
+                    bad={bad.p2}
+                    id="p2"
+                    testid="signup-password"
+                    auto="new-password"
+                    placeholder={t("cpp")}
+                    eyeLabel={(on) => t(on ? "hide" : "show")}
+                    onInput={() => {
+                      if (p2.current!.value.length >= 8) {
+                        setBad((s) => ({ ...s, p2: false }));
+                        setY2Red(false);
+                      }
+                    }}
+                  />{" "}
                   <div className="hint">
                     <svg className="ico" viewBox="0 0 24 24">
                       <circle cx="12" cy="12" r="9" />

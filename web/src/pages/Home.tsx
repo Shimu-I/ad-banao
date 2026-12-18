@@ -1,4 +1,13 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState, type CSSProperties } from "react";
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 
 import { flushSync } from "react-dom";
 
@@ -15,6 +24,7 @@ import { Sprite } from "./home/Sprite";
 import { Steps } from "./home/Steps";
 import { useReveal } from "./home/reveal";
 
+const FAQ = [1, 2, 3, 4]; // questions q1..q4 with answers a1..a4
 type AdKey = "name" | "feature" | "price";
 const ACCOUNT: Record<Lang, Record<string, string>> = {
   en: { dash: "Dashboard", profile: "Profile", out: "Sign out", admin: "Admin", acct: "Account menu" },
@@ -59,7 +69,52 @@ function CheckRow({ item, onFix }: { item: CheckItem; onFix: (f: Fix) => void })
   );
 }
 
+/** A section's heading block: eyebrow, title and the line under it (words k.eyebrow, k.title, k.sub). */
+function SectHead({ t, k, id }: { t: (k: string) => string; k: string; id: string }) {
+  return (
+    <div className="sect-head">
+      {" "}
+      <div className="eyebrow center upper">
+        <span>{t(k + ".eyebrow")}</span>
+      </div>{" "}
+      <h2 className="h2" id={id}>
+        {t(k + ".title")}
+      </h2>{" "}
+      <p className="sub">{t(k + ".sub")}</p>{" "}
+    </div>
+  );
+}
+
+/** One labelled box of the sample ad's form. */
+function Field(p: {
+  id: string;
+  label: string;
+  value: string;
+  max: number;
+  decimal?: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <>
+      <label htmlFor={p.id}>{p.label}</label>{" "}
+      <input
+        id={p.id}
+        className="field"
+        type="text"
+        inputMode={p.decimal ? "decimal" : undefined}
+        ref={p.inputRef}
+        value={p.value}
+        onChange={(e) => p.onChange(e.target.value)}
+        maxLength={p.max}
+        autoComplete="off"
+      />{" "}
+    </>
+  );
+}
+
 /** Where the sample ad's price slider stands. */
+
 function sliderFor(n: number) {
   const max = Math.max(1500, Math.ceil((n * 1.15) / 100) * 100);
   const value = Math.min(n, max);
@@ -750,50 +805,39 @@ export function Home() {
                     }}
                   >
                     {" "}
-                    <h2>{t("f.title")}</h2> <label htmlFor="fName">{t("f.name")}</label>{" "}
-                    <input
+                    <h2>{t("f.title")}</h2>{" "}
+                    <Field
                       id="fName"
-                      className="field"
-                      type="text"
-                      ref={nameIn}
+                      label={t("f.name")}
                       value={form.name}
-                      onChange={(e) => typeForm("name", e.target.value)}
-                      maxLength={40}
-                      autoComplete="off"
-                    />{" "}
-                    <label htmlFor="fPrice">{t("f.price")}</label>{" "}
-                    <input
+                      max={40}
+                      inputRef={nameIn}
+                      onChange={(v) => typeForm("name", v)}
+                    />
+                    <Field
                       id="fPrice"
-                      className="field"
-                      type="text"
-                      inputMode="decimal"
-                      ref={priceIn}
+                      label={t("f.price")}
                       value={form.price}
-                      onChange={(e) => typeForm("price", e.target.value)}
-                      maxLength={9}
-                      autoComplete="off"
-                    />{" "}
-                    <label htmlFor="fFeature">{t("f.feature")}</label>{" "}
-                    <input
+                      max={9}
+                      decimal
+                      inputRef={priceIn}
+                      onChange={(v) => typeForm("price", v)}
+                    />
+                    <Field
                       id="fFeature"
-                      className="field"
-                      type="text"
+                      label={t("f.feature")}
                       value={form.feature}
-                      onChange={(e) => typeForm("feature", e.target.value)}
-                      maxLength={36}
-                      autoComplete="off"
-                    />{" "}
-                    <label htmlFor="fAdPrice">{t("f.adprice")}</label>{" "}
-                    <input
+                      max={36}
+                      onChange={(v) => typeForm("feature", v)}
+                    />
+                    <Field
                       id="fAdPrice"
-                      className="field"
-                      type="text"
-                      inputMode="decimal"
+                      label={t("f.adprice")}
                       value={form.adprice}
-                      onChange={(e) => typeAdPrice(e.target.value)}
-                      maxLength={9}
-                      autoComplete="off"
-                    />{" "}
+                      max={9}
+                      decimal
+                      onChange={typeAdPrice}
+                    />
                     <input
                       id="fSlider"
                       className="range"
@@ -944,33 +988,14 @@ export function Home() {
           {" "}
           <div className="wrap">
             {" "}
-            <div className="sect-head">
-              {" "}
-              <div className="eyebrow center upper">
-                <span>{t("feat.eyebrow")}</span>
-              </div>{" "}
-              <h2 className="h2" id="featTitle">
-                {t("feat.title")}
-              </h2>{" "}
-              <p className="sub">{t("feat.sub")}</p>{" "}
-            </div>{" "}
-            <Features t={t} lang={lang} />{" "}
+            <SectHead t={t} k="feat" id="featTitle" /> <Features t={t} lang={lang} />{" "}
           </div>{" "}
         </section>{" "}
         <section id="how" className="sect" aria-labelledby="howTitle">
           {" "}
           <div className="wrap">
             {" "}
-            <div className="sect-head">
-              {" "}
-              <div className="eyebrow center upper">
-                <span>{t("how.eyebrow")}</span>
-              </div>{" "}
-              <h2 className="h2" id="howTitle">
-                {t("how.title")}
-              </h2>{" "}
-              <p className="sub">{t("how.sub")}</p>{" "}
-            </div>{" "}
+            <SectHead t={t} k="how" id="howTitle" />{" "}
             <Steps t={t} stage={view.stage} tourAt={tourAt} onPick={pickStep} />
           </div>{" "}
         </section>{" "}
@@ -1064,50 +1089,21 @@ export function Home() {
             </div>{" "}
             <div className="faq-list">
               {" "}
-              <details className="faq">
-                {" "}
-                <summary>
-                  {" "}
-                  <span>{t("q1")}</span>
-                  <svg aria-hidden="true">
-                    <use href="#i-chev" />
-                  </svg>{" "}
-                </summary>{" "}
-                <p>{t("a1")}</p>{" "}
-              </details>{" "}
-              <details className="faq">
-                {" "}
-                <summary>
-                  {" "}
-                  <span>{t("q2")}</span>
-                  <svg aria-hidden="true">
-                    <use href="#i-chev" />
-                  </svg>{" "}
-                </summary>{" "}
-                <p>{t("a2")}</p>{" "}
-              </details>{" "}
-              <details className="faq">
-                {" "}
-                <summary>
-                  {" "}
-                  <span>{t("q3")}</span>
-                  <svg aria-hidden="true">
-                    <use href="#i-chev" />
-                  </svg>{" "}
-                </summary>{" "}
-                <p>{t("a3")}</p>{" "}
-              </details>{" "}
-              <details className="faq">
-                {" "}
-                <summary>
-                  {" "}
-                  <span>{t("q4")}</span>
-                  <svg aria-hidden="true">
-                    <use href="#i-chev" />
-                  </svg>{" "}
-                </summary>{" "}
-                <p>{t("a4")}</p>{" "}
-              </details>{" "}
+              {FAQ.map((n) => (
+                <Fragment key={n}>
+                  <details className="faq">
+                    {" "}
+                    <summary>
+                      {" "}
+                      <span>{t("q" + n)}</span>
+                      <svg aria-hidden="true">
+                        <use href="#i-chev" />
+                      </svg>{" "}
+                    </summary>{" "}
+                    <p>{t("a" + n)}</p>{" "}
+                  </details>{" "}
+                </Fragment>
+              ))}
             </div>{" "}
           </div>{" "}
         </section>{" "}
