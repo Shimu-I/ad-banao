@@ -1,10 +1,9 @@
-<!doctype html><html data-theme="light"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>AdBanao – Turn product details into ads that sell</title>
+<!doctype html><html lang="en" data-theme="light"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>AdBanao – Turn product details into ads that sell</title></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,500;1,8..60,600&family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="/vendor/tailwindcss-play-3.4.17.min.js"></script>
 <script>
   tailwind.config = {
     theme: { extend: { fontFamily: {
@@ -122,7 +121,7 @@
   /* ===== Signed-in avatar badge ===== */
   .avatar-wrap { position: relative; display: none; }
   .avatar-wrap.on { display: inline-block; }
-  .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--brand); color: var(--brand-ink, #fff); font: 700 1rem/1 inherit; display: grid; place-items: center; border: 2px solid var(--line); cursor: pointer; padding: 0; text-transform: uppercase; position: relative; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--brand); color: var(--brand-ink, #fff); font-weight: 700; font-size: 1rem; line-height: 1; font-family: inherit; display: grid; place-items: center; border: 2px solid var(--line); cursor: pointer; padding: 0; text-transform: uppercase; position: relative; }
   .avatar::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: #2fbf6b; border: 2px solid var(--bg); }
   .avatar:focus-visible { outline: 3px solid var(--outline, var(--brand)); outline-offset: 2px; }
   .avatar-menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 220px; background: var(--panel, var(--bg)); color: var(--fg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: .4rem; z-index: 50; }
@@ -241,6 +240,7 @@
   .ad[data-art="panjabi"] .ad-price { left: 4.6%; bottom: auto; top: 76.6%; width: 45%; height: 15.6%; display: flex; align-items: center; justify-content: center; box-sizing: border-box; text-align: center; font-family: var(--ff-serif); font-weight: 700; font-size: 8.4cqw; padding: .3em 0; border-radius: 2.4cqw; background: #0B4A2A; border: .5cqw solid #C9A94A; }
   /* Price badge grows with longer prices instead of overflowing */
   .ad[data-art="panjabi"] .ad-price { width: auto; min-width: 45%; max-width: 92%; white-space: nowrap; padding: 0 .7em; }
+  .ad-name > [contenteditable] { display: block; }
   .ad [contenteditable] { outline: none; cursor: text; border-radius: .25em; min-width: 2ch; transition: box-shadow .15s; }
   .ad [contenteditable]:hover { box-shadow: 0 0 0 .14em color-mix(in srgb, currentColor 30%, transparent); }
   .ad [contenteditable]:focus { box-shadow: 0 0 0 .16em color-mix(in srgb, currentColor 65%, transparent); }
@@ -741,7 +741,7 @@
                 <svg class="ad-leaves" id="adLeaves" viewBox="0 0 300 312" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
                 <div class="ad-art" id="adArt" aria-hidden="true"></div>
                 <div class="ad-copy">
-                  <h3 class="ad-name" id="adName" contenteditable="true" role="textbox" aria-label="Ad product name" spellcheck="false">Classic Panjabi</h3>
+                  <h3 class="ad-name"><span id="adName" contenteditable="true" role="textbox" aria-label="Ad product name" spellcheck="false">Classic Panjabi</span></h3>
                   <p class="ad-feature" id="adFeature" contenteditable="true" role="textbox" aria-label="Ad key feature" spellcheck="false">Premium Cotton</p>
                 </div>
                 <div class="ad-price" id="adPrice" contenteditable="true" role="textbox" aria-label="Ad price" spellcheck="false">৳1,299</div>
@@ -774,7 +774,7 @@
         <p class="sub" data-i18n="feat.sub">Four checks that keep your ads accurate and ready to share.</p>
       </div>
       <div class="fstack">
-      <article tabindex="0" class="fc fc1" data-k="1">
+      <article class="fc fc1" data-k="1">
         <div class="fc-top"><span class="fc-ic"><svg aria-hidden="true"><use href="#i-shield"/></svg></span><span class="fc-n" aria-hidden="true">01</span></div>
         <h3 data-i18n="fb1.t">Verify your ads</h3><p data-i18n="fb1.d">Catch mistakes in prices, claims and more.</p>
         <div class="fdemo vf" aria-hidden="true">
@@ -783,7 +783,7 @@
         </div>
         <button type="button" class="ftag"><span class="ta" data-i18n="fb1.tag">✔ ৳1,299 matches</span></button>
       </article>
-      <article tabindex="0" class="fc fc2" data-k="2" data-s="0">
+      <article class="fc fc2" data-k="2" data-s="0">
         <div class="fc-top"><span class="fc-ic"><svg aria-hidden="true"><use href="#i-pencil"/></svg></span><span class="fc-n" aria-hidden="true">02</span></div>
         <h3 data-i18n="fb2.t">Edit with ease</h3><p data-i18n="fb2.d">Make changes and check again instantly.</p>
         <div class="fdemo" aria-hidden="true">
@@ -792,7 +792,7 @@
         </div>
         <button type="button" class="ftag"><span class="ta" data-i18n="fb2.tag">✎ Edit · re-check</span></button>
       </article>
-      <article tabindex="0" class="fc fc3" data-k="3">
+      <article class="fc fc3" data-k="3">
         <div class="fc-top"><span class="fc-ic"><svg aria-hidden="true"><use href="#i-export"/></svg></span><span class="fc-n" aria-hidden="true">03</span></div>
         <h3 data-i18n="fb3.t">Export confidently</h3><p data-i18n="fb3.d">Download or share your approved ad.</p>
         <div class="fdemo">
@@ -801,7 +801,7 @@
         </div>
         <button type="button" class="ftag"><span class="ta" data-i18n="fb3.tag">⇧ Export ad</span><span class="tb" data-i18n="fd3.ok">✔ Ready to share</span></button>
       </article>
-      <article tabindex="0" class="fc fc4" data-k="4" data-lg="en">
+      <article class="fc fc4" data-k="4" data-lg="en">
         <div class="fc-top"><span class="fc-ic"><svg aria-hidden="true"><use href="#i-globe"/></svg></span><span class="fc-n" aria-hidden="true">04</span></div>
         <h3 data-i18n="fb4.t">Support Bangla &amp; English</h3><p data-i18n="fb4.d">Create ads in the language you prefer.</p>
         <div class="fdemo lg" aria-hidden="true">
@@ -851,7 +851,7 @@
         </div>
         <div class="sh-info">
           <div class="sh-meta" style="--i:0" aria-hidden="true"><b id="shNum">01</b><span class="sh-bar"><i id="shBar"></i></span><span id="shTot">04</span></div>
-          <h3 class="sh-title" id="shTitle" style="--i:1" aria-live="polite"></h3>
+          <h3 class="sh-title" id="shTitle" style="--i:1" aria-live="polite">Example ads</h3>
           <div class="sh-side" style="--i:2">
             <p class="sh-desc" id="shDesc"></p>
             <div class="sh-act">
@@ -1158,7 +1158,7 @@
   const fmt = (n) => n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
   function parsePrice(s) {
     const c = String(s).replace(/[০-৯]/g, (d) => BN_DIGITS.indexOf(d)).replace(/৳|tk\.?|[,\s]/gi, '');
-    if (!/^\d*\.?\d+$/.test(c)) return NaN;
+    if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(c)) return Number.NaN;
     return Number(c);
   }
 
@@ -1208,7 +1208,7 @@
   }
   const afterFix = () => { state.checked = false; state.approved = false; refresh(); };
   function removeText(key, w) {
-    setText(key, els[key].textContent.replace(w, '').replace(/\s{2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').trim());
+    setText(key, els[key].textContent.replace(w, '').replace(/\s{2,}/g, ' ').replace(/\s([.,!?])/g, '$1').trim());
     afterFix();
   }
   function replaceWord(key, w, s) {
@@ -1933,7 +1933,7 @@ bn:{wb:"আবার স্বাগতম",ecred:"ইমেইল বা পা
 let L='en',mode='in',done=false;
 const t=k=>T[L][k];
 function tr(){document.documentElement.lang=L;$$('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));$$('[data-h]').forEach(e=>e.innerHTML=t(e.dataset.h));$$('[data-p]').forEach(e=>e.placeholder=t(e.dataset.p));$$('[data-l]').forEach(e=>e.classList.toggle('on',e.dataset.l===L));$$('.eye').forEach(b=>b.setAttribute('aria-label',t(b.classList.contains('on')?'hide':'show')));document.title=t(mode=='up'?'ttl2':'ttl');document.body.style.fontFamily=L=='bn'?'var(--san)':''}
-const P=m=>{try{parent.postMessage(m,'*')}catch(_){}};window.__m='in';
+const P=m=>{try{parent.postMessage(m,self.origin)}catch(_){}};window.__m='in';
 function view(){mode=window.__m=='up'?'up':'in';$('#fin').hidden=mode!='in'||done;$('#fup').hidden=mode!='up'||done;$('#done').hidden=!done;$('#um').hidden=true;tr()}
 $('#lang').onclick=()=>{L=L=='en'?'bn':'en';tr();P({type:'ab-lang',lang:L});['x1','y1','x2','z2'].forEach(i=>$('#'+i).textContent='')};
 $('#theme').onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme=='dark'?'light':'dark';P({type:'ab-theme',theme:r.dataset.theme})};
@@ -1943,7 +1943,7 @@ if(h=='#signin'||h=='#signup'){e.preventDefault();done=false;window.__m=h=='#sig
 else if(h=='#home'||h=='#start'){e.preventDefault();P({type:'ab-go',to:h=='#start'?'start':'home'})}
 else if(h=='#')e.preventDefault()});
 addEventListener('keydown',e=>{if(e.key=='Escape')P({type:'ab-go',to:'home'})});
-addEventListener('message',e=>{const d=e.data;if(d&&d.type=='ab-sync'){if(d.theme)document.documentElement.dataset.theme=d.theme;if(d.lang&&d.lang!=L){L=d.lang;tr()}return}if(!d||d.type!='ab-open')return;if(d.theme)document.documentElement.dataset.theme=d.theme;if(d.lang)L=d.lang;done=false;window.__m=d.mode=='up'?'up':'in';view();setTimeout(()=>{const f=$(window.__m=='up'?'#e2':'#e1');if(f)f.focus({preventScroll:true})},60)});
+addEventListener('message',e=>{if(e.source!==parent)return;const d=e.data;if(d&&d.type=='ab-sync'){if(d.theme)document.documentElement.dataset.theme=d.theme;if(d.lang&&d.lang!=L){L=d.lang;tr()}return}if(!d||d.type!='ab-open')return;if(d.theme)document.documentElement.dataset.theme=d.theme;if(d.lang)L=d.lang;done=false;window.__m=d.mode=='up'?'up':'in';view();setTimeout(()=>{const f=$(window.__m=='up'?'#e2':'#e1');if(f)f.focus({preventScroll:true})},60)});
 $$('.eye').forEach(b=>b.onclick=()=>{const i=b.parentNode.querySelector('input');const s=i.type=='password';i.type=s?'text':'password';b.classList.toggle('on',s);b.setAttribute('aria-label',t(s?'hide':'show'))});
 const ok=(i,x,m)=>{$('#'+i).classList.toggle('bad',!!m);$('#'+x).textContent=m||'';return !m};
 const mail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
@@ -1965,12 +1965,12 @@ view();
   function sizeFrame(){ov.style.setProperty('--hdrH',(hdr?hdr.offsetHeight:70)+'px');}
   function send(mode){
     var d={type:'ab-open',mode:mode,theme:theme(),lang:lang()};
-    if(loaded&&fr.contentWindow)fr.contentWindow.postMessage(d,'*');else pending=d;
+    if(loaded&&fr.contentWindow)fr.contentWindow.postMessage(d,location.origin);else pending=d;
   }
   function load(){
     if(fr.getAttribute('data-ready'))return;
     fr.setAttribute('data-ready','1');
-    fr.addEventListener('load',function(){loaded=true;if(pending&&fr.contentWindow){fr.contentWindow.postMessage(pending,'*');pending=null;}});
+    fr.addEventListener('load',function(){loaded=true;if(pending&&fr.contentWindow){fr.contentWindow.postMessage(pending,location.origin);pending=null;}});
     fr.srcdoc=document.getElementById('authSrc').textContent.replace(/<\\\/script/g,'</script');
   }
   function page(on){
@@ -1999,7 +1999,7 @@ view();
   addEventListener('resize',function(){if(!ov.hidden)sizeFrame();});
   addEventListener('keydown',function(e){if(e.key==='Escape'&&!ov.hidden)goHome('home');});
   new MutationObserver(function(){
-    if(!ov.hidden&&loaded&&fr.contentWindow)fr.contentWindow.postMessage({type:'ab-sync',theme:theme(),lang:lang()},'*');
+    if(!ov.hidden&&loaded&&fr.contentWindow)fr.contentWindow.postMessage({type:'ab-sync',theme:theme(),lang:lang()},location.origin);
   }).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','lang']});
   addEventListener('message',function(e){
     if(e.source!==fr.contentWindow)return;

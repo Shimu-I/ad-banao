@@ -9,22 +9,28 @@ Pictures go to parity-out/ (old, new, and a red map of the differences).
 
 Needs the API on :8000 started with SEED_DEMO=true and the React app built (web/dist), playwright and Pillow.
 """
+
 import io
 import os
 import pathlib
 import sys
+from typing import Any
 
 from PIL import Image, ImageChops
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Browser, BrowserContext, sync_playwright
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000").rstrip("/")
 PW = "Demo-pass-123"
-ADMIN = (os.environ.get("SHOTS_ADMIN_EMAIL", ""), os.environ.get("SHOTS_ADMIN_PASSWORD", ""), os.environ.get("SHOTS_ADMIN_SECRET", ""))
+ADMIN = (
+    os.environ.get("SHOTS_ADMIN_EMAIL", ""),
+    os.environ.get("SHOTS_ADMIN_PASSWORD", ""),
+    os.environ.get("SHOTS_ADMIN_SECRET", ""),
+)
 OUT = pathlib.Path("parity-out")
 SIZES = [(1440, 900), (768, 1024), (390, 844)]
-TOLERANCE = 2          # per-channel difference that still counts as the same (hides anti-aliasing noise only)
+TOLERANCE = 2  # per-channel difference that still counts as the same (hides anti-aliasing noise only)
 ATTEMPTS = 3
-MAX_SHARE = 0.0        # share of pixels allowed to differ
+MAX_SHARE = 0.0  # share of pixels allowed to differ
 # page name, who is signed in
 PAGES = [
     ("admin-login", None),
@@ -34,7 +40,8 @@ PAGES = [
 ]
 
 
-# What the browser made of the page: for the first elements, their place, size and text style. Used to explain a difference.
+# What the browser made of the page: for the first elements, their place, size and text style.
+# Used to explain a difference.
 PROBE = """() => {
   const out = [];
   const r = (n) => Math.round(n * 100) / 100;
@@ -42,29 +49,49 @@ PROBE = """() => {
     if (i > 400) return;
     const b = e.getBoundingClientRect(), c = getComputedStyle(e);
     if (c.display === 'contents') return;
-    out.push([e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ').join('.') : ''),
-      r(b.x), r(b.y), r(b.width), r(b.height), c.fontFamily.slice(0, 40), c.fontSize, c.fontWeight, c.color, c.backgroundColor, c.display].join(' | '));
+    const classes = e.className && typeof e.className === 'string' ? '.' + e.className.split(' ').join('.') : '';
+    out.push([e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + classes,
+      r(b.x), r(b.y), r(b.width), r(b.height), c.fontFamily.slice(0, 40), c.fontSize, c.fontWeight,
+      c.color, c.backgroundColor, c.display].join(' | '));
   });
   const rules = [];
-  [...document.styleSheets].forEach((sh, si) => { try { [...sh.cssRules].forEach((ru) => { if (ru.selectorText && /(^|[ ,])header($|[ ,.:])/.test(ru.selectorText) && ru.style && ru.style.background) rules.push(si + ':' + ru.selectorText + '{' + ru.style.background.slice(0, 60) + '}'); }); } catch (e) {} });
+  [...document.styleSheets].forEach((sh, si) => {
+    try {
+      [...sh.cssRules].forEach((ru) => {
+        if (ru.selectorText && /(^|[ ,])header($|[ ,.:])/.test(ru.selectorText) && ru.style && ru.style.background)
+          rules.push(si + ':' + ru.selectorText + '{' + ru.style.background.slice(0, 60) + '}');
+      });
+    } catch (e) {}
+  });
   out.push('sheets: ' + document.styleSheets.length + ' header rules: ' + rules.join(' ; '));
-  out.push('fonts: ' + [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family + ' ' + f.weight).join(', '));
+  const loaded = [...document.fonts].filter(f => f.status === 'loaded');
+  out.push('fonts: ' + loaded.map(f => f.family + ' ' + f.weight).join(', '));
   return out;
 }"""
 
 
-def sign_in(ctx, who):
+def sign_in(ctx: BrowserContext, who: str) -> None:
+    """Sign the browser context in as a demo user, or as the admin when who is "admin"."""
     if who == "admin":
-        r = ctx.request.post(f"{BASE}/api/v1/auth/admin-login", data={"email": ADMIN[0], "password": ADMIN[1], "secret_word": ADMIN[2]})
+        r = ctx.request.post(
+            f"{BASE}/api/v1/auth/admin-login", data={"email": ADMIN[0], "password": ADMIN[1], "secret_word": ADMIN[2]}
+        )
     else:
         r = ctx.request.post(f"{BASE}/api/v1/auth/login", data={"email": who, "password": PW})
     assert r.ok, f"sign-in as {who} failed: {r.status}"
 
 
-def shot(browser, path, who, size, theme, lang):
-    ctx = browser.new_context(viewport={"width": size[0], "height": size[1]}, color_scheme=theme, reduced_motion="reduce")
+def shot(
+    browser: Browser, path: str, who: str | None, view: tuple[tuple[int, int], str, str]
+) -> tuple[Image.Image, Any]:
+    """Take a full-page picture of path at one window size, theme and language; return it with the page probe."""
+    size, theme, lang = view
+    ctx = browser.new_context(
+        viewport={"width": size[0], "height": size[1]}, color_scheme=theme, reduced_motion="reduce"
+    )
     ctx.add_init_script(
-        f"try {{ localStorage.setItem('adbanao-theme', '{theme}'); localStorage.setItem('adbanao-lang', '{lang}'); localStorage.setItem('adbanao-guide-hidden', '1'); }} catch (e) {{}}"
+        f"try {{ localStorage.setItem('adbanao-theme', '{theme}'); localStorage.setItem('adbanao-lang', '{lang}');"
+        " localStorage.setItem('adbanao-guide-hidden', '1'); } catch (e) {}"
     )
     if who:
         sign_in(ctx, who)
@@ -80,6 +107,7 @@ def shot(browser, path, who, size, theme, lang):
 
 
 def main() -> int:
+    """Compare every React page with its old copy; return 1 when any picture differs."""
     OUT.mkdir(exist_ok=True)
     bad = 0
     with sync_playwright() as p:
@@ -89,28 +117,39 @@ def main() -> int:
                 for theme in ("light", "dark"):
                     for lang in ("en", "bn"):
                         tag = f"{name}-{size[0]}-{theme}-{lang}"
-                        for attempt in range(1, ATTEMPTS + 1):  # a picture can catch a fade or a font a moment too early; try again
-                            old, old_probe = shot(browser, f"/next/legacy/{name}", who, size, theme, lang)
-                            new, new_probe = shot(browser, f"/next/{name}", who, size, theme, lang)
+                        view = (size, theme, lang)
+                        tries = 0
+                        # a picture can catch a fade or a font a moment too early; try again
+                        for _ in range(ATTEMPTS):
+                            tries += 1
+                            old, old_probe = shot(browser, f"/next/legacy/{name}", who, view)
+                            new, new_probe = shot(browser, f"/next/{name}", who, view)
                             if old.size != new.size:
                                 result = f"different size, old {old.size} new {new.size}"
                                 same = False
                             else:
-                                diff = ImageChops.difference(old, new).convert("L").point(lambda v: 255 if v > TOLERANCE else 0)
+                                diff = (
+                                    ImageChops.difference(old, new)
+                                    .convert("L")
+                                    .point(lambda v: 255 if v > TOLERANCE else 0)
+                                )
                                 count = sum(1 for v in diff.getdata() if v)
                                 same = count / (old.size[0] * old.size[1]) <= MAX_SHARE
                                 result = f"{count} different pixels, in the box {diff.getbbox()}"
                             if same:
                                 break
-                        print(f"{'PASS' if same else 'FAIL'}  {tag}: {result}" + (f" (try {attempt})" if attempt > 1 else ""))
+                        print(
+                            f"{'PASS' if same else 'FAIL'}  {tag}: {result}" + (f" (try {tries})" if tries > 1 else "")
+                        )
                         if not same:
                             bad += 1
                             shown = 0
-                            for a, b in zip(old_probe, new_probe):
+                            for a, b in zip(old_probe, new_probe, strict=False):
                                 if a != b and shown < 3:
                                     print(f"      old: {a}\n      new: {b}")
                                     shown += 1
-                            print(f"      {old_probe[-2]}\n      {new_probe[-2]}\n      {old_probe[-1]}\n      {new_probe[-1]}")
+                            for line in (old_probe[-2], new_probe[-2], old_probe[-1], new_probe[-1]):
+                                print(f"      {line}")
                             old.save(OUT / f"{tag}-old.png")
                             new.save(OUT / f"{tag}-new.png")
         browser.close()

@@ -1,0 +1,3 @@
+$kind: collection
+description: Forgot / reset password (P3-14). The full flow with the emailed link is E2E-AUTH-006 and API-EMAIL-011.
+order: 3000

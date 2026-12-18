@@ -19,13 +19,10 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Add user roles, suspension and the activity log."""
     with op.batch_alter_table("users") as batch:
-        batch.add_column(
-            sa.Column("role", sa.String(10), nullable=False, server_default="user")
-        )
-        batch.add_column(
-            sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true())
-        )
+        batch.add_column(sa.Column("role", sa.String(10), nullable=False, server_default="user"))
+        batch.add_column(sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.true()))
 
     op.create_table(
         "activity_events",
@@ -42,13 +39,13 @@ def upgrade() -> None:
 
     op.get_bind().execute(
         sa.text(
-            "insert into activity_events (user_id, event_type, created_at) "
-            "select id, 'signup', created_at from users"
+            "insert into activity_events (user_id, event_type, created_at) select id, 'signup', created_at from users"
         )
     )
 
 
 def downgrade() -> None:
+    """Remove user roles, suspension and the activity log."""
     op.drop_index("ix_activity_events_created_at", table_name="activity_events")
     op.drop_index("ix_activity_events_event_type", table_name="activity_events")
     op.drop_index("ix_activity_events_user_id", table_name="activity_events")

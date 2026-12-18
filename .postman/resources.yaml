@@ -1,0 +1,17 @@
+# Use this workspace to collaborate
+workspace:
+  id: 6d0af8d8-87ad-42c1-8487-52e1f63b7b4b
+
+localResources:
+  collections:
+    - ../tests/postman/AdBanao.postman_collection.json
+  environments:
+    - ../tests/postman/ci.postman_environment.json
+    - ../tests/postman/live.postman_environment.json
+    - ../tests/postman/local.postman_environment.json
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
+cloudResources:
+  collections:
+    ../postman/collections/AdBanao: 11c4f918-f71a-4f6f-98de-4ca26c0f3d72

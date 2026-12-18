@@ -7,9 +7,9 @@ pytest.importorskip("sqlalchemy")
 pytest.importorskip("pydantic_settings")
 pytest.importorskip("httpx")
 
-from fastapi.testclient import TestClient  # noqa: E402
+from fastapi.testclient import TestClient
 
-from app.main import app  # noqa: E402
+from app.main import app
 
 PW = "blue-River-42"
 ADMIN_EMAIL = "boss@example.com"
@@ -40,13 +40,13 @@ def _verified_admin(c, email=ADMIN_EMAIL, secret=ADMIN_SECRET, name="Boss"):
     return c
 
 
-@pytest.fixture()
+@pytest.fixture
 def admin():
     with _client() as c:
         yield _verified_admin(c)
 
 
-@pytest.fixture()
+@pytest.fixture
 def member():
     """A normal user with a brand and a product, so the counts have something to show."""
     with _client() as c:
@@ -59,23 +59,39 @@ def member():
         yield c
 
 
+@pytest.mark.tc("API-AUTH-012")
 def test_admin_login_cannot_be_used_to_become_admin(member):
-    r = member.post("/api/v1/auth/admin-login", json={"email": member.user["email"], "password": PW, "secret_word": "guess-word-1"})
+    r = member.post(
+        "/api/v1/auth/admin-login", json={"email": member.user["email"], "password": PW, "secret_word": "guess-word-1"}
+    )
     assert r.status_code == 401
     assert member.get("/api/v1/admin/overview").status_code == 403
 
 
+@pytest.mark.tc("API-AUTH-013")
 def test_signed_out_gets_401_and_normal_user_gets_403(member):
     with _client() as anon:
-        for path in ["/api/v1/admin/overview", "/api/v1/admin/users", "/api/v1/admin/activity", "/api/v1/admin/export/users.csv"]:
+        for path in [
+            "/api/v1/admin/overview",
+            "/api/v1/admin/users",
+            "/api/v1/admin/activity",
+            "/api/v1/admin/export/users.csv",
+        ]:
             assert anon.get(path).status_code == 401
-    for path in ["/api/v1/admin/overview", "/api/v1/admin/users", "/api/v1/admin/activity",
-                 "/api/v1/admin/export/users.csv", "/api/v1/admin/export/activity.csv", "/api/v1/admin/users/1"]:
+    for path in [
+        "/api/v1/admin/overview",
+        "/api/v1/admin/users",
+        "/api/v1/admin/activity",
+        "/api/v1/admin/export/users.csv",
+        "/api/v1/admin/export/activity.csv",
+        "/api/v1/admin/users/1",
+    ]:
         assert member.get(path).status_code == 403, path
     assert member.patch("/api/v1/admin/users/1", json={"role": "admin"}).status_code == 403
     assert member.post("/api/v1/admin/users/1/sign-out").status_code == 403
 
 
+@pytest.mark.tc("API-AUTH-012", "SEC-AUTHN-003")
 def test_admin_login_checks_all_three_things(admin):
     with _client() as c:
         wrong = [
@@ -90,11 +106,14 @@ def test_admin_login_checks_all_three_things(admin):
         assert msgs == {"Incorrect email, password or secret word."}  # same message for every failure
         assert c.get("/api/v1/admin/overview").status_code == 403  # only a plain-user session exists
         ok = _admin_login(c)
-        assert ok.status_code == 200 and ok.json()["role"] == "admin"
-        assert "secret" not in ok.text.lower() and "hash" not in ok.text.lower()
+        assert ok.status_code == 200
+        assert ok.json()["role"] == "admin"
+        assert "secret" not in ok.text.lower()
+        assert "hash" not in ok.text.lower()
         assert c.get("/api/v1/admin/overview").status_code == 200
 
 
+@pytest.mark.tc("API-AUTH-012")
 def test_secret_word_ignores_surrounding_spaces_but_not_case(admin):
     with _client() as c:
         assert _admin_login(c, secret="  boss-secret-1  ").status_code == 200
@@ -102,18 +121,26 @@ def test_secret_word_ignores_surrounding_spaces_but_not_case(admin):
         assert _admin_login(c, secret="BOSS-SECRET-1").status_code == 401
 
 
+@pytest.mark.tc("API-AUTH-013", "SEC-AUTHN-005")
 def test_normal_sign_in_is_not_enough_for_an_admin(admin):
     with _client() as c:
         assert c.post("/api/v1/auth/login", json={"email": ADMIN_EMAIL, "password": PW}).status_code == 200
         assert c.get("/api/v1/users/me").json()["role"] == "admin"
-        for path in ["/api/v1/admin/overview", "/api/v1/admin/users", "/api/v1/admin/activity", "/api/v1/admin/export/users.csv"]:
+        for path in [
+            "/api/v1/admin/overview",
+            "/api/v1/admin/users",
+            "/api/v1/admin/activity",
+            "/api/v1/admin/export/users.csv",
+        ]:
             r = c.get(path)
-            assert r.status_code == 403 and r.json()["detail"] == "Admin sign-in required.", path
+            assert r.status_code == 403, path
+            assert r.json()["detail"] == "Admin sign-in required.", path
         assert c.patch("/api/v1/admin/users/1", json={"role": "user"}).status_code == 403
         assert _admin_login(c).status_code == 200
         assert c.get("/api/v1/admin/overview").status_code == 200
 
 
+@pytest.mark.tc("SEC-AUTHN-005")
 def test_admin_without_a_secret_word_cannot_use_the_admin_area():
     with _client() as c:
         c.post("/api/v1/auth/signup", json={"email": "nosecret@example.com", "password": PW, "display_name": "N"})
@@ -122,31 +149,36 @@ def test_admin_without_a_secret_word_cannot_use_the_admin_area():
         assert c.get("/api/v1/admin/overview").status_code == 403
 
 
+@pytest.mark.tc("SEC-LOG-002")
 def test_failed_and_successful_admin_sign_ins_are_logged(admin):
     with _client() as c:
         _admin_login(c, secret="wrong-secret-9")
         _admin_login(c)
     ev = admin.get("/api/v1/admin/activity?group=admin&per_page=100").json()["items"]
     types = [e["event_type"] for e in ev]
-    assert "admin_login_failed" in types and "admin_login" in types
+    assert "admin_login_failed" in types
+    assert "admin_login" in types
     assert "wrong-secret-9" not in str(ev)
 
 
+@pytest.mark.tc("REG-011")
 def test_suspended_admin_cannot_sign_in_on_the_admin_page(admin):
     with _client() as second:
         _verified_admin(second, SECOND_EMAIL, SECOND_SECRET, "Second")
         second_id = second.get("/api/v1/users/me").json()["id"]
         assert admin.patch(f"/api/v1/admin/users/{second_id}", json={"is_active": False}).status_code == 200
-        assert second.get("/api/v1/admin/overview").status_code == 401  # sessions ended
+        assert second.get("/api/v1/admin/overview").status_code == 403  # the open session is refused at once
     with _client() as c:
         assert _admin_login(c, SECOND_EMAIL, "wrong-secret-9").status_code == 401  # still no hint
         r = _admin_login(c, SECOND_EMAIL, SECOND_SECRET)
-        assert r.status_code == 403 and "suspended" in r.json()["detail"]
+        assert r.status_code == 403
+        assert "suspended" in r.json()["detail"]
     assert admin.patch(f"/api/v1/admin/users/{second_id}", json={"is_active": True}).status_code == 200
     with _client() as c:
         assert _admin_login(c, SECOND_EMAIL, SECOND_SECRET).status_code == 200
 
 
+@pytest.mark.tc("SEC-AUTHN-005")
 def test_demoted_admin_loses_the_secret_word(admin):
     with _client() as second:
         _verified_admin(second, SECOND_EMAIL, SECOND_SECRET, "Second")
@@ -156,7 +188,8 @@ def test_demoted_admin_loses_the_secret_word(admin):
         assert admin.patch(f"/api/v1/admin/users/{second_id}", json={"role": "admin"}).status_code == 200
     # promoted again, but the old word is gone until the server owner sets one
     detail = admin.get(f"/api/v1/admin/users/{second_id}").json()
-    assert detail["role"] == "admin" and detail["has_secret_word"] is False
+    assert detail["role"] == "admin"
+    assert detail["has_secret_word"] is False
     assert admin.patch(f"/api/v1/admin/users/{second_id}", json={"role": "user"}).status_code == 200
 
 
@@ -165,24 +198,30 @@ def test_role_is_in_users_me(admin, member):
     assert member.get("/api/v1/users/me").json()["role"] == "user"
 
 
+@pytest.mark.tc("SEC-AUTHZ-003")
 def test_user_cannot_make_themselves_admin(member):
     assert member.patch("/api/v1/users/me", json={"role": "admin", "is_active": True}).status_code == 200
     assert member.get("/api/v1/users/me").json()["role"] == "user"
     assert member.get("/api/v1/admin/overview").status_code == 403
 
 
+@pytest.mark.tc("SEC-AUTHZ-003")
 def test_signup_cannot_choose_a_role():
     with _client() as c:
-        r = c.post("/api/v1/auth/signup", json={"email": "sneaky@example.com", "password": PW,
-                                         "display_name": "S", "role": "admin"})
-        assert r.status_code == 201 and r.json()["role"] == "user"
+        r = c.post(
+            "/api/v1/auth/signup",
+            json={"email": "sneaky@example.com", "password": PW, "display_name": "S", "role": "admin"},
+        )
+        assert r.status_code == 201
+        assert r.json()["role"] == "user"
 
 
 def test_overview_shape(admin, member):
     r = admin.get("/api/v1/admin/overview?period=7d")
     assert r.status_code == 200
     body = r.json()
-    assert len(body["signups_per_day"]) == 7 and len(body["active_per_day"]) == 7
+    assert len(body["signups_per_day"]) == 7
+    assert len(body["active_per_day"]) == 7
     assert body["total_users"]["value"] >= 2
     assert body["new_signups"]["value"] >= 2
     assert body["ads_created"]["value"] == 0
@@ -197,11 +236,15 @@ def test_overview_custom_range_validation(admin):
     assert admin.get("/api/v1/admin/overview?period=forever").status_code == 422
 
 
+@pytest.mark.tc("API-ADMIN-001")
 def test_users_list_search_filter_sort_paging(admin, member):
     r = admin.get("/api/v1/admin/users?q=mina member").json()
-    assert r["total"] >= 1 and r["items"][0]["display_name"] == "Mina Member"
+    assert r["total"] >= 1
+    assert r["items"][0]["display_name"] == "Mina Member"
     row = r["items"][0]
-    assert row["brands"] == 1 and row["products"] == 1 and row["sign_ins"] == 0
+    assert row["brands"] == 1
+    assert row["products"] == 1
+    assert row["sign_ins"] == 0
     assert "password_hash" not in row
     assert admin.get("/api/v1/admin/users?status=suspended&q=mina").json()["total"] == 0
     assert admin.get("/api/v1/admin/users?role=admin").json()["total"] >= 1
@@ -218,12 +261,16 @@ def test_users_list_search_filter_sort_paging(admin, member):
 def test_user_detail_and_unknown_user(admin, member):
     uid = member.user["id"]
     d = admin.get(f"/api/v1/admin/users/{uid}").json()
-    assert d["email"] == member.user["email"] and "password_hash" not in d
+    assert d["email"] == member.user["email"]
+    assert "password_hash" not in d
     types = [e["event_type"] for e in d["recent_events"]]
-    assert "signup" in types and "brand_created" in types and "product_created" in types
+    assert "signup" in types
+    assert "brand_created" in types
+    assert "product_created" in types
     assert admin.get("/api/v1/admin/users/999999").status_code == 404
 
 
+@pytest.mark.tc("SEC-LOG-002")
 def test_actions_are_logged(admin, member):
     member.patch("/api/v1/users/me", json={"phone": "01711000009"})
     member.post("/api/v1/auth/logout")
@@ -237,6 +284,7 @@ def test_actions_are_logged(admin, member):
     assert all(e["user"]["id"] == member.user["id"] for e in ev)
 
 
+@pytest.mark.tc("SEC-LOG-001", "SEC-LOG-002")
 def test_failed_login_for_unknown_email_is_logged_without_the_email(admin):
     with _client() as c:
         c.post("/api/v1/auth/login", json={"email": "nobody-here@example.com", "password": "whatever-1"})
@@ -247,31 +295,40 @@ def test_failed_login_for_unknown_email_is_logged_without_the_email(admin):
 
 def test_activity_filters(admin, member):
     assert admin.get("/api/v1/admin/activity?group=content").json()["items"]
-    assert all(e["event_type"].startswith(("brand", "product"))
-               for e in admin.get("/api/v1/admin/activity?group=content&per_page=100").json()["items"])
+    assert all(
+        e["event_type"].startswith(("brand", "product"))
+        for e in admin.get("/api/v1/admin/activity?group=content&per_page=100").json()["items"]
+    )
     assert admin.get("/api/v1/admin/activity?event_type=nonsense").status_code == 422
     assert admin.get("/api/v1/admin/activity?period=today").status_code == 200
     assert admin.get("/api/v1/admin/activity?period=custom").status_code == 422
 
 
+@pytest.mark.tc("REG-011")
 def test_suspend_blocks_login_ends_sessions_and_can_be_undone(admin, member):
     uid = member.user["id"]
     assert member.get("/api/v1/users/me").status_code == 200
     r = admin.patch(f"/api/v1/admin/users/{uid}", json={"is_active": False})
-    assert r.status_code == 200 and r.json()["is_active"] is False
-    assert member.get("/api/v1/users/me").status_code == 401  # session was removed
+    assert r.status_code == 200
+    assert r.json()["is_active"] is False
+    refused = member.get("/api/v1/users/me")
+    assert refused.status_code == 403  # the open session is refused at once, and says why
+    assert "suspended" in refused.json()["detail"]
     with _client() as c:
         wrong = c.post("/api/v1/auth/login", json={"email": member.user["email"], "password": "wrong-Pass-1"})
         assert wrong.status_code == 401  # does not reveal the account is suspended
         blocked = c.post("/api/v1/auth/login", json={"email": member.user["email"], "password": PW})
-        assert blocked.status_code == 403 and "suspended" in blocked.json()["detail"]
+        assert blocked.status_code == 403
+        assert "suspended" in blocked.json()["detail"]
     assert admin.patch(f"/api/v1/admin/users/{uid}", json={"is_active": True}).json()["is_active"] is True
+    assert member.get("/api/v1/users/me").status_code == 401  # reactivation does not revive the old session
     with _client() as c:
         assert c.post("/api/v1/auth/login", json={"email": member.user["email"], "password": PW}).status_code == 200
     types = {e["event_type"] for e in admin.get(f"/api/v1/admin/activity?user_id={uid}&per_page=100").json()["items"]}
     assert {"admin_suspended", "admin_reactivated", "login_blocked"} <= types
 
 
+@pytest.mark.tc("SEC-AUTHN-005")
 def test_promote_and_demote(admin, member):
     uid = member.user["id"]
     assert admin.patch(f"/api/v1/admin/users/{uid}", json={"role": "admin"}).json()["role"] == "admin"
@@ -282,6 +339,7 @@ def test_promote_and_demote(admin, member):
     assert member.get("/api/v1/admin/overview").status_code == 403
 
 
+@pytest.mark.tc("API-ADMIN-002")
 def test_safeguards(admin):
     me = admin.get("/api/v1/users/me").json()["id"]
     assert admin.patch(f"/api/v1/admin/users/{me}", json={"is_active": False}).status_code == 409
@@ -291,23 +349,29 @@ def test_safeguards(admin):
     assert admin.patch(f"/api/v1/admin/users/{me}", json={"role": "owner"}).status_code == 422
 
 
+@pytest.mark.tc("SEC-SESS-004", "SEC-LOG-002")
 def test_sign_out_everywhere(admin, member):
     uid = member.user["id"]
     assert admin.post(f"/api/v1/admin/users/{uid}/sign-out").status_code == 204
     assert member.get("/api/v1/users/me").status_code == 401
     ev = admin.get(f"/api/v1/admin/activity?event_type=admin_signed_out_user&user_id={uid}").json()["items"]
-    assert ev and ev[0]["actor"]["email"] == ADMIN_EMAIL
+    assert ev
+    assert ev[0]["actor"]["email"] == ADMIN_EMAIL
 
 
+@pytest.mark.tc("API-ADMIN-003", "SEC-INJ-003")
 def test_csv_exports(admin):
     with _client() as c:
-        _signup(c, "csv-evil@example.com", "=HYPERLINK(\"http://x\")")
+        _signup(c, "csv-evil@example.com", '=HYPERLINK("http://x")')
     r = admin.get("/api/v1/admin/export/users.csv")
-    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/csv")
     assert "attachment" in r.headers["content-disposition"]
     text = r.content.decode("utf-8-sig")
     assert text.splitlines()[0].startswith("id,name,email")
-    assert "'=HYPERLINK" in text and ",=HYPERLINK" not in text
+    assert "'=HYPERLINK" in text
+    assert ",=HYPERLINK" not in text
     assert "password" not in text.lower()
     a = admin.get("/api/v1/admin/export/activity.csv?period=30d")
-    assert a.status_code == 200 and "signup" in a.text
+    assert a.status_code == 200
+    assert "signup" in a.text

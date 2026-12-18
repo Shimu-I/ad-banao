@@ -1,6 +1,6 @@
 # ADR 0007: The AI proposes the design, our code renders and checks it
 
-Status: accepted (2026-11-24, by the owner). Details and alternatives: [25-ai-and-ad-engine-plan.md](../25-ai-and-ad-engine-plan.md).
+Status: accepted (2026-11-24, by the owner). Details and alternatives: [25-ai-and-ad-engine-plan.md](../archive/25-ai-and-ad-engine-plan.md).
 
 ## Context
 The product must show AI in the ad, but every ad has to be verifiable. Image models draw text badly and may change the product, and no dependable free image model exists (Google's free tier has none, Hugging Face gives free accounts no credits, Cloudflare allows about 170 images a day). Free text models are good enough.

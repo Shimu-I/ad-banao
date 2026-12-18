@@ -5,15 +5,107 @@ target-version = "py311"
 src = ["backend"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+# Rule sets from P1-02. Every ignore names a task: entries whose tag starts with `TODO` are removed by that task, `<task>:` entries are
+# deliberate and permanent. The lists may only shrink (backend/tests/unit/test_lint_python.py checks the tags).
+select = [
+    "E", "F", "W", "I", "UP", "B", "SIM", "RUF", "S", "N", "PL", "ANN", "ASYNC", "PT", "DTZ", "TRY", "ERA", "D",
+    "BLE",  # P1-28: no blind `except Exception` (LINT-PY-005); the allowed ones are listed in per-file-ignores
+]
 ignore = [
-    "E501",  # long lines: handled by a formatter in a later goal
-    "UP042", # str-and-Enum classes are kept so stored values and str() stay unchanged
-    "B008",  # FastAPI's Depends(...) and File(...) in defaults is the documented pattern
+    "UP042",  # P1-02: str-and-Enum classes are kept so stored values and str() stay unchanged
+    "B008",   # P1-02: FastAPI's Depends(...) and File(...) in defaults is the documented pattern
+    "TRY003", # TODO(P2-03): long messages move into the domain error hierarchy
 ]
 
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Ruff applies every pattern that matches a file, so each line holds one reason and one task.
+"backend/tests/**" = ["ANN", "D", "S101", "PLR2004"]  # P1-02: allowed for tests by the P1-02 acceptance criteria
+"backend/tests/**/*.py" = ["PLC0415", "S105", "S106", "S603", "S607", "RUF001"]  # P1-02: fake secrets, local imports, the script under test, Bangla/× inputs
+"scripts/**" = ["S603", "S607", "S310"]  # P1-02: developer scripts run fixed local tools and call the AdBanao URL the developer passes
+"scripts/{e2e_admin,smoke_test,page_shots,visual_match,e2e_ad,selenium_auth,visual_pages}.py" = ["PLR2004", "S101", "S105"]  # P1-02: check scripts are tests (same allowances, demo passwords)
+"scripts/{seed_demo,demo_tests}.py" = ["S105"]  # P1-02: the documented demo password
+"backend/app/demo.py" = ["S105"]  # P1-02: the documented demo password for the seeded demo accounts
+"backend/app/domain/events.py" = ["S105"]  # P1-02: PASSWORD_CHANGED is an event name, not a secret
+"backend/app/domain/{moderation,normalize}.py" = ["RUF001"]  # P1-02: ’ and × are real inputs the rules must match
+"backend/app/storage/s3.py" = ["PLC0415"]  # P1-02: boto3 loads only when S3 storage is configured (saves memory on 512 MB)
+"backend/app/rendering/{render,layout}.py" = ["S110", "N806", "PLR0912", "PLR0913", "PLR0915", "PLR0917"]  # TODO(P2-10): rendering hardening
+"backend/app/api/v1/admin.py" = ["PLR0913", "PLR0917"]  # TODO(P2-07): query parameters move into a filter model when routes go thin
+"backend/app/domain/roles.py" = ["PLR0913"]  # TODO(P2-07): AdminService takes these as one request object
+"backend/app/api/v1/products.py" = ["PLR0913", "PLR0917"]  # TODO(P2-06): CatalogueService takes one request object
+"backend/app/domain/ads.py" = ["PLR0913"]  # TODO(P2-05): AdService takes one request object
+"backend/app/domain/images.py" = ["N818"]  # TODO(P2-03): ImageRejected becomes part of the domain error hierarchy
+"backend/app/{domain/ai_background,providers/llm,providers/vision}.py" = ["PLC0415"]  # TODO(P2-11): httpx and settings come in through AI adapters
+"backend/app/domain/ai_background.py" = ["DTZ011"]  # TODO(P3-09): the daily allowance moves to the ai_usage table with a set time zone
+"backend/app/providers/mail.py" = ["PLC0415"]  # TODO(P3-14): the mail provider is rebuilt with the email v2 work
+"backend/app/{domain/images,providers/vision,rendering/render}.py" = ["BLE001"]  # P1-28: LINT-PY-005 allow-list: a damaged photo, logo or vision reply must never break an upload or an ad
+"scripts/{smoke_test,selenium_auth}.py" = ["BLE001"]  # P1-28: LINT-PY-005 allow-list: the smoke and Selenium scripts report any failure as FAIL and runs the next check
+"backend/app/{db/models,storage/__init__,storage/database}.py" = ["PLC0415"]  # TODO(P2-01): imports inside functions avoid cycles that app wiring removes
+
 [tool.mypy]
-python_version = "3.11"
+# Strict typing for the app (P1-03, LINT-PY-003). Third-party packages without type information (boto3, botocore)
+# are treated as Any instead of adding stub packages.
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
 ignore_missing_imports = true
-check_untyped_defs = true
 files = ["backend/app"]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+[tool.coverage.run]
+# Branch coverage of the backend app (P1-05); the gates are in scripts/check_coverage.py.
+branch = true
+source = ["app"]
+data_file = "reports/.coverage"
+
+[tool.importlinter]
+# Layer contracts (P1-04, LINT-PY-004). Run from the repo root with PYTHONPATH=backend (see `make lint`).
+# Each ignored import names the task that removes it; the list may only shrink.
+root_packages = ["app"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "layers"
+type = "layers"
+# Higher layers may import lower ones, never the reverse. Packages in parentheses do not exist yet.
+layers = [
+    "app.api",
+    "app.services",
+    "(app.ai) : app.rendering : (app.jobs) : (app.repositories) : app.providers",
+    "app.domain",
+]
+ignore_imports = [
+    "app.domain.ads -> app.rendering.*",  # P2-05: rendering calls move into AdService
+]
+
+[[tool.importlinter.contracts]]
+name = "domain is pure"
+type = "forbidden"
+# Domain is pure logic: no framework, database, network or settings. It reads records through app/domain/records.py.
+source_modules = ["app.domain"]
+forbidden_modules = [
+    "sqlalchemy",
+    "fastapi",
+    "starlette",
+    "httpx",
+    "app.db",
+    "app.api",
+    "app.providers",
+    "app.core",
+    "app.storage",
+    "app.rendering",
+    "app.schemas",
+    "app.services",
+    "app.verification",
+]
+ignore_imports = [
+    "app.domain.ads -> app.rendering.*",  # P2-05: rendering calls move into AdService
+    "app.domain.ai_background -> app.core.config",  # TODO(P2-11): settings reach it through the AI adapter
+    "app.domain.ai_background -> httpx",  # TODO(P2-11): the Cloudflare call moves to a provider adapter
+]

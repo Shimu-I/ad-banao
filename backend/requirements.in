@@ -1,4 +1,4 @@
-# What the app needs, as ranges. Edit this file, then let CI recompile requirements.txt (see docs/29-deploying-the-api.md).
+# What the app needs, as ranges. Edit this file, then run `make lock` (or let CI recompile requirements.txt; see docs/09-contributing.md, Dependencies).
 fastapi>=0.110
 uvicorn[standard]>=0.29
 sqlalchemy>=2.0
@@ -8,3 +8,5 @@ alembic>=1.13
 python-multipart>=0.0.9
 Pillow>=10.0
 boto3>=1.35
+httpx>=0.27  # AI providers, Cloudflare images, Gemini photo check, mail (P1-22)
+email-validator>=2.2  # sign-up address syntax and MX check, brings dnspython (P3-13)

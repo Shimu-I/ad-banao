@@ -5,12 +5,13 @@ session tokens. Days are UTC days. Every control an admin uses is written to the
 """
 
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Literal
+from typing import Any, Literal, overload
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import Select, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, Select, Subquery, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.api.v1.common import PathId, QueryId, binary_route
 from app.api.v1.deps import require_admin
 from app.db import activity
 from app.db.models import ActivityEvent, Ad, Brand, Product, User, UserSession
@@ -29,6 +30,7 @@ from app.schemas.admin import (
     AdminUserDetail,
     AdminUserRow,
     AdminUserUpdate,
+    DayCount,
     EventPage,
     EventRead,
     Overview,
@@ -47,12 +49,14 @@ PER_PAGE_CHOICES = (10, 25, 50, 100)
 # ---------- helpers ----------
 
 
+@overload
+def _brief(u: User) -> UserBrief: ...
+@overload
+def _brief(u: User | None) -> UserBrief | None: ...
 def _brief(u: User | None) -> UserBrief | None:
     if u is None:
         return None
-    return UserBrief(
-        id=u.id, display_name=u.display_name, email=u.email, is_demo=is_demo_email(u.email)
-    )
+    return UserBrief(id=u.id, display_name=u.display_name, email=u.email, is_demo=is_demo_email(u.email))
 
 
 def _event(e: ActivityEvent) -> EventRead:
@@ -74,15 +78,17 @@ def _bounds(d_start: date, d_end: date) -> tuple[datetime, datetime]:
     )
 
 
-def _range(
-    period: str, start: date | None, end: date | None
-) -> tuple[date, date]:
+def _range(period: str, start: date | None, end: date | None) -> tuple[date, date]:
     try:
         return resolve_range(period, datetime.now(UTC).date(), start, end)
     except RangeError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
+@overload
+def _utc(value: datetime) -> datetime: ...
+@overload
+def _utc(value: datetime | None) -> datetime | None: ...
 def _utc(value: datetime | None) -> datetime | None:
     if value is not None and value.tzinfo is None:  # SQLite returns naive datetimes (UTC)
         return value.replace(tzinfo=UTC)
@@ -90,14 +96,14 @@ def _utc(value: datetime | None) -> datetime | None:
 
 
 def _as_day(value: datetime) -> date:
-    return _utc(value).astimezone(UTC).date()  # type: ignore[union-attr]
+    return _utc(value).astimezone(UTC).date()
 
 
 def _stat(cur: int, prev: int) -> Stat:
     return Stat(value=cur, previous=prev, change_pct=pct_change(cur, prev))
 
 
-def _count(db: Session, stmt: Select) -> int:
+def _count(db: Session, stmt: Select[Any]) -> int:
     return int(db.scalar(stmt) or 0)
 
 
@@ -115,7 +121,7 @@ def _get_user(db: Session, user_id: int) -> User:
     return user
 
 
-def _signins_sq():
+def _signins_sq() -> Subquery:
     return (
         select(ActivityEvent.user_id.label("uid"), func.count(ActivityEvent.id).label("n"))
         .where(ActivityEvent.event_type == events.LOGIN)
@@ -124,7 +130,7 @@ def _signins_sq():
     )
 
 
-def _last_active_sq():
+def _last_active_sq() -> Subquery:
     return (
         select(ActivityEvent.user_id.label("uid"), func.max(ActivityEvent.created_at).label("t"))
         .where(ActivityEvent.event_type.in_(events.USER_ACTIVITY))
@@ -133,15 +139,11 @@ def _last_active_sq():
     )
 
 
-def _brands_sq():
-    return (
-        select(Brand.user_id.label("uid"), func.count(Brand.id).label("n"))
-        .group_by(Brand.user_id)
-        .subquery()
-    )
+def _brands_sq() -> Subquery:
+    return select(Brand.user_id.label("uid"), func.count(Brand.id).label("n")).group_by(Brand.user_id).subquery()
 
 
-def _products_sq():
+def _products_sq() -> Subquery:
     return (
         select(Brand.user_id.label("uid"), func.count(Product.id).label("n"))
         .join(Product, Product.brand_id == Brand.id)
@@ -150,7 +152,7 @@ def _products_sq():
     )
 
 
-def _user_rows_query():
+def _user_rows_query() -> tuple[Select[Any], dict[str, ColumnElement[Any]]]:
     si, la, br, pr = _signins_sq(), _last_active_sq(), _brands_sq(), _products_sq()
     cols = {
         "sign_ins": func.coalesce(si.c.n, 0),
@@ -174,7 +176,7 @@ def _user_rows_query():
     return stmt, cols
 
 
-def _row(u: User, sign_ins: int, last_active: datetime | None, brands: int, products: int):
+def _row(u: User, sign_ins: int, last_active: datetime | None, brands: int, products: int) -> dict[str, Any]:
     return dict(
         id=u.id,
         display_name=u.display_name,
@@ -199,7 +201,7 @@ def _like(q: str) -> str:
 
 def _filtered_users(
     q: str | None, status: str | None, role: str | None, language: str | None
-):
+) -> tuple[Select[Any], dict[str, ColumnElement[Any]]]:
     stmt, cols = _user_rows_query()
     if q and q.strip():
         like = _like(q.strip())
@@ -227,7 +229,7 @@ def _filtered_events(
     group: str | None,
     event_type: str | None,
     user_id: int | None,
-):
+) -> Select[ActivityEvent]:
     stmt = select(ActivityEvent)
     if d_start and d_end:
         lo, hi = _bounds(d_start, d_end)
@@ -237,9 +239,7 @@ def _filtered_events(
     elif group in events.GROUPS:
         stmt = stmt.where(ActivityEvent.event_type.in_(events.GROUPS[group]))
     if user_id is not None:
-        stmt = stmt.where(
-            or_(ActivityEvent.user_id == user_id, ActivityEvent.actor_id == user_id)
-        )
+        stmt = stmt.where(or_(ActivityEvent.user_id == user_id, ActivityEvent.actor_id == user_id))
     return stmt
 
 
@@ -253,6 +253,7 @@ def overview(
     end: date | None = None,
     db: Session = Depends(get_db),
 ) -> Overview:
+    """Return the admin dashboard numbers: users, sign-ups, activity and content counts."""
     d_start, d_end = _range(period, start, end)
     p_start, p_end = previous_range(d_start, d_end)
     lo, hi = _bounds(d_start, d_end)
@@ -262,9 +263,7 @@ def overview(
         return _count(db, select(func.count(User.id)).where(User.created_at < limit))
 
     def users_between(a: datetime, b: datetime) -> int:
-        return _count(
-            db, select(func.count(User.id)).where(User.created_at >= a, User.created_at < b)
-        )
+        return _count(db, select(func.count(User.id)).where(User.created_at >= a, User.created_at < b))
 
     def distinct_active(a: datetime, b: datetime) -> int:
         return _count(
@@ -288,14 +287,10 @@ def overview(
         )
 
     def ads(a: datetime, b: datetime) -> int:
-        return _count(
-            db, select(func.count(Ad.id)).where(Ad.created_at >= a, Ad.created_at < b)
-        )
+        return _count(db, select(func.count(Ad.id)).where(Ad.created_at >= a, Ad.created_at < b))
 
     signup_days: dict[date, int] = {}
-    for (created,) in db.execute(
-        select(User.created_at).where(User.created_at >= lo, User.created_at < hi)
-    ):
+    for (created,) in db.execute(select(User.created_at).where(User.created_at >= lo, User.created_at < hi)):
         d = _as_day(created)
         signup_days[d] = signup_days.get(d, 0) + 1
 
@@ -308,7 +303,8 @@ def overview(
             ActivityEvent.user_id.is_not(None),
         )
     ):
-        active_sets.setdefault(_as_day(created), set()).add(uid)
+        if uid is not None:  # the query already skips rows without a user
+            active_sets.setdefault(_as_day(created), set()).add(uid)
 
     # Top users: sign-ins and actions in the period, most active first.
     per_user: dict[int, list[int]] = {}
@@ -322,6 +318,8 @@ def overview(
         )
         .group_by(ActivityEvent.user_id, ActivityEvent.event_type)
     ):
+        if uid is None:  # the query already skips rows without a user
+            continue
         entry = per_user.setdefault(uid, [0, 0])
         entry[0 if etype == events.LOGIN else 1] += int(n)
     ranked = sorted(per_user.items(), key=lambda kv: (-(kv[1][0] + kv[1][1]), kv[0]))[:5]
@@ -339,10 +337,10 @@ def overview(
         active_users=_stat(distinct_active(lo, hi), distinct_active(plo, phi)),
         sign_ins=_stat(logins(lo, hi), logins(plo, phi)),
         ads_created=_stat(ads(lo, hi), ads(plo, phi)),
-        signups_per_day=fill_days(d_start, d_end, signup_days),
-        active_per_day=fill_days(
-            d_start, d_end, {d: len(s) for d, s in active_sets.items()}
-        ),
+        signups_per_day=[DayCount(**day) for day in fill_days(d_start, d_end, signup_days)],
+        active_per_day=[
+            DayCount(**day) for day in fill_days(d_start, d_end, {d: len(s) for d, s in active_sets.items()})
+        ],
         top_users=top,
     )
 
@@ -364,6 +362,7 @@ def list_users(
     per_page: int = Query(default=25, ge=1, le=100),
     db: Session = Depends(get_db),
 ) -> UserPage:
+    """Return one page of users, filtered by search text, role and status."""
     if sort not in _SORTS:
         raise HTTPException(status_code=422, detail="Unknown sort column.")
     stmt, cols = _filtered_users(q, status, role, language)
@@ -381,13 +380,12 @@ def list_users(
     order = sort_col.asc() if direction == "asc" else sort_col.desc()
     stmt = stmt.order_by(order.nulls_last() if sort == "last_active" else order, User.id.desc())
     rows = db.execute(stmt.limit(per_page).offset((page - 1) * per_page)).all()
-    return UserPage(
-        items=[AdminUserRow(**_row(*r)) for r in rows], total=total, page=page, per_page=per_page
-    )
+    return UserPage(items=[AdminUserRow(**_row(*r)) for r in rows], total=total, page=page, per_page=per_page)
 
 
 @router.get("/users/{user_id}", response_model=AdminUserDetail)
-def user_detail(user_id: int, db: Session = Depends(get_db)) -> AdminUserDetail:
+def user_detail(user_id: PathId, db: Session = Depends(get_db)) -> AdminUserDetail:
+    """Return one user's details, counts and recent activity."""
     stmt, _ = _user_rows_query()
     row = db.execute(stmt.where(User.id == user_id)).first()
     if row is None:
@@ -418,11 +416,12 @@ def user_detail(user_id: int, db: Session = Depends(get_db)) -> AdminUserDetail:
 
 @router.patch("/users/{user_id}", response_model=AdminUserRow)
 def update_user(
-    user_id: int,
+    user_id: PathId,
     body: AdminUserUpdate,
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> AdminUserRow:
+    """Change one user's status or role, with the safeguards for self and the last admin."""
     target = _get_user(db, user_id)
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
     if not changes:
@@ -463,9 +462,7 @@ def update_user(
         target.role = changes["role"]
         if target.role != ROLE_ADMIN:  # no longer an admin: forget the secret word
             target.admin_secret_hash = None
-            db.execute(
-                update(UserSession).where(UserSession.user_id == target.id).values(admin_verified=False)
-            )
+            db.execute(update(UserSession).where(UserSession.user_id == target.id).values(admin_verified=False))
     if "is_active" in changes and changes["is_active"] != target.is_active:
         target.is_active = changes["is_active"]
         activity.record(
@@ -474,18 +471,22 @@ def update_user(
             target.id,
             actor_id=admin.id,
         )
-        if not target.is_active:  # suspension takes effect at once
+        # Suspension takes effect at once without deleting sessions: get_current_session refuses them with 403
+        # "suspended", which tells the user why. Reactivation ends them, so an old session never comes back.
+        if target.is_active:
             db.execute(delete(UserSession).where(UserSession.user_id == target.id))
     db.commit()
 
     stmt, _ = _user_rows_query()
-    return AdminUserRow(**_row(*db.execute(stmt.where(User.id == target.id)).first()))
+    row = db.execute(stmt.where(User.id == target.id)).first()
+    if row is None:  # the user was loaded above, so this only happens if it was deleted meanwhile
+        raise HTTPException(status_code=404, detail="User not found")
+    return AdminUserRow(**_row(*row))
 
 
 @router.post("/users/{user_id}/sign-out", status_code=204)
-def sign_out_everywhere(
-    user_id: int, admin: User = Depends(require_admin), db: Session = Depends(get_db)
-) -> None:
+def sign_out_everywhere(user_id: PathId, admin: User = Depends(require_admin), db: Session = Depends(get_db)) -> None:
+    """End every session of one user, so they must sign in again."""
     target = _get_user(db, user_id)
     db.execute(delete(UserSession).where(UserSession.user_id == target.id))
     activity.record(db, events.ADMIN_SIGNED_OUT_USER, target.id, actor_id=admin.id)
@@ -502,11 +503,12 @@ def list_activity(
     end: date | None = None,
     group: Literal["all", "signin", "content", "account", "admin"] = "all",
     event_type: str | None = Query(default=None, max_length=40),
-    user_id: int | None = Query(default=None, ge=1),
+    user_id: QueryId = None,
     page: int = Query(default=1, ge=1, le=100_000),
     per_page: int = Query(default=25, ge=1, le=100),
     db: Session = Depends(get_db),
 ) -> EventPage:
+    """Return one page of the activity log, newest first, with optional filters."""
     if event_type and event_type not in events.ALL_EVENTS:
         raise HTTPException(status_code=422, detail="Unknown event type.")
     d_start = d_end = None
@@ -534,7 +536,7 @@ def _csv_response(name: str, body: str) -> Response:
     )
 
 
-@router.get("/export/users.csv")
+@router.get("/export/users.csv", **binary_route("text/csv", description="The user list."))
 def export_users(
     q: str | None = Query(default=None, max_length=100),
     status: Literal["all", "active", "suspended"] = "all",
@@ -542,13 +544,14 @@ def export_users(
     language: Literal["all", "en", "bn"] = "all",
     db: Session = Depends(get_db),
 ) -> Response:
+    """Download the filtered user list as CSV, with spreadsheet formulas neutralised."""
     stmt, _ = _filtered_users(q, status, role, language)
     rows = db.execute(stmt.order_by(User.id).limit(EXPORT_LIMIT)).all()
     body = to_csv(
         [
             "id", "name", "email", "business", "language", "role", "status", "demo",
             "joined", "last_active", "sign_ins", "brands", "products",
-        ],  # fmt: skip
+        ],
         (
             (
                 r.id, r.display_name, r.email, r.business_name, r.language, r.role,
@@ -556,30 +559,29 @@ def export_users(
                 r.created_at.isoformat(),
                 r.last_active.isoformat() if r.last_active else "",
                 r.sign_ins, r.brands, r.products,
-            )  # fmt: skip
+            )
             for r in (AdminUserRow(**_row(*row)) for row in rows)
         ),
-    )
+    )  # fmt: skip
     return _csv_response("adbanao-users", body)
 
 
-@router.get("/export/activity.csv")
+@router.get("/export/activity.csv", **binary_route("text/csv", description="The activity log."))
 def export_activity(
     period: Literal["all", "today", "7d", "30d", "custom"] = "30d",
     start: date | None = None,
     end: date | None = None,
     group: Literal["all", "signin", "content", "account", "admin"] = "all",
     event_type: str | None = Query(default=None, max_length=40),
-    user_id: int | None = Query(default=None, ge=1),
+    user_id: QueryId = None,
     db: Session = Depends(get_db),
 ) -> Response:
+    """Download the filtered activity log as CSV, with spreadsheet formulas neutralised."""
     d_start = d_end = None
     if period != "all":
         d_start, d_end = _range(period, start, end)
     stmt = _filtered_events(d_start, d_end, group, event_type, user_id)
-    rows = db.scalars(
-        stmt.order_by(ActivityEvent.created_at.desc(), ActivityEvent.id.desc()).limit(EXPORT_LIMIT)
-    ).all()
+    rows = db.scalars(stmt.order_by(ActivityEvent.created_at.desc(), ActivityEvent.id.desc()).limit(EXPORT_LIMIT)).all()
     body = to_csv(
         ["id", "time_utc", "event", "detail", "user_id", "user_email", "by_admin_email"],
         (
@@ -596,5 +598,3 @@ def export_activity(
         ),
     )
     return _csv_response("adbanao-activity", body)
-
-

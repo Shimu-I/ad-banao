@@ -8,9 +8,11 @@ that the user entered. Anything else is reported, never silently accepted.
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
+from typing import Any
 
 from app.domain.moderation import find_bad_words
 from app.domain.normalize import _BANGLA_DIGITS, NormalizationError, parse_unit
+from app.domain.records import BrandRecord, ProductRecord
 
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _URL = re.compile(r"(?:https?://|www\.)\S+|\b[\w.-]+@[\w-]+\.\w+\b", re.I)
@@ -25,17 +27,37 @@ _CURRENCY_MARKS = {
 
 # Phrases that need support from the user's own text. Matched case-insensitively.
 RISKY_PHRASES = (
-    r"\bbest\b", r"#\s?1\b", r"\bno\.?\s?1\b", r"\bnumber\s+one\b", r"\bcheapest\b", r"\blowest\s+price\b",
-    r"\bguarantee[sd]?\b", r"\b100\s?%", r"\bcures?\b", r"\bheals?\b", r"\btreats?\b", r"\bclinically\b",
-    r"\bdoctor[- ]recommended\b", r"\bfda\b", r"\bcertified\b", r"\bbest[- ]sell(?:er|ing)\b",
-    r"\bworld[- ]class\b", r"\bunmatched\b", r"\bno\s+side\s+effects\b", r"\bfree\s+(?:delivery|shipping)\b",
-    r"\bwarranty\b", r"\blimited\s+time\b", r"\bwhile\s+stocks?\s+last\b",
+    r"\bbest\b",
+    r"#\s?1\b",
+    r"\bno\.?\s?1\b",
+    r"\bnumber\s+one\b",
+    r"\bcheapest\b",
+    r"\blowest\s+price\b",
+    r"\bguarantee[sd]?\b",
+    r"\b100\s?%",
+    r"\bcures?\b",
+    r"\bheals?\b",
+    r"\btreats?\b",
+    r"\bclinically\b",
+    r"\bdoctor[- ]recommended\b",
+    r"\bfda\b",
+    r"\bcertified\b",
+    r"\bbest[- ]sell(?:er|ing)\b",
+    r"\bworld[- ]class\b",
+    r"\bunmatched\b",
+    r"\bno\s+side\s+effects\b",
+    r"\bfree\s+(?:delivery|shipping)\b",
+    r"\bwarranty\b",
+    r"\blimited\s+time\b",
+    r"\bwhile\s+stocks?\s+last\b",
 )
 _RISKY = tuple(re.compile(p, re.I) for p in RISKY_PHRASES)
 
 
 @dataclass(frozen=True)
 class GroundingIssue:
+    """One place where generated text strays from the facts: what kind, the text found and why."""
+
     code: str  # invented_number, wrong_currency, risky_claim, invented_contact, inappropriate_language
     field: str  # which generated field: description, headline, tagline, cta
     message: str
@@ -44,6 +66,8 @@ class GroundingIssue:
 
 @dataclass(frozen=True)
 class Facts:
+    """The product and brand facts that generated text may use."""
+
     name: str
     price: Decimal | None
     original_price: Decimal | None
@@ -51,12 +75,13 @@ class Facts:
     unit: str | None
     key_features: tuple[str, ...] = ()
     allowed_claims: tuple[str, ...] = ()
-    specs: dict = field(default_factory=dict)
+    specs: dict[str, Any] = field(default_factory=dict)
     brand_name: str = ""
     tone_notes: str = ""
 
     @property
     def discount_percent(self) -> Decimal | None:
+        """The discount in percent from the original price, or None when there is no discount."""
         if self.price is None or self.original_price is None or self.original_price <= self.price:
             return None
         return ((self.original_price - self.price) / self.original_price * 100).quantize(Decimal("1"))
@@ -68,7 +93,7 @@ class Facts:
         return "\n".join(p for p in parts if p)
 
 
-def facts_from_product(product, brand=None) -> Facts:
+def facts_from_product(product: ProductRecord, brand: BrandRecord | None = None) -> Facts:
     """Build Facts from a Product row (or any object with the same attributes)."""
     return Facts(
         name=(product.name or "").strip(),
@@ -91,8 +116,8 @@ def _norm(number: Decimal) -> Decimal:
 def numbers_in(text: str) -> set[Decimal]:
     """Every number in the text as a Decimal, so 1,299 and 1299.00 are the same."""
     found: set[Decimal] = set()
-    for raw in _NUMBER.findall((text or "").translate(_BANGLA_DIGITS)):
-        raw = raw.rstrip(",")
+    for match in _NUMBER.findall((text or "").translate(_BANGLA_DIGITS)):
+        raw = match.rstrip(",")
         try:
             found.add(_norm(Decimal(raw.replace(",", ""))))
         except InvalidOperation:
@@ -101,6 +126,7 @@ def numbers_in(text: str) -> set[Decimal]:
 
 
 def allowed_numbers(facts: Facts) -> set[Decimal]:
+    """Return every number the text may mention: prices, discount, unit amounts and their conversions."""
     allowed = numbers_in(facts.source_text())
     for amount in (facts.price, facts.original_price, facts.discount_percent):
         if amount is not None:
@@ -141,19 +167,58 @@ def check_generated_text(texts: dict[str, str], facts: Facts) -> list[GroundingI
             continue
         for number in sorted(numbers_in(text)):
             if number not in allowed:
-                issues.append(GroundingIssue("invented_number", fld, f"The {fld} mentions {number:f}, which is not in the product details.", f"{number:f}"))
+                issues.append(
+                    GroundingIssue(
+                        "invented_number",
+                        fld,
+                        f"The {fld} mentions {number:f}, which is not in the product details.",
+                        f"{number:f}",
+                    )
+                )
         for mark in _wrong_currency_marks(text, facts.currency):
-            issues.append(GroundingIssue("wrong_currency", fld, f"The {fld} uses {mark!r}, but the product price is in {facts.currency}.", mark))
+            issues.append(
+                GroundingIssue(
+                    "wrong_currency",
+                    fld,
+                    f"The {fld} uses {mark!r}, but the product price is in {facts.currency}.",
+                    mark,
+                )
+            )
         rude = find_bad_words(text)
         if rude:
-            issues.append(GroundingIssue("inappropriate_language", fld, f"The {fld} contains inappropriate language ({rude[0]!r}).", rude[0]))
+            issues.append(
+                GroundingIssue(
+                    "inappropriate_language", fld, f"The {fld} contains inappropriate language ({rude[0]!r}).", rude[0]
+                )
+            )
         for match in _URL.finditer(text):
-            issues.append(GroundingIssue("invented_contact", fld, f"The {fld} contains a link or email address that was not entered.", match.group(0)))
+            issues.append(
+                GroundingIssue(
+                    "invented_contact",
+                    fld,
+                    f"The {fld} contains a link or email address that was not entered.",
+                    match.group(0),
+                )
+            )
         for match in _PHONE.finditer(text):
-            issues.append(GroundingIssue("invented_contact", fld, f"The {fld} contains a phone-like number that was not entered.", match.group(0)))
+            issues.append(
+                GroundingIssue(
+                    "invented_contact",
+                    fld,
+                    f"The {fld} contains a phone-like number that was not entered.",
+                    match.group(0),
+                )
+            )
         for pattern in _RISKY:
             for match in pattern.finditer(text):
                 phrase = match.group(0).strip().lower()
                 if phrase not in source:
-                    issues.append(GroundingIssue("risky_claim", fld, f"The {fld} makes a claim ({match.group(0)!r}) that the product details do not support.", match.group(0)))
+                    issues.append(
+                        GroundingIssue(
+                            "risky_claim",
+                            fld,
+                            f"The {fld} makes a claim ({match.group(0)!r}) that the product details do not support.",
+                            match.group(0),
+                        )
+                    )
     return issues

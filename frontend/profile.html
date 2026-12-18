@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Your profile – AdBanao</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="/vendor/tailwindcss-play-3.4.17.min.js"></script>
 <script>
   tailwind.config = {
     darkMode: 'class',
@@ -79,7 +79,7 @@
         <img id="bigAvatar" class="hidden h-full w-full object-cover" alt="Profile photo">
         <span id="bigInitial">U</span>
       </div>
-      <label for="photo" title="Change photo" class="absolute bottom-0 right-0 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-sage text-forest shadow ring-2 ring-cream hover:brightness-95 dark:ring-[#0c1511]">
+      <label for="photo" title="Change photo" class="absolute bottom-0 right-0 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-sage text-forest shadow ring-2 ring-cream hover:brightness-95 dark:ring-[#0c1511]"><span class="sr-only">Change photo</span>
         <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
       </label>
       <input id="photo" type="file" accept="image/*" class="sr-only">

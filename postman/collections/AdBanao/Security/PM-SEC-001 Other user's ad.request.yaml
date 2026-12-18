@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/ads/{{ad_id}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-SEC-001] status 404", () => pm.response.to.have.status(404));
+      pm.test("[PM-SEC-001] schema ErrorBody", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_ErrorBody"))));
+    language: text/javascript
+order: 7000

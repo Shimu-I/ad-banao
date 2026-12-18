@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/users/me"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-AUTH-005] status 401", () => pm.response.to.have.status(401));
+      pm.test("[PM-AUTH-005] schema ErrorBody", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_ErrorBody"))));
+    language: text/javascript
+order: 5000

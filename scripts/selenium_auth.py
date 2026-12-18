@@ -12,7 +12,7 @@ import time
 
 from selenium import webdriver
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support import expected_conditions as ec
 from selenium.webdriver.support.ui import WebDriverWait
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -22,7 +22,8 @@ password = "blue-River-42"
 failures: list[str] = []
 
 
-def check(name, ok, detail=""):
+def check(name: str, ok: bool, detail: object = "") -> None:
+    """Print one PASS or FAIL line and remember the failures."""
     print(("PASS  " if ok else "FAIL  ") + name + ("" if ok else f"   -> {detail}"))
     if not ok:
         failures.append(name)
@@ -37,18 +38,21 @@ driver = webdriver.Chrome(options=opts)
 wait = WebDriverWait(driver, 15)
 
 
-def in_auth_frame():
+def in_auth_frame() -> None:
+    """Switch into the sign-in/sign-up iframe once it is there."""
     driver.switch_to.default_content()
-    wait.until(EC.frame_to_be_available_and_switch_to_it((By.ID, "authFrame")))
+    wait.until(ec.frame_to_be_available_and_switch_to_it((By.ID, "authFrame")))
 
 
-def signed_in_badge():
+def signed_in_badge() -> None:
+    """Wait until the page header shows the signed-in avatar."""
     driver.switch_to.default_content()
-    wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "#avatarWrap.on")))
+    wait.until(ec.presence_of_element_located((By.CSS_SELECTOR, "#avatarWrap.on")))
 
 
-def type_into(css, text):
-    box = wait.until(EC.visibility_of_element_located((By.CSS_SELECTOR, css)))
+def type_into(css: str, text: str) -> None:
+    """Clear a visible input box and type text into it."""
+    box = wait.until(ec.visibility_of_element_located((By.CSS_SELECTOR, css)))
     box.clear()
     box.send_keys(text)
 
@@ -105,7 +109,7 @@ try:
         "fetch('/api/v1/users/me',{credentials:'include'}).then(r => done(r.status));"
     )
     check("after sign out the account area is closed (401)", status == 401, str(status))
-except Exception as exc:  # noqa: BLE001
+except Exception as exc:
     check("test ran without crashing", False, repr(exc))
 finally:
     driver.quit()

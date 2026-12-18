@@ -99,7 +99,7 @@
     e.preventDefault();
     var email = $("#email").value.trim(), pw = $("#pw").value, secret = $("#secret").value;
     $("#xForm").textContent = "";
-    var a = mark("email", "xEmail", /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? "" : t("eEmail"));
+    var a = mark("email", "xEmail", /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email) ? "" : t("eEmail"));
     var b = mark("pw", "xPw", pw ? "" : t("ePw"));
     var c = !!secret; $("#secret").classList.toggle("bad", !c); if (!c) $("#xForm").textContent = t("eSecret");
     if (!(a && b && c)) { (!a ? $("#email") : !b ? $("#pw") : $("#secret")).focus(); return; }

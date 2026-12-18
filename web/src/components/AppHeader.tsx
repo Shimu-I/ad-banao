@@ -71,7 +71,18 @@ const Sun = () => (
  * The top bar of the signed-in pages: website links, theme switch, Dashboard button, the round account button
  * with its menu, and the small-screen menu. The same markup the old pages had, so it looks the same.
  */
-export function AppHeader({ current, user, onSignOut, onTheme, themeMode, labels = ENGLISH_LABELS, lang, siteLinksInMenu = true, mobileCurrent = true, placeholder = "U" }: AppHeaderProps) {
+export function AppHeader({
+  current,
+  user,
+  onSignOut,
+  onTheme,
+  themeMode,
+  labels = ENGLISH_LABELS,
+  lang,
+  siteLinksInMenu = true,
+  mobileCurrent = true,
+  placeholder = "U",
+}: AppHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -101,7 +112,9 @@ export function AppHeader({ current, user, onSignOut, onTheme, themeMode, labels
       <div className="wrap">
         <div className="hdr">
           <a href="/next/" className="brand-link" aria-label="AdBanao">
-            <span className="logo" aria-hidden="true">a.</span>
+            <span className="logo" aria-hidden="true">
+              a.
+            </span>
             <span className="wordmark">AdBanao</span>
           </a>
           <nav className="nav" aria-label="Main">
@@ -113,16 +126,36 @@ export function AppHeader({ current, user, onSignOut, onTheme, themeMode, labels
           <div className="hdr-right">
             {lang && (
               <button type="button" id="langBtn" className="pill" aria-label={labels.langAria} onClick={lang.onSwitch}>
-                <span data-l="en" className={lang.current === "en" ? "on" : undefined}>EN</span> / <span data-l="bn" className={lang.current === "bn" ? "on" : undefined}>বাংলা</span>
+                <span data-l="en" className={lang.current === "en" ? "on" : undefined}>
+                  EN
+                </span>{" "}
+                /{" "}
+                <span data-l="bn" className={lang.current === "bn" ? "on" : undefined}>
+                  বাংলা
+                </span>
               </button>
             )}
-            <button type="button" id="themeBtn" className="ic-btn theme-btn" aria-label={labels.themeAria} data-mode={themeMode} onClick={onTheme}>
+            <button
+              type="button"
+              id="themeBtn"
+              className="ic-btn theme-btn"
+              aria-label={labels.themeAria}
+              data-mode={themeMode}
+              onClick={onTheme}
+            >
               <Sun />
               <svg className="moon" aria-hidden="true" viewBox="0 0 24 24">
                 <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
               </svg>
             </button>
-            <a href="/next/dashboard" id="dashBtn" className={`btn-line sm dash-btn${current === "dashboard" ? " cur" : ""}${known ? " on" : ""}`} aria-current={cur("dashboard")}>{labels.dash}</a>
+            <a
+              href="/next/dashboard"
+              id="dashBtn"
+              className={`btn-line sm dash-btn${current === "dashboard" ? " cur" : ""}${known ? " on" : ""}`}
+              aria-current={cur("dashboard")}
+            >
+              {labels.dash}
+            </a>
             <div className={known ? "avatar-wrap on" : "avatar-wrap"} id="avatarWrap" ref={wrap}>
               <button
                 type="button"
@@ -141,15 +174,36 @@ export function AppHeader({ current, user, onSignOut, onTheme, themeMode, labels
                 {user ? user.initial : placeholder}
               </button>
               <div className="avatar-menu" id="avatarMenu" hidden={!menuOpen} role="menu">
-                <div className="who"><b id="avName">{user?.name}</b><span id="avEmail">{user?.email}</span></div>
-                <a href="/next/dashboard" id="avDash" role="menuitem" aria-current={cur("dashboard")}>{labels.dash}</a>
-                <a href="/next/create" role="menuitem" aria-current={cur("create")}>{labels.create}</a>
-                <a href="/next/profile" role="menuitem" aria-current={cur("profile")}>{labels.profile}</a>
-                <a href="/next/admin" id="avAdmin" role="menuitem" hidden={!user?.isAdmin}>{labels.admin}</a>
-                <button type="button" id="avOut" role="menuitem" onClick={onSignOut}>{labels.out}</button>
+                <div className="who">
+                  <b id="avName">{user?.name}</b>
+                  <span id="avEmail">{user?.email}</span>
+                </div>
+                <a href="/next/dashboard" id="avDash" role="menuitem" aria-current={cur("dashboard")}>
+                  {labels.dash}
+                </a>
+                <a href="/next/create" role="menuitem" aria-current={cur("create")}>
+                  {labels.create}
+                </a>
+                <a href="/next/profile" role="menuitem" aria-current={cur("profile")}>
+                  {labels.profile}
+                </a>
+                <a href="/next/admin" id="avAdmin" role="menuitem" hidden={!user?.isAdmin}>
+                  {labels.admin}
+                </a>
+                <button type="button" id="avOut" role="menuitem" onClick={onSignOut}>
+                  {labels.out}
+                </button>
               </div>
             </div>
-            <button type="button" id="menuBtn" className="ic-btn menu-btn" aria-expanded={mobileOpen} aria-controls="mobileNav" aria-label={labels.menuAria} onClick={() => setMobileOpen(!mobileOpen)}>
+            <button
+              type="button"
+              id="menuBtn"
+              className="ic-btn menu-btn"
+              aria-expanded={mobileOpen}
+              aria-controls="mobileNav"
+              aria-label={labels.menuAria}
+              onClick={() => setMobileOpen(!mobileOpen)}
+            >
               <svg id="menuIcon" aria-hidden="true" viewBox="0 0 24 24">
                 {mobileOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
               </svg>
@@ -172,11 +226,21 @@ export function AppHeader({ current, user, onSignOut, onTheme, themeMode, labels
               <a href="/next/#faq">{labels.faq}</a>
             </>
           )}
-          <a href="/next/dashboard" className="no-sm" aria-current={mcur("dashboard")}>{labels.dash}</a>
-          <a href="/next/create" aria-current={mcur("create")}>{labels.create}</a>
-          <a href="/next/profile" aria-current={mcur("profile")}>{labels.profile}</a>
-          <a href="/next/admin" id="mobAdmin" hidden={!user?.isAdmin}>{labels.admin}</a>
-          <button type="button" id="mobOut" onClick={onSignOut}>{labels.out}</button>
+          <a href="/next/dashboard" className="no-sm" aria-current={mcur("dashboard")}>
+            {labels.dash}
+          </a>
+          <a href="/next/create" aria-current={mcur("create")}>
+            {labels.create}
+          </a>
+          <a href="/next/profile" aria-current={mcur("profile")}>
+            {labels.profile}
+          </a>
+          <a href="/next/admin" id="mobAdmin" hidden={!user?.isAdmin}>
+            {labels.admin}
+          </a>
+          <button type="button" id="mobOut" onClick={onSignOut}>
+            {labels.out}
+          </button>
         </div>
       </div>
     </header>

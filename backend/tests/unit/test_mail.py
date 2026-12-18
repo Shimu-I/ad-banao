@@ -11,7 +11,7 @@ class FakeHttpError(Exception):
     pass
 
 
-@pytest.fixture()
+@pytest.fixture
 def http(monkeypatch):
     """A pretend httpx that records the call and answers with a chosen status."""
     calls = []
@@ -28,34 +28,54 @@ def http(monkeypatch):
 
 
 def _settings(**over):
-    base = dict(email_enabled=True, mail_from_email="shop@example.com", mail_from_name="AdBanao", mailjet_api_key="", mailjet_secret_key="", brevo_api_key="")
+    base = dict(
+        email_enabled=True,
+        mail_from_email="shop@example.com",
+        mail_from_name="AdBanao",
+        mailjet_api_key="",
+        mailjet_secret_key="",
+        brevo_api_key="",
+    )
     return SimpleNamespace(**{**base, **over})
 
 
+@pytest.mark.tc("IT-MAIL-001")
 def test_mailjet_gets_a_v31_message_with_basic_auth(http):
     calls, _ = http
-    mail.send_mail(_settings(mailjet_api_key="k", mailjet_secret_key="s"), "rina@example.com", "123456 is your code", "Your code is 123456.")
+    mail.send_mail(
+        _settings(mailjet_api_key="k", mailjet_secret_key="s"),
+        "rina@example.com",
+        "123456 is your code",
+        "Your code is 123456.",
+    )
     (c,) = calls
-    assert c["url"] == "https://api.mailjet.com/v3.1/send" and c["auth"] == ("k", "s")
+    assert c["url"] == "https://api.mailjet.com/v3.1/send"
+    assert c["auth"] == ("k", "s")
     msg = c["json"]["Messages"][0]
-    assert msg["To"] == [{"Email": "rina@example.com"}] and msg["From"]["Email"] == "shop@example.com"
-    assert msg["Subject"].startswith("123456") and "123456" in msg["TextPart"]
+    assert msg["To"] == [{"Email": "rina@example.com"}]
+    assert msg["From"]["Email"] == "shop@example.com"
+    assert msg["Subject"].startswith("123456")
+    assert "123456" in msg["TextPart"]
 
 
+@pytest.mark.tc("IT-MAIL-001")
 def test_brevo_is_used_when_only_its_key_is_set(http):
     calls, _ = http
     mail.send_mail(_settings(brevo_api_key="b"), "rina@example.com", "s", "t")
-    assert calls[0]["url"].startswith("https://api.brevo.com") and calls[0]["headers"]["api-key"] == "b"
+    assert calls[0]["url"].startswith("https://api.brevo.com")
+    assert calls[0]["headers"]["api-key"] == "b"
 
 
+@pytest.mark.tc("IT-MAIL-001")
 def test_mailjet_wins_if_both_are_set(http):
     calls, _ = http
     mail.send_mail(_settings(mailjet_api_key="k", mailjet_secret_key="s", brevo_api_key="b"), "a@b.co", "s", "t")
     assert "mailjet" in calls[0]["url"]
 
 
+@pytest.mark.tc("IT-MAIL-001")
 def test_a_rejected_key_a_server_error_and_a_network_failure_are_clear_mail_errors(http):
-    calls, state = http
+    _calls, state = http
     s = _settings(mailjet_api_key="k", mailjet_secret_key="s")
     state["status"] = 401
     with pytest.raises(mail.MailError, match="rejected the key or the sender"):
@@ -68,6 +88,7 @@ def test_a_rejected_key_a_server_error_and_a_network_failure_are_clear_mail_erro
         mail.send_mail(s, "a@b.co", "s", "t")
 
 
+@pytest.mark.tc("IT-MAIL-001")
 def test_nothing_is_sent_when_email_is_not_set_up(http):
     calls, _ = http
     with pytest.raises(mail.MailError, match="not set up"):

@@ -1,8 +1,20 @@
+"""Brand routes: create, list, read, change, archive, restore, and the brand logo."""
+
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.v1.common import NOT_CHECKED_MESSAGE, image_error, read_upload, reject_bad_words, screen_photo
+from app.api.v1.common import (
+    NOT_CHECKED_MESSAGE,
+    UPLOADED_IMAGE,
+    Offset,
+    PathId,
+    binary_route,
+    image_error,
+    read_upload,
+    reject_bad_words,
+    screen_photo,
+)
 from app.api.v1.deps import get_current_user, get_verified_user
 from app.db import activity
 from app.db.models import Brand, User
@@ -47,9 +59,8 @@ def _ensure_editable(brand: Brand) -> None:
 
 
 @router.post("", response_model=BrandRead, status_code=201)
-def create_brand(
-    payload: BrandCreate, db: Session = Depends(get_db), user: User = Depends(get_verified_user)
-):
+def create_brand(payload: BrandCreate, db: Session = Depends(get_db), user: User = Depends(get_verified_user)) -> Brand:
+    """Create a brand owned by the signed-in user."""
     _ensure_name_free(db, user, payload.name)
     reject_bad_words("brand details", payload.name, payload.tone_notes)
     brand = Brand(user_id=user.id, **payload.model_dump())
@@ -65,10 +76,11 @@ def create_brand(
 def list_brands(
     include_archived: bool = False,
     limit: int = Query(50, ge=1, le=200),
-    offset: int = Query(0, ge=0),
+    offset: Offset = 0,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> list[Brand]:
+    """List the signed-in user's brands, optionally including archived ones."""
     stmt = select(Brand).where(Brand.user_id == user.id).order_by(Brand.id).limit(limit).offset(offset)
     if not include_archived:
         stmt = stmt.where(Brand.is_archived.is_(False))
@@ -76,19 +88,19 @@ def list_brands(
 
 
 @router.get("/{brand_id}", response_model=BrandRead)
-def get_brand(
-    brand_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def get_brand(brand_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Brand:
+    """Return one of the signed-in user's brands."""
     return _get_brand(db, user, brand_id)
 
 
 @router.patch("/{brand_id}", response_model=BrandRead)
 def update_brand(
-    brand_id: int,
+    brand_id: PathId,
     payload: BrandUpdate,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> Brand:
+    """Change a brand's name, colours, fonts or tone notes."""
     brand = _get_brand(db, user, brand_id)
     _ensure_editable(brand)
     changes = payload.model_dump(exclude_unset=True)
@@ -104,9 +116,8 @@ def update_brand(
 
 
 @router.post("/{brand_id}/archive", response_model=BrandRead)
-def archive_brand(
-    brand_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def archive_brand(brand_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Brand:
+    """Archive a brand: hidden from lists, kept for the ads that use it."""
     # Archived rather than deleted: products and ads keep pointing at it.
     brand = _get_brand(db, user, brand_id)
     brand.is_archived = True
@@ -117,9 +128,8 @@ def archive_brand(
 
 
 @router.post("/{brand_id}/restore", response_model=BrandRead)
-def restore_brand(
-    brand_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
-):
+def restore_brand(brand_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Brand:
+    """Bring an archived brand back."""
     brand = _get_brand(db, user, brand_id)
     if brand.is_archived:
         _ensure_name_free(db, user, brand.name, exclude_id=brand.id)
@@ -130,12 +140,13 @@ def restore_brand(
     return brand
 
 
-@router.get("/{brand_id}/logo")
-def get_logo(brand_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+@router.get("/{brand_id}/logo", **binary_route(*UPLOADED_IMAGE, description="The brand logo."))
+def get_logo(brand_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Response:
+    """Return the brand's logo image."""
     brand = _get_brand(db, user, brand_id)
     key = brand.logo_path
     data = get_storage().get(key) if key else None
-    if data is None:
+    if key is None or data is None:
         raise HTTPException(status_code=404, detail="This brand has no logo")
     media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
     return Response(content=data, media_type=media_type, headers={"Cache-Control": "private, no-cache"})
@@ -143,16 +154,17 @@ def get_logo(brand_id: int, db: Session = Depends(get_db), user: User = Depends(
 
 @router.post("/{brand_id}/logo", response_model=BrandLogoResult)
 def upload_logo(
-    brand_id: int,
+    brand_id: PathId,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> BrandLogoResult:
+    """Upload a brand logo after checking the image."""
     brand = _get_brand(db, user, brand_id)
     _ensure_editable(brand)
     data = read_upload(file)
     try:
-        info = inspect_image(data, min_side=MIN_SIDE_LOGO)
+        info = inspect_image(data, min_side=MIN_SIDE_LOGO, reject_below=MIN_SIDE_LOGO)
     except ImageRejected as exc:
         raise image_error(exc) from exc
     checked = screen_photo(data)

@@ -1,0 +1,84 @@
+# API
+
+The HTTP API: conventions every route follows, the endpoints that exist, and the rules for new ones. The interactive
+reference is `/docs` on a running API (OpenAPI, generated from the code); this page explains what `/docs` cannot.
+
+## Conventions
+
+**Base path.** Every route is under `/api/v1` except the health checks, which hosts and monitors probe at the root. The
+prefix is one constant (`API_PREFIX` in `backend/app/main.py`), so a version 2 can sit beside it. Pages and scripts
+take the API address without the prefix and add `/api/v1` themselves.
+
+**Sign-in.** An httpOnly, `SameSite=Lax` cookie `adbanao_session` (14 days, `Secure` in production) holds a random
+token; the database keeps only its SHA-256. Creating brands, products and ads and approving ads need a verified email
+address. Admin routes need a session made on the admin sign-in page.
+
+**Request id.** Every answer carries `X-Request-ID`. A safe id sent by the caller (8 to 64 letters, digits, `.`, `_`,
+`-`) is kept; otherwise a new one is made. The same id is on every log line for the request and in every error body.
+
+**One error format.**
+
+```json
+{"detail": "An account with this email already exists.", "code": "conflict", "request_id": "3f1c9a..."}
+```
+
+| `code` | Status | Meaning |
+| --- | --- | --- |
+| `not_signed_in` | 401 | No valid session |
+| `forbidden` | 403 | Signed in, not allowed (also: admin area without an admin sign-in) |
+| `not_found` | 404 | Missing, or owned by someone else (never reveals which) |
+| `conflict` | 409 | Clashes with the current state |
+| `too_large` | 413 | The request body is over the limit (13 MB: the largest photo plus the form); refused before it is read |
+| `validation_error` | 422 | The body does not match the schema; `detail` lists the problems |
+| `rate_limited` | 429 | Too many tries |
+| `unavailable` | 503 | A dependency (database, provider) is down |
+| `internal_error` | 500 | A bug: generic message to the client, cause and stack trace only in the log |
+
+Routes that name their own problem keep that name, for example `not_verified` and `not_approved` (409),
+`not_an_image`, `missing_price`, `photo_not_checked`.
+
+**Validation.** Pydantic models; unknown fields are rejected. Prices are sent and returned as strings with two decimals
+(`"285.00"`).
+
+## Endpoints
+
+| Group | Endpoints |
+| --- | --- |
+| Health | `GET /health`, `GET /health/db` (503 without connection details when down), `GET /health/providers` (which AI services have a key and which model; nothing is called, no key shown) |
+| Auth | `POST /auth/signup`, `POST /auth/login`, `POST /auth/admin-login`, `POST /auth/logout`, `POST /auth/email/send`, `POST /auth/email/verify` |
+| Me | `GET`/`PATCH /users/me`, `POST`/`GET`/`DELETE /users/me/avatar`, `POST /users/me/password` |
+| Brands | `POST`/`GET /brands`, `GET`/`PATCH /brands/{id}`, `POST /brands/{id}/archive`, `/restore`, `GET`/`POST /brands/{id}/logo` |
+| Products | `POST`/`GET /products`, `GET`/`PATCH /products/{id}`, archive, restore, `POST /products/{id}/image`, `GET /products/{id}/photo`, `GET /products/{id}/readiness`, `POST /products/{id}/generate-copy` |
+| Ads | `POST /products/{id}/ads`, `GET /ads`, `GET`/`PATCH /ads/{id}`, `GET /ads/{id}/image`, `POST /ads/{id}/rewrite` |
+| AI background | `GET /ai/backgrounds` (moods), `POST /ads/{id}/ai-background`, `GET /ads/{id}/background` |
+| Checks and approval | `POST /ads/{id}/verify`, `GET /ads/{id}/verification`, `POST /ads/{id}/approve` (409 `not_verified` unless the latest report is current and verified), `GET /ads/{id}/download` (409 `not_approved` unless the approval matches the current content) |
+| Admin | `GET /admin/overview`, `GET /admin/users`, `GET`/`PATCH /admin/users/{id}`, `POST /admin/users/{id}/sign-out`, `GET /admin/activity`, `GET /admin/export/users.csv`, `GET /admin/export/activity.csv` |
+
+All paths above except health are under `/api/v1`. Every query on business data is filtered by the signed-in owner;
+another person's id answers 404.
+
+## Rules for new routes
+
+- A router parses the request, calls one service method and maps the result: 5 to 15 lines (target after P2-05).
+- No SQL or business rules in routers; no HTTP types in services.
+- Long AI work runs as a job and the client polls (P2-08, [ADR 0012](adr/0012-postgres-job-queue.md)); a request returns in
+  under 300 ms.
+- Lists take `limit` and `cursor`; approve and download are safe to repeat.
+- Every new error case gets a stable `code`.
+- Request and response schemas are the contract for the generated web client: change them on purpose, with tests.
+
+## Logs
+
+One line per event, with the request id; one access line per request with method, path (no query string, which can
+hold private values), status and time. `LOG_LEVEL` (default `INFO`) and `LOG_JSON` (`true` online, one JSON object per
+line). Secrets and personal data never go into logs.
+
+## AI settings
+
+Model names are settings because providers retire models. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite` and
+`GROQ_MODEL` to `openai/gpt-oss-120b` (Groq's named replacement for `llama-3.3-70b-versatile`, shut down 2026-08-16).
+Without a working provider the words come from the built-in template (source `basic`). Details in
+[05-ai-engine.md](05-ai-engine.md).
+
+The admin console's behaviour (who is an admin, what each control does, safeguards) is in
+[07-operations.md](07-operations.md#admin-console) and [10-security-and-privacy.md](10-security-and-privacy.md#admin-access).

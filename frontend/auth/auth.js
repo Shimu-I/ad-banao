@@ -18,6 +18,7 @@
     // FastAPI sends {detail: "text"} or, for validation, {detail: [{msg: "..."}]}.
     var d = body && body.detail;
     if (typeof d === "string") return d;
+    if (d && typeof d.message === "string") return d.message;  // {code, message, ...} from a route
     if (Array.isArray(d) && d.length) {
       return d.map(function (e) { return String(e.msg || "").replace(/^Value error, /, ""); })
               .filter(Boolean).join(" ");
@@ -37,6 +38,8 @@
         if (!res.ok) {
           var err = new Error(message(body, res.status));
           err.status = res.status;
+          err.code = body && body.code;
+          err.detail = body && body.detail;
           throw err;
         }
         return body;
@@ -47,10 +50,11 @@
   }
 
   window.AdBanaoAuth = {
-    signup: function (email, password, displayName, businessName) {
+    /* confirmEmailDomain: the person saw "Did you mean ...?" and keeps the domain they typed. */
+    signup: function (email, password, displayName, businessName, confirmEmailDomain) {
       return request("POST", "/auth/signup", {
         email: email, password: password, display_name: displayName,
-        business_name: businessName || null,
+        business_name: businessName || null, confirm_email_domain: !!confirmEmailDomain,
       });
     },
     login: function (email, password) {

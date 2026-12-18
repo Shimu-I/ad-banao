@@ -1,0 +1,94 @@
+# Data model
+
+The tables, the ad scene, the rules behind the schema and how to change it. The single source of truth is
+`backend/app/db/models.py`; migrations are in `backend/alembic/versions/`.
+
+## Tables
+
+```mermaid
+erDiagram
+    users ||--o{ user_sessions : "signs in (cascade)"
+    users ||--o{ one_time_codes : "is emailed links (cascade)"
+    users ||--o{ brands : "owns (restrict)"
+    users ||--o{ activity_events : "is the subject or actor (set null)"
+    brands ||--o{ products : "has (restrict)"
+    products ||--o{ ads : "has (restrict)"
+    ads ||--o{ verification_reports : "is checked (cascade)"
+    verification_reports ||--o{ verification_checks : "contains (cascade)"
+```
+
+| Table | Holds | Key columns |
+| --- | --- | --- |
+| `users` | Accounts | `email` (lower-case, unique), `password_hash` (scrypt), `role` (`user` or `admin`), `is_active`, `admin_secret_hash`, `email_verified_at`, `email_code_*`, `avatar_path`, `language` |
+| `user_sessions` | Sign-in sessions | `token_hash` (SHA-256 of the cookie token), `expires_at` (14 days), `admin_verified` (made on the admin sign-in page) |
+| `one_time_codes` | Emailed one-time links | `user_id`, `purpose` (`email_verify` or `password_reset`, CHECK), `token_hash` (SHA-256, unique), `attempts`, `expires_at` (30 min), `used_at` (single use) |
+| `activity_events` | Who did what | `user_id`, `actor_id`, `event_type`, `detail` (cleaned), `created_at` |
+| `brands` | A seller's brand | `user_id`, `name`, `primary_colors`, `secondary_colors`, `fonts` (JSON), `logo_path`, `tone_notes`, `is_archived` |
+| `products` | One product's facts | `brand_id`, `name`, `description`, `price`, `original_price` (`Numeric(12,2)`), `currency` (BDT), `unit`, `specs`, `allowed_claims`, `key_features` (JSON), `image_path`, `image_sha256`, `is_archived` |
+| `ads` | One ad | `product_id`, `headline`, `caption`, `description`, `language`, `template_name`, `scene` (JSON), `status`, `content_hash`, `approved_content_hash`, `approved_at` |
+| `verification_reports` | One check run | `ad_id`, `content_hash` (what was checked) |
+| `verification_checks` | One result | `module` (`price`, `ocr`, `claims`, `brand`, `integrity`, `quality`), `result` (`verified`, `issue_found`, `cannot_verify`), `severity` (`critical`, `warning`, `suggestion`), `message`, `suggestion`, `evidence` (JSON) |
+| `stored_files` | Uploaded bytes when `STORAGE_BACKEND=database` | `key`, `content_type`, `data`, `size_bytes` |
+
+Migrations so far: `0001` initial schema, `0002` brand owner, `0003` admin roles and activity, `0004` admin secret
+word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset).
+
+Planned (task ledger): workspaces with `workspace_id` on every business table (P3-03, [ADR 0010](adr/0010-workspace-tenancy.md)),
+ad versions, renders, post texts and approvals per version (P3-07, [ADR 0011](adr/0011-immutable-ad-versions.md)), audit and ad
+events (P3-10), a Postgres job queue (P2-08, [ADR 0012](adr/0012-postgres-job-queue.md)).
+
+## Rules behind the schema
+
+| Rule | How |
+| --- | --- |
+| Never lose data by accident | Brands and products are archived (`is_archived`), not deleted; foreign keys to them use RESTRICT ([ADR 0006](adr/0006-archive-not-delete.md)) |
+| Children go with their parent | Sessions, reports and checks use CASCADE |
+| Money is exact | `Numeric(12,2)`, never float |
+| Enums are portable | Stored as short text, so SQLite and PostgreSQL behave the same and a new value needs no `ALTER TYPE` |
+| Flexible facts | JSON columns for colours, fonts, specs, features and evidence |
+| Secrets are not recoverable | Passwords and the admin secret word are salted scrypt hashes; session tokens and email codes are stored as SHA-256 |
+| Times are UTC | Every timestamp has a time zone |
+| The original photo is provable | Its SHA-256 is stored beside its path ([ADR 0002](adr/0002-photo-never-regenerated.md)) |
+
+## The ad scene
+
+The scene (`ads.scene`, read by `app/rendering/scene.py`) is what the renderer draws and the checks read. The photo is
+referenced, never embedded; its bytes are only cropped for display.
+
+| Field | Meaning |
+| --- | --- |
+| `headline`, `tagline`, `cta` | The ad words |
+| `price`, `original_price`, `unit` | Formatted from the product facts (for example `৳285`); the original price is shown struck through |
+| `brand_name`, logo | From the brand; without a logo no brand tag is drawn |
+| `size` | `fb` 1200x630, `ig` 1080x1080, `story` 1080x1920, `banner` 1200x300 |
+| `template` | `forest`, `cream`, `sunrise`, `midnight`, `sage` (background, text and accent colours) |
+| `layout` | The user's own placement of each part, as percentages of the canvas |
+| background | A plain template colour, a built-in picture, or an AI-painted backdrop |
+
+The content hash is the SHA-256 of the scene JSON plus the rendered PNG (`content_hash` in `app/domain/ads.py`): any
+change to the words, the choices or the picture gives a new hash and clears approval.
+
+## Working with the database
+
+```bash
+make db-up        # PostgreSQL 19 in Docker
+make migrate      # create or upgrade the tables
+make db-viewer    # Adminer on http://localhost:8080 (server db, user/password/database adbanao)
+```
+
+`DATABASE_URL=postgresql://adbanao:adbanao@localhost:5432/adbanao` in `.env` uses the Docker database. The URL helper
+accepts `postgres://` and `postgresql://` as Neon gives them. Never run `docker compose down -v`: it deletes the data.
+
+## Changing the schema
+
+1. Edit the model in `models.py`.
+2. From `backend/`: `alembic revision --autogenerate -m "short description"`.
+3. Read the generated file and fix what autogenerate misses (renames look like a drop and an add).
+4. `make migrate`, then test the way back with `alembic downgrade -1`, then `make test`. The migration test builds a
+   fresh database from the migrations and fails if it differs from the models.
+5. Model and migration go in the same pull request. Never edit a merged migration; add a new one.
+6. A migration must work with the previous code too (add columns nullable or with a default; drop a column only after no
+   code uses it), because the container migrates before the new code serves.
+
+The full table-by-table walkthrough and the story-style explanation are in the archive:
+[19-database.md](archive/19-database.md), [24-database-story.md](archive/24-database-story.md).

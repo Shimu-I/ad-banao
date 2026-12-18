@@ -52,9 +52,7 @@ def _make_admin(email: str, word: str | None) -> int:
         if (word is not None or not user.admin_secret_hash) and not _set_secret(user, word):
             return 1
         if user.role != ROLE_ADMIN:
-            activity.record(
-                db, events.ADMIN_ROLE_CHANGED, user.id, detail="user -> admin (command line)"
-            )
+            activity.record(db, events.ADMIN_ROLE_CHANGED, user.id, detail="user -> admin (command line)")
             user.role = ROLE_ADMIN
         db.commit()
         print(f"{user.email} is an admin and can sign in on the admin page.")
@@ -90,16 +88,12 @@ def _remove_admin(email: str) -> int:
             print(f"{user.email} is already a normal user.")
             return 0
         others = db.scalar(
-            select(User.id)
-            .where(User.role == ROLE_ADMIN, User.is_active.is_(True), User.id != user.id)
-            .limit(1)
+            select(User.id).where(User.role == ROLE_ADMIN, User.is_active.is_(True), User.id != user.id).limit(1)
         )
         if others is None:
             print("Refusing: this is the last active admin.", file=sys.stderr)
             return 1
-        activity.record(
-            db, events.ADMIN_ROLE_CHANGED, user.id, detail="admin -> user (command line)"
-        )
+        activity.record(db, events.ADMIN_ROLE_CHANGED, user.id, detail="admin -> user (command line)")
         user.role = ROLE_USER
         user.admin_secret_hash = None
         for s in user.sessions:
@@ -110,6 +104,7 @@ def _remove_admin(email: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run one admin command and return the exit code."""
     parser = argparse.ArgumentParser(prog="python -m app.cli", description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     for name in ("make-admin", "set-secret"):

@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/auth/signup"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "pm+{{$timestamp}}@mailinator.com",
+      "password": "blue-River-42",
+      "display_name": "Postman Tester"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("[API-EMAIL-001] status 422", () => pm.response.to.have.status(422));
+      pm.test("[API-EMAIL-001] schema ErrorBody", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_ErrorBody"))));
+      pm.test("[API-EMAIL-001] code disposable_email", () => pm.expect(pm.response.json().code).to.eql("disposable_email"));
+      pm.test("[API-EMAIL-001] no session cookie (no account)", () => pm.expect(pm.response.headers.get("Set-Cookie") || "").not.to.include("adbanao_session="));
+      pm.test("[API-EMAIL-001] message asks for a permanent address", () => pm.expect(pm.response.json().detail.message).to.match(/permanent email/i));
+    language: text/javascript
+order: 1000

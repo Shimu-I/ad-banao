@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 
-@pytest.fixture()
+@pytest.fixture
 def client():
     with TestClient(app) as c:
         yield c
@@ -32,7 +32,8 @@ def test_an_unknown_path_still_gets_the_standard_error_body(client):
     r = client.get("/api/v1/does-not-exist")
     assert r.status_code == 404
     body = r.json()
-    assert body["code"] and body["request_id"] == r.headers["X-Request-ID"]
+    assert body["code"]
+    assert body["request_id"] == r.headers["X-Request-ID"]
 
 
 def test_other_files_in_the_repository_are_not_served(client):

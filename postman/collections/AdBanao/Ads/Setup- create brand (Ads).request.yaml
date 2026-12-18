@@ -1,0 +1,23 @@
+$kind: http-request
+name: "Setup: create brand (Ads)"
+url: "{{base_url}}/api/v1/brands"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "name": "{{brand_name}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set("brand_name", `Postman Brand ${Date.now()}`);
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("status 201", () => pm.response.to.have.status(201));
+      pm.test("schema BrandRead", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_BrandRead"))));
+      pm.collectionVariables.set("brand_id", pm.response.json().id);
+    language: text/javascript
+order: 2000

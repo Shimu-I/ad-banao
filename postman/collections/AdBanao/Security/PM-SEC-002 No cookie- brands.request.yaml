@@ -1,0 +1,17 @@
+$kind: http-request
+name: "PM-SEC-002 No cookie: brands"
+url: "{{base_url}}/api/v1/brands"
+method: GET
+scripts:
+  - type: beforeRequest
+    code: |-
+      // No cookie at all: empty the jar for this address before the request.
+      const jar = pm.cookies.jar();
+      jar.clear(pm.variables.replaceIn("{{base_url}}"), (error) => { if (error) { console.error("cookie jar", error); } });
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-SEC-002] status 401", () => pm.response.to.have.status(401));
+      pm.test("[PM-SEC-002] schema ErrorBody", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_ErrorBody"))));
+    language: text/javascript
+order: 11000

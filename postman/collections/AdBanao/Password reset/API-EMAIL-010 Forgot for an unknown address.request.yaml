@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/auth/password/forgot"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "nobody-{{$timestamp}}@adbanao.test"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("[API-EMAIL-010] status 202", () => pm.response.to.have.status(202));
+      pm.test("[API-EMAIL-010] message says a link was emailed if an account exists", () => pm.expect(pm.response.json().detail).to.match(/If an account uses this address/));
+      pm.collectionVariables.set("forgot_detail", pm.response.json().detail);
+    language: text/javascript
+order: 1000

@@ -1,0 +1,10 @@
+name: local
+values:
+  - key: base_url
+    value: 'http://localhost:8000'
+  - key: admin_email
+    value: e2e-admin@adbanao.test
+  - key: admin_password
+    value: blue-River-42
+  - key: admin_secret
+    value: e2e-secret-word

@@ -24,7 +24,11 @@ function decoder(width: number, height: number, sizes: number[]) {
 describe("prepareForUpload", () => {
   it("sends a photo that already fits exactly as it is", async () => {
     const file = big(1000);
-    expect(await prepareForUpload(file, async () => { throw new Error("must not decode"); })).toBe(file);
+    expect(
+      await prepareForUpload(file, async () => {
+        throw new Error("must not decode");
+      }),
+    ).toBe(file);
   });
 
   it("sends a mid-size photo with few pixels exactly as it is", async () => {
@@ -63,6 +67,10 @@ describe("prepareForUpload", () => {
 
   it("falls back to the original if the photo cannot be read", async () => {
     const file = big(LIMIT_BYTES + 1);
-    expect(await prepareForUpload(file, async () => { throw new Error("bad"); })).toBe(file);
+    expect(
+      await prepareForUpload(file, async () => {
+        throw new Error("bad");
+      }),
+    ).toBe(file);
   });
 });

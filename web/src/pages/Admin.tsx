@@ -1,4 +1,14 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type SyntheticEvent } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  type SyntheticEvent,
+} from "react";
 
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/admin.css?raw";
@@ -14,23 +24,72 @@ type Vars = Record<string, string>;
 type View = "loading" | "denied" | "error" | "app";
 type Period = "today" | "7d" | "30d" | "custom";
 
-interface Person { id: number; display_name: string; is_demo?: boolean }
-interface StatBlock { value: number; previous: number; change_pct: number | null }
-interface Point { date: string; count: number }
+interface Person {
+  id: number;
+  display_name: string;
+  is_demo?: boolean;
+}
+interface StatBlock {
+  value: number;
+  previous: number;
+  change_pct: number | null;
+}
+interface Point {
+  date: string;
+  count: number;
+}
 interface Overview {
-  start: string; end: string;
-  total_users: StatBlock; new_signups: StatBlock; active_users: StatBlock; sign_ins: StatBlock; ads_created: StatBlock;
-  signups_per_day: Point[]; active_per_day: Point[];
+  start: string;
+  end: string;
+  total_users: StatBlock;
+  new_signups: StatBlock;
+  active_users: StatBlock;
+  sign_ins: StatBlock;
+  ads_created: StatBlock;
+  signups_per_day: Point[];
+  active_per_day: Point[];
   top_users: Array<{ user: Person; sign_ins: number; actions: number }>;
 }
 interface UserRow {
-  id: number; display_name: string; email: string; role: string; is_demo: boolean; is_active: boolean; business_name: string | null; language: string;
-  created_at: string; last_active: string | null; sign_ins: number; brands: number; products: number;
+  id: number;
+  display_name: string;
+  email: string;
+  role: string;
+  is_demo: boolean;
+  is_active: boolean;
+  business_name: string | null;
+  language: string;
+  created_at: string;
+  last_active: string | null;
+  sign_ins: number;
+  brands: number;
+  products: number;
 }
-interface UserDetail extends UserRow { phone: string | null; open_sessions: number; has_secret_word?: boolean; recent_events: EventRow[] }
-interface EventRow { event_type: string; detail?: string | null; created_at: string; user?: Person | null; actor?: Person | null }
-interface Page<R> { items: R[]; total: number; per_page: number; page: number }
-interface Me { id: number; display_name: string; email: string; role: string }
+interface UserDetail extends UserRow {
+  phone: string | null;
+  open_sessions: number;
+  has_secret_word?: boolean;
+  recent_events: EventRow[];
+}
+interface EventRow {
+  event_type: string;
+  detail?: string | null;
+  created_at: string;
+  user?: Person | null;
+  actor?: Person | null;
+}
+interface Page<R> {
+  items: R[];
+  total: number;
+  per_page: number;
+  page: number;
+}
+interface Me {
+  id: number;
+  display_name: string;
+  email: string;
+  role: string;
+}
 
 class ApiFail extends Error {
   status: number;
@@ -41,9 +100,13 @@ class ApiFail extends Error {
 }
 
 const API = (() => {
-  const host = window.location.hostname && /^[\w.-]+$/.test(window.location.hostname) ? window.location.hostname : "localhost";
+  const host =
+    window.location.hostname && /^[\w.-]+$/.test(window.location.hostname) ? window.location.hostname : "localhost";
   const override = (window as unknown as { ADBANAO_API?: string }).ADBANAO_API;
-  return (override != null ? override : window.location.port === "5173" ? `http://${host}:8000` : "").replace(/\/$/, "") + "/api/v1";
+  return (
+    (override != null ? override : window.location.port === "5173" ? `http://${host}:8000` : "").replace(/\/$/, "") +
+    "/api/v1"
+  );
 })();
 
 function store(key: string): string | null {
@@ -65,7 +128,8 @@ function remember(key: string, value: string): void {
 function readLook(): { theme: "light" | "dark"; lang: Lang } {
   let theme = store("adbanao-theme");
   const lang = store("adbanao-lang");
-  if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  if (theme !== "light" && theme !== "dark")
+    theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   return { theme: theme as "light" | "dark", lang: lang === "bn" ? "bn" : "en" };
 }
 
@@ -86,25 +150,58 @@ function Icon({ id, cls = "" }: { id: string; cls?: string }) {
   );
 }
 const Avatar = ({ name, big }: { name?: string | null; big?: boolean }) => (
-  <span className={"av" + (big ? " big" : "")} aria-hidden="true">{initial(name)}</span>
+  <span className={"av" + (big ? " big" : "")} aria-hidden="true">
+    {initial(name)}
+  </span>
 );
 
-const STATS: Array<[keyof Pick<Overview, "total_users" | "new_signups" | "active_users" | "sign_ins" | "ads_created">, string, string]> = [
-  ["total_users", "total", "i-users"], ["new_signups", "signups", "i-plus"], ["active_users", "active", "i-check"],
-  ["sign_ins", "signins", "i-in"], ["ads_created", "ads", "i-mega"],
+const STATS: Array<
+  [keyof Pick<Overview, "total_users" | "new_signups" | "active_users" | "sign_ins" | "ads_created">, string, string]
+> = [
+  ["total_users", "total", "i-users"],
+  ["new_signups", "signups", "i-plus"],
+  ["active_users", "active", "i-check"],
+  ["sign_ins", "signins", "i-in"],
+  ["ads_created", "ads", "i-mega"],
 ];
 const COLS: Array<[string | null, string]> = [
-  ["name", "h.name"], ["email", "h.email"], [null, "h.business"], [null, "h.lang"], ["joined", "h.joined"], ["last_active", "h.last"],
-  ["sign_ins", "h.signins"], ["brands", "h.brands"], ["products", "h.products"], [null, "h.status"],
+  ["name", "h.name"],
+  ["email", "h.email"],
+  [null, "h.business"],
+  [null, "h.lang"],
+  ["joined", "h.joined"],
+  ["last_active", "h.last"],
+  ["sign_ins", "h.signins"],
+  ["brands", "h.brands"],
+  ["products", "h.products"],
+  [null, "h.status"],
 ];
 const EV_ICON: Record<string, [string, string]> = {
-  signup: ["i-plus", ""], login: ["i-in", ""], login_failed: ["i-warn", "bad"], login_blocked: ["i-ban", "bad"], logout: ["i-out", ""],
-  password_changed: ["i-edit", "warn"], profile_updated: ["i-edit", "warn"], admin_login: ["i-shield", ""], admin_login_failed: ["i-warn", "bad"],
-  admin_role_changed: ["i-shield", "warn"], admin_suspended: ["i-ban", "bad"], admin_reactivated: ["i-check", ""], admin_signed_out_user: ["i-out", "warn"],
+  signup: ["i-plus", ""],
+  login: ["i-in", ""],
+  login_failed: ["i-warn", "bad"],
+  login_blocked: ["i-ban", "bad"],
+  logout: ["i-out", ""],
+  password_changed: ["i-edit", "warn"],
+  profile_updated: ["i-edit", "warn"],
+  admin_login: ["i-shield", ""],
+  admin_login_failed: ["i-warn", "bad"],
+  admin_role_changed: ["i-shield", "warn"],
+  admin_suspended: ["i-ban", "bad"],
+  admin_reactivated: ["i-check", ""],
+  admin_signed_out_user: ["i-out", "warn"],
 };
-const evIcon = (type: string): [string, string] => EV_ICON[type] || (type.indexOf("archived") > 0 ? ["i-edit", "warn"] : ["i-bars", ""]);
+const evIcon = (type: string): [string, string] =>
+  EV_ICON[type] || (type.indexOf("archived") > 0 ? ["i-edit", "warn"] : ["i-bars", ""]);
 
-interface ActionDef { body?: Record<string, unknown>; out?: boolean; k: string; toast: string; danger?: boolean; label: string }
+interface ActionDef {
+  body?: Record<string, unknown>;
+  out?: boolean;
+  k: string;
+  toast: string;
+  danger?: boolean;
+  label: string;
+}
 const ACTIONS: Record<string, ActionDef> = {
   suspend: { body: { is_active: false }, k: "c.suspend", toast: "t.suspend", danger: true, label: "act.suspend" },
   react: { body: { is_active: true }, k: "c.react", toast: "t.react", label: "act.reactivate" },
@@ -139,24 +236,49 @@ function Pager({ c, d, go }: { c: Ctx; d: Page<unknown> | null; go: (p: number) 
   return (
     <>
       <span className="sum">{c.t("of", { a: c.nf(a), b: c.nf(b), t: c.nf(d.total) })}</span>
-      <button type="button" disabled={cur <= 1} aria-label="Previous" onClick={() => go(cur - 1)}>‹</button>
+      <button type="button" disabled={cur <= 1} aria-label="Previous" onClick={() => go(cur - 1)}>
+        ‹
+      </button>
       {shown.map((p) => {
         const gap = p - last > 1;
         last = p;
         return (
           <Fragment key={p}>
             {gap && <span>…</span>}
-            <button type="button" aria-current={p === cur ? "page" : undefined} onClick={() => go(p)}>{c.nf(p)}</button>
+            <button type="button" aria-current={p === cur ? "page" : undefined} onClick={() => go(p)}>
+              {c.nf(p)}
+            </button>
           </Fragment>
         );
       })}
-      <button type="button" disabled={cur >= pages} aria-label="Next" onClick={() => go(cur + 1)}>›</button>
+      <button type="button" disabled={cur >= pages} aria-label="Next" onClick={() => go(cur + 1)}>
+        ›
+      </button>
     </>
   );
 }
 
-
-function ChartCard({ c, id, k, mode, setMode, titleKey, iconId, points, kind }: { c: Ctx; id: string; k: "signups" | "active"; mode: "chart" | "table"; setMode: (k: "signups" | "active", m: "chart" | "table") => void; titleKey: string; iconId: string; points: Point[]; kind: "bar" | "line" }) {
+function ChartCard({
+  c,
+  id,
+  k,
+  mode,
+  setMode,
+  titleKey,
+  iconId,
+  points,
+  kind,
+}: {
+  c: Ctx;
+  id: string;
+  k: "signups" | "active";
+  mode: "chart" | "table";
+  setMode: (k: "signups" | "active", m: "chart" | "table") => void;
+  titleKey: string;
+  iconId: string;
+  points: Point[];
+  kind: "bar" | "line";
+}) {
   const box = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -169,37 +291,62 @@ function ChartCard({ c, id, k, mode, setMode, titleKey, iconId, points, kind }: 
     body = (
       <div className="table-scroll">
         <table className="mini-table">
-          <thead><tr><th>{c.t("date")}</th><th>{c.t("count")}</th></tr></thead>
+          <thead>
+            <tr>
+              <th>{c.t("date")}</th>
+              <th>{c.t("count")}</th>
+            </tr>
+          </thead>
           <tbody>
             {points.map((p) => (
-              <tr key={p.date}><td>{c.fmtDay(p.date, true)}</td><td>{c.nf(p.count)}</td></tr>
+              <tr key={p.date}>
+                <td>{c.fmtDay(p.date, true)}</td>
+                <td>{c.nf(p.count)}</td>
+              </tr>
             ))}
           </tbody>
         </table>
       </div>
     );
   } else {
-    const W = Math.max(300, Math.round(width - 32)) || 520, H = 250, L = 34, R = 8, Tp = 10, B = 28;
-    const iw = W - L - R, ih = H - Tp - B;
+    const W = Math.max(300, Math.round(width - 32)) || 520,
+      H = 250,
+      L = 34,
+      R = 8,
+      Tp = 10,
+      B = 28;
+    const iw = W - L - R,
+      ih = H - Tp - B;
     const max = niceMax(Math.max(...points.map((p) => p.count)));
     const y = (v: number) => Tp + ih - (v / max) * ih;
-    const n = points.length, step = iw / n, every = Math.ceil(n / Math.max(2, Math.floor(iw / 62)));
+    const n = points.length,
+      step = iw / n,
+      every = Math.ceil(n / Math.max(2, Math.floor(iw / 62)));
     body = (
       <div className="svgbox">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={c.t(titleKey) + ": " + points.map((p) => c.fmtDay(p.date) + " " + p.count).join(", ")}>
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          role="img"
+          aria-label={c.t(titleKey) + ": " + points.map((p) => c.fmtDay(p.date) + " " + p.count).join(", ")}
+        >
           <g className="axis">
             {[0, 1, 2, 3, 4].map((i) => {
-              const v = (max / 4) * i, yy = y(v);
+              const v = (max / 4) * i,
+                yy = y(v);
               return (
                 <Fragment key={i}>
                   <line className={i === 0 ? "baseline" : "gridline"} x1={L} x2={W - R} y1={yy} y2={yy} />
-                  <text x={L - 6} y={yy + 4} textAnchor="end">{c.nf(Math.round(v * 10) / 10)}</text>
+                  <text x={L - 6} y={yy + 4} textAnchor="end">
+                    {c.nf(Math.round(v * 10) / 10)}
+                  </text>
                 </Fragment>
               );
             })}
             {points.map((p, idx) =>
               idx % every === 0 ? (
-                <text key={idx} x={L + step * idx + step / 2} y={H - 8} textAnchor="middle">{c.fmtDay(p.date)}</text>
+                <text key={idx} x={L + step * idx + step / 2} y={H - 8} textAnchor="middle">
+                  {c.fmtDay(p.date)}
+                </text>
               ) : null,
             )}
           </g>
@@ -207,13 +354,26 @@ function ChartCard({ c, id, k, mode, setMode, titleKey, iconId, points, kind }: 
             {kind === "bar"
               ? points.map((p, idx) => {
                   const bw = Math.min(46, step * 0.62);
-                  const cx = L + step * idx + step / 2, top = y(p.count), hgt = Tp + ih - top;
+                  const cx = L + step * idx + step / 2,
+                    top = y(p.count),
+                    hgt = Tp + ih - top;
                   const r = Math.min(4, bw / 2, hgt);
                   return (
                     <g key={idx}>
-                      <rect className="hit" x={L + step * idx} y={Tp} width={step} height={ih} tabIndex={0} {...c.tipProps(c.fmtDay(p.date, true) + ": " + c.nf(p.count))} />
+                      <rect
+                        className="hit"
+                        x={L + step * idx}
+                        y={Tp}
+                        width={step}
+                        height={ih}
+                        tabIndex={0}
+                        {...c.tipProps(c.fmtDay(p.date, true) + ": " + c.nf(p.count))}
+                      />
                       {p.count > 0 && (
-                        <path className="mark" d={`M${cx - bw / 2} ${Tp + ih}V${top + r}Q${cx - bw / 2} ${top} ${cx - bw / 2 + r} ${top}H${cx + bw / 2 - r}Q${cx + bw / 2} ${top} ${cx + bw / 2} ${top + r}V${Tp + ih}Z`} />
+                        <path
+                          className="mark"
+                          d={`M${cx - bw / 2} ${Tp + ih}V${top + r}Q${cx - bw / 2} ${top} ${cx - bw / 2 + r} ${top}H${cx + bw / 2 - r}Q${cx + bw / 2} ${top} ${cx + bw / 2} ${top + r}V${Tp + ih}Z`}
+                        />
                       )}
                     </g>
                   );
@@ -225,7 +385,14 @@ function ChartCard({ c, id, k, mode, setMode, titleKey, iconId, points, kind }: 
                       <polyline className="line" points={pts.map((q) => q[0] + "," + q[1]).join(" ")} />
                       {points.map((p, idx) => (
                         <Fragment key={idx}>
-                          <circle className="hit" cx={pts[idx][0]} cy={pts[idx][1]} r={16} tabIndex={0} {...c.tipProps(c.fmtDay(p.date, true) + ": " + c.nf(p.count))} />
+                          <circle
+                            className="hit"
+                            cx={pts[idx][0]}
+                            cy={pts[idx][1]}
+                            r={16}
+                            tabIndex={0}
+                            {...c.tipProps(c.fmtDay(p.date, true) + ": " + c.nf(p.count))}
+                          />
                           <circle className="pt" cx={pts[idx][0]} cy={pts[idx][1]} r={4.5} />
                         </Fragment>
                       ))}
@@ -240,10 +407,17 @@ function ChartCard({ c, id, k, mode, setMode, titleKey, iconId, points, kind }: 
   return (
     <section className="card chart" id={id} ref={box}>
       <div className="chart-h">
-        <h2><Icon id={iconId} />{c.t(titleKey)}</h2>
+        <h2>
+          <Icon id={iconId} />
+          {c.t(titleKey)}
+        </h2>
         <div className="toggle" role="group" aria-label={c.t(titleKey)}>
-          <button type="button" aria-pressed={mode === "chart"} onClick={() => setMode(k, "chart")}>{c.t("chart")}</button>
-          <button type="button" aria-pressed={mode === "table"} onClick={() => setMode(k, "table")}>{c.t("table")}</button>
+          <button type="button" aria-pressed={mode === "chart"} onClick={() => setMode(k, "chart")}>
+            {c.t("chart")}
+          </button>
+          <button type="button" aria-pressed={mode === "table"} onClick={() => setMode(k, "table")}>
+            {c.t("table")}
+          </button>
         </div>
       </div>
       {body}
@@ -270,13 +444,32 @@ export function Admin() {
   const [dEnd, setDEnd] = useState(today);
 
   const [overview, setOverview] = useState<Overview | null>(null);
-  const [chartMode, setChartMode] = useState<{ signups: "chart" | "table"; active: "chart" | "table" }>({ signups: "chart", active: "chart" });
+  const [chartMode, setChartMode] = useState<{ signups: "chart" | "table"; active: "chart" | "table" }>({
+    signups: "chart",
+    active: "chart",
+  });
   const [resizeTick, setResizeTick] = useState(0);
 
-  const [users, setUsers] = useState({ q: "", status: "all", role: "all", language: "all", sort: "joined", dir: "desc", page: 1, per: 25 });
+  const [users, setUsers] = useState({
+    q: "",
+    status: "all",
+    role: "all",
+    language: "all",
+    sort: "joined",
+    dir: "desc",
+    page: 1,
+    per: 25,
+  });
   const [usersData, setUsersData] = useState<Page<UserRow> | null>(null);
   const [qInput, setQInput] = useState("");
-  const [act, setAct] = useState({ group: "all", scope: "period", page: 1, per: 25, userId: null as number | null, userName: "" });
+  const [act, setAct] = useState({
+    group: "all",
+    scope: "period",
+    page: 1,
+    per: 25,
+    userId: null as number | null,
+    userName: "",
+  });
   const [actData, setActData] = useState<Page<EventRow> | null>(null);
 
   const [tab, setTab] = useState<"users" | "activity">("users");
@@ -289,7 +482,11 @@ export function Admin() {
   const lastFocus = useRef<Element | null>(null);
   const panelIn = useRef<HTMLDivElement>(null);
 
-  const [toastState, setToastState] = useState<{ msg: string; bad: boolean; shown: boolean }>({ msg: "", bad: false, shown: false });
+  const [toastState, setToastState] = useState<{ msg: string; bad: boolean; shown: boolean }>({
+    msg: "",
+    bad: false,
+    shown: false,
+  });
   const toastTimer = useRef<number | undefined>(undefined);
   const tipRef = useRef<HTMLDivElement>(null);
   const tabsCard = useRef<HTMLElement>(null);
@@ -308,9 +505,15 @@ export function Admin() {
   const nf = (n: number) => new Intl.NumberFormat(locale).format(n);
   const fmtDay = (iso: string, withYear?: boolean) => {
     const d = new Date(iso.length === 10 ? iso + "T00:00:00Z" : iso);
-    return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: withYear ? "numeric" : undefined, timeZone: "UTC" }).format(d);
+    return new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "short",
+      year: withYear ? "numeric" : undefined,
+      timeZone: "UTC",
+    }).format(d);
   };
-  const fmtDate = (iso: string) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
+  const fmtDate = (iso: string) =>
+    new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
   const ago = (iso: string | null | undefined) => {
     if (!iso) return t("never");
     const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
@@ -410,7 +613,20 @@ export function Admin() {
   useEffect(() => {
     if (view !== "app") return;
     const u = users;
-    api<Page<UserRow>>("GET", "/admin/users?" + qs({ q: u.q.trim(), status: u.status, role: u.role, language: u.language, sort: u.sort, direction: u.dir, page: u.page, per_page: u.per }))
+    api<Page<UserRow>>(
+      "GET",
+      "/admin/users?" +
+        qs({
+          q: u.q.trim(),
+          status: u.status,
+          role: u.role,
+          language: u.language,
+          sort: u.sort,
+          direction: u.dir,
+          page: u.page,
+          per_page: u.per,
+        }),
+    )
       .then((d) => setUsersData(d))
       .catch(fail);
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -584,20 +800,29 @@ export function Admin() {
   const setMode = (k: "signups" | "active", m: "chart" | "table") => setChartMode((cur) => ({ ...cur, [k]: m }));
   void resizeTick; // a window resize re-draws the charts at the new width
 
-  const statusEl = (u: UserRow) => <span className={"status" + (u.is_active ? "" : " off")}>{t(u.is_active ? "s.active" : "s.suspended")}</span>;
+  const statusEl = (u: UserRow) => (
+    <span className={"status" + (u.is_active ? "" : " off")}>{t(u.is_active ? "s.active" : "s.suspended")}</span>
+  );
   const feedItems = (list: EventRow[], withUser: boolean) =>
     list.map((e, i) => {
       const ic = evIcon(e.event_type);
       const who = e.user ? e.user.display_name : t("unknownUser");
-      const what = t("e." + e.event_type) + (e.detail && e.event_type !== "login_failed" ? " — " + e.detail : "") + (e.actor ? " (" + t("by", { n: e.actor.display_name }) + ")" : "");
+      const what =
+        t("e." + e.event_type) +
+        (e.detail && e.event_type !== "login_failed" ? " — " + e.detail : "") +
+        (e.actor ? " (" + t("by", { n: e.actor.display_name }) + ")" : "");
       return (
         <li key={i}>
-          <span className={"ev " + ic[1]}><Icon id={ic[0]} /></span>
+          <span className={"ev " + ic[1]}>
+            <Icon id={ic[0]} />
+          </span>
           <div>
             {withUser ? <div className="who-l">{who}</div> : null}
             <div className="what">{what}</div>
           </div>
-          <time dateTime={e.created_at} title={new Date(e.created_at).toLocaleString(locale)}>{ago(e.created_at)}</time>
+          <time dateTime={e.created_at} title={new Date(e.created_at).toLocaleString(locale)}>
+            {ago(e.created_at)}
+          </time>
         </li>
       );
     });
@@ -612,20 +837,48 @@ export function Admin() {
   return (
     // The old pages sat in a wrapper like this one.
     <div style={{ display: "contents" }}>
-      <a className="skip" href="#main">Skip to content</a>
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
       <div className="shell">
         <div className="scrim" id="scrim" hidden={!sideOpen} onClick={() => setSideOpen(false)}></div>
         <aside className={sideOpen ? "side open" : "side"} id="side" aria-label="Admin menu">
-          <a className="brand" href="/next/" aria-label="AdBanao home"><span className="logo" aria-hidden="true">a.</span><span className="wm">AdBanao</span></a>
+          <a className="brand" href="/next/" aria-label="AdBanao home">
+            <span className="logo" aria-hidden="true">
+              a.
+            </span>
+            <span className="wm">AdBanao</span>
+          </a>
           <nav className="nav">
-            <a href="#dashboard" data-nav="dashboard" className={navOn === "dashboard" ? "on" : undefined}><Icon id="i-home" /><span>{t("nav.dashboard")}</span></a>
-            <a href="#users" data-nav="users" className={navOn === "users" ? "on" : undefined}><Icon id="i-users" /><span>{t("nav.users")}</span></a>
-            <a href="#activity" data-nav="activity" className={navOn === "activity" ? "on" : undefined}><Icon id="i-clock" /><span>{t("nav.activity")}</span></a>
-            <span className="soon" aria-disabled="true"><Icon id="i-chart" /><span>{t("nav.analytics")}</span><em>{t("soon")}</em></span>
-            <span className="soon" aria-disabled="true"><Icon id="i-gear" /><span>{t("nav.settings")}</span><em>{t("soon")}</em></span>
+            <a href="#dashboard" data-nav="dashboard" className={navOn === "dashboard" ? "on" : undefined}>
+              <Icon id="i-home" />
+              <span>{t("nav.dashboard")}</span>
+            </a>
+            <a href="#users" data-nav="users" className={navOn === "users" ? "on" : undefined}>
+              <Icon id="i-users" />
+              <span>{t("nav.users")}</span>
+            </a>
+            <a href="#activity" data-nav="activity" className={navOn === "activity" ? "on" : undefined}>
+              <Icon id="i-clock" />
+              <span>{t("nav.activity")}</span>
+            </a>
+            <span className="soon" aria-disabled="true">
+              <Icon id="i-chart" />
+              <span>{t("nav.analytics")}</span>
+              <em>{t("soon")}</em>
+            </span>
+            <span className="soon" aria-disabled="true">
+              <Icon id="i-gear" />
+              <span>{t("nav.settings")}</span>
+              <em>{t("soon")}</em>
+            </span>
           </nav>
           <div className="side-card" aria-hidden="true">
-            <svg viewBox="0 0 120 70" className="shop"><rect x="30" y="26" width="60" height="38" rx="3" fill="none" stroke="currentColor" strokeWidth="2.5" /><path d="M26 26h68l-5-14H31z" fill="currentColor" opacity=".85" /><rect x="50" y="40" width="20" height="24" rx="2" fill="none" stroke="currentColor" strokeWidth="2.5" /></svg>
+            <svg viewBox="0 0 120 70" className="shop">
+              <rect x="30" y="26" width="60" height="38" rx="3" fill="none" stroke="currentColor" strokeWidth="2.5" />
+              <path d="M26 26h68l-5-14H31z" fill="currentColor" opacity=".85" />
+              <rect x="50" y="40" width="20" height="24" rx="2" fill="none" stroke="currentColor" strokeWidth="2.5" />
+            </svg>
             <b>{t("side.t")}</b>
             <small>{t("side.s")}</small>
           </div>
@@ -633,35 +886,94 @@ export function Admin() {
 
         <div className="content">
           <header className="top">
-            <button className="icon-btn menu" id="menuBtn" type="button" aria-label="Menu" aria-controls="side" aria-expanded={sideOpen} onClick={() => setSideOpen(!sideOpen)}><Icon id="i-menu" /></button>
-            <a className="brand brand-m" href="/next/" aria-label="AdBanao home"><span className="logo" aria-hidden="true">a.</span><span className="wm">AdBanao</span></a>
+            <button
+              className="icon-btn menu"
+              id="menuBtn"
+              type="button"
+              aria-label="Menu"
+              aria-controls="side"
+              aria-expanded={sideOpen}
+              onClick={() => setSideOpen(!sideOpen)}
+            >
+              <Icon id="i-menu" />
+            </button>
+            <a className="brand brand-m" href="/next/" aria-label="AdBanao home">
+              <span className="logo" aria-hidden="true">
+                a.
+              </span>
+              <span className="wm">AdBanao</span>
+            </a>
             <div className="titles">
               <h1>{t("title")}</h1>
               <p>{t("subtitle")}</p>
             </div>
             <div className="tools">
-              <button className="pill" id="langBtn" type="button" aria-label={lang === "bn" ? "ভাষা বদলান" : "Switch language"} onClick={() => {
-                const next: Lang = lang === "bn" ? "en" : "bn";
-                remember("adbanao-lang", next);
-                setLang(next);
-              }}><span data-l="en">EN</span><span data-l="bn">বাংলা</span></button>
-              <button className="theme" id="themeBtn" type="button" role="switch" aria-checked={theme === "dark"} aria-label="Dark mode" onClick={() => {
-                const next = theme === "dark" ? "light" : "dark";
-                setTheme(next);
-                remember("adbanao-theme", next);
-              }}><Icon id="i-sun" cls="sun" /><span className="knob"></span><Icon id="i-moon" cls="moon" /></button>
+              <button
+                className="pill"
+                id="langBtn"
+                type="button"
+                aria-label={lang === "bn" ? "ভাষা বদলান" : "Switch language"}
+                onClick={() => {
+                  const next: Lang = lang === "bn" ? "en" : "bn";
+                  remember("adbanao-lang", next);
+                  setLang(next);
+                }}
+              >
+                <span data-l="en">EN</span>
+                <span data-l="bn">বাংলা</span>
+              </button>
+              <button
+                className="theme"
+                id="themeBtn"
+                type="button"
+                role="switch"
+                aria-checked={theme === "dark"}
+                aria-label="Dark mode"
+                onClick={() => {
+                  const next = theme === "dark" ? "light" : "dark";
+                  setTheme(next);
+                  remember("adbanao-theme", next);
+                }}
+              >
+                <Icon id="i-sun" cls="sun" />
+                <span className="knob"></span>
+                <Icon id="i-moon" cls="moon" />
+              </button>
               <div className="who">
-                <button className="who-btn" id="whoBtn" type="button" aria-haspopup="true" aria-expanded={whoOpen} onClick={() => setWhoOpen(!whoOpen)}>
-                  <span className="av" id="whoAv">{me ? initial(me.display_name) : "A"}</span><span className="who-name" id="whoName">{me ? me.display_name : "Admin"}</span><Icon id="i-down" />
+                <button
+                  className="who-btn"
+                  id="whoBtn"
+                  type="button"
+                  aria-haspopup="true"
+                  aria-expanded={whoOpen}
+                  onClick={() => setWhoOpen(!whoOpen)}
+                >
+                  <span className="av" id="whoAv">
+                    {me ? initial(me.display_name) : "A"}
+                  </span>
+                  <span className="who-name" id="whoName">
+                    {me ? me.display_name : "Admin"}
+                  </span>
+                  <Icon id="i-down" />
                 </button>
                 <div className="menu-pop" id="whoMenu" hidden={!whoOpen}>
-                  <div className="who-mail" id="whoMail">{me?.email}</div>
+                  <div className="who-mail" id="whoMail">
+                    {me?.email}
+                  </div>
                   <a href="/next/">{t("menu.home")}</a>
-                  <button type="button" id="signOutBtn" onClick={() => {
-                    api("POST", "/auth/logout").catch(() => {}).then(() => {
-                      window.location.href = "/next/admin-login";
-                    });
-                  }}>{t("menu.signout")}</button>
+                  <button
+                    type="button"
+                    id="signOutBtn"
+                    onClick={() => {
+                      api("POST", "/auth/logout")
+                        .catch(() => {})
+                        .then(() => {
+                          window.location.href = "/next/admin-login";
+                        });
+                    }}
+                  >
+                    {t("menu.signout")}
+                  </button>
                 </div>
               </div>
             </div>
@@ -672,58 +984,162 @@ export function Admin() {
               <Icon id="i-lock" cls="big" />
               <h2>{t("denied.t")}</h2>
               <p>{t("denied.d")}</p>
-              <a className="btn" href="/next/">{t("menu.home")}</a>
+              <a className="btn" href="/next/">
+                {t("menu.home")}
+              </a>
             </section>
             <section id="error" className="card denied" hidden={view !== "error"} role="alert">
               <Icon id="i-warn" cls="big" />
               <h2>{t("err.t")}</h2>
               <p id="errMsg">{errMsg}</p>
-              <button className="btn" type="button" id="retryBtn" onClick={() => {
-                setView("loading");
-                setLoadKey((n) => n + 1);
-              }}>{t("retry")}</button>
+              <button
+                className="btn"
+                type="button"
+                id="retryBtn"
+                onClick={() => {
+                  setView("loading");
+                  setLoadKey((n) => n + 1);
+                }}
+              >
+                {t("retry")}
+              </button>
             </section>
 
             <div id="app" hidden={view !== "app"}>
               <div className="bar">
                 <div className="seg" role="group" aria-label="Period" id="period">
-                  <button type="button" data-p="today" className={period === "today" ? "on" : undefined} onClick={() => setPeriodTo("today")}>{t("p.today")}</button>
-                  <button type="button" data-p="7d" className={period === "7d" ? "on" : undefined} onClick={() => setPeriodTo("7d")}>{t("p.7d")}</button>
-                  <button type="button" data-p="30d" className={period === "30d" ? "on" : undefined} onClick={() => setPeriodTo("30d")}>{t("p.30d")}</button>
-                  <button type="button" data-p="custom" className={period === "custom" ? "on" : undefined} onClick={() => setPeriodTo("custom")}><span>{t("p.custom")}</span><Icon id="i-cal" /></button>
+                  <button
+                    type="button"
+                    data-p="today"
+                    className={period === "today" ? "on" : undefined}
+                    onClick={() => setPeriodTo("today")}
+                  >
+                    {t("p.today")}
+                  </button>
+                  <button
+                    type="button"
+                    data-p="7d"
+                    className={period === "7d" ? "on" : undefined}
+                    onClick={() => setPeriodTo("7d")}
+                  >
+                    {t("p.7d")}
+                  </button>
+                  <button
+                    type="button"
+                    data-p="30d"
+                    className={period === "30d" ? "on" : undefined}
+                    onClick={() => setPeriodTo("30d")}
+                  >
+                    {t("p.30d")}
+                  </button>
+                  <button
+                    type="button"
+                    data-p="custom"
+                    className={period === "custom" ? "on" : undefined}
+                    onClick={() => setPeriodTo("custom")}
+                  >
+                    <span>{t("p.custom")}</span>
+                    <Icon id="i-cal" />
+                  </button>
                 </div>
                 <div className="custom" id="customBox" hidden={period !== "custom"}>
-                  <label><span>{t("from")}</span><input type="date" id="dStart" value={dStart} onChange={(e) => setDStart(e.target.value)} /></label>
-                  <label><span>{t("to")}</span><input type="date" id="dEnd" max={today} value={dEnd} onChange={(e) => setDEnd(e.target.value)} /></label>
-                  <button type="button" className="btn small" id="applyCustom" onClick={() => {
-                    if (!dStart || !dEnd || dStart > dEnd) {
-                      toast(lang === "bn" ? "সঠিক শুরু ও শেষ তারিখ দিন।" : "Pick a start date that is not after the end date.", true);
-                      return;
-                    }
-                    setRange({ start: dStart, end: dEnd });
-                  }}>{t("apply")}</button>
+                  <label>
+                    <span>{t("from")}</span>
+                    <input type="date" id="dStart" value={dStart} onChange={(e) => setDStart(e.target.value)} />
+                  </label>
+                  <label>
+                    <span>{t("to")}</span>
+                    <input type="date" id="dEnd" max={today} value={dEnd} onChange={(e) => setDEnd(e.target.value)} />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn small"
+                    id="applyCustom"
+                    onClick={() => {
+                      if (!dStart || !dEnd || dStart > dEnd) {
+                        toast(
+                          lang === "bn"
+                            ? "সঠিক শুরু ও শেষ তারিখ দিন।"
+                            : "Pick a start date that is not after the end date.",
+                          true,
+                        );
+                        return;
+                      }
+                      setRange({ start: dStart, end: dEnd });
+                    }}
+                  >
+                    {t("apply")}
+                  </button>
                 </div>
                 <div className="dl">
-                  <button type="button" className="btn" id="dlUsers" onClick={() => download("/admin/export/users.csv?" + qs({ q: users.q.trim(), status: users.status, role: users.role, language: users.language }), "adbanao-users.csv")}><Icon id="i-dl" /><span>{t("dl.users")}</span></button>
-                  <button type="button" className="btn" id="dlActivity" onClick={() => download("/admin/export/activity.csv?" + qs(activityQuery()), "adbanao-activity.csv")}><Icon id="i-dl" /><span>{t("dl.activity")}</span></button>
+                  <button
+                    type="button"
+                    className="btn"
+                    id="dlUsers"
+                    onClick={() =>
+                      download(
+                        "/admin/export/users.csv?" +
+                          qs({ q: users.q.trim(), status: users.status, role: users.role, language: users.language }),
+                        "adbanao-users.csv",
+                      )
+                    }
+                  >
+                    <Icon id="i-dl" />
+                    <span>{t("dl.users")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    id="dlActivity"
+                    onClick={() =>
+                      download("/admin/export/activity.csv?" + qs(activityQuery()), "adbanao-activity.csv")
+                    }
+                  >
+                    <Icon id="i-dl" />
+                    <span>{t("dl.activity")}</span>
+                  </button>
                 </div>
               </div>
-              <p className="note" id="rangeNote">{overview ? t("range", { a: fmtDay(overview.start, true), b: fmtDay(overview.end, true) }) : ""}</p>
+              <p className="note" id="rangeNote">
+                {overview ? t("range", { a: fmtDay(overview.start, true), b: fmtDay(overview.end, true) }) : ""}
+              </p>
 
               <section className="stats" id="stats" aria-label="Summary">
                 {overview &&
                   STATS.map(([key, label, ic]) => {
                     const st = overview[key];
                     let detailNode: ReactNode;
-                    if (key === "ads_created" && st.value === 0 && st.previous === 0) detailNode = <><Icon id="i-clock" />{t("comingSoon")}</>;
-                    else if (st.change_pct === null) detailNode = <><span className="chg flat">–</span><span className="vs">{t("noCompare")}</span></>;
+                    if (key === "ads_created" && st.value === 0 && st.previous === 0)
+                      detailNode = (
+                        <>
+                          <Icon id="i-clock" />
+                          {t("comingSoon")}
+                        </>
+                      );
+                    else if (st.change_pct === null)
+                      detailNode = (
+                        <>
+                          <span className="chg flat">–</span>
+                          <span className="vs">{t("noCompare")}</span>
+                        </>
+                      );
                     else {
-                      const up = st.change_pct > 0, flat = st.change_pct === 0;
-                      detailNode = <><span className={"chg " + (flat ? "flat" : up ? "up" : "down")}>{(flat ? "=" : up ? "↑" : "↓") + " " + nf(Math.abs(st.change_pct)) + "%"}</span><span className="vs">{t("vs")}</span></>;
+                      const up = st.change_pct > 0,
+                        flat = st.change_pct === 0;
+                      detailNode = (
+                        <>
+                          <span className={"chg " + (flat ? "flat" : up ? "up" : "down")}>
+                            {(flat ? "=" : up ? "↑" : "↓") + " " + nf(Math.abs(st.change_pct)) + "%"}
+                          </span>
+                          <span className="vs">{t("vs")}</span>
+                        </>
+                      );
                     }
                     return (
                       <article className="card stat" key={key}>
-                        <div className="ic"><Icon id={ic} /></div>
+                        <div className="ic">
+                          <Icon id={ic} />
+                        </div>
                         <div className="n">{nf(st.value)}</div>
                         <div className="l">{t(label)}</div>
                         <div className="d">{detailNode}</div>
@@ -733,12 +1149,43 @@ export function Admin() {
               </section>
 
               <div className="grid2">
-                {overview ? <ChartCard c={ctx} mode={chartMode.signups} setMode={setMode} id="cSignups" k="signups" titleKey="c.signups" iconId="i-bars" points={overview.signups_per_day} kind="bar" /> : <section className="card chart" id="cSignups"></section>}
-                {overview ? <ChartCard c={ctx} mode={chartMode.active} setMode={setMode} id="cActive" k="active" titleKey="c.active" iconId="i-trend" points={overview.active_per_day} kind="line" /> : <section className="card chart" id="cActive"></section>}
+                {overview ? (
+                  <ChartCard
+                    c={ctx}
+                    mode={chartMode.signups}
+                    setMode={setMode}
+                    id="cSignups"
+                    k="signups"
+                    titleKey="c.signups"
+                    iconId="i-bars"
+                    points={overview.signups_per_day}
+                    kind="bar"
+                  />
+                ) : (
+                  <section className="card chart" id="cSignups"></section>
+                )}
+                {overview ? (
+                  <ChartCard
+                    c={ctx}
+                    mode={chartMode.active}
+                    setMode={setMode}
+                    id="cActive"
+                    k="active"
+                    titleKey="c.active"
+                    iconId="i-trend"
+                    points={overview.active_per_day}
+                    kind="line"
+                  />
+                ) : (
+                  <section className="card chart" id="cActive"></section>
+                )}
                 <section className="card topc" id="cTop">
                   {overview && (
                     <>
-                      <h2><Icon id="i-trophy" />{t("c.top")}</h2>
+                      <h2>
+                        <Icon id="i-trophy" />
+                        {t("c.top")}
+                      </h2>
                       {!overview.top_users.length ? (
                         <div className="empty">{t("noTop")}</div>
                       ) : (
@@ -747,7 +1194,10 @@ export function Admin() {
                             <li key={i}>
                               <span className="rk">{nf(i + 1)}</span>
                               <Avatar name={u.user.display_name} />
-                              <div><b>{u.user.display_name}</b><small>{t("topLine", { s: nf(u.sign_ins), a: nf(u.actions) })}</small></div>
+                              <div>
+                                <b>{u.user.display_name}</b>
+                                <small>{t("topLine", { s: nf(u.sign_ins), a: nf(u.actions) })}</small>
+                              </div>
                               {u.user.is_demo ? <span className="badge demo">{t("demo")}</span> : null}
                             </li>
                           ))}
@@ -760,29 +1210,109 @@ export function Admin() {
 
               <section className="card tabs-card" id="tabsCard" ref={tabsCard}>
                 <div className="tabs" role="tablist">
-                  <button role="tab" id="tabUsers" aria-selected={tab === "users"} aria-controls="paneUsers" type="button" onClick={() => setTab("users")}><Icon id="i-users" /><span>{t("nav.users")}</span></button>
-                  <button role="tab" id="tabActivity" aria-selected={tab === "activity"} aria-controls="paneActivity" type="button" onClick={() => setTab("activity")}><Icon id="i-clock" /><span>{t("nav.activity")}</span></button>
+                  <button
+                    role="tab"
+                    id="tabUsers"
+                    aria-selected={tab === "users"}
+                    aria-controls="paneUsers"
+                    type="button"
+                    onClick={() => setTab("users")}
+                  >
+                    <Icon id="i-users" />
+                    <span>{t("nav.users")}</span>
+                  </button>
+                  <button
+                    role="tab"
+                    id="tabActivity"
+                    aria-selected={tab === "activity"}
+                    aria-controls="paneActivity"
+                    type="button"
+                    onClick={() => setTab("activity")}
+                  >
+                    <Icon id="i-clock" />
+                    <span>{t("nav.activity")}</span>
+                  </button>
                 </div>
 
                 <div id="paneUsers" role="tabpanel" aria-labelledby="tabUsers" hidden={tab !== "users"}>
                   <div className="filters">
-                    <label className="search"><Icon id="i-search" /><input type="search" id="q" placeholder={t("search")} aria-label="Search users" maxLength={100} value={qInput} onChange={(e) => setQInput(e.target.value)} /></label>
-                    <select id="fStatus" aria-label="Status" value={users.status} onChange={(e) => setUsers({ ...users, status: e.target.value, page: 1 })}><option value="all">{t("f.allStatus")}</option><option value="active">{t("s.active")}</option><option value="suspended">{t("s.suspended")}</option></select>
-                    <select id="fRole" aria-label="Role" value={users.role} onChange={(e) => setUsers({ ...users, role: e.target.value, page: 1 })}><option value="all">{t("f.allRoles")}</option><option value="user">{t("r.user")}</option><option value="admin">{t("r.admin")}</option></select>
-                    <select id="fLang" aria-label="Language" value={users.language} onChange={(e) => setUsers({ ...users, language: e.target.value, page: 1 })}><option value="all">{t("f.allLang")}</option><option value="en">English</option><option value="bn">বাংলা</option></select>
+                    <label className="search">
+                      <Icon id="i-search" />
+                      <input
+                        type="search"
+                        id="q"
+                        placeholder={t("search")}
+                        aria-label="Search users"
+                        maxLength={100}
+                        value={qInput}
+                        onChange={(e) => setQInput(e.target.value)}
+                      />
+                    </label>
+                    <select
+                      id="fStatus"
+                      aria-label="Status"
+                      value={users.status}
+                      onChange={(e) => setUsers({ ...users, status: e.target.value, page: 1 })}
+                    >
+                      <option value="all">{t("f.allStatus")}</option>
+                      <option value="active">{t("s.active")}</option>
+                      <option value="suspended">{t("s.suspended")}</option>
+                    </select>
+                    <select
+                      id="fRole"
+                      aria-label="Role"
+                      value={users.role}
+                      onChange={(e) => setUsers({ ...users, role: e.target.value, page: 1 })}
+                    >
+                      <option value="all">{t("f.allRoles")}</option>
+                      <option value="user">{t("r.user")}</option>
+                      <option value="admin">{t("r.admin")}</option>
+                    </select>
+                    <select
+                      id="fLang"
+                      aria-label="Language"
+                      value={users.language}
+                      onChange={(e) => setUsers({ ...users, language: e.target.value, page: 1 })}
+                    >
+                      <option value="all">{t("f.allLang")}</option>
+                      <option value="en">English</option>
+                      <option value="bn">বাংলা</option>
+                    </select>
                     <span className="grow"></span>
-                    <select id="uPer" aria-label="Rows per page" value={users.per} onChange={(e) => setUsers({ ...users, per: +e.target.value, page: 1 })}><option>10</option><option>25</option><option>50</option><option>100</option></select>
+                    <select
+                      id="uPer"
+                      aria-label="Rows per page"
+                      value={users.per}
+                      onChange={(e) => setUsers({ ...users, per: +e.target.value, page: 1 })}
+                    >
+                      <option>10</option>
+                      <option>25</option>
+                      <option>50</option>
+                      <option>100</option>
+                    </select>
                   </div>
                   <div className="table-wrap">
                     <table id="usersTable">
                       <thead>
                         <tr id="usersHead">
                           {COLS.map(([col, label]) => {
-                            if (!col) return <th scope="col" key={label}>{t(label)}</th>;
+                            if (!col)
+                              return (
+                                <th scope="col" key={label}>
+                                  {t(label)}
+                                </th>
+                              );
                             const active = users.sort === col;
                             return (
-                              <th scope="col" key={label} aria-sort={active ? (users.dir === "asc" ? "ascending" : "descending") : "none"}>
-                                <button type="button" onClick={() => sortBy(col)}>{t(label)}{active ? (users.dir === "asc" ? " ↑" : " ↓") : ""}</button>
+                              <th
+                                scope="col"
+                                key={label}
+                                aria-sort={active ? (users.dir === "asc" ? "ascending" : "descending") : "none"}
+                              >
+                                <button type="button" onClick={() => sortBy(col)}>
+                                  {t(label)}
+                                  {active ? (users.dir === "asc" ? " ↑" : " ↓") : ""}
+                                </button>
                               </th>
                             );
                           })}
@@ -790,17 +1320,26 @@ export function Admin() {
                       </thead>
                       <tbody id="usersBody">
                         {usersData && !usersData.items.length && (
-                          <tr><td colSpan={COLS.length} className="empty">{t("none")}</td></tr>
+                          <tr>
+                            <td colSpan={COLS.length} className="empty">
+                              {t("none")}
+                            </td>
+                          </tr>
                         )}
                         {usersData?.items.map((u) => {
                           const open = () => void openPanel(u.id);
                           return (
-                            <tr key={u.id} tabIndex={0} onClick={open} onKeyDown={(e: ReactKeyboardEvent) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                open();
-                              }
-                            }}>
+                            <tr
+                              key={u.id}
+                              tabIndex={0}
+                              onClick={open}
+                              onKeyDown={(e: ReactKeyboardEvent) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  open();
+                                }
+                              }}
+                            >
                               <td>
                                 <div className="cell-name">
                                   <Avatar name={u.display_name} />
@@ -829,47 +1368,112 @@ export function Admin() {
                     {usersData?.items.map((u) => {
                       const open = () => void openPanel(u.id);
                       return (
-                        <article className="ucard" key={u.id} tabIndex={0} onClick={open} onKeyDown={(e: ReactKeyboardEvent) => {
-                          if (e.key === "Enter") open();
-                        }}>
-                          <div className="row"><div className="cell-name"><Avatar name={u.display_name} /><b>{u.display_name}</b></div>{statusEl(u)}</div>
+                        <article
+                          className="ucard"
+                          key={u.id}
+                          tabIndex={0}
+                          onClick={open}
+                          onKeyDown={(e: ReactKeyboardEvent) => {
+                            if (e.key === "Enter") open();
+                          }}
+                        >
+                          <div className="row">
+                            <div className="cell-name">
+                              <Avatar name={u.display_name} />
+                              <b>{u.display_name}</b>
+                            </div>
+                            {statusEl(u)}
+                          </div>
                           <small>{u.email}</small>
                           <div className="row">
                             {u.role === "admin" ? <span className="badge admin">{t("r.admin")}</span> : <span></span>}
-                            {u.is_demo ? <span className="badge demo">{t("demo")}</span> : <small>{t("h.last") + ": " + ago(u.last_active)}</small>}
+                            {u.is_demo ? (
+                              <span className="badge demo">{t("demo")}</span>
+                            ) : (
+                              <small>{t("h.last") + ": " + ago(u.last_active)}</small>
+                            )}
                           </div>
                           <div className="nums">
-                            <div><b>{nf(u.sign_ins)}</b><span>{t("h.signins")}</span></div>
-                            <div><b>{nf(u.brands)}</b><span>{t("h.brands")}</span></div>
-                            <div><b>{nf(u.products)}</b><span>{t("h.products")}</span></div>
+                            <div>
+                              <b>{nf(u.sign_ins)}</b>
+                              <span>{t("h.signins")}</span>
+                            </div>
+                            <div>
+                              <b>{nf(u.brands)}</b>
+                              <span>{t("h.brands")}</span>
+                            </div>
+                            <div>
+                              <b>{nf(u.products)}</b>
+                              <span>{t("h.products")}</span>
+                            </div>
                           </div>
                         </article>
                       );
                     })}
                   </div>
-                  <div className="pager" id="usersPager"><Pager c={ctx} d={usersData} go={(p) => setUsers({ ...users, page: p })} /></div>
+                  <div className="pager" id="usersPager">
+                    <Pager c={ctx} d={usersData} go={(p) => setUsers({ ...users, page: p })} />
+                  </div>
                 </div>
 
                 <div id="paneActivity" role="tabpanel" aria-labelledby="tabActivity" hidden={tab !== "activity"}>
                   <div className="filters">
-                    <select id="aGroup" aria-label="Event type" value={act.group} onChange={(e) => setAct({ ...act, group: e.target.value, page: 1 })}><option value="all">{t("g.all")}</option><option value="signin">{t("g.signin")}</option><option value="content">{t("g.content")}</option><option value="account">{t("g.account")}</option><option value="admin">{t("g.admin")}</option></select>
-                    <select id="aPeriod" aria-label="Time" value={act.scope} onChange={(e) => setAct({ ...act, scope: e.target.value, page: 1 })}><option value="period">{t("a.period")}</option><option value="all">{t("a.all")}</option></select>
+                    <select
+                      id="aGroup"
+                      aria-label="Event type"
+                      value={act.group}
+                      onChange={(e) => setAct({ ...act, group: e.target.value, page: 1 })}
+                    >
+                      <option value="all">{t("g.all")}</option>
+                      <option value="signin">{t("g.signin")}</option>
+                      <option value="content">{t("g.content")}</option>
+                      <option value="account">{t("g.account")}</option>
+                      <option value="admin">{t("g.admin")}</option>
+                    </select>
+                    <select
+                      id="aPeriod"
+                      aria-label="Time"
+                      value={act.scope}
+                      onChange={(e) => setAct({ ...act, scope: e.target.value, page: 1 })}
+                    >
+                      <option value="period">{t("a.period")}</option>
+                      <option value="all">{t("a.all")}</option>
+                    </select>
                     <span className="who-filter" id="aUserChip" hidden={!act.userId}>
                       {act.userId ? (
                         <span className="badge">
                           {t("viewing", { n: act.userName })}{" "}
-                          <button type="button" aria-label={t("clear")} style={{ background: "none", border: 0, padding: "0 2px" }} onClick={() => setAct({ ...act, userId: null, page: 1 })}>×</button>
+                          <button
+                            type="button"
+                            aria-label={t("clear")}
+                            style={{ background: "none", border: 0, padding: "0 2px" }}
+                            onClick={() => setAct({ ...act, userId: null, page: 1 })}
+                          >
+                            ×
+                          </button>
                         </span>
                       ) : null}
                     </span>
                     <span className="grow"></span>
-                    <select id="aPer" aria-label="Rows per page" value={act.per} onChange={(e) => setAct({ ...act, per: +e.target.value, page: 1 })}><option>10</option><option>25</option><option>50</option><option>100</option></select>
+                    <select
+                      id="aPer"
+                      aria-label="Rows per page"
+                      value={act.per}
+                      onChange={(e) => setAct({ ...act, per: +e.target.value, page: 1 })}
+                    >
+                      <option>10</option>
+                      <option>25</option>
+                      <option>50</option>
+                      <option>100</option>
+                    </select>
                   </div>
                   <ul className="feed" id="feed">
                     {actData && !actData.items.length && <li className="empty">{t("noEvents")}</li>}
                     {actData && feedItems(actData.items, true)}
                   </ul>
-                  <div className="pager" id="actPager"><Pager c={ctx} d={actData} go={(p) => setAct({ ...act, page: p })} /></div>
+                  <div className="pager" id="actPager">
+                    <Pager c={ctx} d={actData} go={(p) => setAct({ ...act, page: p })} />
+                  </div>
                 </div>
               </section>
             </div>
@@ -877,20 +1481,34 @@ export function Admin() {
         </div>
       </div>
 
-      <aside className="panel" id="panel" aria-label="User details" hidden={!panelOpen} onClick={(e) => {
-        if (e.target === e.currentTarget) closePanel();
-      }}>
+      <aside
+        className="panel"
+        id="panel"
+        aria-label="User details"
+        hidden={!panelOpen}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) closePanel();
+        }}
+      >
         <div className="panel-in" role="dialog" aria-modal="true" aria-labelledby="pName" tabIndex={-1} ref={panelIn}>
-          <button className="icon-btn close" id="panelClose" type="button" aria-label="Close" onClick={closePanel}><Icon id="i-x" /></button>
+          <button className="icon-btn close" id="panelClose" type="button" aria-label="Close" onClick={closePanel}>
+            <Icon id="i-x" />
+          </button>
           <div className="p-head">
-            <span className="av big" id="pAv">{detail ? initial(detail.display_name) : ""}</span>
+            <span className="av big" id="pAv">
+              {detail ? initial(detail.display_name) : ""}
+            </span>
             <div>
               <h2 id="pName">{detail?.display_name}</h2>
-              <div className="p-mail" id="pMail">{detail?.email}</div>
+              <div className="p-mail" id="pMail">
+                {detail?.email}
+              </div>
               <div className="badges" id="pBadges">
                 {detail && (
                   <>
-                    <span className={"badge " + (detail.is_active ? "ok" : "bad")}>{t(detail.is_active ? "s.active" : "s.suspended")}</span>
+                    <span className={"badge " + (detail.is_active ? "ok" : "bad")}>
+                      {t(detail.is_active ? "s.active" : "s.suspended")}
+                    </span>
                     <span className={"badge" + (detail.role === "admin" ? " admin" : "")}>{t("r." + detail.role)}</span>
                     {detail.is_demo && <span className="badge demo">{t("demo")}</span>}
                     {self && <span className="badge">{t("you")}</span>}
@@ -902,10 +1520,23 @@ export function Admin() {
           <dl className="facts" id="pFacts">
             {detail &&
               (
-                [["p.business", detail.business_name || "–"], ["p.phone", detail.phone || "–"], ["p.language", langName(detail.language)], ["p.joined", fmtDate(detail.created_at)], ["p.last", ago(detail.last_active)],
-                  ["h.signins", nf(detail.sign_ins)], ["h.brands", nf(detail.brands)], ["h.products", nf(detail.products)], ["p.sessions", nf(detail.open_sessions)]] as Array<[string, string]>
+                [
+                  ["p.business", detail.business_name || "–"],
+                  ["p.phone", detail.phone || "–"],
+                  ["p.language", langName(detail.language)],
+                  ["p.joined", fmtDate(detail.created_at)],
+                  ["p.last", ago(detail.last_active)],
+                  ["h.signins", nf(detail.sign_ins)],
+                  ["h.brands", nf(detail.brands)],
+                  ["h.products", nf(detail.products)],
+                  ["p.sessions", nf(detail.open_sessions)],
+                ] as Array<[string, string]>
               )
-                .concat(detail.role === "admin" ? [["p.secret", t(detail.has_secret_word ? "yes" : "no")] as [string, string]] : [])
+                .concat(
+                  detail.role === "admin"
+                    ? [["p.secret", t(detail.has_secret_word ? "yes" : "no")] as [string, string]]
+                    : [],
+                )
                 .map((r) => (
                   <Fragment key={r[0]}>
                     <dt>{t(r[0])}</dt>
@@ -916,9 +1547,28 @@ export function Admin() {
           <div className="p-actions" id="pActions">
             {detail && (
               <>
-                <button type="button" className={"btn " + (detail.is_active ? "danger" : "primary")} disabled={self && detail.is_active} onClick={() => change(detail.is_active ? "suspend" : "react")}><Icon id={detail.is_active ? "i-ban" : "i-check"} />{t(detail.is_active ? "act.suspend" : "act.reactivate")}</button>
-                <button type="button" className="btn " disabled={self} onClick={() => change(detail.role === "admin" ? "remove" : "make")}><Icon id="i-shield" />{t(detail.role === "admin" ? "act.removeAdmin" : "act.makeAdmin")}</button>
-                <button type="button" className="btn " onClick={() => change("out")}><Icon id="i-out" />{t("act.signout")}</button>
+                <button
+                  type="button"
+                  className={"btn " + (detail.is_active ? "danger" : "primary")}
+                  disabled={self && detail.is_active}
+                  onClick={() => change(detail.is_active ? "suspend" : "react")}
+                >
+                  <Icon id={detail.is_active ? "i-ban" : "i-check"} />
+                  {t(detail.is_active ? "act.suspend" : "act.reactivate")}
+                </button>
+                <button
+                  type="button"
+                  className="btn "
+                  disabled={self}
+                  onClick={() => change(detail.role === "admin" ? "remove" : "make")}
+                >
+                  <Icon id="i-shield" />
+                  {t(detail.role === "admin" ? "act.removeAdmin" : "act.makeAdmin")}
+                </button>
+                <button type="button" className="btn " onClick={() => change("out")}>
+                  <Icon id="i-out" />
+                  {t("act.signout")}
+                </button>
                 {self && <p className="p-note">{t("selfNote")}</p>}
               </>
             )}
@@ -928,27 +1578,51 @@ export function Admin() {
             {detail && !detail.recent_events.length && <li className="empty">{t("noEvents")}</li>}
             {detail && feedItems(detail.recent_events, false)}
           </ul>
-          <button className="btn" type="button" id="pViewAll" onClick={() => {
-            if (!detail) return;
-            setAct({ ...act, userId: detail.id, userName: detail.display_name, group: "all", scope: "all", page: 1 });
-            closePanel();
-            setTab("activity");
-            tabsCard.current?.scrollIntoView?.({ block: "start" });
-          }}>{t("p.viewall")}</button>
+          <button
+            className="btn"
+            type="button"
+            id="pViewAll"
+            onClick={() => {
+              if (!detail) return;
+              setAct({ ...act, userId: detail.id, userName: detail.display_name, group: "all", scope: "all", page: 1 });
+              closePanel();
+              setTab("activity");
+              tabsCard.current?.scrollIntoView?.({ block: "start" });
+            }}
+          >
+            {t("p.viewall")}
+          </button>
         </div>
       </aside>
 
-      <dialog id="confirm" aria-labelledby="cTitle" ref={dialog} onClose={() => confirmResolve.current?.(dialog.current?.returnValue === "yes")}>
+      <dialog
+        id="confirm"
+        aria-labelledby="cTitle"
+        ref={dialog}
+        onClose={() => confirmResolve.current?.(dialog.current?.returnValue === "yes")}
+      >
         <form method="dialog">
           <h2 id="cTitle">{confirmText.title}</h2>
           <p id="cBody">{confirmText.body}</p>
           <div className="dlg-actions">
-            <button className="btn" value="no">{t("cancel")}</button>
-            <button className={"btn " + (confirmText.danger ? "danger" : "primary")} id="cYes" value="yes">{confirmText.yes}</button>
+            <button className="btn" value="no">
+              {t("cancel")}
+            </button>
+            <button className={"btn " + (confirmText.danger ? "danger" : "primary")} id="cYes" value="yes">
+              {confirmText.yes}
+            </button>
           </div>
         </form>
       </dialog>
-      <div className={"toast" + (toastState.bad ? " bad" : "")} id="toast" role="status" aria-live="polite" hidden={!toastState.shown}>{toastState.msg}</div>
+      <div
+        className={"toast" + (toastState.bad ? " bad" : "")}
+        id="toast"
+        role="status"
+        aria-live="polite"
+        hidden={!toastState.shown}
+      >
+        {toastState.msg}
+      </div>
       <div className="tip" id="tip" hidden ref={tipRef}></div>
 
       <AdminIcons />

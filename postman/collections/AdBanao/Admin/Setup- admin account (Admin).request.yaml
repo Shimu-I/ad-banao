@@ -1,0 +1,24 @@
+$kind: http-request
+name: "Setup: admin account (Admin)"
+url: "{{base_url}}/api/v1/auth/signup"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "{{admin_email}}",
+      "password": "{{admin_password}}",
+      "display_name": "Postman Admin"
+    }
+scripts:
+  - type: beforeRequest
+    code: if (!pm.environment.get("admin_email")) { pm.execution.skipRequest(); }  // no admin in this environment
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      // ADMIN_EMAILS on the test stack makes this address an admin; 409 means it exists from an earlier run.
+      pm.test("status 201 or 409", () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));
+    language: text/javascript
+order: 1000

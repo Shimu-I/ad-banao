@@ -15,18 +15,57 @@ type Lang = "en" | "bn";
 type Tab = "ads" | "prods" | "brands";
 type AdState = "dr" | "fix" | "ver" | "ok";
 
-interface Ad { id: number; n: string; h: string; s: AdState; v: string; d: string }
-interface Product { id: number; name: string; brand_id: number; price: string | number | null; currency: string; unit: string | null }
-interface Brand { id: number; name: string; primary_colors?: string[]; secondary_colors?: string[] }
-interface AdRow { id: number; product_name: string; headline?: string | null; status: string; updated_at: string; created_at: string }
+interface Ad {
+  id: number;
+  n: string;
+  h: string;
+  s: AdState;
+  v: string;
+  d: string;
+}
+interface Product {
+  id: number;
+  name: string;
+  brand_id: number;
+  price: string | number | null;
+  currency: string;
+  unit: string | null;
+}
+interface Brand {
+  id: number;
+  name: string;
+  primary_colors?: string[];
+  secondary_colors?: string[];
+}
+interface AdRow {
+  id: number;
+  product_name: string;
+  headline?: string | null;
+  status: string;
+  updated_at: string;
+  created_at: string;
+}
 
 const STATUS: Record<string, AdState> = { draft: "dr", needs_fix: "fix", verified: "ver", approved: "ok" };
 const IC: Record<AdState, string> = { ok: "✓", ver: "✓", fix: "⚑", dr: "○" };
-const PALETTE = [["#EBDBC2", "#2E5B40"], ["#DEDFEC", "#262A33"], ["#cfe0bd", "#2f6b45"], ["#F2EADB", "#E8B58F"], ["#b9cfa0", "#c8641d"]];
-const TABS: Array<[Tab, string]> = [["ads", "▣"], ["prods", "◧"], ["brands", "◈"]];
+const PALETTE = [
+  ["#EBDBC2", "#2E5B40"],
+  ["#DEDFEC", "#262A33"],
+  ["#cfe0bd", "#2f6b45"],
+  ["#F2EADB", "#E8B58F"],
+  ["#b9cfa0", "#c8641d"],
+];
+const TABS: Array<[Tab, string]> = [
+  ["ads", "▣"],
+  ["prods", "◧"],
+  ["brands", "◈"],
+];
 
 const art = (bg: string, c: string) =>
-  "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="${bg}"/><circle cx="60" cy="60" r="28" fill="${c}"/></svg>`);
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="${bg}"/><circle cx="60" cy="60" r="28" fill="${c}"/></svg>`,
+  );
 const artFor = (id: number) => {
   const p = PALETTE[Math.abs(id) % PALETTE.length];
   return art(p[0], p[1]);
@@ -50,7 +89,10 @@ function remember(key: string, value: string): void {
 function apiBase(): string {
   const host = /^[\w.-]+$/.test(window.location.hostname) ? window.location.hostname : "localhost";
   const override = (window as unknown as { ADBANAO_API?: string }).ADBANAO_API;
-  return (override != null ? override : window.location.port === "5173" ? `http://${host}:8000` : "").replace(/\/$/, "") + "/api/v1";
+  return (
+    (override != null ? override : window.location.port === "5173" ? `http://${host}:8000` : "").replace(/\/$/, "") +
+    "/api/v1"
+  );
 }
 
 /** A list from the API; a person who is not signed in is sent to the sign-in page. */
@@ -101,9 +143,11 @@ export function Dashboard() {
   }, [lang]);
 
   const signout = () => {
-    logout().catch(() => {}).then(() => {
-      window.location.href = "/next/";
-    });
+    logout()
+      .catch(() => {})
+      .then(() => {
+        window.location.href = "/next/";
+      });
   };
 
   useEffect(() => {
@@ -123,7 +167,16 @@ export function Dashboard() {
   function loadLists() {
     getList<AdRow>("/ads?limit=200")
       .then((rows) => {
-        setAds(rows.map((a) => ({ id: a.id, n: a.product_name, h: a.headline || "", s: STATUS[a.status] || "dr", v: a.updated_at, d: a.created_at })));
+        setAds(
+          rows.map((a) => ({
+            id: a.id,
+            n: a.product_name,
+            h: a.headline || "",
+            s: STATUS[a.status] || "dr",
+            v: a.updated_at,
+            d: a.created_at,
+          })),
+        );
         setAdsErr(false);
       })
       .catch((e: Error) => {
@@ -167,9 +220,18 @@ export function Dashboard() {
   };
 
   const labels: HeaderLabels = {
-    features: t("nav.features"), how: t("nav.how"), examples: t("nav.examples"), faq: t("nav.faq"),
-    dash: t("dash"), create: t("menu.create"), profile: t("menu.profile"), admin: t("menu.admin"), out: t("menu.out"),
-    langAria: t("aria.lang"), themeAria: t("aria.theme"), menuAria: t("aria.menu"),
+    features: t("nav.features"),
+    how: t("nav.how"),
+    examples: t("nav.examples"),
+    faq: t("nav.faq"),
+    dash: t("dash"),
+    create: t("menu.create"),
+    profile: t("menu.profile"),
+    admin: t("menu.admin"),
+    out: t("menu.out"),
+    langAria: t("aria.lang"),
+    themeAria: t("aria.theme"),
+    menuAria: t("aria.menu"),
   };
   const headerUser: HeaderUser | null = user
     ? {
@@ -188,7 +250,9 @@ export function Dashboard() {
   const count = (f: (a: Ad) => boolean) => list.filter(f).length;
   const tile = (cls: string, icon: string, num: number, label: string) => (
     <div className={"stat " + cls}>
-      <span className="ic" aria-hidden="true">{icon}</span>
+      <span className="ic" aria-hidden="true">
+        {icon}
+      </span>
       <b>{nf(num)}</b>
       <span>{label}</span>
     </div>
@@ -226,7 +290,8 @@ export function Dashboard() {
       return (
         <div className="grid">
           {ps.map((p) => {
-            const price = p.price == null ? t("noprice") : (p.currency === "BDT" ? "৳" : p.currency + " ") + nf(Number(p.price));
+            const price =
+              p.price == null ? t("noprice") : (p.currency === "BDT" ? "৳" : p.currency + " ") + nf(Number(p.price));
             return (
               <div className="card" key={p.id}>
                 <img className="th" alt="" src={artFor(p.id)} />
@@ -276,7 +341,13 @@ export function Dashboard() {
   }
 
   function adCard(a: Ad) {
-    const when = a.d ? new Date(a.d).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+    const when = a.d
+      ? new Date(a.d).toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        })
+      : "";
     return (
       <div
         className="card click"
@@ -337,9 +408,24 @@ export function Dashboard() {
             <p className="sub">{t("sub")}</p>
             <div className="stats">
               {tile("s-all", "▣", list.length, t("tab.ads"))}
-              {tile("s-ok", "✓", count((a) => a.s === "ok" || a.s === "ver"), t("s.ok"))}
-              {tile("s-fix", "⚑", count((a) => a.s === "fix"), t("s.fix"))}
-              {tile("s-dr", "○", count((a) => a.s === "dr"), t("s.dr"))}
+              {tile(
+                "s-ok",
+                "✓",
+                count((a) => a.s === "ok" || a.s === "ver"),
+                t("s.ok"),
+              )}
+              {tile(
+                "s-fix",
+                "⚑",
+                count((a) => a.s === "fix"),
+                t("s.fix"),
+              )}
+              {tile(
+                "s-dr",
+                "○",
+                count((a) => a.s === "dr"),
+                t("s.dr"),
+              )}
             </div>
             <div className="tabs" role="tablist">
               {TABS.map(([key, icon]) => (
@@ -351,7 +437,14 @@ export function Dashboard() {
             <div className="bar">
               <label className="search">
                 <span aria-hidden="true">⌕</span>
-                <input id="q" type="search" value={q} placeholder={t("ph." + tab)} aria-label={t("search")} onChange={(e) => setQ(e.target.value)} />
+                <input
+                  id="q"
+                  type="search"
+                  value={q}
+                  placeholder={t("ph." + tab)}
+                  aria-label={t("search")}
+                  onChange={(e) => setQ(e.target.value)}
+                />
               </label>
               <button className="btn" id="new" type="button" onClick={() => (window.location.href = "/next/create")}>
                 {"＋ " + t("new")}

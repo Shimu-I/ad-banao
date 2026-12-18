@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/users/me"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-AUTH-002] status 200", () => pm.response.to.have.status(200));
+      pm.test("[PM-AUTH-002] schema UserRead", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_UserRead"))));
+      pm.test("[PM-AUTH-002] email equals variable", () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get("email").toLowerCase()));
+    language: text/javascript
+order: 2000

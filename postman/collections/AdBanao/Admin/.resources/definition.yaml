@@ -1,0 +1,3 @@
+$kind: collection
+description: Secret-word sign-in and the overview; skipped when the environment has no admin (PM-ADMIN-*).
+order: 7000

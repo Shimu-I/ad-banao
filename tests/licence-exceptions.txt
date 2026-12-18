@@ -1,0 +1,14 @@
+# Reviewed licence exceptions for scripts/check_licences.py (LINT-DEP-017). One line: `ecosystem name | licence as
+# reported | reason`. The licence must match what the checker reports, so a change of licence needs a new review.
+# Rows that no longer match a dependency fail the gate: the list only shrinks. Added in P1-28; the team reviews it.
+python psycopg | LGPL-3.0-only | PostgreSQL driver, used unmodified as a library (LGPL allows that in closed or open code); no GPL/AGPL code is linked
+python psycopg-binary | LGPL-3.0-only | binary build of psycopg (same terms)
+python semgrep | LGPL-2.1-or-later | dev-only scanner (SEC-SCAN-002), run as a tool, never shipped
+python face | | no licence metadata; LICENSE file in the wheel is BSD-3-Clause (dev only, pulled in by semgrep)
+python peewee | | no licence metadata; LICENSE file in the wheel is MIT (dev only, pulled in by semgrep)
+npm graceful-fs | BlueOak-1.0.0 | Blue Oak Model License: permissive (OSI approved), dev only (newman)
+npm lru-cache | BlueOak-1.0.0 | Blue Oak Model License: permissive (OSI approved), dev only
+npm stream-length | WTFPL | public-domain-like permissive licence, dev only (newman)
+npm stack-trace | | lockfile has no licence field; Readme and License file say MIT (dev only, newman)
+npm httpntlm | | old `licenses` array the lockfile drops; package.json and LICENSE say MIT (dev only, newman)
+npm isobject | | old `licenses` array the lockfile drops; package.json and LICENSE-MIT say MIT (dev only)

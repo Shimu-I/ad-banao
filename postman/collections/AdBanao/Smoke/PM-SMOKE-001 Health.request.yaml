@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{base_url}}/health"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-SMOKE-001] status 200", () => pm.response.to.have.status(200));
+      pm.test("[PM-SMOKE-001] schema Health", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_Health"))));
+    language: text/javascript
+order: 1000

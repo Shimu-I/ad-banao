@@ -17,6 +17,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Create the table that holds uploaded files in the database."""
     op.create_table(
         "stored_files",
         sa.Column("key", sa.String(500), primary_key=True),
@@ -28,4 +29,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Drop the stored files table."""
     op.drop_table("stored_files")

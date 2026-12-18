@@ -7,16 +7,60 @@ import css from "@/legacy/pages/admin-login.css?raw";
 type Lang = "en" | "bn";
 
 const T = {
-  en: { badge: "Admin area", title: "Admin sign in", sub: "Restricted area. Enter your admin email, password and secret word.", email: "Admin email", pw: "Password", secret: "Secret word",
-    hint: "The secret word is a second password that only admins have.", go: "Verify and sign in", wait: "Checking…", normal: "Not an admin? Sign in as a normal user", back: "Back to the website",
-    note: "Lost your secret word? Ask the person who runs the server. It cannot be reset from this page.", tag: "Secure access for AdBanao admins",
-    emailPh: "admin@example.com", pwPh: "Enter your password", secretPh: "Your secret word", eEmail: "Enter a valid email address.", ePw: "Enter your password.", eSecret: "Enter your secret word.",
-    show: "Show", hide: "Hide", bad: "Incorrect email, password or secret word.", suspended: "This account has been suspended. Contact support.", net: "Cannot reach the server. Check your connection and try again.", fail: "Something went wrong. Try again." },
-  bn: { badge: "অ্যাডমিন এলাকা", title: "অ্যাডমিন সাইন-ইন", sub: "সীমিত এলাকা। আপনার অ্যাডমিন ইমেইল, পাসওয়ার্ড ও সিক্রেট ওয়ার্ড দিন।", email: "অ্যাডমিন ইমেইল", pw: "পাসওয়ার্ড", secret: "সিক্রেট ওয়ার্ড",
-    hint: "সিক্রেট ওয়ার্ড হলো দ্বিতীয় পাসওয়ার্ড, যা শুধু অ্যাডমিনদের কাছে থাকে।", go: "যাচাই করে সাইন-ইন", wait: "যাচাই হচ্ছে…", normal: "অ্যাডমিন নন? সাধারণ ব্যবহারকারী হিসেবে সাইন-ইন করুন", back: "ওয়েবসাইটে ফিরুন",
-    note: "সিক্রেট ওয়ার্ড হারিয়ে ফেলেছেন? যিনি সার্ভার চালান তাঁকে বলুন। এই পেজ থেকে রিসেট করা যায় না।", tag: "অ্যাডবানাও অ্যাডমিনদের জন্য নিরাপদ প্রবেশ",
-    emailPh: "admin@example.com", pwPh: "আপনার পাসওয়ার্ড দিন", secretPh: "আপনার সিক্রেট ওয়ার্ড", eEmail: "সঠিক ইমেইল ঠিকানা দিন।", ePw: "পাসওয়ার্ড দিন।", eSecret: "সিক্রেট ওয়ার্ড দিন।",
-    show: "দেখান", hide: "লুকান", bad: "ইমেইল, পাসওয়ার্ড বা সিক্রেট ওয়ার্ড ভুল।", suspended: "এই অ্যাকাউন্ট স্থগিত। সাপোর্টের সঙ্গে যোগাযোগ করুন।", net: "সার্ভারে পৌঁছানো যাচ্ছে না। সংযোগ দেখে আবার চেষ্টা করুন।", fail: "কিছু একটা ভুল হয়েছে। আবার চেষ্টা করুন।" },
+  en: {
+    badge: "Admin area",
+    title: "Admin sign in",
+    sub: "Restricted area. Enter your admin email, password and secret word.",
+    email: "Admin email",
+    pw: "Password",
+    secret: "Secret word",
+    hint: "The secret word is a second password that only admins have.",
+    go: "Verify and sign in",
+    wait: "Checking…",
+    normal: "Not an admin? Sign in as a normal user",
+    back: "Back to the website",
+    note: "Lost your secret word? Ask the person who runs the server. It cannot be reset from this page.",
+    tag: "Secure access for AdBanao admins",
+    emailPh: "admin@example.com",
+    pwPh: "Enter your password",
+    secretPh: "Your secret word",
+    eEmail: "Enter a valid email address.",
+    ePw: "Enter your password.",
+    eSecret: "Enter your secret word.",
+    show: "Show",
+    hide: "Hide",
+    bad: "Incorrect email, password or secret word.",
+    suspended: "This account has been suspended. Contact support.",
+    net: "Cannot reach the server. Check your connection and try again.",
+    fail: "Something went wrong. Try again.",
+  },
+  bn: {
+    badge: "অ্যাডমিন এলাকা",
+    title: "অ্যাডমিন সাইন-ইন",
+    sub: "সীমিত এলাকা। আপনার অ্যাডমিন ইমেইল, পাসওয়ার্ড ও সিক্রেট ওয়ার্ড দিন।",
+    email: "অ্যাডমিন ইমেইল",
+    pw: "পাসওয়ার্ড",
+    secret: "সিক্রেট ওয়ার্ড",
+    hint: "সিক্রেট ওয়ার্ড হলো দ্বিতীয় পাসওয়ার্ড, যা শুধু অ্যাডমিনদের কাছে থাকে।",
+    go: "যাচাই করে সাইন-ইন",
+    wait: "যাচাই হচ্ছে…",
+    normal: "অ্যাডমিন নন? সাধারণ ব্যবহারকারী হিসেবে সাইন-ইন করুন",
+    back: "ওয়েবসাইটে ফিরুন",
+    note: "সিক্রেট ওয়ার্ড হারিয়ে ফেলেছেন? যিনি সার্ভার চালান তাঁকে বলুন। এই পেজ থেকে রিসেট করা যায় না।",
+    tag: "অ্যাডবানাও অ্যাডমিনদের জন্য নিরাপদ প্রবেশ",
+    emailPh: "admin@example.com",
+    pwPh: "আপনার পাসওয়ার্ড দিন",
+    secretPh: "আপনার সিক্রেট ওয়ার্ড",
+    eEmail: "সঠিক ইমেইল ঠিকানা দিন।",
+    ePw: "পাসওয়ার্ড দিন।",
+    eSecret: "সিক্রেট ওয়ার্ড দিন।",
+    show: "দেখান",
+    hide: "লুকান",
+    bad: "ইমেইল, পাসওয়ার্ড বা সিক্রেট ওয়ার্ড ভুল।",
+    suspended: "এই অ্যাকাউন্ট স্থগিত। সাপোর্টের সঙ্গে যোগাযোগ করুন।",
+    net: "সার্ভারে পৌঁছানো যাচ্ছে না। সংযোগ দেখে আবার চেষ্টা করুন।",
+    fail: "কিছু একটা ভুল হয়েছে। আবার চেষ্টা করুন।",
+  },
 } as const;
 
 const FONTS = [
@@ -41,7 +85,8 @@ function startingLook(): Lang {
   } catch {
     /* no storage */
   }
-  if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  if (theme !== "light" && theme !== "dark")
+    theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   document.documentElement.setAttribute("data-theme", theme);
   document.documentElement.setAttribute("lang", lang === "bn" ? "bn" : "en");
   return lang === "bn" ? "bn" : "en";
@@ -86,7 +131,11 @@ export function AdminLogin() {
   }, [lang]);
 
   const t = T[lang];
-  usePageChrome({ title: lang === "bn" ? "অ্যাডবানাও – অ্যাডমিন সাইন-ইন" : "AdBanao – Admin sign in", css, fonts: FONTS });
+  usePageChrome({
+    title: lang === "bn" ? "অ্যাডবানাও – অ্যাডমিন সাইন-ইন" : "AdBanao – Admin sign in",
+    css,
+    fonts: FONTS,
+  });
 
   const switchLang = () => {
     const next: Lang = lang === "bn" ? "en" : "bn";
@@ -130,7 +179,9 @@ export function AdminLogin() {
         const text = err instanceof Error ? err.message : "";
         setBusy(false);
         setSecret("");
-        setXForm(status === 401 ? t.bad : status === 403 ? t.suspended : status === 0 || /reach/i.test(text) ? t.net : t.fail);
+        setXForm(
+          status === 401 ? t.bad : status === 403 ? t.suspended : status === 0 || /reach/i.test(text) ? t.net : t.fail,
+        );
       },
     );
   };
@@ -142,14 +193,23 @@ export function AdminLogin() {
       <div className="shell">
         <header className="top">
           <a className="brand" href="/next/" aria-label="AdBanao home">
-            <span className="logo" aria-hidden="true">a.</span>AdBanao
+            <span className="logo" aria-hidden="true">
+              a.
+            </span>
+            AdBanao
           </a>
           <span className="sp"></span>
           <button className="pill" id="langBtn" type="button" aria-label="Switch language" onClick={switchLang}>
             <span data-l="en">EN</span>
             <span data-l="bn">বাংলা</span>
           </button>
-          <button className="ic" id="themeBtn" type="button" aria-label="Switch between light and dark" onClick={switchTheme}>
+          <button
+            className="ic"
+            id="themeBtn"
+            type="button"
+            aria-label="Switch between light and dark"
+            onClick={switchTheme}
+          >
             <svg className="sun" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="4" />
               <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
@@ -173,22 +233,61 @@ export function AdminLogin() {
               <p className="sub">{t.sub}</p>
               <form id="form" noValidate onSubmit={submit}>
                 <label htmlFor="email">{t.email}</label>
-                <input className={badEmail ? "in bad" : "in"} id="email" type="email" autoComplete="username" inputMode="email" placeholder={t.emailPh} value={email} onChange={(e) => setEmail(e.target.value)} />
-                <div className="err" id="xEmail">{xEmail}</div>
+                <input
+                  className={badEmail ? "in bad" : "in"}
+                  id="email"
+                  type="email"
+                  autoComplete="username"
+                  inputMode="email"
+                  placeholder={t.emailPh}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+                <div className="err" id="xEmail">
+                  {xEmail}
+                </div>
 
                 <label htmlFor="pw">{t.pw}</label>
                 <div className="pw">
-                  <input className={badPw ? "in bad" : "in"} id="pw" type={showPw ? "text" : "password"} autoComplete="current-password" placeholder={t.pwPh} value={pw} onChange={(e) => setPw(e.target.value)} />
-                  <button className={showPw ? "eye on" : "eye"} type="button" aria-label={eyeLabel(showPw, "pw")} onClick={() => setShowPw(!showPw)}>
+                  <input
+                    className={badPw ? "in bad" : "in"}
+                    id="pw"
+                    type={showPw ? "text" : "password"}
+                    autoComplete="current-password"
+                    placeholder={t.pwPh}
+                    value={pw}
+                    onChange={(e) => setPw(e.target.value)}
+                  />
+                  <button
+                    className={showPw ? "eye on" : "eye"}
+                    type="button"
+                    aria-label={eyeLabel(showPw, "pw")}
+                    onClick={() => setShowPw(!showPw)}
+                  >
                     <EyeIcon />
                   </button>
                 </div>
-                <div className="err" id="xPw">{xPw}</div>
+                <div className="err" id="xPw">
+                  {xPw}
+                </div>
 
                 <label htmlFor="secret">{t.secret}</label>
                 <div className="pw">
-                  <input className={badSecret ? "in bad" : "in"} id="secret" type={showSecret ? "text" : "password"} autoComplete="off" placeholder={t.secretPh} value={secret} onChange={(e) => setSecret(e.target.value)} />
-                  <button className={showSecret ? "eye on" : "eye"} type="button" aria-label={eyeLabel(showSecret, "secret")} onClick={() => setShowSecret(!showSecret)}>
+                  <input
+                    className={badSecret ? "in bad" : "in"}
+                    id="secret"
+                    type={showSecret ? "text" : "password"}
+                    autoComplete="off"
+                    placeholder={t.secretPh}
+                    value={secret}
+                    onChange={(e) => setSecret(e.target.value)}
+                  />
+                  <button
+                    className={showSecret ? "eye on" : "eye"}
+                    type="button"
+                    aria-label={eyeLabel(showSecret, "secret")}
+                    onClick={() => setShowSecret(!showSecret)}
+                  >
                     <EyeIcon />
                   </button>
                 </div>
@@ -199,12 +298,20 @@ export function AdminLogin() {
                   </svg>
                   <span>{t.hint}</span>
                 </div>
-                <div className="err" id="xForm" role="alert">{xForm}</div>
+                <div className="err" id="xForm" role="alert">
+                  {xForm}
+                </div>
 
-                <button className="btn" type="submit" id="go" disabled={busy}>{busy ? t.wait : t.go}</button>
+                <button className="btn" type="submit" id="go" disabled={busy}>
+                  {busy ? t.wait : t.go}
+                </button>
               </form>
-              <p className="alt"><a href="/next/#signin">{t.normal}</a></p>
-              <p className="skip"><a href="/next/">{t.back}</a></p>
+              <p className="alt">
+                <a href="/next/#signin">{t.normal}</a>
+              </p>
+              <p className="skip">
+                <a href="/next/">{t.back}</a>
+              </p>
               <p className="note">{t.note}</p>
             </div>
           </main>

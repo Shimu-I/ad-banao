@@ -5,8 +5,9 @@ import { LegacyHome } from "@/legacy/LegacyHome";
 import { Admin } from "@/pages/Admin";
 import { AdminLogin } from "@/pages/AdminLogin";
 import { Dashboard } from "@/pages/Dashboard";
-import { Profile } from "@/pages/Profile";
+import { ForgotPassword, ResetPassword } from "@/pages/PasswordReset";
 import { Privacy } from "@/pages/Privacy";
+import { Profile } from "@/pages/Profile";
 import { LegacyAdmin, LegacyAdminLogin, LegacyCreate, LegacyDashboard, LegacyProfile } from "@/legacy/pages";
 
 function NotFound() {
@@ -24,11 +25,14 @@ function NotFound() {
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: LegacyHome });
 
-const page = (path: string, component: () => ReactElement) => createRoute({ getParentRoute: () => rootRoute, path, component });
+const page = (path: string, component: () => ReactElement) =>
+  createRoute({ getParentRoute: () => rootRoute, path, component });
 
 const routeTree = rootRoute.addChildren([
   homeRoute,
   page("/privacy", Privacy),
+  page("/forgot", ForgotPassword),
+  page("/reset", ResetPassword),
   page("/profile", Profile),
   page("/legacy/profile", LegacyProfile),
   page("/dashboard", Dashboard),

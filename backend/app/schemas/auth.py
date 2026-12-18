@@ -1,18 +1,22 @@
 """Request and response shapes for sign up, sign in and the user profile."""
 
-from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from app.domain.security import is_valid_email, normalize_email, password_problem
+from app.schemas.types import UtcDateTime
 
 
 class SignupRequest(BaseModel):
+    """The sign-up form."""
+
     email: str
     password: str
     display_name: str = Field(min_length=1, max_length=100)
     business_name: str | None = Field(default=None, max_length=200)
+    # True after the person saw "Did you mean gmail.com?" and kept the address they typed.
+    confirm_email_domain: bool = False
 
     @field_validator("email")
     @classmethod
@@ -32,7 +36,7 @@ class SignupRequest(BaseModel):
 
     @field_validator("password")
     @classmethod
-    def _password(cls, v: str, info) -> str:
+    def _password(cls, v: str, info: ValidationInfo) -> str:
         problem = password_problem(v, info.data.get("email", ""))
         if problem:
             raise ValueError(problem)
@@ -40,6 +44,8 @@ class SignupRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
+    """The sign-in form."""
+
     email: str
     password: str = Field(max_length=128)
 
@@ -50,6 +56,8 @@ class LoginRequest(BaseModel):
 
 
 class AdminLoginRequest(BaseModel):
+    """The admin sign-in form, with the secret word."""
+
     email: str
     password: str = Field(max_length=128)
     secret_word: str = Field(max_length=128)
@@ -61,6 +69,8 @@ class AdminLoginRequest(BaseModel):
 
 
 class UserRead(BaseModel):
+    """An account as the API returns it (never the password or secret hashes)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -72,10 +82,12 @@ class UserRead(BaseModel):
     role: str
     has_avatar: bool = False
     needs_email_verification: bool  # True when we emailed a code and it has not been entered yet
-    created_at: datetime
+    created_at: UtcDateTime
 
 
 class EmailCode(BaseModel):
+    """The six-digit email verification code."""
+
     model_config = ConfigDict(extra="forbid")
 
     code: str = Field(pattern=r"^\d{6}$")
@@ -101,6 +113,8 @@ class UserUpdate(BaseModel):
 
 
 class PasswordChange(BaseModel):
+    """The password change form."""
+
     current_password: str = Field(max_length=128)
     new_password: str
 
@@ -111,3 +125,35 @@ class PasswordChange(BaseModel):
         if problem:
             raise ValueError(problem)
         return v
+
+
+class ForgotPasswordRequest(BaseModel):
+    """Ask for a password reset link."""
+
+    email: str = Field(max_length=254)
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        return normalize_email(v)
+
+
+class ResetPasswordRequest(BaseModel):
+    """Set a new password with the token from the emailed link."""
+
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def _password(cls, v: str) -> str:
+        problem = password_problem(v)
+        if problem:
+            raise ValueError(problem)
+        return v
+
+
+class MessageRead(BaseModel):
+    """A plain message for the person."""
+
+    detail: str

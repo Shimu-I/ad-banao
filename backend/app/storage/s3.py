@@ -1,3 +1,5 @@
+"""Storage in an S3-compatible bucket (Cloudflare R2, AWS S3, moto in tests)."""
+
 from app.storage.keys import check_key
 
 
@@ -12,6 +14,7 @@ class S3Storage:
         secret_key: str,
         region: str = "auto",
     ) -> None:
+        """Connect to the bucket; boto3 is imported only here."""
         import boto3  # imported here so local development never needs a bucket
         from botocore.config import Config
 
@@ -26,28 +29,33 @@ class S3Storage:
         )
 
     def put(self, key: str, data: bytes, content_type: str = "application/octet-stream") -> None:
+        """Upload the bytes under the key."""
         self._client.put_object(Bucket=self.bucket, Key=check_key(key), Body=data, ContentType=content_type)
 
     def get(self, key: str) -> bytes | None:
+        """Download the bytes for the key, or None when it does not exist."""
         from botocore.exceptions import ClientError
 
         try:
-            return self._client.get_object(Bucket=self.bucket, Key=check_key(key))["Body"].read()
+            data: bytes = self._client.get_object(Bucket=self.bucket, Key=check_key(key))["Body"].read()
         except ClientError as exc:
             if exc.response["Error"]["Code"] in ("NoSuchKey", "404"):
                 return None
             raise
+        return data
 
     def exists(self, key: str) -> bool:
+        """True when the key exists in the bucket."""
         from botocore.exceptions import ClientError
 
         try:
             self._client.head_object(Bucket=self.bucket, Key=check_key(key))
-            return True
         except ClientError as exc:
             if exc.response["Error"]["Code"] in ("404", "NoSuchKey", "NotFound"):
                 return False
             raise
+        return True
 
     def delete(self, key: str) -> None:
+        """Delete the key from the bucket."""
         self._client.delete_object(Bucket=self.bucket, Key=check_key(key))

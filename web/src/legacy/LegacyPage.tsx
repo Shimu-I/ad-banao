@@ -41,7 +41,18 @@ function loadScript(src: string): Promise<void> {
  * Each piece is rewritten as a normal React component later. Moving between these pages is a
  * normal page load, so the old script can start from a clean page every time.
  */
-export function LegacyPage({ name, title, html, css, run, fonts = [], tailwind, bodyClass = "", bodyStyle = "", htmlAttrs = {} }: LegacyPageProps) {
+export function LegacyPage({
+  name,
+  title,
+  html,
+  css,
+  run,
+  fonts = [],
+  tailwind,
+  bodyClass = "",
+  bodyStyle = "",
+  htmlAttrs = {},
+}: LegacyPageProps) {
   useEffect(() => {
     const undo: Array<() => void> = [];
 

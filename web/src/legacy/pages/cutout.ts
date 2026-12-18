@@ -26,6 +26,14 @@ export function fitWithin(width: number, height: number, max: number): [number, 
   return [Math.max(Math.round(width * k), 1), Math.max(Math.round(height * k), 1)];
 }
 
+/** True only when the build sets VITE_FEATURE_CUTOUT=true. Off by default: the model is a 220 MB first-time download,
+and docs/archive/33-ad-tools.md says the feature is hidden rather than kept when it is too slow in the browser. */
+export function cutoutEnabled(
+  flag: string | undefined = import.meta.env.VITE_FEATURE_CUTOUT as string | undefined,
+): boolean {
+  return flag === "true";
+}
+
 export function cutoutSupported(): boolean {
   return typeof WebAssembly === "object" && typeof document !== "undefined";
 }
@@ -72,11 +80,15 @@ let skipGpu = false; // set when the graphics path failed once; the plain CPU pa
 
 async function loadModel(lib: Lib, say: Progress): Promise<Loaded> {
   const onFile = (p: { status?: string; file?: string; progress?: number }) => {
-    if (p.status === "progress" && typeof p.progress === "number") say(`Downloading the cut-out model… ${Math.round(p.progress)}% (one time, about 220 MB)`);
+    if (p.status === "progress" && typeof p.progress === "number")
+      say(`Downloading the cut-out model… ${Math.round(p.progress)}% (one time, about 220 MB)`);
   };
   const hasGpu = !skipGpu && typeof navigator !== "undefined" && "gpu" in navigator;
   const attempts = hasGpu
-    ? [{ device: "webgpu", dtype: "fp16" }, { device: "wasm", dtype: "fp32" }]
+    ? [
+        { device: "webgpu", dtype: "fp16" },
+        { device: "wasm", dtype: "fp32" },
+      ]
     : [{ device: "wasm", dtype: "fp32" }];
   let lastError: unknown = null;
   for (const a of attempts) {
@@ -93,6 +105,7 @@ async function loadModel(lib: Lib, say: Progress): Promise<Loaded> {
 
 /** The photo with its background removed, as a transparent PNG. The input blob is not changed. */
 export async function removeBackground(photo: Blob, say: Progress = () => {}): Promise<Blob> {
+  if (!cutoutEnabled()) throw new Error("background removal is turned off");
   say("Getting ready…");
   const lib = await loadLib();
   try {

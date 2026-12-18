@@ -57,7 +57,8 @@ describe("the old pages inside React", () => {
 
   it("the create page starts empty: no sample product, no demo row, and a place to say what was saved", () => {
     const { container, unmount } = render(<LegacyCreate />);
-    for (const id of ["pname", "price", "unit"]) expect((container.querySelector(`#${id}`) as HTMLInputElement).value, id).toBe("");
+    for (const id of ["pname", "price", "unit"])
+      expect((container.querySelector(`#${id}`) as HTMLInputElement).value, id).toBe("");
     expect(container.querySelector("#brand")?.tagName).toBe("INPUT");
     expect(container.querySelector("#brandList")).not.toBeNull();
     expect(container.querySelector("#demo")).toBeNull();

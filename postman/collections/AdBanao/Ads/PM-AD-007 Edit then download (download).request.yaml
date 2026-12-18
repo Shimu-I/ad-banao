@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/ads/{{ad_id}}/download"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-AD-007] status 409", () => pm.response.to.have.status(409));
+      pm.test("[PM-AD-007] schema ErrorBody", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_ErrorBody"))));
+      pm.test("[PM-AD-007] code not_approved", () => pm.expect(pm.response.json().code).to.eql("not_approved"));
+    language: text/javascript
+order: 12000

@@ -1,14 +1,21 @@
 """Creative backgrounds painted by an AI image model (Cloudflare Workers AI, FLUX).
 
 The AI only paints a scene with empty space. The product photo, the words and the price are always drawn by our own
-renderer on top, so the AI never changes the product and never writes text onto the ad."""
+renderer on top, so the AI never changes the product and never writes text onto the ad.
+"""
 
 import base64
 import re
 from datetime import date
+from http import HTTPStatus
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # TODO(P2-11): settings reach this code through the AI adapter instead
+    from app.core.config import Settings
 
 
-def get_settings():
+def get_settings() -> "Settings":
+    """Load the settings only when needed, so the picture code never imports them at module level."""
     from app.core.config import (
         get_settings as load,  # imported when needed, so the picture code never needs the settings
     )
@@ -27,7 +34,10 @@ MOODS: dict[str, tuple[str, str]] = {
 }
 
 KEY_PATTERN = re.compile(r"^ai:backgrounds/[0-9a-f]{64}\.(jpg|png|webp)$")
-_NO_TEXT = "wide empty background with lots of empty space in the middle, no text, no letters, no logos, no people, no products"
+_NO_TEXT = (
+    "wide empty background with lots of empty space in the middle, "
+    "no text, no letters, no logos, no people, no products"
+)
 
 # how many each person made today (this process only: enough for one small server)
 _used: dict[tuple[int, str], int] = {}
@@ -38,11 +48,13 @@ class AiBackgroundError(Exception):
 
 
 def available() -> bool:
+    """True when a Cloudflare account id and API token are configured."""
     s = get_settings()
     return bool(s.cloudflare_account_id and s.cloudflare_api_token)
 
 
 def build_prompt(mood: str, product_name: str = "") -> str:
+    """Build the image prompt for a mood, with a short hint from the product name and a no-text rule."""
     if mood not in MOODS:
         raise AiBackgroundError("Choose one of the listed moods.")
     # the product name only hints at the colours and feel; keep it short and plain
@@ -89,13 +101,15 @@ def generate(prompt: str) -> bytes:
         raise AiBackgroundError("The AI picture service did not answer. Please try again.") from exc
     if r.status_code in (401, 403):
         raise AiBackgroundError("The AI picture service refused the key. The site owner needs to check it.")
-    if r.status_code == 429 or (r.status_code >= 400 and "limit" in r.text.lower()):
+    if r.status_code == HTTPStatus.TOO_MANY_REQUESTS or (
+        r.status_code >= HTTPStatus.BAD_REQUEST and "limit" in r.text.lower()
+    ):
         raise AiBackgroundError("The free AI allowance for today is used up. Please try again tomorrow.")
-    if r.status_code >= 400:
+    if r.status_code >= HTTPStatus.BAD_REQUEST:
         raise AiBackgroundError(f"The AI picture service could not make it (error {r.status_code}).")
     try:
         body = r.json()
         data = (body.get("result") or {}).get("image") or body.get("image")
         return base64.b64decode(data, validate=False)
-    except Exception as exc:  # noqa: BLE001 - any odd reply is just "no picture"
+    except Exception as exc:
         raise AiBackgroundError("The AI picture service sent something unexpected. Please try again.") from exc

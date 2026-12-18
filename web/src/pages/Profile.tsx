@@ -6,7 +6,9 @@ import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/profile.css?raw";
 import { cutSquare, dragFocus, frameStyle, type Crop } from "@/legacy/pages/avatarCrop";
 
-const FONTS = ["https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap"];
+const FONTS = [
+  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap",
+];
 const FRAME = 280;
 
 interface Msg {
@@ -91,7 +93,9 @@ export function Profile() {
   };
 
   useEffect(() => {
-    requireUser("/next/#signin").then(fill).catch(() => setWho("Could not load your profile."));
+    requireUser("/next/#signin")
+      .then(fill)
+      .catch(() => setWho("Could not load your profile."));
   }, []);
 
   const API = apiBase();
@@ -99,7 +103,13 @@ export function Profile() {
   const hasAvatar = !!avatarStamp;
 
   const headerUser: HeaderUser | null = user
-    ? { initial: initialOf(user), name: user.display_name || user.email, email: user.email, isAdmin: user.role === "admin", avatarUrl }
+    ? {
+        initial: initialOf(user),
+        name: user.display_name || user.email,
+        email: user.email,
+        isAdmin: user.role === "admin",
+        avatarUrl,
+      }
     : null;
 
   const switchTheme = () => {
@@ -109,9 +119,11 @@ export function Profile() {
     remember("theme", nextTheme);
   };
   const signOut = () => {
-    logout().catch(() => {}).finally(() => {
-      window.location.href = "/next/#signin";
-    });
+    logout()
+      .catch(() => {})
+      .finally(() => {
+        window.location.href = "/next/#signin";
+      });
   };
 
   const saveProfile = (e: FormEvent) => {
@@ -193,10 +205,12 @@ export function Profile() {
     return () => document.removeEventListener("keydown", key);
   }, [cropOpen]);
 
-  const imgStyle = natural ? (() => {
-    const s = frameStyle(natural.w, natural.h, crop, FRAME);
-    return { width: s.width + "px", height: s.height + "px", left: s.left + "px", top: s.top + "px" };
-  })() : undefined;
+  const imgStyle = natural
+    ? (() => {
+        const s = frameStyle(natural.w, natural.h, crop, FRAME);
+        return { width: s.width + "px", height: s.height + "px", left: s.left + "px", top: s.top + "px" };
+      })()
+    : undefined;
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (!imgRef.current) return;
@@ -260,14 +274,28 @@ export function Profile() {
   return (
     // The old pages sat in a wrapper like this one, and the site's own styles (#root > div > header) reach in through it.
     <div style={{ display: "contents" }}>
-      <AppHeader current="profile" user={headerUser} onSignOut={signOut} onTheme={switchTheme} themeMode={theme} mobileCurrent={false} />
+      <AppHeader
+        current="profile"
+        user={headerUser}
+        onSignOut={signOut}
+        onTheme={switchTheme}
+        themeMode={theme}
+        mobileCurrent={false}
+      />
 
       <main className="wrap pf" id="pf">
         <section className="pf-hero">
           <div className="pf-av">
             <div className="pf-bigav">
-              <img id="bigAvatar" className={hasAvatar ? undefined : "hidden"} alt="Profile photo" src={avatarUrl ?? undefined} />
-              <span id="bigInitial" className={hasAvatar ? "hidden" : undefined}>{initial}</span>
+              <img
+                id="bigAvatar"
+                className={hasAvatar ? undefined : "hidden"}
+                alt="Profile photo"
+                src={avatarUrl ?? undefined}
+              />
+              <span id="bigInitial" className={hasAvatar ? "hidden" : undefined}>
+                {initial}
+              </span>
             </div>
             <label htmlFor="photo" className="pf-cam" title="Change photo" aria-label="Change photo">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -275,17 +303,30 @@ export function Profile() {
                 <circle cx="12" cy="13" r="3.5" />
               </svg>
             </label>
-            <input id="photo" type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={pickFile} />
+            <input
+              id="photo"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              onChange={pickFile}
+            />
           </div>
           <div className="pf-title">
             <h1>Your profile</h1>
             <p id="who">{who}</p>
             <p>
-              <button type="button" id="rmPhoto" className="btn-line sm" hidden={!hasAvatar} onClick={removePhoto}>Remove photo</button> <span id="photo-msg" role="status" className={photoMsg.cls}>{photoMsg.text}</span>
+              <button type="button" id="rmPhoto" className="btn-line sm" hidden={!hasAvatar} onClick={removePhoto}>
+                Remove photo
+              </button>{" "}
+              <span id="photo-msg" role="status" className={photoMsg.cls}>
+                {photoMsg.text}
+              </span>
             </p>
             <div className="pf-chips">
               <span className="pf-chip">Free account</span>
-              <span className="pf-chip alt" id="roleChip" hidden={user?.role !== "admin"}>Admin</span>
+              <span className="pf-chip alt" id="roleChip" hidden={user?.role !== "admin"}>
+                Admin
+              </span>
             </div>
           </div>
         </section>
@@ -293,14 +334,55 @@ export function Profile() {
         <div className="pf-cols">
           <section className="pf-card">
             <div className="pf-head">
-              <span className="pf-ic" aria-hidden="true">◉</span>
-              <div><h2>Details</h2><p>This is how you appear in AdBanao.</p></div>
+              <span className="pf-ic" aria-hidden="true">
+                ◉
+              </span>
+              <div>
+                <h2>Details</h2>
+                <p>This is how you appear in AdBanao.</p>
+              </div>
             </div>
             <form id="profileForm" noValidate className="pf-grid" onSubmit={saveProfile}>
-              <div className="span2"><label htmlFor="email">Email</label><input id="email" type="email" disabled value={email} readOnly /></div>
-              <div><label htmlFor="name">Name</label><input id="name" required maxLength={100} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></div>
-              <div><label htmlFor="biz">Business name <small>(optional)</small></label><input id="biz" maxLength={200} autoComplete="organization" value={biz} onChange={(e) => setBiz(e.target.value)} /></div>
-              <div><label htmlFor="phone">Phone <small>(optional)</small></label><input id="phone" type="tel" maxLength={30} autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></div>
+              <div className="span2">
+                <label htmlFor="email">Email</label>
+                <input id="email" type="email" disabled value={email} readOnly />
+              </div>
+              <div>
+                <label htmlFor="name">Name</label>
+                <input
+                  id="name"
+                  required
+                  maxLength={100}
+                  autoComplete="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="biz">
+                  Business name <small>(optional)</small>
+                </label>
+                <input
+                  id="biz"
+                  maxLength={200}
+                  autoComplete="organization"
+                  value={biz}
+                  onChange={(e) => setBiz(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="phone">
+                  Phone <small>(optional)</small>
+                </label>
+                <input
+                  id="phone"
+                  type="tel"
+                  maxLength={30}
+                  autoComplete="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </div>
               <div>
                 <label htmlFor="lang">Language</label>
                 <select id="lang" value={language} onChange={(e) => setLanguage(e.target.value)}>
@@ -308,23 +390,66 @@ export function Profile() {
                   <option value="bn">বাংলা</option>
                 </select>
               </div>
-              <div className="span2 pf-actions"><button id="saveBtn" className="btn" disabled={saving}>Save changes</button><p id="profile-msg" role="status" className={profileMsg.cls}>{profileMsg.text}</p></div>
+              <div className="span2 pf-actions">
+                <button id="saveBtn" className="btn" disabled={saving}>
+                  Save changes
+                </button>
+                <p id="profile-msg" role="status" className={profileMsg.cls}>
+                  {profileMsg.text}
+                </p>
+              </div>
             </form>
           </section>
 
           <section className="pf-card">
             <div className="pf-head">
-              <span className="pf-ic" aria-hidden="true">🔒</span>
-              <div><h2>Change password</h2><p>Other devices are signed out when you change it.</p></div>
+              <span className="pf-ic" aria-hidden="true">
+                🔒
+              </span>
+              <div>
+                <h2>Change password</h2>
+                <p>Other devices are signed out when you change it.</p>
+              </div>
             </div>
             <form id="pwForm" noValidate className="pf-grid one" onSubmit={savePassword}>
-              <div><label htmlFor="cur">Current password</label><input id="cur" type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></div>
-              <div><label htmlFor="new">New password <small>(8 or more characters)</small></label><input id="new" type="password" minLength={8} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /></div>
-              <div className="pf-actions"><button id="pwBtn" className="btn-line" disabled={changing}>Update password</button><p id="password-msg" role="status" className={passwordMsg.cls}>{passwordMsg.text}</p></div>
+              <div>
+                <label htmlFor="cur">Current password</label>
+                <input
+                  id="cur"
+                  type="password"
+                  autoComplete="current-password"
+                  value={cur}
+                  onChange={(e) => setCur(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="new">
+                  New password <small>(8 or more characters)</small>
+                </label>
+                <input
+                  id="new"
+                  type="password"
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={next}
+                  onChange={(e) => setNext(e.target.value)}
+                />
+              </div>
+              <div className="pf-actions">
+                <button id="pwBtn" className="btn-line" disabled={changing}>
+                  Update password
+                </button>
+                <p id="password-msg" role="status" className={passwordMsg.cls}>
+                  {passwordMsg.text}
+                </p>
+              </div>
             </form>
             <div className="pf-tips">
               <b>Keep your account safe</b>
-              <ul><li>Use a password you do not use anywhere else.</li><li>Sign out on shared computers.</li></ul>
+              <ul>
+                <li>Use a password you do not use anywhere else.</li>
+                <li>Sign out on shared computers.</li>
+              </ul>
             </div>
           </section>
         </div>
@@ -334,15 +459,39 @@ export function Profile() {
         <div className="crop" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
           <h2 id="cropTitle">Position your photo</h2>
           <p>Drag to move it. Use the slider to zoom in or out.</p>
-          <div id="cropFrame" className="crop-frame" onPointerDown={down} onPointerMove={move} onPointerUp={endPan} onPointerCancel={endPan}>
+          <div
+            id="cropFrame"
+            className="crop-frame"
+            onPointerDown={down}
+            onPointerMove={move}
+            onPointerUp={endPan}
+            onPointerCancel={endPan}
+          >
             <img id="cropImg" alt="" draggable={false} src={cropSrc ?? undefined} style={imgStyle} />
           </div>
-          <label className="crop-zoom">Zoom <input id="cropZoom" type="range" min="1" max="3" step="0.02" value={crop.zoom} onChange={(e) => setCrop({ ...crop, zoom: +e.target.value })} /></label>
+          <label className="crop-zoom">
+            Zoom{" "}
+            <input
+              id="cropZoom"
+              type="range"
+              min="1"
+              max="3"
+              step="0.02"
+              value={crop.zoom}
+              onChange={(e) => setCrop({ ...crop, zoom: +e.target.value })}
+            />
+          </label>
           <div className="crop-actions">
-            <button type="button" id="cropCancel" className="btn-line" onClick={closeCrop}>Cancel</button>
-            <button type="button" id="cropSave" className="btn" disabled={cropSaving} onClick={() => void saveCrop()}>Save photo</button>
+            <button type="button" id="cropCancel" className="btn-line" onClick={closeCrop}>
+              Cancel
+            </button>
+            <button type="button" id="cropSave" className="btn" disabled={cropSaving} onClick={() => void saveCrop()}>
+              Save photo
+            </button>
           </div>
-          <p id="crop-msg" role="status" className={cropMsg.cls}>{cropMsg.text}</p>
+          <p id="crop-msg" role="status" className={cropMsg.cls}>
+            {cropMsg.text}
+          </p>
         </div>
       </div>
     </div>

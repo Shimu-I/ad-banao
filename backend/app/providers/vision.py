@@ -10,27 +10,33 @@ import io
 import json
 import logging
 import re
+from http import HTTPStatus
 
 from PIL import Image
+
+from app.core.config import Settings
 
 logger = logging.getLogger(__name__)
 
 OK, BLOCKED, FAILED, OFF = "ok", "blocked", "failed", "off"
 
 PROMPT = (
-    "You are a content safety reviewer for a small-business advertising tool. Look at the image and answer with JSON only: "
+    "You are a content safety reviewer for a small-business advertising tool. "
+    "Look at the image and answer with JSON only: "
     '{"adult": true|false, "violent_or_disturbing": true|false, "hateful_symbols": true|false}. '
-    "adult = nudity, sexual content or sexually suggestive imagery. violent_or_disturbing = gore, serious injury, weapons "
-    "pointed at people, self-harm or other upsetting imagery. hateful_symbols = hate symbols or slurs written in the picture. "
+    "adult = nudity, sexual content or sexually suggestive imagery. "
+    "violent_or_disturbing = gore, serious injury, weapons "
+    "pointed at people, self-harm or other upsetting imagery. "
+    "hateful_symbols = hate symbols or slurs written in the picture. "
     "Normal products, food, clothes (including swimwear in a catalogue style), people and places are all false."
 )
 MAX_SIDE = 768
 
 
 def _shrink(data: bytes) -> bytes:
-    with Image.open(io.BytesIO(data)) as im:
-        im.draft("RGB", (MAX_SIDE * 2, MAX_SIDE * 2))
-        im = im.convert("RGB")
+    with Image.open(io.BytesIO(data)) as source:
+        source.draft("RGB", (MAX_SIDE * 2, MAX_SIDE * 2))
+        im = source.convert("RGB")
         im.thumbnail((MAX_SIDE, MAX_SIDE))
         out = io.BytesIO()
         im.save(out, "JPEG", quality=80)
@@ -39,7 +45,7 @@ def _shrink(data: bytes) -> bytes:
 
 def parse_verdict(raw: str) -> str:
     """OK or BLOCKED from the model's JSON. Anything unreadable is FAILED, never a silent pass."""
-    text = re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=re.M).strip()
+    text = re.sub(r"(?:^```(?:json)?)|(?:```$)", "", raw.strip(), flags=re.M).strip()
     try:
         data = json.loads(text)
     except ValueError:
@@ -49,7 +55,7 @@ def parse_verdict(raw: str) -> str:
     return BLOCKED if any(data.get(k) is True for k in ("adult", "violent_or_disturbing", "hateful_symbols")) else OK
 
 
-def judge_photo(settings, data: bytes) -> str:
+def judge_photo(settings: Settings, data: bytes) -> str:
     """OK, BLOCKED, FAILED (could not check) or OFF (no Gemini key)."""
     if not settings.gemini_api_key:
         return OFF
@@ -58,7 +64,14 @@ def judge_photo(settings, data: bytes) -> str:
 
         small = _shrink(data)
         body = {
-            "contents": [{"parts": [{"text": PROMPT}, {"inlineData": {"mimeType": "image/jpeg", "data": base64.b64encode(small).decode()}}]}],
+            "contents": [
+                {
+                    "parts": [
+                        {"text": PROMPT},
+                        {"inlineData": {"mimeType": "image/jpeg", "data": base64.b64encode(small).decode()}},
+                    ]
+                }
+            ],
             "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
         }
         response = httpx.post(
@@ -67,7 +80,7 @@ def judge_photo(settings, data: bytes) -> str:
             json=body,
             timeout=20.0,
         )
-        if response.status_code >= 400:
+        if response.status_code >= HTTPStatus.BAD_REQUEST:
             logger.warning("photo check: Gemini returned %s", response.status_code)
             return FAILED
         reply = response.json()

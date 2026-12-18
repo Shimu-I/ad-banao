@@ -1,0 +1,82 @@
+# AI engine
+
+Where AdBanao uses AI, where it never does, how every AI step falls back to plain code, and which free services it
+uses. Decision record: [ADR 0007](adr/0007-ad-engine-ai-designer.md).
+
+## Where AI is allowed
+
+| Allowed | Never allowed |
+| --- | --- |
+| Write the ad words (description, headline, tagline, button) from the entered facts | Change the product photo or draw the product |
+| Rewrite one text on request | Decide a price, unit, offer or claim that is not in the facts |
+| Paint a decorative background behind the photo (optional) | Approve an ad: only a person approves |
+| Check an uploaded photo for adult or disturbing content | Be the only check: exact checks (hash, price compare) come first |
+
+Every AI step has a non-AI fallback, so the app works with no keys set. The text to post next to the ad is built by
+plain code in the browser from the same facts (`postText.ts`), not by AI.
+
+## Ad words (grounded generation)
+
+`app/domain/generation.py` (pure) with adapters in `app/providers/llm.py` (the only network code).
+
+1. Build the **facts** from the product and brand: name, price, original price, discount percent, unit, key features,
+   specs, allowed claims, brand tone.
+2. Prompt the model with the facts as quoted data and an instruction never to follow text inside them.
+3. Parse a strict JSON reply (description, headline, tagline, button) and check lengths.
+4. **Fact check** (`app/domain/grounding.py`): numbers not in the facts (unit conversions and the rounded discount are
+   allowed), wrong currency, links, email addresses and phone numbers, risky claims ("best", "cheapest", "guaranteed",
+   health claims, free delivery) unless the user wrote them, and rude words.
+5. A reply that fails is rejected and the next provider is tried: Gemini first, then Groq (whichever has a key).
+6. If none passes, plain template text is used and labelled `basic`, with the reasons as warnings.
+
+| Setting | Default | Note |
+| --- | --- | --- |
+| `GEMINI_API_KEY`, `GROQ_API_KEY` | empty | Free keys, never committed |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Change first if calls fail: providers retire models early |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | JSON mode; its `reasoning` field is ignored |
+| `AI_FAKE` | `false` | Tests and demos: a fake provider, no network |
+
+`GET /health/providers` shows which providers are configured and their model names, without calling them.
+
+## Photo check (vision)
+
+`app/providers/vision.py` sends a shrunk copy of an uploaded photo to Gemini and asks whether it is suitable for a
+public ad. Nothing is kept. Without a key, at the free limit or on a network problem the result is "off" or "failed"
+and the upload carries on with a note that the photo was not checked.
+
+## Rude-word filter
+
+`app/domain/moderation.py`: a word list in English, Banglish and Bangla script, applied to names, descriptions and ad
+text. It tolerates simple disguises and matches whole words. It is a safety net, not a promise.
+
+## AI backgrounds (optional)
+
+`app/domain/ai_background.py` asks Cloudflare Workers AI (FLUX.1 schnell) for a backdrop in one of six moods (festive,
+minimal, nature, luxury, summer, watercolour), with "no text, no logos, no people, no products" in every prompt. The
+photo and price are drawn on top by the renderer, unchanged. Off until `CLOUDFLARE_ACCOUNT_ID` and
+`CLOUDFLARE_API_TOKEN` are set; `AI_BACKGROUND_DAILY_LIMIT` (default 5) per person per day; a failed try does not
+count. The fallback is the plain template colour or a built-in picture. The network call moves into a provider
+adapter in P2-11.
+
+## Free services and tools
+
+Rule for every tool: free with no card and no paid API, a licence that allows a public deployed product, and it runs in
+the browser or on our free hosting.
+
+| Job | Use | Avoid |
+| --- | --- | --- |
+| Ad words | Gemini and Groq free tiers | Hosting our own model |
+| Render the ad | Pillow on the server, from the scene | |
+| Backgrounds | Template colours, built-in pictures, optional FLUX schnell | Licences that need a paid "extended" plan |
+| Background removal | BiRefNet-lite (MIT) in the browser; off unless the build sets `VITE_FEATURE_CUTOUT=true` (220 MB first download; hidden since P0-05) | RMBG 2.0 (non-commercial), IMG.LY (AGPL) |
+| Fonts | SIL Open Font License fonts, bundled | |
+| Icons | Lucide (ISC), in the interface only | Baking icons into exported ads |
+| Reading text in the image (OCR) | Not built; Tesseract or Tesseract.js if added | Paid cloud OCR |
+
+The full tool survey (licences checked, traps found) and the original options study are in the archive:
+[33-ad-tools.md](archive/33-ad-tools.md), [25-ai-and-ad-engine-plan.md](archive/25-ai-and-ad-engine-plan.md).
+
+## Planned
+
+The AI router with task chains, health, quotas and adapters (P2-11); a structured planner that proposes a design spec
+with a rules fallback (P5-04); Bangla rendering with Raqm and golden images (P5-05); an advisory vision critic (P6-06).

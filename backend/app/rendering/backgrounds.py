@@ -1,6 +1,7 @@
 """The pictures a user can choose to put behind an ad. The same four are offered on the create page.
 
-The key is what a saved ad stores. The files are watercolor backgrounds supplied by the team, scaled to 1400 px."""
+The key is what a saved ad stores. The files are watercolor backgrounds supplied by the team, scaled to 1400 px.
+"""
 
 from pathlib import Path
 

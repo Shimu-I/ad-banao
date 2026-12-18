@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/admin/overview"
+method: GET
+scripts:
+  - type: beforeRequest
+    code: if (!pm.environment.get("admin_email")) { pm.execution.skipRequest(); }
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-ADMIN-001] status 200", () => pm.response.to.have.status(200));
+      pm.test("[PM-ADMIN-001] schema Overview", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_Overview"))));
+    language: text/javascript
+order: 3000

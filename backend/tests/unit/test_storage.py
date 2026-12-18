@@ -1,4 +1,7 @@
-"""The same behaviour is required of every storage backend. The S3 case runs only when S3_TEST_* is set (CI starts a moto S3 server)."""
+"""The same behaviour is required of every storage backend.
+
+The S3 case runs only when S3_TEST_* is set (CI starts a moto S3 server).
+"""
 
 import os
 import uuid
@@ -46,6 +49,7 @@ def key():
     return f"products/{uuid.uuid4().hex}.jpg"
 
 
+@pytest.mark.tc("IT-STOR-001")
 def test_put_then_get_returns_the_same_bytes(storage):
     k = key()
     storage.put(k, b"\xff\xd8photo", "image/jpeg")
@@ -53,12 +57,14 @@ def test_put_then_get_returns_the_same_bytes(storage):
     assert storage.get(k) == b"\xff\xd8photo"
 
 
+@pytest.mark.tc("IT-STOR-001")
 def test_missing_key_is_absent_not_an_error(storage):
     k = key()
     assert not storage.exists(k)
     assert storage.get(k) is None
 
 
+@pytest.mark.tc("IT-STOR-001")
 def test_delete_removes_and_is_repeatable(storage):
     k = key()
     storage.put(k, b"x", "image/jpeg")
@@ -73,11 +79,13 @@ def test_local_storage_leaves_no_temp_files(tmp_path):
 
 
 @pytest.mark.parametrize("bad", ["../x.jpg", "/etc/passwd", "products/../../x", "a\\b.jpg", "x.jpg", "products/"])
+@pytest.mark.tc("SEC-INJ-005")
 def test_unsafe_keys_are_refused(bad):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unsafe storage key"):
         check_key(bad)
 
 
+@pytest.mark.tc("IT-STOR-001")
 def test_putting_the_same_key_again_replaces_the_bytes(storage):
     k = key()
     storage.put(k, b"one", "image/jpeg")
@@ -92,6 +100,7 @@ def test_settings_choose_the_backend(tmp_path):
     assert isinstance(build_storage(Settings(_env_file=None, storage_backend="database")), DatabaseStorage)
 
 
+@pytest.mark.tc("SEC-CFG-001")
 def test_production_requires_a_bucket():
     base = dict(
         app_env="production",

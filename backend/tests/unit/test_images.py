@@ -29,6 +29,7 @@ def codes(info):
     return {w.code for w in info.warnings}
 
 
+@pytest.mark.tc("UT-IMG-008")
 def test_good_jpeg_is_accepted_without_warnings():
     data = encode(Image.new("RGB", (800, 800), (200, 30, 30)), "JPEG")
     info = inspect_image(data)
@@ -40,6 +41,7 @@ def test_good_jpeg_is_accepted_without_warnings():
     assert info.warnings == ()
 
 
+@pytest.mark.tc("UT-IMG-004")
 def test_good_png_and_webp_are_accepted():
     png = inspect_image(encode(Image.new("RGB", (700, 700)), "PNG"))
     assert png.extension == ".png"
@@ -74,11 +76,13 @@ def test_cmyk_jpeg_warns():
     assert "cmyk" in codes(info)
 
 
+@pytest.mark.tc("UT-IMG-007")
 def test_extreme_aspect_ratio_warns():
     info = inspect_image(encode(Image.new("RGB", (2400, 600))))
     assert "extreme_aspect" in codes(info)
 
 
+@pytest.mark.tc("UT-IMG-009")
 def test_exif_rotation_flag_warns():
     exif = Image.Exif()
     exif[0x0112] = 6
@@ -92,18 +96,21 @@ def test_animated_png_warns():
     assert "animated" in codes(inspect_image(data))
 
 
+@pytest.mark.tc("UT-IMG-001")
 def test_empty_upload_is_rejected():
     with pytest.raises(ImageRejected) as caught:
         inspect_image(b"")
     assert caught.value.code == "empty"
 
 
+@pytest.mark.tc("UT-IMG-003")
 def test_non_image_is_rejected():
     with pytest.raises(ImageRejected) as caught:
         inspect_image(b"%PDF-1.4 this is not a picture")
     assert caught.value.code == "not_an_image"
 
 
+@pytest.mark.tc("UT-IMG-002")
 def test_oversized_upload_is_rejected_before_decoding():
     data = encode(Image.new("RGB", (800, 800)))
     with pytest.raises(ImageRejected) as caught:
@@ -111,12 +118,14 @@ def test_oversized_upload_is_rejected_before_decoding():
     assert caught.value.code == "too_large"
 
 
+@pytest.mark.tc("UT-IMG-004")
 def test_unsupported_format_is_rejected():
     with pytest.raises(ImageRejected) as caught:
         inspect_image(encode(Image.new("RGB", (800, 800)), "GIF"))
     assert caught.value.code == "unsupported_format"
 
 
+@pytest.mark.tc("UT-IMG-005")
 def test_too_many_pixels_is_rejected_without_decoding():
     # A 1-bit PNG compresses to a few KB, so this is cheap to build but over the limit.
     image = Image.new("1", (6000, 4300))
@@ -136,6 +145,7 @@ def test_truncated_file_is_rejected_as_corrupt():
 # ----------------------------------------------------------------- saving
 
 
+@pytest.mark.tc("UT-IMG-008")
 def test_save_image_writes_the_original_bytes_under_the_hash_name(tmp_path):
     data = encode(Image.new("RGB", (800, 800), (10, 20, 30)), "JPEG")
     info = inspect_image(data)
@@ -144,6 +154,7 @@ def test_save_image_writes_the_original_bytes_under_the_hash_name(tmp_path):
     assert (tmp_path / relative).read_bytes() == data  # untouched
 
 
+@pytest.mark.tc("UT-IMG-008")
 def test_save_image_is_idempotent_and_leaves_no_temp_files(tmp_path):
     data = encode(Image.new("RGB", (800, 800)), "PNG")
     info = inspect_image(data)
@@ -153,6 +164,7 @@ def test_save_image_is_idempotent_and_leaves_no_temp_files(tmp_path):
     assert sorted(p.name for p in (tmp_path / "brands").iterdir()) == [f"{info.sha256}.png"]
 
 
+@pytest.mark.tc("UT-IMG-008")
 def test_different_images_get_different_files(tmp_path):
     a = encode(Image.new("RGB", (800, 800), (1, 1, 1)))
     b = encode(Image.new("RGB", (800, 800), (2, 2, 2)))

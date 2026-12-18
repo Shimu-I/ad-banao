@@ -19,18 +19,18 @@ target_metadata = Base.metadata
 
 def _url() -> str:
     # A URL set programmatically (tests) wins over the environment.
-    return config.get_main_option("sqlalchemy.url") or normalize_database_url(
-        get_settings().database_url
-    )
+    return config.get_main_option("sqlalchemy.url") or normalize_database_url(get_settings().database_url)
 
 
 def run_migrations_offline() -> None:
+    """Write the migration SQL to standard output without a database connection."""
     context.configure(url=_url(), target_metadata=target_metadata, literal_binds=True)
     with context.begin_transaction():
         context.run_migrations()
 
 
 def run_migrations_online() -> None:
+    """Run the migrations against the database in DATABASE_URL."""
     section = config.get_section(config.config_ini_section) or {}
     section["sqlalchemy.url"] = _url()
     engine = engine_from_config(section, prefix="sqlalchemy.", poolclass=pool.NullPool)

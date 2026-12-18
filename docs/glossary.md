@@ -1,0 +1,68 @@
+# Glossary
+
+Domain words used in the code, the API and these documents. Code names follow this list (CLAUDE.md: no
+abbreviations except id, url, api, ai, db).
+
+## Product and ads
+
+| Term | Meaning |
+| --- | --- |
+| Seller | The person who makes ads for their own products (the main user) |
+| Brand | A seller's brand: name, colours, fonts, logo, tone notes. Owned by one user |
+| Product | One product of a brand, with its facts and its original photo |
+| Facts | What the seller entered about a product: name, price, original price, unit, key features, specs, allowed claims. The only source AI text may use |
+| Original photo | The uploaded product photo, kept byte for byte and identified by its SHA-256. Never changed by AI |
+| Ad | One advertisement for one product: words, a scene, a rendered image, a status |
+| Ad words | Headline, tagline, button (call to action) and description; plus the post text built from the facts |
+| Scene | The editable description of an ad (words, size, template, layout, background, photo reference) that the renderer draws |
+| Render | The PNG the server draws from a scene. The server render is the final, checked image |
+| Template | A named colour set for an ad: `forest`, `cream`, `sunrise`, `midnight`, `sage` |
+| Size | An ad format: `fb` (Facebook post), `ig` (Instagram square), `story`, `banner` |
+| Layout | Where each part of the ad sits, as percentages of the canvas; the seller can move and resize parts |
+| Background | What is behind the ad: template colour, a built-in picture or an AI background |
+| AI background | An optional decorative backdrop painted by an image model, with no text, products or people |
+| Basic text | Ad words made by plain template code when no AI reply passes the checks; labelled `basic` |
+| Archive | Hide a brand or product without deleting it, so ads that use it keep working |
+
+## Checking and approval
+
+| Term | Meaning |
+| --- | --- |
+| Grounded | Generated only from the facts, and checked against them |
+| Fact checker | Code that finds numbers, currencies, contacts and claims in AI text that the seller never entered |
+| Check | One verification of one aspect of an ad (`price`, `claims`, `brand`, `integrity`; `ocr` and `quality` reserved) |
+| Result | The outcome of a check: `verified`, `issue_found` or `cannot_verify` ("not enough evidence"). An empty run is never `verified` |
+| Severity | How serious an issue is: `critical`, `warning`, `suggestion` |
+| Verification report | One run of all checks on one content hash |
+| Content hash | SHA-256 of an ad's scene and render. Changes on any edit |
+| Approval | A person's decision that one exact ad content may be published. Valid only while the content hash matches |
+| Ad status | `draft`, `needs_fix`, `verified`, `approved` |
+| Ad version | (Planned, P3-07) an immutable snapshot of an ad; approval will belong to one version |
+
+## People and access
+
+| Term | Meaning |
+| --- | --- |
+| User | An account. Role `user` or `admin` |
+| Admin | A user with the admin role who signed in on the admin page with a secret word |
+| Secret word | A second password only admins have, set on the server |
+| Session | One sign-in, held in the `adbanao_session` cookie |
+| Activity event | A logged action: who did what to whom, when |
+| Workspace | (Planned, P3-03) the tenant that owns business data; every query is scoped by `workspace_id` |
+
+## Engineering
+
+| Term | Meaning |
+| --- | --- |
+| Provider | An adapter to an outside service (LLM, vision, image, mail, storage) behind an interface |
+| Fallback | The non-AI path every AI step has, so the app works with no keys |
+| Job | (Planned, P2-08) long work, such as an AI call, run by a worker from a Postgres queue |
+| Invariant | A promise that holds in every version (see [01-product.md](01-product.md#the-promises-invariants)) |
+| ADR | Architecture decision record: a short note on why a choice was made ([adr/](adr/README.md)) |
+| Task | One row of the task ledger, id `P<phase>-<nn>` |
+| Catalogue case | A test case written by the team with an id such as `UT-NORM-004` |
+| Migration | A versioned change to the database structure (Alembic) |
+| CI | Continuous integration: the checks GitHub Actions runs on every pull request |
+| OCR | Reading text from an image (not built yet) |
+| Raqm | The text layout engine Pillow needs to shape Bangla correctly |
+| venv | A Python virtual environment for this project's packages |

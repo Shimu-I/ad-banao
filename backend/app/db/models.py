@@ -13,8 +13,21 @@ Design rules taken from the project's corner cases:
 import enum
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Integer, LargeBinary, Numeric, String, Text
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    Numeric,
+    String,
+    Text,
+)
 from sqlalchemy import false as sa_false
 from sqlalchemy import true as sa_true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -23,10 +36,13 @@ from app.db.session import Base
 
 
 def utcnow() -> datetime:
+    """Return the current time in UTC."""
     return datetime.now(UTC)
 
 
 class AdStatus(str, enum.Enum):
+    """Where an ad is in its life: draft, needs fix, verified or approved."""
+
     DRAFT = "draft"
     NEEDS_FIX = "needs_fix"
     VERIFIED = "verified"
@@ -34,6 +50,8 @@ class AdStatus(str, enum.Enum):
 
 
 class CheckModule(str, enum.Enum):
+    """Which check produced a result."""
+
     PRICE = "price"
     OCR = "ocr"
     CLAIMS = "claims"
@@ -43,12 +61,16 @@ class CheckModule(str, enum.Enum):
 
 
 class CheckResult(str, enum.Enum):
+    """The three possible results of a check."""
+
     VERIFIED = "verified"
     ISSUE_FOUND = "issue_found"
     CANNOT_VERIFY = "cannot_verify"
 
 
 class Severity(str, enum.Enum):
+    """How serious an issue is."""
+
     CRITICAL = "critical"
     WARNING = "warning"
     SUGGESTION = "suggestion"
@@ -65,6 +87,8 @@ def _enum(enum_cls: type[enum.Enum]) -> Enum:
 
 
 class User(Base):
+    """An account: sign-in details, profile, role and email verification state."""
+
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -80,15 +104,15 @@ class User(Base):
     admin_secret_hash: Mapped[str | None] = mapped_column(String(300))
     # Set when the person typed the code we emailed. Empty = the address was never confirmed.
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    avatar_path: Mapped[str | None] = mapped_column(String(300))  # the person's own profile photo, already cropped by them
+    avatar_path: Mapped[str | None] = mapped_column(
+        String(300)
+    )  # the person's own profile photo, already cropped by them
     email_code_hash: Mapped[str | None] = mapped_column(String(64))
     email_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     email_code_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     email_code_tries: Mapped[int] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, onupdate=utcnow
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     @property
     def needs_email_verification(self) -> bool:
@@ -99,11 +123,10 @@ class User(Base):
 
     @property
     def has_avatar(self) -> bool:
+        """True when the user has a stored profile photo."""
         return self.avatar_path is not None
 
-    sessions: Mapped[list["UserSession"]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
-    )
+    sessions: Mapped[list["UserSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
 
 class UserSession(Base):
@@ -122,16 +145,40 @@ class UserSession(Base):
     user: Mapped["User"] = relationship(back_populates="sessions")
 
 
+class OneTimeCode(Base):
+    """An emailed link for confirming an address or resetting a password (P3-14, migration 0009).
+
+    Only the SHA-256 of the token is stored. A row works once (`used_at`) and until `expires_at`. Typed 6-digit
+    confirmation codes still live on users.email_code_* until the identity split (P3-02).
+    """
+
+    __tablename__ = "one_time_codes"
+    __table_args__ = (
+        CheckConstraint("purpose in ('email_verify', 'password_reset')", name="ck_one_time_codes_purpose"),
+        Index("ix_one_time_codes_user_purpose", "user_id", "purpose"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    purpose: Mapped[str] = mapped_column(String(20))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class ActivityEvent(Base):
-    """One line of the activity log. `user_id` is who it is about; `actor_id` is set when
-    someone else (an admin) did it. Rows survive if a user is ever removed (SET NULL)."""
+    """One line of the activity log.
+
+    `user_id` is who it is about; `actor_id` is set when someone else (an admin) did it. Rows survive if a user is
+    ever removed (SET NULL).
+    """
 
     __tablename__ = "activity_events"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int | None] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL"), index=True
-    )
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     event_type: Mapped[str] = mapped_column(String(40), index=True)
     detail: Mapped[str | None] = mapped_column(String(300))
@@ -142,28 +189,30 @@ class ActivityEvent(Base):
 
 
 class Brand(Base):
+    """A seller's brand: name, colours, fonts, logo and tone notes."""
+
     __tablename__ = "brands"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # The owner. Products and ads belong to a user through their brand.
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     name: Mapped[str] = mapped_column(String(200), index=True)
-    primary_colors: Mapped[list] = mapped_column(JSON, default=list)  # hex codes
-    secondary_colors: Mapped[list] = mapped_column(JSON, default=list)
-    fonts: Mapped[list] = mapped_column(JSON, default=list)
+    primary_colors: Mapped[list[str]] = mapped_column(JSON, default=list)  # hex codes
+    secondary_colors: Mapped[list[str]] = mapped_column(JSON, default=list)
+    fonts: Mapped[list[str]] = mapped_column(JSON, default=list)
     logo_path: Mapped[str | None] = mapped_column(String(500))
     tone_notes: Mapped[str | None] = mapped_column(Text)
     is_archived: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, onupdate=utcnow
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     owner: Mapped["User"] = relationship()
     products: Mapped[list["Product"]] = relationship(back_populates="brand")
 
 
 class Product(Base):
+    """One product's facts and its original photo."""
+
     __tablename__ = "products"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -175,28 +224,26 @@ class Product(Base):
     original_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     currency: Mapped[str] = mapped_column(String(3), default="BDT")
     unit: Mapped[str | None] = mapped_column(String(50))  # e.g. "500g", "1L"
-    specs: Mapped[dict] = mapped_column(JSON, default=dict)
-    allowed_claims: Mapped[list] = mapped_column(JSON, default=list)
-    key_features: Mapped[list] = mapped_column(JSON, default=list)  # selling points typed by the user
+    specs: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    allowed_claims: Mapped[list[str]] = mapped_column(JSON, default=list)
+    key_features: Mapped[list[str]] = mapped_column(JSON, default=list)  # selling points typed by the user
     image_path: Mapped[str | None] = mapped_column(String(500))
     image_sha256: Mapped[str | None] = mapped_column(String(64))  # original photo fingerprint
     is_archived: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, onupdate=utcnow
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     brand: Mapped[Brand] = relationship(back_populates="products")
     ads: Mapped[list["Ad"]] = relationship(back_populates="product")
 
 
 class Ad(Base):
+    """One ad: its words, scene, status, content hash and approval."""
+
     __tablename__ = "ads"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    product_id: Mapped[int] = mapped_column(
-        ForeignKey("products.id", ondelete="RESTRICT"), index=True
-    )
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), index=True)
     headline: Mapped[str | None] = mapped_column(String(300))
     caption: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
@@ -204,16 +251,14 @@ class Ad(Base):
     template_name: Mapped[str | None] = mapped_column(String(100))
     rendered_image_path: Mapped[str | None] = mapped_column(String(500))
     # Everything needed to draw the ad again: words, size, colour set, background, price text, photo key.
-    scene: Mapped[dict | None] = mapped_column(JSON)
+    scene: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     status: Mapped[AdStatus] = mapped_column(_enum(AdStatus), default=AdStatus.DRAFT)
     # Hash of the ad's text and rendered image; changes whenever the ad is edited.
     content_hash: Mapped[str | None] = mapped_column(String(64))
     approved_content_hash: Mapped[str | None] = mapped_column(String(64))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utcnow, onupdate=utcnow
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     product: Mapped[Product] = relationship(back_populates="ads")
     reports: Mapped[list["VerificationReport"]] = relationship(
@@ -233,6 +278,8 @@ class Ad(Base):
 
 
 class VerificationReport(Base):
+    """One run of all checks on one content hash of an ad."""
+
     __tablename__ = "verification_reports"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -260,18 +307,18 @@ class VerificationReport(Base):
 
 
 class VerificationCheck(Base):
+    """One check result with its severity, reason, suggestion and evidence."""
+
     __tablename__ = "verification_checks"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    report_id: Mapped[int] = mapped_column(
-        ForeignKey("verification_reports.id", ondelete="CASCADE"), index=True
-    )
+    report_id: Mapped[int] = mapped_column(ForeignKey("verification_reports.id", ondelete="CASCADE"), index=True)
     module: Mapped[CheckModule] = mapped_column(_enum(CheckModule))
     result: Mapped[CheckResult] = mapped_column(_enum(CheckResult))
     severity: Mapped[Severity | None] = mapped_column(_enum(Severity))  # empty when verified
     message: Mapped[str] = mapped_column(Text)
     suggestion: Mapped[str | None] = mapped_column(Text)
-    evidence: Mapped[dict | None] = mapped_column(JSON)  # e.g. expected vs found values
+    evidence: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # e.g. expected vs found values
 
     report: Mapped[VerificationReport] = relationship(back_populates="checks")
 

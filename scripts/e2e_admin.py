@@ -14,17 +14,20 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from typing import Any
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000").rstrip("/")
 PW = "Demo-pass-123"
-failures = []
+failures: list[str] = []
 
 
-def client():
+def client() -> urllib.request.OpenerDirector:
+    """A new browser-like client with its own cookie jar."""
     return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
 
-def call(op, method, path, body=None):
+def call(op: urllib.request.OpenerDirector, method: str, path: str, body: object = None) -> tuple[int, Any]:
+    """Send one JSON request as the given client; returns the status and the parsed body (text if not JSON)."""
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(BASE + path, data=data, method=method, headers={"Content-Type": "application/json"})
     try:
@@ -40,7 +43,8 @@ def call(op, method, path, body=None):
             return e.code, raw
 
 
-def check(label, ok, extra=""):
+def check(label: str, ok: bool, extra: object = "") -> None:
+    """Print one PASS or FAIL line and remember failures for the exit code."""
     print(("PASS  " if ok else "FAIL  ") + label + ("" if ok else f"   {extra}"))
     if not ok:
         failures.append(label)
@@ -56,7 +60,10 @@ check("normal sign-in is not enough for the admin area", call(admin, "GET", "/ap
 for label, body in [
     ("wrong secret word is refused", {"email": ADMIN_EMAIL, "password": PW, "secret_word": "not-the-word"}),
     ("wrong password is refused", {"email": ADMIN_EMAIL, "password": "Wrong-pass-1", "secret_word": SECRET}),
-    ("a normal user cannot use the admin sign-in", {"email": "rina@demo.adbanao.test", "password": PW, "secret_word": SECRET}),
+    (
+        "a normal user cannot use the admin sign-in",
+        {"email": "rina@demo.adbanao.test", "password": PW, "secret_word": SECRET},
+    ),
 ]:
     check(label, call(client(), "POST", "/api/v1/auth/admin-login", body)[0] == 401)
 s, me = call(admin, "POST", "/api/v1/auth/admin-login", {"email": ADMIN_EMAIL, "password": PW, "secret_word": SECRET})
@@ -84,18 +91,29 @@ s, v = call(victim, "POST", "/api/v1/auth/signup", {"email": email, "password": 
 check("throwaway user signs up", s == 201)
 s, row = call(admin, "PATCH", f"/api/v1/admin/users/{v['id']}", {"is_active": False})
 check("admin suspends the user", s == 200 and row["is_active"] is False, row)
-check("suspended user's session ends", call(victim, "GET", "/api/v1/users/me")[0] == 401)
+s, body = call(victim, "GET", "/api/v1/users/me")
+check("suspended user's open session is refused and says why (403)", s == 403 and "suspended" in str(body), body)
 s, body = call(client(), "POST", "/api/v1/auth/login", {"email": email, "password": PW})
 check("suspended user cannot sign in (403)", s == 403, body)
 s, row = call(admin, "PATCH", f"/api/v1/admin/users/{v['id']}", {"is_active": True})
 check("admin reactivates the user", s == 200 and row["is_active"] is True)
-check("reactivated user can sign in", call(client(), "POST", "/api/v1/auth/login", {"email": email, "password": PW})[0] == 200)
+check(
+    "reactivated user can sign in",
+    call(client(), "POST", "/api/v1/auth/login", {"email": email, "password": PW})[0] == 200,
+)
 
 me_id = me["id"]
-check("admin cannot suspend themselves", call(admin, "PATCH", f"/api/v1/admin/users/{me_id}", {"is_active": False})[0] == 409)
+check(
+    "admin cannot suspend themselves",
+    call(admin, "PATCH", f"/api/v1/admin/users/{me_id}", {"is_active": False})[0] == 409,
+)
 s, ev = call(admin, "GET", f"/api/v1/admin/activity?user_id={v['id']}&per_page=50")
 types = {e["event_type"] for e in ev["items"]} if s == 200 else set()
-check("activity log shows the suspension", {"signup", "admin_suspended", "admin_reactivated", "login_blocked"} <= types, types)
+check(
+    "activity log shows the suspension",
+    {"signup", "admin_suspended", "admin_reactivated", "login_blocked"} <= types,
+    types,
+)
 
 s, csv_text = call(admin, "GET", "/api/v1/admin/export/users.csv")
 check("users CSV downloads", s == 200 and csv_text.lstrip("﻿").startswith("id,name,email"))

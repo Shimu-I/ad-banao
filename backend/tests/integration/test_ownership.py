@@ -13,11 +13,11 @@ try:
 except ImportError:
     pytest.importorskip("multipart")
 
-from fastapi.testclient import TestClient  # noqa: E402
-from PIL import Image  # noqa: E402
+from fastapi.testclient import TestClient
+from PIL import Image
 
-from app.db.session import Base, engine  # noqa: E402
-from app.main import app  # noqa: E402
+from app.db.session import Base, engine
+from app.main import app
 
 
 def _user(name):
@@ -30,7 +30,7 @@ def _user(name):
     return c
 
 
-@pytest.fixture()
+@pytest.fixture
 def people():
     Base.metadata.create_all(bind=engine)
     with TestClient(app):  # runs startup once
@@ -57,9 +57,15 @@ def _setup(client, brand="Pickles", product="Mango Pickle"):
 
 
 @pytest.mark.parametrize(
-    "method,path",
-    [("get", "/api/v1/brands"), ("post", "/api/v1/brands"), ("get", "/api/v1/products"), ("post", "/api/v1/products"),
-     ("get", "/api/v1/brands/1"), ("get", "/api/v1/products/1/readiness")],
+    ("method", "path"),
+    [
+        ("get", "/api/v1/brands"),
+        ("post", "/api/v1/brands"),
+        ("get", "/api/v1/products"),
+        ("post", "/api/v1/products"),
+        ("get", "/api/v1/brands/1"),
+        ("get", "/api/v1/products/1/readiness"),
+    ],
 )
 def test_everything_needs_sign_in(method, path):
     Base.metadata.create_all(bind=engine)
@@ -69,6 +75,7 @@ def test_everything_needs_sign_in(method, path):
     Base.metadata.drop_all(bind=engine)
 
 
+@pytest.mark.tc("SEC-AUTHZ-001")
 def test_lists_only_show_your_own_data(people):
     rina, karim, nusrat = people
     _setup(rina, "Rina Pickles", "Mango Pickle")
@@ -81,6 +88,7 @@ def test_lists_only_show_your_own_data(people):
     assert nusrat.get("/api/v1/products").json() == []
 
 
+@pytest.mark.tc("SEC-AUTHZ-001")
 def test_other_users_brand_is_not_found(people):
     rina, karim, _ = people
     brand, _ = _setup(rina)
@@ -95,9 +103,10 @@ def test_other_users_brand_is_not_found(people):
     assert rina.get(f"/api/v1/brands/{bid}").json()["name"] == "Pickles"
 
 
+@pytest.mark.tc("SEC-AUTHZ-001")
 def test_other_users_product_is_not_found(people):
     rina, karim, _ = people
-    brand, product = _setup(rina)
+    _brand, product = _setup(rina)
     pid = product["id"]
     for method, path, kw in [
         ("get", f"/api/v1/products/{pid}", {}),
@@ -112,6 +121,7 @@ def test_other_users_product_is_not_found(people):
     assert rina.get(f"/api/v1/products/{pid}").json()["name"] == "Mango Pickle"
 
 
+@pytest.mark.tc("SEC-AUTHZ-001", "SEC-AUTHZ-003")
 def test_cannot_add_a_product_to_someone_elses_brand(people):
     rina, karim, _ = people
     brand, _ = _setup(rina)
@@ -120,12 +130,14 @@ def test_cannot_add_a_product_to_someone_elses_brand(people):
     assert [p["name"] for p in rina.get("/api/v1/products").json()] == ["Mango Pickle"]
 
 
+@pytest.mark.tc("SEC-AUTHZ-001")
 def test_product_filter_by_foreign_brand_returns_nothing(people):
     rina, karim, _ = people
     brand, _ = _setup(rina)
     assert karim.get(f"/api/v1/products?brand_id={brand['id']}").json() == []
 
 
+@pytest.mark.tc("API-BRAND-002")
 def test_two_users_can_use_the_same_brand_name(people):
     rina, karim, _ = people
     assert rina.post("/api/v1/brands", json={"name": "Fresh Foods"}).status_code == 201
@@ -133,6 +145,7 @@ def test_two_users_can_use_the_same_brand_name(people):
     assert rina.post("/api/v1/brands", json={"name": "fresh foods"}).status_code == 409  # own duplicate
 
 
+@pytest.mark.tc("API-AUTH-007")
 def test_signing_out_closes_brands_too(people):
     rina, _, _ = people
     _setup(rina)

@@ -17,6 +17,7 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Add the email verification columns to users."""
     op.add_column("users", sa.Column("email_verified_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("users", sa.Column("email_code_hash", sa.String(64), nullable=True))
     op.add_column("users", sa.Column("email_code_expires_at", sa.DateTime(timezone=True), nullable=True))
@@ -26,5 +27,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    for name in ("email_code_tries", "email_code_sent_at", "email_code_expires_at", "email_code_hash", "email_verified_at"):
+    """Remove the email verification columns from users."""
+    for name in (
+        "email_code_tries",
+        "email_code_sent_at",
+        "email_code_expires_at",
+        "email_code_hash",
+        "email_verified_at",
+    ):
         op.drop_column("users", name)

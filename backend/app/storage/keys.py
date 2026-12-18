@@ -1,3 +1,5 @@
+"""Storage keys: only keys the app makes (folder/hash.ext) are accepted."""
+
 import re
 
 _SAFE = re.compile(r"^[a-z0-9]+(/[a-z0-9]+)*/[A-Za-z0-9._-]+$")

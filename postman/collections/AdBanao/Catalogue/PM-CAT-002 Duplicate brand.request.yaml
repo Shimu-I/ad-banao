@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{base_url}}/api/v1/brands"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "name": "{{brand_name}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("[PM-CAT-002] status 409", () => pm.response.to.have.status(409));
+      pm.test("[PM-CAT-002] schema ErrorBody", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get("schema_ErrorBody"))));
+    language: text/javascript
+order: 3000

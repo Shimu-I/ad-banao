@@ -20,15 +20,15 @@ depends_on = None
 
 
 def upgrade() -> None:
+    """Add the admin secret word hash and the admin-verified session flag."""
     with op.batch_alter_table("users") as batch:
         batch.add_column(sa.Column("admin_secret_hash", sa.String(300), nullable=True))
     with op.batch_alter_table("user_sessions") as batch:
-        batch.add_column(
-            sa.Column("admin_verified", sa.Boolean(), nullable=False, server_default=sa.false())
-        )
+        batch.add_column(sa.Column("admin_verified", sa.Boolean(), nullable=False, server_default=sa.false()))
 
 
 def downgrade() -> None:
+    """Remove the admin secret word hash and the admin-verified session flag."""
     with op.batch_alter_table("user_sessions") as batch:
         batch.drop_column("admin_verified")
     with op.batch_alter_table("users") as batch:

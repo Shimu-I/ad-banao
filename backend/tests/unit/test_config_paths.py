@@ -2,7 +2,7 @@ import pytest
 
 pytest.importorskip("pydantic_settings")
 
-from app.core.config import ENV_FILE  # noqa: E402
+from app.core.config import ENV_FILE
 
 
 def test_env_file_is_in_the_repository_root():
