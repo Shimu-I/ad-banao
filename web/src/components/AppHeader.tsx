@@ -50,6 +50,8 @@ export interface AppHeaderProps {
   lang?: { current: "en" | "bn"; onSwitch: () => void };
   /** Whether the small-screen menu repeats the website links (the Create page's does not). */
   siteLinksInMenu?: boolean;
+  /** Whether the small-screen menu marks the current page (the old profile page's did not). */
+  mobileCurrent?: boolean;
   /** Letter shown on the round button before the person is known. */
   placeholder?: string;
 }
@@ -65,7 +67,7 @@ const Sun = () => (
  * The top bar of the signed-in pages: website links, theme switch, Dashboard button, the round account button
  * with its menu, and the small-screen menu. The same markup the old pages had, so it looks the same.
  */
-export function AppHeader({ current, user, onSignOut, onTheme, themeMode, labels = ENGLISH_LABELS, lang, siteLinksInMenu = true, placeholder = "U" }: AppHeaderProps) {
+export function AppHeader({ current, user, onSignOut, onTheme, themeMode, labels = ENGLISH_LABELS, lang, siteLinksInMenu = true, mobileCurrent = true, placeholder = "U" }: AppHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -86,6 +88,7 @@ export function AppHeader({ current, user, onSignOut, onTheme, themeMode, labels
   }, []);
 
   const cur = (page: AppHeaderProps["current"]) => (current === page ? ("page" as const) : undefined);
+  const mcur = (page: AppHeaderProps["current"]) => (mobileCurrent ? cur(page) : undefined);
   const known = !!user;
   const avatarStyle = user?.avatarUrl ? { backgroundImage: `url("${user.avatarUrl}")` } : undefined;
 
@@ -164,9 +167,9 @@ export function AppHeader({ current, user, onSignOut, onTheme, themeMode, labels
               <a href="/next/#faq">{labels.faq}</a>
             </>
           )}
-          <a href="/next/dashboard" className="no-sm" aria-current={cur("dashboard")}>{labels.dash}</a>
-          <a href="/next/create" aria-current={cur("create")}>{labels.create}</a>
-          <a href="/next/profile" aria-current={cur("profile")}>{labels.profile}</a>
+          <a href="/next/dashboard" className="no-sm" aria-current={mcur("dashboard")}>{labels.dash}</a>
+          <a href="/next/create" aria-current={mcur("create")}>{labels.create}</a>
+          <a href="/next/profile" aria-current={mcur("profile")}>{labels.profile}</a>
           <a href="/next/admin" id="mobAdmin" hidden={!user?.isAdmin}>{labels.admin}</a>
           <button type="button" id="mobOut" onClick={onSignOut}>{labels.out}</button>
         </div>

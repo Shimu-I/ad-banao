@@ -258,8 +258,9 @@ export function Profile() {
   const initial = user ? initialOf(user) : "U";
 
   return (
-    <>
-      <AppHeader current="profile" user={headerUser} onSignOut={signOut} onTheme={switchTheme} themeMode={theme} />
+    // The old pages sat in a wrapper like this one, and the site's own styles (#root > div > header) reach in through it.
+    <div style={{ display: "contents" }}>
+      <AppHeader current="profile" user={headerUser} onSignOut={signOut} onTheme={switchTheme} themeMode={theme} mobileCurrent={false} />
 
       <main className="wrap pf" id="pf">
         <section className="pf-hero">
@@ -344,6 +345,6 @@ export function Profile() {
           <p id="crop-msg" role="status" className={cropMsg.cls}>{cropMsg.text}</p>
         </div>
       </div>
-    </>
+    </div>
   );
 }
