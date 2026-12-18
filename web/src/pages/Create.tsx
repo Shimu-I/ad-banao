@@ -715,12 +715,26 @@ export function Create() {
   });
 
   /* the post box grows with its text */
-  useLayoutEffect(() => {
+  const fitPost = () => {
     const t = postRef.current;
     if (!t) return;
     t.style.height = "auto";
     t.style.height = t.scrollHeight + 4 + "px";
-  });
+  };
+  useLayoutEffect(fitPost);
+  useEffect(() => {
+    // the text wraps again once the web fonts arrive, so measure again then
+    const fonts = document.fonts;
+    let live = true;
+    void fonts?.ready.then(() => live && fitPost());
+    fonts?.addEventListener?.("loadingdone", fitPost);
+    return () => {
+      live = false;
+      fonts?.removeEventListener?.("loadingdone", fitPost);
+    };
+    // fitPost only reads the post box
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const signOut = () =>
     logout()
