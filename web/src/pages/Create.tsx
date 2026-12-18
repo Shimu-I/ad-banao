@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useReducer,
@@ -37,6 +38,12 @@ import {
 const FONTS = [
   "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap",
 ];
+/** Make a text box exactly as tall as its text. */
+function fitBox(t: HTMLTextAreaElement | null) {
+  if (!t) return;
+  t.style.height = "auto";
+  t.style.height = t.scrollHeight + 4 + "px";
+}
 const GUIDE_KEY = "adbanao-guide-hidden";
 const AI_NAMES: Record<string, string> = { groq: "Groq", gemini: "Gemini", fake: "test stand-in, AI_FAKE" };
 const CHECK_NAMES: Record<string, string> = {
@@ -715,12 +722,7 @@ export function Create() {
   });
 
   /* the post box grows with its text */
-  const fitPost = () => {
-    const t = postRef.current;
-    if (!t) return;
-    t.style.height = "auto";
-    t.style.height = t.scrollHeight + 4 + "px";
-  };
+  const fitPost = () => fitBox(postRef.current);
   useLayoutEffect(fitPost);
   useEffect(() => {
     // the text wraps again once the web fonts arrive, so measure again then
@@ -734,6 +736,21 @@ export function Create() {
     };
     // fitPost only reads the post box
     // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // ...and when the box gets wider or narrower (the column settles after the box was first measured)
+  const postWidth = useRef<ResizeObserver | null>(null);
+  const postBox = useCallback((t: HTMLTextAreaElement | null) => {
+    postRef.current = t;
+    postWidth.current?.disconnect();
+    postWidth.current = null;
+    if (!t || typeof ResizeObserver === "undefined") return;
+    let w = t.clientWidth;
+    postWidth.current = new ResizeObserver(() => {
+      if (t.clientWidth === w) return;
+      w = t.clientWidth;
+      fitBox(t);
+    });
+    postWidth.current.observe(t);
   }, []);
 
   const signOut = () =>
@@ -815,7 +832,8 @@ export function Create() {
   const selEl = sel ? s.els[sel] : undefined;
 
   return (
-    <>
+    // The old pages sat in a wrapper like this one, and the site's own styles (#root > div > header) reach in through it.
+    <div style={{ display: "contents" }}>
       <AppHeader
         current="create"
         user={headerUser}
@@ -1492,7 +1510,7 @@ export function Create() {
               </p>
               <textarea
                 id="postText"
-                ref={postRef}
+                ref={postBox}
                 className="inp post-box"
                 rows={10}
                 aria-label="Post text"
@@ -1647,6 +1665,6 @@ export function Create() {
         }}
         startHidden={stored(GUIDE_KEY) === "1"}
       />
-    </>
+    </div>
   );
 }
