@@ -8,6 +8,16 @@ from app.domain.security import is_valid_email, normalize_email, password_proble
 from app.schemas.types import UtcDateTime
 
 
+def _clean_email(value: str) -> str:
+    """Normalise an email from a form, refusing a NUL character (PostgreSQL text cannot hold one, API-FUZZ-001).
+
+    Without this, a sign-in with a NUL in the email reached the database and failed with a 500 on PostgreSQL.
+    """
+    if "\x00" in value:
+        raise ValueError("Enter a valid email address.")
+    return normalize_email(value)
+
+
 class SignupRequest(BaseModel):
     """The sign-up form."""
 
@@ -21,7 +31,7 @@ class SignupRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def _email(cls, v: str) -> str:
-        v = normalize_email(v)
+        v = _clean_email(v)
         if not is_valid_email(v):
             raise ValueError("Enter a valid email address.")
         return v
@@ -52,7 +62,7 @@ class LoginRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def _email(cls, v: str) -> str:
-        return normalize_email(v)
+        return _clean_email(v)
 
 
 class AdminLoginRequest(BaseModel):
@@ -65,7 +75,7 @@ class AdminLoginRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def _email(cls, v: str) -> str:
-        return normalize_email(v)
+        return _clean_email(v)
 
 
 class UserRead(BaseModel):
@@ -135,7 +145,7 @@ class ForgotPasswordRequest(BaseModel):
     @field_validator("email")
     @classmethod
     def _email(cls, v: str) -> str:
-        return normalize_email(v)
+        return _clean_email(v)
 
 
 class ResetPasswordRequest(BaseModel):

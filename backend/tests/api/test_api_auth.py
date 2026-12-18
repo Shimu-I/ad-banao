@@ -219,3 +219,19 @@ def test_admin_routes_need_an_admin_verified_session(anonymous, user_a, new_clie
 @pytest.mark.readonly
 def test_admin_routes_refuse_an_anonymous_caller(anonymous):
     assert anonymous.get("/api/v1/admin/overview").status_code == 401
+
+
+@pytest.mark.tc("API-FUZZ-001")
+@pytest.mark.parametrize(
+    ("path", "extra"),
+    [
+        (LOGIN, {"password": PASSWORD}),
+        ("/api/v1/auth/admin-login", {"password": PASSWORD, "secret_word": "word"}),
+        ("/api/v1/auth/password/forgot", {}),
+    ],
+)
+def test_an_email_with_a_nul_character_is_refused_not_a_server_error(anonymous, path, extra):
+    # PostgreSQL text cannot hold NUL; Schemathesis found these answering 500 there (CI, 2026-12-18).
+    response = anonymous.post(path, json={"email": "a\u0000@example.test", **extra})
+
+    assert response.status_code == 422
