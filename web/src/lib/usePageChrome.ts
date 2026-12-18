@@ -2,6 +2,7 @@ import { useEffect } from "react";
 
 import "@/legacy/compat.css";
 import "@/legacy/scale.css";
+import { usePageKind } from "./usePageKind";
 
 export interface PageChrome {
   title: string;
@@ -16,6 +17,7 @@ export interface PageChrome {
  * so one page's styles never touch another's.
  */
 export function usePageChrome({ title, css, fonts = [], bodyClass = "" }: PageChrome): void {
+  usePageKind("react");
   useEffect(() => {
     const undo: Array<() => void> = [];
     for (const href of fonts) {

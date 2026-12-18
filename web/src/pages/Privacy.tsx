@@ -1,3 +1,5 @@
+import { usePageKind } from "@/lib/usePageKind";
+
 const items: Array<[string, string]> = [
   ["What we keep", "Your email address and a scrambled form of your password (we cannot read your password). If you add them: your name, business name, phone number and language. Your brands, products, product photos, the ads you make, and a short log of what you did on the site (such as signing in or creating an ad)."],
   ["Why", "To let you sign in, to make and save your ads, and to keep the site safe. We do not sell your data and we do not send marketing email."],
@@ -9,6 +11,7 @@ const items: Array<[string, string]> = [
 ];
 
 export function Privacy() {
+  usePageKind("react");
   return (
     <main className="mx-auto max-w-2xl px-4 py-12">
       <a href="/next/" className="font-sans text-sm font-semibold text-outline underline">

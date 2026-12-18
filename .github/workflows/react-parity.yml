@@ -48,6 +48,12 @@ jobs:
           SHOTS_ADMIN_PASSWORD: ci-only-admin-pass
           SHOTS_ADMIN_SECRET: ci-only-secret-word
         run: python scripts/visual_pages.py http://localhost:8000
+      - name: Which pages are real React (and which are still old)
+        env:
+          SHOTS_ADMIN_EMAIL: shots-admin@example.test
+          SHOTS_ADMIN_PASSWORD: ci-only-admin-pass
+          SHOTS_ADMIN_SECRET: ci-only-secret-word
+        run: python scripts/page_kinds.py http://localhost:8000
       - name: Keep the pictures of the differences
         if: failure()
         uses: actions/upload-artifact@v4

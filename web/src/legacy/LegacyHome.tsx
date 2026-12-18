@@ -4,6 +4,7 @@ import { runLegacyHome } from "./home";
 import html from "./home.html?raw";
 import "./home.css";
 import "./compat.css";
+import { usePageKind } from "@/lib/usePageKind";
 
 let started = false;
 
@@ -24,6 +25,7 @@ function loadAuthHelper(): Promise<void> {
  * normal React component later; until then this keeps the page pixel for pixel the same.
  */
 export function LegacyHome() {
+  usePageKind("legacy");
   useEffect(() => {
     if (started) return;
     started = true;
