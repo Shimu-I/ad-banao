@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
 
 import { LegacyHome } from "@/legacy/LegacyHome";
+import { Admin } from "@/pages/Admin";
 import { AdminLogin } from "@/pages/AdminLogin";
 import { Dashboard } from "@/pages/Dashboard";
 import { Profile } from "@/pages/Profile";
@@ -35,7 +36,8 @@ const routeTree = rootRoute.addChildren([
   page("/create", LegacyCreate),
   page("/admin-login", AdminLogin),
   page("/legacy/admin-login", LegacyAdminLogin), // the old copy, kept only so scripts/visual_pages.py can compare it with the React page
-  page("/admin", LegacyAdmin),
+  page("/admin", Admin),
+  page("/legacy/admin", LegacyAdmin),
 ]);
 
 export const router = createRouter({ routeTree, basepath: "/next" });
