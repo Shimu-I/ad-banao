@@ -6,6 +6,10 @@ export interface HeaderUser {
   email: string;
   isAdmin: boolean;
   avatarUrl: string | null;
+  /** Spoken name of the round button, when it should say more than "Account menu". */
+  accountLabel?: string;
+  /** Hover text of the round button. */
+  title?: string;
 }
 
 export interface HeaderLabels {
@@ -126,7 +130,8 @@ export function AppHeader({ current, user, onSignOut, onTheme, themeMode, labels
                 id="avatarBtn"
                 aria-haspopup="true"
                 aria-expanded={menuOpen}
-                aria-label="Account menu"
+                aria-label={user?.accountLabel ?? "Account menu"}
+                title={user?.title}
                 style={avatarStyle}
                 onClick={(e) => {
                   e.stopPropagation();

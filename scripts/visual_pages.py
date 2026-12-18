@@ -29,6 +29,7 @@ MAX_SHARE = 0.0        # share of pixels allowed to differ
 PAGES = [
     ("admin-login", None),
     ("profile", "rina@demo.adbanao.test"),
+    ("dashboard", "rina@demo.adbanao.test"),
 ]
 
 
