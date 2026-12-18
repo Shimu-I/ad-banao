@@ -2,6 +2,7 @@ import { useEffect } from "react";
 
 import "./compat.css";
 import "./scale.css";
+import { usePageKind } from "@/lib/usePageKind";
 
 export interface LegacyPageProps {
   name: string;
@@ -42,6 +43,7 @@ function loadScript(src: string): Promise<void> {
  * normal page load, so the old script can start from a clean page every time.
  */
 export function LegacyPage({ name, title, html, css, run, fonts = [], tailwind, bodyClass = "", bodyStyle = "", htmlAttrs = {} }: LegacyPageProps) {
+  usePageKind("legacy");
   useEffect(() => {
     const undo: Array<() => void> = [];
 
