@@ -2,8 +2,12 @@ import type { ReactElement } from "react";
 import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
 
 import { LegacyHome } from "@/legacy/LegacyHome";
+import { Admin } from "@/pages/Admin";
+import { AdminLogin } from "@/pages/AdminLogin";
+import { Dashboard } from "@/pages/Dashboard";
 import { ForgotPassword, ResetPassword } from "@/pages/PasswordReset";
 import { Privacy } from "@/pages/Privacy";
+import { Profile } from "@/pages/Profile";
 import { LegacyAdmin, LegacyAdminLogin, LegacyCreate, LegacyDashboard, LegacyProfile } from "@/legacy/pages";
 
 function NotFound() {
@@ -29,11 +33,15 @@ const routeTree = rootRoute.addChildren([
   page("/privacy", Privacy),
   page("/forgot", ForgotPassword),
   page("/reset", ResetPassword),
-  page("/profile", LegacyProfile),
-  page("/dashboard", LegacyDashboard),
+  page("/profile", Profile),
+  page("/legacy/profile", LegacyProfile),
+  page("/dashboard", Dashboard),
+  page("/legacy/dashboard", LegacyDashboard),
   page("/create", LegacyCreate),
-  page("/admin-login", LegacyAdminLogin),
-  page("/admin", LegacyAdmin),
+  page("/admin-login", AdminLogin),
+  page("/legacy/admin-login", LegacyAdminLogin), // the old copy, kept only so scripts/visual_pages.py can compare it with the React page
+  page("/admin", Admin),
+  page("/legacy/admin", LegacyAdmin),
 ]);
 
 export const router = createRouter({ routeTree, basepath: "/next" });

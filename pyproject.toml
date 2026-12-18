@@ -25,7 +25,7 @@ convention = "google"
 "backend/tests/**" = ["ANN", "D", "S101", "PLR2004"]  # P1-02: allowed for tests by the P1-02 acceptance criteria
 "backend/tests/**/*.py" = ["PLC0415", "S105", "S106", "S603", "S607", "RUF001"]  # P1-02: fake secrets, local imports, the script under test, Bangla/× inputs
 "scripts/**" = ["S603", "S607", "S310"]  # P1-02: developer scripts run fixed local tools and call the AdBanao URL the developer passes
-"scripts/{e2e_admin,smoke_test,page_shots,visual_match}.py" = ["PLR2004", "S101", "S105"]  # P1-02: check scripts are tests (same allowances, demo passwords)
+"scripts/{e2e_admin,smoke_test,page_shots,visual_match,e2e_ad,selenium_auth,visual_pages}.py" = ["PLR2004", "S101", "S105"]  # P1-02: check scripts are tests (same allowances, demo passwords)
 "scripts/{seed_demo,demo_tests}.py" = ["S105"]  # P1-02: the documented demo password
 "backend/app/demo.py" = ["S105"]  # P1-02: the documented demo password for the seeded demo accounts
 "backend/app/domain/events.py" = ["S105"]  # P1-02: PASSWORD_CHANGED is an event name, not a secret
@@ -41,7 +41,7 @@ convention = "google"
 "backend/app/domain/ai_background.py" = ["DTZ011"]  # TODO(P3-09): the daily allowance moves to the ai_usage table with a set time zone
 "backend/app/providers/mail.py" = ["PLC0415"]  # TODO(P3-14): the mail provider is rebuilt with the email v2 work
 "backend/app/{domain/images,providers/vision,rendering/render}.py" = ["BLE001"]  # P1-28: LINT-PY-005 allow-list: a damaged photo, logo or vision reply must never break an upload or an ad
-"scripts/smoke_test.py" = ["BLE001"]  # P1-28: LINT-PY-005 allow-list: the smoke script reports any failure as FAIL and runs the next check
+"scripts/{smoke_test,selenium_auth}.py" = ["BLE001"]  # P1-28: LINT-PY-005 allow-list: the smoke and Selenium scripts report any failure as FAIL and runs the next check
 "backend/app/{db/models,storage/__init__,storage/database}.py" = ["PLC0415"]  # TODO(P2-01): imports inside functions avoid cycles that app wiring removes
 
 [tool.mypy]

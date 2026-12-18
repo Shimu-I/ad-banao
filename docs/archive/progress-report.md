@@ -1,6 +1,6 @@
 # AdBanao: full progress report and hand-over guide
 
-Updated **14 Dec 2026**. Faculty demo: **17 Dec 2026**. Live site: https://adbanao.onrender.com. Repository: `Shimu-I/ad-banao`, working and deploy branch `step-01-repo-setup`. Owner: Jasmin Sultana Shimu, United International University.
+Updated **18 Dec 2026** (Project Update 2 was on **17 Dec 2026**). Live site: https://adbanao.onrender.com. Repository: `Shimu-I/ad-banao`, working and deploy branch `step-01-repo-setup`. Owner: Jasmin Sultana Shimu, United International University.
 
 This report is written so that someone who has never seen the project can read it top to bottom, understand what exists, what was tried, what worked and what did not, and carry on. Section 1 explains the product. Sections 2 to 7 are the technical detail, tool by tool. Sections 8 to 11 give the status tables, what is untested, and the plan.
 
@@ -49,7 +49,7 @@ Neon free PostgreSQL (SQLAlchemy + Alembic migrations 0001-0008)
 | Image drawing | **Pillow** (+ bundled DM Sans fonts) | Server-side renderer, section 3 |
 | Frontend (legacy pages) | TypeScript/HTML/CSS in `web/src/legacy/pages/` (`// @ts-nocheck`, one big `run()` per page) | Create, profile, dashboard, sign-in, admin pages still live here; the old `frontend/` HTML folder still exists only because the `visual-match` check compares against it |
 | Frontend (new shell) | React 19, Vite 8, TanStack Router (base path `/next`), Tailwind 4, i18next, lucide-react, vitest + jsdom | Only the home page is fully moved to React so far |
-| Tests | pytest (about 337 backend tests), vitest (about 60), Playwright (local and CI browser tests) | Postman/Newman and Selenium are planned, not built |
+| Tests | pytest (531 backend tests, 92% coverage run locally), vitest (65), Playwright and Selenium (browser tests), Postman collection run by Newman | All of them except the coverage run are in CI; see section 7 |
 
 **Environment variables (set in Render, never in git):** `DATABASE_URL`, `FRONTEND_ORIGIN`, `STORAGE_BACKEND=database`, `GEMINI_API_KEY`, `GROQ_API_KEY`, optional `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, optional `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (model and daily limit have defaults in `backend/app/core/config.py`).
 
@@ -165,15 +165,28 @@ Other models noted for later and optional: LaMa (object removal), SAM 2, Real-ES
 4. Email: both providers need manual approval; no email sent.
 5. Live AI answer unconfirmed (probable fallback).
 6. Cloudflare AI backgrounds: untested against the real service.
-7. Header profile photo missing on other pages; ad price shows "৳1,000" but the post says "৳1000".
+7. (Fixed in PR #138) Header profile photo missing on other pages; ad price shows "৳1,000" but the post says "৳1000".
 
 ---
 
 ## 7. How the work was tested
 
-- **CI (every PR):** 10 checks listed in section 2. Backend about 337 tests, web about 60.
-- **Local browser tests:** a stand-in server runs the real Pillow renderer with fake AI/mail so Playwright can drive the Create page (edit, colours, download pixel check, jump buttons, AI-background switch). This does **not** replace a live try.
-- **Planned (faculty asked):** Postman collection run with Newman in CI, Selenium sign-up/sign-in tests, a live smoke test after each deploy (goals T2 to T4).
+All of these run on every change in GitHub Actions unless marked local.
+
+| Kind | Tool | What it covers | How to run |
+|---|---|---|---|
+| Unit and API tests, backend | pytest | 531 tests pass, 10 skipped (need PostgreSQL or S3; CI runs them). **92% coverage** (3,565 statements; run locally with `pytest-cov`, not yet in CI). Weakest rows: AI providers, Cloudflare, S3 storage, command-line tool | `python -m pytest --cov=backend/app -q` |
+| Unit tests, frontend | vitest | 65 tests in 12 files: post text, profile photo crop, API client, pages | `cd web && npm ci && npm test` |
+| E2E in a browser (Playwright) | `scripts/e2e_auth.py`, `e2e_admin.py`, `e2e_admin_page.py` | sign up, duplicate email, wrong and right password, profile, sign out, admin console | start the app, then `python scripts/e2e_auth.py http://localhost:8000` |
+| E2E core feature (Playwright) | `scripts/e2e_ad.py` | makes an ad, opens the Create page, double-clicks the headline and types a new one, checks the server saved it, Download PNG gives a real 1200 x 630 picture | CI builds the React app and serves it on port 8001 |
+| E2E in a browser (**Selenium**) | `scripts/selenium_auth.py` | bad email explained, sign up, wrong password refused, sign in, session known to the server, sign out closes the account area | `pip install selenium`, then `python scripts/selenium_auth.py http://localhost:8000 --show` |
+| API tests (**Postman**) | `docs/postman/AdBanao.postman_collection.json` | 25 requests, positive and negative: health, sign up (duplicate, bad email, short password), profile, brands (duplicate, missing name, rude name, unknown id), products (price parsing, unclear price), sign out, signed-out access (401), wrong password, sign in. Assertions on status codes and response bodies | import into Postman, or `npx newman run docs/postman/AdBanao.postman_collection.json --env-var baseUrl=http://localhost:8000` |
+| Smoke test | `scripts/smoke_test.py` | the API end to end; a second user cannot see the first user's data | `python scripts/smoke_test.py http://localhost:8000` |
+| Code quality | SonarQube Cloud (automatic analysis, organisation `shimu-i`) | bugs, vulnerabilities, code smells, duplication, Quality Gate. Coverage shows no data because coverage is not sent from CI yet; the Quality Gate may show failed for that reason | sonarcloud.io dashboard |
+
+- **Local stand-in server:** a stand-in server runs the real Pillow renderer with fake AI and mail so Playwright can drive the Create page (colours, download pixel check, jump buttons, AI-background switch). This does **not** replace a live try.
+- **Local run without PostgreSQL:** `cd backend` then `DATABASE_URL=sqlite:///./e2e.db python -m uvicorn app.main:app --port 8000`.
+- **Still to do:** a smoke test against the live site after each deploy; send coverage to SonarQube from CI (needs `pytest-cov` in the locked requirements and a `SONAR_TOKEN` secret).
 
 ---
 
@@ -223,7 +236,7 @@ Other models noted for later and optional: LaMa (object removal), SAM 2, Real-ES
 | Area | Done | Left |
 |---|---|---|
 | Deploy pipeline | 95% | None |
-| Automatic tests | 70% | Newman, Selenium, live smoke |
+| Automatic tests | 90% | Unit, Playwright, Selenium and Newman all run in CI. Left: coverage in CI and SonarQube, live smoke after deploy |
 | Security and secrets | 85% | Confirm old Groq key deleted |
 | Free-server stability | 70% | Confirm live |
 | Cleanup | 30% | Remove old `frontend/` (note visual-match), Node 20→24 actions, PR #93 decision |
@@ -248,7 +261,7 @@ Other models noted for later and optional: LaMa (object removal), SAM 2, Real-ES
 5. Phone pass (touch editing).
 6. Terms and Privacy links (`/next/privacy`) and a contact address.
 7. Email: finish Mailjet or Brevo approval, set keys, then forgot-password.
-8. Postman/Newman collection, Selenium sign-in test, live smoke test (for the testing demo).
+8. Live smoke test after each deploy and coverage in CI (the Postman collection and Selenium test are done).
 9. Rehearse the full flow with a brand-new account in a private window.
 
 ### After the demo (from project docs)
@@ -327,6 +340,8 @@ GitHub Actions run by themselves on your fork (Actions tab → enable). `autoDep
 
 ## 12. Honest limits
 - Remove background has not worked live.
+- The bad-word filter and Gemini photo check (PR #139) and the header profile photo fix (PR #138) are merged. The photo check only works once `GEMINI_API_KEY` is set in Render; without it photos are saved and marked "not checked".
+- SonarQube coverage is empty and its Quality Gate may be red; coverage is not sent from CI yet.
 - Post text is template-built; AI writes only headline, tagline, description and button words.
 - No real email has been sent.
 - Cloudflare AI backgrounds are not tested against the real service.

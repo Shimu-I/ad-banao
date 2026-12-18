@@ -58,3 +58,7 @@ reports/
 
 # mutmut working copy (make mutation, P1-19)
 mutants/
+# Local agent notes, never committed
+CLAUDE.md
+docs/agent/
+docs/testing/
