@@ -30,6 +30,7 @@ PAGES = [
     ("admin-login", None),
     ("profile", "rina@demo.adbanao.test"),
     ("dashboard", "rina@demo.adbanao.test"),
+    ("admin", "admin"),
 ]
 
 
@@ -70,6 +71,8 @@ def shot(browser, path, who, size, theme, lang):
     page = ctx.new_page()
     page.goto(BASE + path, wait_until="networkidle")
     page.wait_for_timeout(1500)
+    page.evaluate("document.fonts.ready.then(() => 1)")
+    page.wait_for_timeout(1000)
     png = page.screenshot(full_page=True)
     probe = page.evaluate(PROBE)
     ctx.close()
