@@ -147,6 +147,7 @@ export function Home() {
     art: "panjabi" as Art,
     checked: false,
     approved: false,
+    detailsOpen: false, // only the label of the (always hidden) details button follows it, as on the old page
     busy: false,
     checking: false,
   }).current;
@@ -266,6 +267,7 @@ export function Home() {
     await wait(reducedMotion() ? 0 : 600);
     d.checked = true;
     d.approved = false;
+    d.detailsOpen = true;
     d.busy = false;
     d.checking = false;
     paint();
@@ -277,6 +279,7 @@ export function Home() {
     d.art = ex.art;
     d.checked = false;
     d.approved = false;
+    d.detailsOpen = false;
     syncAd();
     // the new words are on the page before it scrolls, so it lands where the old page did
     flushSync(() => {
@@ -939,7 +942,7 @@ export function Home() {
                         aria-controls="checkList"
                         hidden
                       >
-                        {t("details")}
+                        {t(demo.detailsOpen ? "hide" : "details")}
                       </button>{" "}
                     </div>{" "}
                     <ul className="checks" id="checkList">
