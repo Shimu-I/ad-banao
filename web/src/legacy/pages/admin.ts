@@ -1448,7 +1448,10 @@ export function run(): void {
         S.start = $("#dStart").value;
         S.end = $("#dEnd").value;
         if (!S.start || !S.end || S.start > S.end) {
-          toast(lang === "bn" ? "সঠিক শুরু ও শেষ তারিখ দিন।" : "Pick a start date that is not after the end date.", true);
+          toast(
+            lang === "bn" ? "সঠিক শুরু ও শেষ তারিখ দিন।" : "Pick a start date that is not after the end date.",
+            true,
+          );
           return;
         }
         loadOverview();

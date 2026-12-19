@@ -310,17 +310,25 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
     L === "bn" ? (
       <>
         {"আমি "}
-        <a href="/next/terms" target="_blank" rel="noopener">{"শর্তাবলি"}</a>
+        <a href="/next/terms" target="_blank" rel="noopener">
+          {"শর্তাবলি"}
+        </a>
         {" ও "}
-        <a href="/next/privacy" target="_blank" rel="noopener">{"গোপনীয়তা নীতিতে"}</a>
+        <a href="/next/privacy" target="_blank" rel="noopener">
+          {"গোপনীয়তা নীতিতে"}
+        </a>
         {" সম্মত"}
       </>
     ) : (
       <>
         {"I agree to the "}
-        <a href="/next/terms" target="_blank" rel="noopener">{"Terms"}</a>
+        <a href="/next/terms" target="_blank" rel="noopener">
+          {"Terms"}
+        </a>
         {" and "}
-        <a href="/next/privacy" target="_blank" rel="noopener">{"Privacy notice"}</a>
+        <a href="/next/privacy" target="_blank" rel="noopener">
+          {"Privacy notice"}
+        </a>
       </>
     );
   const cls = (base: string, isBad: boolean) => (isBad ? base + " bad" : base);

@@ -62,6 +62,13 @@ jobs:
       - name: Summary
         if: always()
         run: cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: What failed (printed here because the report files cannot always be opened)
+        if: failure()
+        run: |
+          for f in reports/logs/*.log; do
+            echo "=== $f"
+            grep -nE "^(FAILED|ERROR) |AssertionError|Error:|FAIL |Found [0-9]+ |threshold|vulnerab|Coverage failure" "$f" | head -30 || true
+          done
       - name: Keep the reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
