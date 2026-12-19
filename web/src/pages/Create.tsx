@@ -15,7 +15,8 @@ import { AppHeader, type HeaderUser } from "@/components/AppHeader";
 import { apiBase, logout, requireUser, type User } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/create.css?raw";
-import { showEmailGate, takeConfirmedNotice } from "@/legacy/pages/emailGate";
+import { EmailGate } from "@/components/EmailGate";
+import { takeConfirmedNotice } from "@/lib/emailGate";
 import { PLATFORMS } from "@/legacy/pages/postText";
 import { makeEditor, type Editor, type FormField } from "./create/editor";
 import { CreateGuide } from "./create/CreateGuide";
@@ -644,6 +645,7 @@ export function Create() {
   const { s } = ed;
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [user, setUser] = useState<User | null>(null);
+  const [gateEmail, setGateEmail] = useState<string | null>(null); // set when the server wants the emailed code
   const [avatarStamp, setAvatarStamp] = useState<number | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const guideAsked = useRef(false);
@@ -668,16 +670,7 @@ export function Create() {
     requireUser("/next/#signin")
       .then((u) => {
         if (!live) return;
-        if (u.needs_email_verification)
-          showEmailGate(u, {
-            onDone: () => location.reload(),
-            onSignOut: () =>
-              logout()
-                .catch(() => {})
-                .finally(() => {
-                  location.href = "/next/#signin";
-                }),
-          }); // the server refuses new ads until the address is confirmed
+        if (u.needs_email_verification) setGateEmail(u.email); // the server refuses new ads until the address is confirmed
         setUser(u);
         setAvatarStamp(u.has_avatar ? Date.now() : null);
         if (takeConfirmedNotice()) ed.toast("Email confirmed. You can create ads now.");
@@ -1665,6 +1658,19 @@ export function Create() {
         }}
         startHidden={stored(GUIDE_KEY) === "1"}
       />
+      {gateEmail && (
+        <EmailGate
+          email={gateEmail}
+          onDone={() => location.reload()}
+          onSignOut={() =>
+            logout()
+              .catch(() => {})
+              .finally(() => {
+                location.href = "/next/#signin";
+              })
+          }
+        />
+      )}
     </div>
   );
 }
