@@ -25,7 +25,7 @@ STATE = """() => {
     fields: { name: val('#fName'), price: val('#fPrice'), feature: val('#fFeature'), adprice: val('#fAdPrice') },
     slider: { value: val('#fSlider'), max: q('#fSlider') && q('#fSlider').max, p: q('#fSlider') && q('#fSlider').style.getPropertyValue('--p') },
     ad: { name: txt('#adName'), feature: txt('#adFeature'), price: txt('#adPrice'), art: q('#ad') && q('#ad').dataset.art,
-          artLen: q('#adArt') ? q('#adArt').innerHTML.length : null, leavesLen: q('#adLeaves') ? q('#adLeaves').innerHTML.length : null },
+          artNodes: q('#adArt') ? q('#adArt').querySelectorAll('*').length : null, leavesNodes: q('#adLeaves') ? q('#adLeaves').querySelectorAll('*').length : null },
     status: { level: q('#status') && q('#status').dataset.level, msg: txt('#statusMsg'), checking: q('#status') && q('#status').classList.contains('is-checking'),
               icon: q('#statusIcon') && q('#statusIcon').getAttribute('href') },
     list: { hidden: q('#checkList') && q('#checkList').hidden,
@@ -61,17 +61,18 @@ def steps():
     def s_name(p): type_into(p, "#fName", "Best in Bangladesh Panjabi")
     def s_price_mismatch(p): type_into(p, "#fPrice", "999")
     def s_check(p): p.click("#checkBtn"); p.wait_for_timeout(1200)
+    # The results panel is hidden in the hero (the stylesheet shows only the form and the ad), so a person cannot click
+    # these buttons there; they are pressed from the script so the logic behind them is compared too.
+    def press(p, sel):
+        return p.evaluate("(s) => { const b = document.querySelector(s); if (b) { b.click(); return true; } return false; }", sel)
     def s_fix_first(p):
-        b = p.locator("#checkList .fix")
-        if b.count(): b.first.click()
-        p.wait_for_timeout(300)
+        press(p, "#checkList .fix"); p.wait_for_timeout(300)
     def s_fix_all(p):
         for _ in range(6):
-            b = p.locator("#checkList .fix")
-            if not b.count(): break
-            b.first.click(); p.wait_for_timeout(200)
+            if not press(p, "#checkList .fix"): break
+            p.wait_for_timeout(200)
     def s_check2(p): p.click("#checkBtn"); p.wait_for_timeout(1200)
-    def s_approve(p): p.click("#approveBtn"); p.wait_for_timeout(400)
+    def s_approve(p): press(p, "#approveBtn:not([disabled])"); p.wait_for_timeout(400)
     def s_edit_ad_name(p): type_into(p, "#adName", "Cheap Panjbai"); p.keyboard.press("Enter"); p.wait_for_timeout(300)
     def s_check3(p): p.click("#checkBtn"); p.wait_for_timeout(1200)
     def s_fix_spell(p): s_fix_all(p)
@@ -115,7 +116,7 @@ def differs(a, b):
     if a.size != b.size:
         return f"sizes {a.size} vs {b.size}"
     d = ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 2 else 0)
-    n = sum(1 for v in d.getdata() if v)
+    n = sum(1 for v in d.get_flattened_data() if v) if hasattr(d, 'get_flattened_data') else sum(1 for v in d.getdata() if v)
     return f"{n} pixels, box {d.getbbox()}" if n else ""
 
 
