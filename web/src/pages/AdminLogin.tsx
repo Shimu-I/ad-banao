@@ -199,7 +199,14 @@ export function AdminLogin() {
             AdBanao
           </a>
           <span className="sp"></span>
-          <button className="pill" id="langBtn" type="button" aria-label="Switch language" onClick={switchLang}>
+          <button
+            className="pill"
+            id="langBtn"
+            data-testid="lang-toggle"
+            type="button"
+            aria-label="Switch language"
+            onClick={switchLang}
+          >
             <span data-l="en">EN</span>
             <span data-l="bn">বাংলা</span>
           </button>
@@ -236,6 +243,7 @@ export function AdminLogin() {
                 <input
                   className={badEmail ? "in bad" : "in"}
                   id="email"
+                  data-testid="admin-email"
                   type="email"
                   autoComplete="username"
                   inputMode="email"
@@ -252,6 +260,7 @@ export function AdminLogin() {
                   <input
                     className={badPw ? "in bad" : "in"}
                     id="pw"
+                    data-testid="admin-password"
                     type={showPw ? "text" : "password"}
                     autoComplete="current-password"
                     placeholder={t.pwPh}
@@ -276,6 +285,7 @@ export function AdminLogin() {
                   <input
                     className={badSecret ? "in bad" : "in"}
                     id="secret"
+                    data-testid="admin-secret"
                     type={showSecret ? "text" : "password"}
                     autoComplete="off"
                     placeholder={t.secretPh}
@@ -302,7 +312,7 @@ export function AdminLogin() {
                   {xForm}
                 </div>
 
-                <button className="btn" type="submit" id="go" disabled={busy}>
+                <button className="btn" type="submit" id="go" data-testid="admin-signin" disabled={busy}>
                   {busy ? t.wait : t.go}
                 </button>
               </form>

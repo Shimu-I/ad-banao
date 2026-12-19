@@ -4,7 +4,7 @@ import { AppHeader, type HeaderLabels, type HeaderUser } from "@/components/AppH
 import { ApiError, logout, request, requireUser, type User } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/dashboard.css?raw";
-import { showEmailGate } from "@/legacy/pages/emailGate";
+import { showEmailGate, takeConfirmedNotice } from "@/legacy/pages/emailGate";
 import { I18N } from "./dashboardCopy";
 
 const FONTS = [
@@ -113,6 +113,8 @@ export function Dashboard() {
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [user, setUser] = useState<User | null>(null);
   const [failed, setFailed] = useState(false);
+  // The message at the bottom; it fades after 2.5 s but keeps its text, like the old page.
+  const [toast, setToast] = useState<{ key: string; shown: boolean }>({ key: "", shown: false });
   const [tab, setTab] = useState<Tab>("ads");
   const [q, setQ] = useState("");
   const [ads, setAds] = useState<Ad[] | null>(null);
@@ -157,6 +159,10 @@ export function Dashboard() {
         if (u.needs_email_verification) showEmailGate(u, { onDone: () => location.reload(), onSignOut: signout });
         setAvatarStamp(u.has_avatar ? Date.now() : null);
         loadLists();
+        if (takeConfirmedNotice()) {
+          setToast({ key: "emailOk", shown: true });
+          setTimeout(() => setToast({ key: "emailOk", shown: false }), 2500);
+        }
       })
       .catch((err: unknown) => {
         if (err instanceof ApiError && err.status === 401) return; // already on its way to the sign-in page
@@ -293,11 +299,13 @@ export function Dashboard() {
             const price =
               p.price == null ? t("noprice") : (p.currency === "BDT" ? "৳" : p.currency + " ") + nf(Number(p.price));
             return (
-              <div className="card" key={p.id}>
+              <div className="card" key={p.id} data-testid="product-card">
                 <img className="th" alt="" src={artFor(p.id)} />
                 <div className="ct">
                   <div>
-                    <p className="nm">{p.name}</p>
+                    <p className="nm" data-testid="card-name">
+                      {p.name}
+                    </p>
                     <span className="meta">{names[p.brand_id] || ""}</span>
                   </div>
                   <span className="meta">{price + (p.unit ? " · " + p.unit : "")}</span>
@@ -351,6 +359,7 @@ export function Dashboard() {
     return (
       <div
         className="card click"
+        data-testid="ad-card"
         key={a.id}
         tabIndex={0}
         role="link"
@@ -399,7 +408,7 @@ export function Dashboard() {
         }}
       />
 
-      <main className="wrap db" id="db" aria-live="polite" hidden={!user && !failed}>
+      <main className="wrap db" id="db" data-testid="dashboard" aria-live="polite" hidden={!user && !failed}>
         {failed ? (
           <div className="empty">{t("err")}</div>
         ) : (
@@ -429,7 +438,14 @@ export function Dashboard() {
             </div>
             <div className="tabs" role="tablist">
               {TABS.map(([key, icon]) => (
-                <button className="tab" role="tab" key={key} aria-selected={tab === key} onClick={() => switchTab(key)}>
+                <button
+                  className="tab"
+                  role="tab"
+                  data-testid={"tab-" + key}
+                  key={key}
+                  aria-selected={tab === key}
+                  onClick={() => switchTab(key)}
+                >
                   {icon + " " + t("tab." + key)}
                 </button>
               ))}
@@ -446,7 +462,13 @@ export function Dashboard() {
                   onChange={(e) => setQ(e.target.value)}
                 />
               </label>
-              <button className="btn" id="new" type="button" onClick={() => (window.location.href = "/next/create")}>
+              <button
+                className="btn"
+                id="new"
+                data-testid="new-ad"
+                type="button"
+                onClick={() => (window.location.href = "/next/create")}
+              >
                 {"＋ " + t("new")}
               </button>
             </div>
@@ -458,7 +480,9 @@ export function Dashboard() {
           </>
         )}
       </main>
-      <div className="toast" id="toast" role="status"></div>
+      <div className={toast.shown ? "toast show" : "toast"} id="toast" data-testid="toast" role="status">
+        {toast.key ? t(toast.key) : ""}
+      </div>
     </div>
   );
 }

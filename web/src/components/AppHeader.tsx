@@ -125,7 +125,14 @@ export function AppHeader({
           </nav>
           <div className="hdr-right">
             {lang && (
-              <button type="button" id="langBtn" className="pill" aria-label={labels.langAria} onClick={lang.onSwitch}>
+              <button
+                type="button"
+                id="langBtn"
+                data-testid="lang-toggle"
+                className="pill"
+                aria-label={labels.langAria}
+                onClick={lang.onSwitch}
+              >
                 <span data-l="en" className={lang.current === "en" ? "on" : undefined}>
                   EN
                 </span>{" "}
@@ -161,6 +168,7 @@ export function AppHeader({
                 type="button"
                 className={user?.avatarUrl ? "avatar has-photo" : "avatar"}
                 id="avatarBtn"
+                data-testid="avatar"
                 aria-haspopup="true"
                 aria-expanded={menuOpen}
                 aria-label={user?.accountLabel ?? "Account menu"}
@@ -175,7 +183,9 @@ export function AppHeader({
               </button>
               <div className="avatar-menu" id="avatarMenu" hidden={!menuOpen} role="menu">
                 <div className="who">
-                  <b id="avName">{user?.name}</b>
+                  <b id="avName" data-testid="account-name">
+                    {user?.name}
+                  </b>
                   <span id="avEmail">{user?.email}</span>
                 </div>
                 <a href="/next/dashboard" id="avDash" role="menuitem" aria-current={cur("dashboard")}>
@@ -190,7 +200,7 @@ export function AppHeader({
                 <a href="/next/admin" id="avAdmin" role="menuitem" hidden={!user?.isAdmin}>
                   {labels.admin}
                 </a>
-                <button type="button" id="avOut" role="menuitem" onClick={onSignOut}>
+                <button type="button" id="avOut" data-testid="sign-out" role="menuitem" onClick={onSignOut}>
                   {labels.out}
                 </button>
               </div>

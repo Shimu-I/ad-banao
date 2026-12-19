@@ -1,0 +1,4 @@
+# Playwright for the React parity job (scripts/visual_pages.py). It left backend/requirements-dev.txt in P1-15, so it
+# is pinned here with its hash; its only dependency, greenlet, comes from the dev lock. Linux x86_64 wheel (CI runner).
+playwright==1.66.1 \
+    --hash=sha256:e7914239af3b60589b8f6c19ee6fb04a9d65ee094d1be30e7e839f5e71440aa7

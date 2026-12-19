@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from selenium.common.exceptions import StaleElementReferenceException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.support import expected_conditions as ec
@@ -25,8 +26,12 @@ class Page:
         self.driver, self.base_url = driver, base_url
 
     def wait(self, timeout: float = WAIT) -> WebDriverWait:
-        """An explicit wait on this browser."""
-        return WebDriverWait(self.driver, timeout)
+        """An explicit wait on this browser.
+
+        An element read while the page re-renders it (the editor after a double-click, the dashboard reloading after
+        the email code) goes stale; that means "not yet", so the wait reads it again instead of failing.
+        """
+        return WebDriverWait(self.driver, timeout, ignored_exceptions=[StaleElementReferenceException])
 
     def visible(self, name: str, timeout: float = WAIT) -> WebElement:
         """The element once it is shown."""

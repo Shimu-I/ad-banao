@@ -801,7 +801,13 @@ export function Admin() {
   void resizeTick; // a window resize re-draws the charts at the new width
 
   const statusEl = (u: UserRow) => (
-    <span className={"status" + (u.is_active ? "" : " off")}>{t(u.is_active ? "s.active" : "s.suspended")}</span>
+    <span
+      className={"status" + (u.is_active ? "" : " off")}
+      data-testid="user-status"
+      data-active={String(u.is_active)}
+    >
+      {t(u.is_active ? "s.active" : "s.suspended")}
+    </span>
   );
   const feedItems = (list: EventRow[], withUser: boolean) =>
     list.map((e, i) => {
@@ -911,6 +917,7 @@ export function Admin() {
               <button
                 className="pill"
                 id="langBtn"
+                data-testid="lang-toggle"
                 type="button"
                 aria-label={lang === "bn" ? "ভাষা বদলান" : "Switch language"}
                 onClick={() => {
@@ -1076,6 +1083,7 @@ export function Admin() {
                     type="button"
                     className="btn"
                     id="dlUsers"
+                    data-testid="export-users"
                     onClick={() =>
                       download(
                         "/admin/export/users.csv?" +
@@ -1241,6 +1249,7 @@ export function Admin() {
                       <input
                         type="search"
                         id="q"
+                        data-testid="user-search"
                         placeholder={t("search")}
                         aria-label="Search users"
                         maxLength={100}
@@ -1331,6 +1340,8 @@ export function Admin() {
                           return (
                             <tr
                               key={u.id}
+                              data-testid="user-row"
+                              data-email={u.email}
                               tabIndex={0}
                               onClick={open}
                               onKeyDown={(e: ReactKeyboardEvent) => {
@@ -1370,6 +1381,8 @@ export function Admin() {
                       return (
                         <article
                           className="ucard"
+                          data-testid="user-row"
+                          data-email={u.email}
                           key={u.id}
                           tabIndex={0}
                           onClick={open}
@@ -1491,7 +1504,14 @@ export function Admin() {
         }}
       >
         <div className="panel-in" role="dialog" aria-modal="true" aria-labelledby="pName" tabIndex={-1} ref={panelIn}>
-          <button className="icon-btn close" id="panelClose" type="button" aria-label="Close" onClick={closePanel}>
+          <button
+            className="icon-btn close"
+            id="panelClose"
+            data-testid="panel-close"
+            type="button"
+            aria-label="Close"
+            onClick={closePanel}
+          >
             <Icon id="i-x" />
           </button>
           <div className="p-head">
@@ -1551,6 +1571,7 @@ export function Admin() {
                   type="button"
                   className={"btn " + (detail.is_active ? "danger" : "primary")}
                   disabled={self && detail.is_active}
+                  data-testid={detail.is_active ? "user-suspend" : "user-reactivate"}
                   onClick={() => change(detail.is_active ? "suspend" : "react")}
                 >
                   <Icon id={detail.is_active ? "i-ban" : "i-check"} />
@@ -1605,10 +1626,16 @@ export function Admin() {
           <h2 id="cTitle">{confirmText.title}</h2>
           <p id="cBody">{confirmText.body}</p>
           <div className="dlg-actions">
-            <button className="btn" value="no">
+            <button type="submit" className="btn" value="no">
               {t("cancel")}
             </button>
-            <button className={"btn " + (confirmText.danger ? "danger" : "primary")} id="cYes" value="yes">
+            <button
+              type="submit"
+              className={"btn " + (confirmText.danger ? "danger" : "primary")}
+              id="cYes"
+              data-testid="confirm-yes"
+              value="yes"
+            >
               {confirmText.yes}
             </button>
           </div>
@@ -1617,6 +1644,7 @@ export function Admin() {
       <div
         className={"toast" + (toastState.bad ? " bad" : "")}
         id="toast"
+        data-testid="toast"
         role="status"
         aria-live="polite"
         hidden={!toastState.shown}
