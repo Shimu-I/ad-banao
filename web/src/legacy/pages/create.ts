@@ -4,7 +4,7 @@
 import { cutoutEnabled, cutoutSupported, removeBackground } from "./cutout";
 import { approvalState, createAdsApi, errorText, errorWithRequestId, showNavAvatar } from "./adsApi";
 import { prepareForUpload } from "./photoPrep";
-import { showEmailGate, takeConfirmedNotice } from "./emailGate";
+import { takeConfirmedNotice } from "@/lib/emailGate";
 import { buildPost, PLATFORMS } from "./postText";
 import bgGingko from "./backgrounds/gingko-autumn.jpg";
 import bgTeal from "./backgrounds/teal-wash.jpg";
@@ -79,16 +79,6 @@ export function run(): void {
   /* ---------- sign-in guard: only signed-in users can open this page ---------- */
   AdBanaoAuth.requireUser("/next/#signin")
     .then((u) => {
-      if (u.needs_email_verification)
-        showEmailGate(u, {
-          onDone: () => location.reload(),
-          onSignOut: () =>
-            AdBanaoAuth.logout()
-              .catch(() => {})
-              .finally(() => {
-                location.href = "/next/#signin";
-              }),
-        }); // the server refuses new ads until the address is confirmed
       const ch = (Array.from(u.display_name || u.email)[0] || "U").toUpperCase();
       btn.textContent = ch;
       showNavAvatar(btn, u);

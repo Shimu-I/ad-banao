@@ -4,7 +4,8 @@ import { AppHeader, type HeaderLabels, type HeaderUser } from "@/components/AppH
 import { ApiError, logout, request, requireUser, type User } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/dashboard.css?raw";
-import { showEmailGate, takeConfirmedNotice } from "@/legacy/pages/emailGate";
+import { EmailGate } from "@/components/EmailGate";
+import { takeConfirmedNotice } from "@/lib/emailGate";
 import { I18N } from "./dashboardCopy";
 
 const FONTS = [
@@ -112,6 +113,7 @@ export function Dashboard() {
   const [lang, setLang] = useState<Lang>(store("adbanao-lang") === "bn" ? "bn" : "en");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [user, setUser] = useState<User | null>(null);
+  const [gateEmail, setGateEmail] = useState<string | null>(null); // set when the server wants the emailed code
   const [failed, setFailed] = useState(false);
   // The message at the bottom; it fades after 2.5 s but keeps its text, like the old page.
   const [toast, setToast] = useState<{ key: string; shown: boolean }>({ key: "", shown: false });
@@ -156,7 +158,7 @@ export function Dashboard() {
     requireUser("/next/#signin")
       .then((u) => {
         setUser(u);
-        if (u.needs_email_verification) showEmailGate(u, { onDone: () => location.reload(), onSignOut: signout });
+        if (u.needs_email_verification) setGateEmail(u.email);
         setAvatarStamp(u.has_avatar ? Date.now() : null);
         loadLists();
         if (takeConfirmedNotice()) {
@@ -483,6 +485,7 @@ export function Dashboard() {
       <div className={toast.shown ? "toast show" : "toast"} id="toast" data-testid="toast" role="status">
         {toast.key ? t(toast.key) : ""}
       </div>
+      {gateEmail && <EmailGate email={gateEmail} onDone={() => location.reload()} onSignOut={signout} />}
     </div>
   );
 }
