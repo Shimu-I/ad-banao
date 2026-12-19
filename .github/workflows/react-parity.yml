@@ -44,14 +44,14 @@ jobs:
         run: |
           nohup python -m uvicorn app.main:app --port 8000 > ../api.log 2>&1 &
           for i in $(seq 1 30); do curl -fs http://localhost:8000/health >/dev/null && break; sleep 1; done
+      - name: The hero behaves the same as the old one
+        run: python scripts/hero_behaviour.py http://localhost:8000
       - name: Compare every React page with its old copy
         env:
           SHOTS_ADMIN_EMAIL: shots-admin@example.test
           SHOTS_ADMIN_PASSWORD: ci-only-admin-pass
           SHOTS_ADMIN_SECRET: ci-only-secret-word
         run: python scripts/visual_pages.py http://localhost:8000
-      - name: The hero behaves the same as the old one
-        run: python scripts/hero_behaviour.py http://localhost:8000
       - name: Keep the pictures of the differences
         if: failure()
         uses: actions/upload-artifact@v4
