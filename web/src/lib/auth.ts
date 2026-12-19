@@ -2,9 +2,14 @@
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  /** The server's machine-readable reason, such as "email_typo", when it sent one. */
+  code?: string;
+  detail?: unknown;
+  constructor(message: string, status: number, code?: string, detail?: unknown) {
     super(message);
     this.status = status;
+    this.code = code;
+    this.detail = detail;
   }
 }
 
@@ -19,6 +24,7 @@ function apiBase(): string {
 function messageOf(body: unknown, status: number): string {
   const d = (body as { detail?: unknown } | null)?.detail;
   if (typeof d === "string") return d;
+  if (d && typeof (d as { message?: unknown }).message === "string") return (d as { message: string }).message;
   if (Array.isArray(d) && d.length) {
     return d
       .map((e: { msg?: unknown }) => String(e.msg || "").replace(/^Value error, /, ""))
@@ -42,7 +48,10 @@ export async function request<T = unknown>(method: string, path: string, data?: 
   }
   if (res.status === 204) return null as T;
   const body: unknown = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(messageOf(body, res.status), res.status);
+  if (!res.ok) {
+    const b = body as { code?: string; detail?: unknown } | null;
+    throw new ApiError(messageOf(body, res.status), res.status, b?.code, b?.detail);
+  }
   return body as T;
 }
 
@@ -61,6 +70,22 @@ export interface User {
   needs_email_verification?: boolean;
 }
 
+export const login = (email: string, password: string) => request("POST", "/auth/login", { email, password });
+/** confirmEmailDomain: the person saw "Did you mean ...?" and keeps the domain they typed. */
+export const signup = (
+  email: string,
+  password: string,
+  displayName: string,
+  businessName: string | null,
+  confirmEmailDomain: boolean,
+) =>
+  request("POST", "/auth/signup", {
+    email,
+    password,
+    display_name: displayName,
+    business_name: businessName || null,
+    confirm_email_domain: !!confirmEmailDomain,
+  });
 export const me = () => request<User>("GET", "/users/me");
 export const logout = () => request("POST", "/auth/logout");
 export const updateProfile = (fields: Record<string, unknown>) => request<User>("PATCH", "/users/me", fields);

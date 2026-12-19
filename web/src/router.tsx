@@ -4,7 +4,9 @@ import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/re
 import { LegacyHome } from "@/legacy/LegacyHome";
 import { Admin } from "@/pages/Admin";
 import { AdminLogin } from "@/pages/AdminLogin";
+import { Create } from "@/pages/Create";
 import { Dashboard } from "@/pages/Dashboard";
+import { Home } from "@/pages/Home";
 import { ForgotPassword, ResetPassword } from "@/pages/PasswordReset";
 import { Privacy } from "@/pages/Privacy";
 import { Profile } from "@/pages/Profile";
@@ -23,13 +25,14 @@ function NotFound() {
 }
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
-const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: LegacyHome });
+const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home });
 
 const page = (path: string, component: () => ReactElement) =>
   createRoute({ getParentRoute: () => rootRoute, path, component });
 
 const routeTree = rootRoute.addChildren([
   homeRoute,
+  page("/legacy/home", LegacyHome),
   page("/privacy", Privacy),
   page("/forgot", ForgotPassword),
   page("/reset", ResetPassword),
@@ -37,7 +40,8 @@ const routeTree = rootRoute.addChildren([
   page("/legacy/profile", LegacyProfile),
   page("/dashboard", Dashboard),
   page("/legacy/dashboard", LegacyDashboard),
-  page("/create", LegacyCreate),
+  page("/create", Create),
+  page("/legacy/create", LegacyCreate),
   page("/admin-login", AdminLogin),
   page("/legacy/admin-login", LegacyAdminLogin), // the old copy, kept only so scripts/visual_pages.py can compare it with the React page
   page("/admin", Admin),
