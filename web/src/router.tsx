@@ -9,6 +9,7 @@ import { Dashboard } from "@/pages/Dashboard";
 import { Home } from "@/pages/Home";
 import { ForgotPassword, ResetPassword } from "@/pages/PasswordReset";
 import { Privacy } from "@/pages/Privacy";
+import { Terms } from "@/pages/Terms";
 import { Profile } from "@/pages/Profile";
 import { LegacyAdmin, LegacyAdminLogin, LegacyCreate, LegacyDashboard, LegacyProfile } from "@/legacy/pages";
 
@@ -34,6 +35,7 @@ const routeTree = rootRoute.addChildren([
   homeRoute,
   page("/legacy/home", LegacyHome),
   page("/privacy", Privacy),
+  page("/terms", Terms),
   page("/forgot", ForgotPassword),
   page("/reset", ResetPassword),
   page("/profile", Profile),

@@ -50,7 +50,9 @@ export const I18N: Record<"en" | "bn", Record<string, string>> = {
     "foot.ads": "Showing your saved ads.",
     noAds: "You have no ads yet.",
     "foot.live": "Showing your saved data.",
-    "foot.links": "Privacy · Terms · Limits",
+    "foot.privacy": "Privacy",
+    "foot.terms": "Terms",
+    "foot.limits": "Limits",
   },
   bn: {
     "nav.features": "ফিচার",
@@ -102,6 +104,8 @@ export const I18N: Record<"en" | "bn", Record<string, string>> = {
     "foot.ads": "আপনার সংরক্ষিত বিজ্ঞাপন দেখানো হচ্ছে।",
     noAds: "আপনার এখনও কোনো বিজ্ঞাপন নেই।",
     "foot.live": "আপনার সংরক্ষিত তথ্য দেখানো হচ্ছে।",
-    "foot.links": "গোপনীয়তা · শর্তাবলী · সীমা",
+    "foot.privacy": "গোপনীয়তা",
+    "foot.terms": "শর্তাবলী",
+    "foot.limits": "সীমা",
   },
 };
