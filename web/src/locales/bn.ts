@@ -163,7 +163,8 @@ export const bn: Record<keyof typeof en, string> = {
   "auth.emp": "you@example.com",
   "auth.pwp": "আপনার পাসওয়ার্ড দিন",
   "auth.cpp": "একটি পাসওয়ার্ড তৈরি করুন",
-  "auth.agree": 'আমি <a href="/next/terms" target="_blank" rel="noopener">শর্তাবলি</a> ও <a href="/next/privacy" target="_blank" rel="noopener">গোপনীয়তা নীতিতে</a> সম্মত',
+  "auth.agree":
+    'আমি <a href="/next/terms" target="_blank" rel="noopener">শর্তাবলি</a> ও <a href="/next/privacy" target="_blank" rel="noopener">গোপনীয়তা নীতিতে</a> সম্মত',
   "auth.eem": "সঠিক ইমেইল ঠিকানা দিন।",
   "auth.epw": "আপনার পাসওয়ার্ড দিন।",
   "auth.eps": "কমপক্ষে ৮টি অক্ষর দিন।",
