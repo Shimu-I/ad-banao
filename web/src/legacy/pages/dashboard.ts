@@ -114,7 +114,9 @@ export function run(): void {
         "foot.ads": "Showing your saved ads.",
         noAds: "You have no ads yet.",
         "foot.live": "Showing your saved data.",
-        "foot.links": "Privacy · Terms · Limits",
+        "foot.privacy": "Privacy",
+        "foot.terms": "Terms",
+        "foot.limits": "Limits",
       },
       bn: {
         "nav.features": "ফিচার",
@@ -166,7 +168,9 @@ export function run(): void {
         "foot.ads": "আপনার সংরক্ষিত বিজ্ঞাপন দেখানো হচ্ছে।",
         noAds: "আপনার এখনও কোনো বিজ্ঞাপন নেই।",
         "foot.live": "আপনার সংরক্ষিত তথ্য দেখানো হচ্ছে।",
-        "foot.links": "গোপনীয়তা · শর্তাবলী · সীমা",
+        "foot.privacy": "গোপনীয়তা",
+        "foot.terms": "শর্তাবলী",
+        "foot.limits": "সীমা",
       },
     };
     var lang = store.get("adbanao-lang") === "bn" ? "bn" : "en";
@@ -272,7 +276,13 @@ export function run(): void {
         '<div class="foot"><span>' +
         t(tab === "ads" ? "foot.ads" : "foot.live") +
         "</span><span>" +
-        t("foot.links") +
+        '<a href="/next/privacy" target="_blank" rel="noopener">' +
+        t("foot.privacy") +
+        "</a> · " +
+        '<a href="/next/terms" target="_blank" rel="noopener">' +
+        t("foot.terms") +
+        "</a> · " +
+        t("foot.limits") +
         "</span></div>";
       grid();
     }

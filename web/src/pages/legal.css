@@ -1,0 +1,165 @@
+/* Privacy and Terms: the same cream and green look as the rest of AdBanao, light and dark. */
+:root {
+  --bg: #f6f1e3;
+  --card: #fbf8ee;
+  --fg: #12301f;
+  --soft: #4a5a4e;
+  --line: #e1d8be;
+  --brand: #1b4d34;
+  --on: #fff;
+  --outline: #1b4d34;
+  --pg1: rgba(116, 190, 140, 0.34);
+  --pg2: rgba(232, 184, 74, 0.24);
+  --sh: 0 40px 60px -30px rgba(23, 48, 31, 0.38), 0 10px 24px -12px rgba(23, 48, 31, 0.18);
+  --ser: "Source Serif 4", "Noto Serif Bengali", Georgia, serif;
+  --san: Inter, "Hind Siliguri", system-ui, sans-serif;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0b1510;
+  --card: #12231a;
+  --fg: #edf3e7;
+  --soft: #b3c2b6;
+  --line: #243a2d;
+  --brand: #2a7a4c;
+  --outline: #8fe0a8;
+  --pg1: rgba(42, 122, 76, 0.38);
+  --pg2: rgba(232, 184, 74, 0.1);
+  --sh: 0 40px 60px -30px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+body.legal {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(60rem 30rem at 10% -10%, var(--pg1), transparent 60%),
+    radial-gradient(50rem 28rem at 100% 0%, var(--pg2), transparent 60%), var(--bg);
+  color: var(--fg);
+  font: 1rem/1.65 var(--san);
+}
+.legal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 1.1rem 1.25rem;
+}
+.legal-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--fg);
+  text-decoration: none;
+  font: 600 1.6rem/1 var(--ser);
+  letter-spacing: -0.01em;
+}
+.legal-logo {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 0.7rem;
+  background: linear-gradient(135deg, #3b8458, #1b4d34);
+  color: #fff;
+  font: 700 1.25rem/1 var(--ser);
+}
+.legal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.legal-actions a,
+.legal-theme {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.4rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--fg);
+  font: 600 0.9rem/1 var(--san);
+  text-decoration: none;
+  cursor: pointer;
+}
+.legal-theme {
+  width: 2.4rem;
+  padding: 0;
+}
+.legal-theme svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.legal-theme .moon,
+:root[data-theme="dark"] .legal-theme .sun {
+  display: none;
+}
+:root[data-theme="dark"] .legal-theme .moon {
+  display: block;
+}
+.legal-actions a:hover,
+.legal-theme:hover {
+  border-color: var(--outline);
+}
+.legal-actions a:focus-visible,
+.legal-theme:focus-visible,
+.legal-more a:focus-visible,
+.legal-brand:focus-visible {
+  outline: 2px solid var(--outline);
+  outline-offset: 2px;
+}
+.legal-card {
+  max-width: 52rem;
+  margin: 1.2rem auto 3rem;
+  padding: clamp(1.4rem, 4vw, 2.6rem);
+  border: 1px solid var(--line);
+  border-radius: 1.4rem;
+  background: var(--card);
+  box-shadow: var(--sh);
+}
+.legal-card h1 {
+  margin: 0;
+  font: 600 clamp(2rem, 5vw, 2.8rem) / 1.1 var(--ser);
+  letter-spacing: -0.015em;
+}
+.legal-lead {
+  margin: 0.7rem 0 0;
+  color: var(--soft);
+  font-size: 1.05rem;
+}
+.legal-card section {
+  margin-top: 1.9rem;
+  padding-top: 1.3rem;
+  border-top: 1px solid var(--line);
+}
+.legal-card h2 {
+  margin: 0;
+  font: 600 1.35rem/1.25 var(--ser);
+}
+.legal-card p {
+  margin: 0.5rem 0 0;
+}
+.legal-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.4rem;
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 0 1.25rem 2.5rem;
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.legal-more a {
+  color: var(--outline);
+  font-weight: 600;
+}

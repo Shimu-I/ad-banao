@@ -477,7 +477,16 @@ export function Dashboard() {
             <div id="g">{grid()}</div>
             <div className="foot">
               <span>{t(tab === "ads" ? "foot.ads" : "foot.live")}</span>
-              <span>{t("foot.links")}</span>
+              <span>
+                <a href="/next/privacy" target="_blank" rel="noopener">
+                  {t("foot.privacy")}
+                </a>
+                {" · "}
+                <a href="/next/terms" target="_blank" rel="noopener">
+                  {t("foot.terms")}
+                </a>
+                {" · " + t("foot.limits")}
+              </span>
             </div>
           </>
         )}

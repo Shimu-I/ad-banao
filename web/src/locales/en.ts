@@ -161,7 +161,7 @@ export const en = {
   "auth.emp": "you@example.com",
   "auth.pwp": "Enter your password",
   "auth.cpp": "Create a password",
-  "auth.agree": 'I agree to the <a href="#">Terms</a> and <a href="#">Privacy notice</a>',
+  "auth.agree": 'I agree to the <a href="/next/terms" target="_blank" rel="noopener">Terms</a> and <a href="/next/privacy" target="_blank" rel="noopener">Privacy notice</a>',
   "auth.eem": "Enter a valid email address.",
   "auth.epw": "Enter your password.",
   "auth.eps": "Use at least 8 characters.",

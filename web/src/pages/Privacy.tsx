@@ -1,3 +1,5 @@
+import { LegalPage } from "@/components/LegalPage";
+
 const items: Array<[string, string]> = [
   [
     "What we keep",
@@ -31,18 +33,11 @@ const items: Array<[string, string]> = [
 
 export function Privacy() {
   return (
-    <main className="mx-auto max-w-2xl px-4 py-12">
-      <a href="/next/" className="font-sans text-sm font-semibold text-outline underline">
-        AdBanao
-      </a>
-      <h1 className="mt-4 text-4xl font-semibold">Privacy notice</h1>
-      <p className="mt-3 text-fg-soft">What AdBanao keeps about you, in plain words.</p>
-      {items.map(([title, text]) => (
-        <section key={title} className="mt-8">
-          <h2 className="text-xl font-semibold">{title}</h2>
-          <p className="mt-2">{text}</p>
-        </section>
-      ))}
-    </main>
+    <LegalPage
+      title="Privacy notice"
+      lead="What AdBanao keeps about you, in plain words."
+      items={items}
+      other={{ href: "/next/terms", label: "Read the Terms" }}
+    />
   );
 }
