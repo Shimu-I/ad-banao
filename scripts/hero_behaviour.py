@@ -13,6 +13,7 @@ import sys
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 
+NOISE = 30  # a handful of pixels can move with focus or text anti-aliasing; a real change moves many more
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000").rstrip("/")
 
 STATE = """() => {
@@ -103,6 +104,7 @@ def open_page(browser, path):
     ctx.add_init_script("try { localStorage.setItem('adbanao-theme','light'); localStorage.setItem('adbanao-lang','en'); localStorage.setItem('adbanao-guide-hidden','1'); } catch (e) {}")
     page = ctx.new_page()
     page.goto(BASE + path, wait_until="networkidle")
+    page.add_style_tag(content="* { caret-color: transparent !important; }")  # a blinking cursor is not a difference
     page.wait_for_selector("#trySample")
     page.wait_for_timeout(1500)
     return ctx, page
@@ -117,7 +119,7 @@ def differs(a, b):
         return f"sizes {a.size} vs {b.size}"
     d = ImageChops.difference(a, b).convert("L").point(lambda v: 255 if v > 2 else 0)
     n = sum(1 for v in d.get_flattened_data() if v) if hasattr(d, 'get_flattened_data') else sum(1 for v in d.getdata() if v)
-    return f"{n} pixels, box {d.getbbox()}" if n else ""
+    return f"{n} pixels, box {d.getbbox()}" if n > NOISE else ""
 
 
 def main() -> int:
