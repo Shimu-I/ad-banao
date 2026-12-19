@@ -104,7 +104,6 @@ def open_page(browser, path):
     ctx.add_init_script("try { localStorage.setItem('adbanao-theme','light'); localStorage.setItem('adbanao-lang','en'); localStorage.setItem('adbanao-guide-hidden','1'); } catch (e) {}")
     page = ctx.new_page()
     page.goto(BASE + path, wait_until="networkidle")
-    page.add_style_tag(content="* { caret-color: transparent !important; }")  # a blinking cursor is not a difference
     page.wait_for_selector("#trySample")
     page.wait_for_timeout(1500)
     return ctx, page
