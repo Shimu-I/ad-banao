@@ -198,3 +198,20 @@ def test_the_code_must_be_six_digits(anonymous, mail_sink):
 
     assert anonymous.post(VERIFY, json={"signup_token": token, "code": "12ab56"}).status_code == 422
     assert anonymous.post(VERIFY, json={"code": "123456"}).status_code == 422
+
+
+def test_the_code_email_has_a_text_and_an_html_version_and_no_links(anonymous, mail_sink):
+    email = unique_email("html")
+    _start(anonymous, email)
+
+    [message] = mail_sink.messages(email)
+    code = _codes(mail_sink, email)[-1]
+
+    assert message["subject"] == f"AdBanao sign-up code: {code}"
+    assert code in message["text"]
+    assert "AdBanao" in message["html"]
+    assert code in message["html"]
+    for part in (message["text"], message["html"]):
+        assert "<a " not in part
+        assert "http://" not in part
+        assert "/verify-link" not in part
