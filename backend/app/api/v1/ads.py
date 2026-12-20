@@ -197,8 +197,6 @@ def get_ad_image(ad_id: PathId, db: Session = Depends(get_db), user: User = Depe
     png = get_storage().get(ad.rendered_image_path) if ad.rendered_image_path else None
     if png is None:
         raise HTTPException(status_code=404, detail="The picture of this ad is missing")
-    activity.record(db, events.AD_DOWNLOADED, user.id, detail=ad.product.name)
-    db.commit()
     return Response(
         content=png,
         media_type="image/png",
@@ -473,6 +471,8 @@ def download_ad(ad_id: PathId, db: Session = Depends(get_db), user: User = Depen
     png = get_storage().get(ad.rendered_image_path) if ad.rendered_image_path else None
     if png is None:
         raise HTTPException(status_code=404, detail="The picture of this ad is missing")
+    activity.record(db, events.AD_DOWNLOADED, user.id, detail=ad.product.name)
+    db.commit()
     return Response(
         content=png,
         media_type="image/png",
