@@ -688,10 +688,8 @@ export function Admin() {
     }
     setUserId(null);
     setNavOn(hash);
-    if (hash === "users" || hash === "activity") {
-      setTab(hash);
-      tabsCard.current?.scrollIntoView?.({ block: "start" });
-    } else if (hash === "analytics") document.getElementById("analytics")?.scrollIntoView?.({ block: "start" });
+    if (hash === "users" || hash === "activity") setTab(hash);
+    window.scrollTo?.(0, 0);
     setSideOpen(false);
   }, []);
   const ready = view === "app" && !!overview && !!usersData && !!actData;
@@ -1158,136 +1156,145 @@ export function Admin() {
                 {overview ? t("range", { a: fmtDay(overview.start, true), b: fmtDay(overview.end, true) }) : ""}
               </p>
 
-              <section className="stats" id="stats" aria-label="Summary">
-                {overview &&
-                  STATS.map(([key, label, ic]) => {
-                    const st = overview[key];
-                    let detailNode: ReactNode;
-                    if (st.change_pct === null)
-                      detailNode = (
-                        <>
-                          <span className="chg flat">–</span>
-                          <span className="vs">{t("noCompare")}</span>
-                        </>
+              <div id="pageDashboard" hidden={navOn !== "dashboard"}>
+                <section className="stats" id="stats" aria-label="Summary">
+                  {overview &&
+                    STATS.map(([key, label, ic]) => {
+                      const st = overview[key];
+                      let detailNode: ReactNode;
+                      if (st.change_pct === null)
+                        detailNode = (
+                          <>
+                            <span className="chg flat">–</span>
+                            <span className="vs">{t("noCompare")}</span>
+                          </>
+                        );
+                      else {
+                        const up = st.change_pct > 0,
+                          flat = st.change_pct === 0;
+                        detailNode = (
+                          <>
+                            <span className={"chg " + (flat ? "flat" : up ? "up" : "down")}>
+                              {(flat ? "=" : up ? "↑" : "↓") + " " + nf(Math.abs(st.change_pct)) + "%"}
+                            </span>
+                            <span className="vs">{t("vs")}</span>
+                          </>
+                        );
+                      }
+                      return (
+                        <article className="card stat" key={key}>
+                          <div className="ic">
+                            <Icon id={ic} />
+                          </div>
+                          <div className="n">{nf(st.value)}</div>
+                          <div className="l">{t(label)}</div>
+                          <div className="d">{detailNode}</div>
+                        </article>
                       );
-                    else {
-                      const up = st.change_pct > 0,
-                        flat = st.change_pct === 0;
-                      detailNode = (
-                        <>
-                          <span className={"chg " + (flat ? "flat" : up ? "up" : "down")}>
-                            {(flat ? "=" : up ? "↑" : "↓") + " " + nf(Math.abs(st.change_pct)) + "%"}
-                          </span>
-                          <span className="vs">{t("vs")}</span>
-                        </>
-                      );
-                    }
-                    return (
-                      <article className="card stat" key={key}>
-                        <div className="ic">
-                          <Icon id={ic} />
-                        </div>
-                        <div className="n">{nf(st.value)}</div>
-                        <div className="l">{t(label)}</div>
-                        <div className="d">{detailNode}</div>
-                      </article>
-                    );
-                  })}
-                {overview && analytics && (
-                  <article className="card stat blocked" data-testid="stat-blocked">
-                    <div className="ic">
-                      <Icon id="i-ban" />
-                    </div>
-                    <div className="n">{nf(analytics.suspended_accounts)}</div>
-                    <div className="l">{t("blocked")}</div>
-                    <div className="d of">{t("blockedOf", { n: nf(analytics.total_users) })}</div>
-                  </article>
-                )}
-              </section>
-
-              <div className="grid2">
-                {overview ? (
-                  <ChartCard
-                    c={ctx}
-                    mode={chartMode.signups}
-                    setMode={setMode}
-                    id="cSignups"
-                    k="signups"
-                    titleKey="c.signups"
-                    iconId="i-bars"
-                    points={overview.signups_per_day}
-                    kind="bar"
-                  />
-                ) : (
-                  <section className="card chart" id="cSignups"></section>
-                )}
-                {overview ? (
-                  <ChartCard
-                    c={ctx}
-                    mode={chartMode.active}
-                    setMode={setMode}
-                    id="cActive"
-                    k="active"
-                    titleKey="c.active"
-                    iconId="i-trend"
-                    points={overview.active_per_day}
-                    kind="line"
-                  />
-                ) : (
-                  <section className="card chart" id="cActive"></section>
-                )}
-                <section className="card topc" id="cTop">
-                  {overview && (
-                    <>
-                      <h2>
-                        <Icon id="i-trophy" />
-                        {t("c.top")}
-                      </h2>
-                      {!overview.top_users.length ? (
-                        <div className="empty">{t("noTop")}</div>
-                      ) : (
-                        <ol>
-                          {overview.top_users.map((u, i) => (
-                            <li key={i}>
-                              <span className="rk">{nf(i + 1)}</span>
-                              <Avatar name={u.user.display_name} />
-                              <div>
-                                <b>{u.user.display_name}</b>
-                                <small>{t("topLine", { s: nf(u.sign_ins), a: nf(u.actions) })}</small>
-                              </div>
-                              {u.user.is_demo ? <span className="badge demo">{t("demo")}</span> : null}
-                            </li>
-                          ))}
-                        </ol>
-                      )}
-                    </>
+                    })}
+                  {overview && analytics && (
+                    <article className="card stat blocked" data-testid="stat-blocked">
+                      <div className="ic">
+                        <Icon id="i-ban" />
+                      </div>
+                      <div className="n">{nf(analytics.suspended_accounts)}</div>
+                      <div className="l">{t("blocked")}</div>
+                      <div className="d of">{t("blockedOf", { n: nf(analytics.total_users) })}</div>
+                    </article>
                   )}
                 </section>
-              </div>
 
-              {analytics && (
-                <AdminAnalytics
-                  a={analytics}
-                  t={t}
-                  nf={nf}
-                  adsChart={
+                <div className="grid2">
+                  {overview ? (
                     <ChartCard
                       c={ctx}
-                      mode={chartMode.ads}
+                      mode={chartMode.signups}
                       setMode={setMode}
-                      id="cAds"
-                      k="ads"
-                      titleKey="an.adsDay"
-                      iconId="i-mega"
-                      points={analytics.ads_per_day}
+                      id="cSignups"
+                      k="signups"
+                      titleKey="c.signups"
+                      iconId="i-bars"
+                      points={overview.signups_per_day}
                       kind="bar"
                     />
-                  }
-                />
-              )}
+                  ) : (
+                    <section className="card chart" id="cSignups"></section>
+                  )}
+                  {overview ? (
+                    <ChartCard
+                      c={ctx}
+                      mode={chartMode.active}
+                      setMode={setMode}
+                      id="cActive"
+                      k="active"
+                      titleKey="c.active"
+                      iconId="i-trend"
+                      points={overview.active_per_day}
+                      kind="line"
+                    />
+                  ) : (
+                    <section className="card chart" id="cActive"></section>
+                  )}
+                  <section className="card topc" id="cTop">
+                    {overview && (
+                      <>
+                        <h2>
+                          <Icon id="i-trophy" />
+                          {t("c.top")}
+                        </h2>
+                        {!overview.top_users.length ? (
+                          <div className="empty">{t("noTop")}</div>
+                        ) : (
+                          <ol>
+                            {overview.top_users.map((u, i) => (
+                              <li key={i}>
+                                <span className="rk">{nf(i + 1)}</span>
+                                <Avatar name={u.user.display_name} />
+                                <div>
+                                  <b>{u.user.display_name}</b>
+                                  <small>{t("topLine", { s: nf(u.sign_ins), a: nf(u.actions) })}</small>
+                                </div>
+                                {u.user.is_demo ? <span className="badge demo">{t("demo")}</span> : null}
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+                      </>
+                    )}
+                  </section>
+                </div>
+              </div>
 
-              <section className="card tabs-card" id="tabsCard" ref={tabsCard}>
-                <div className="tabs" role="tablist">
+              <div id="pageAnalytics" hidden={navOn !== "analytics"}>
+                {analytics && (
+                  <AdminAnalytics
+                    a={analytics}
+                    t={t}
+                    nf={nf}
+                    adsChart={
+                      <ChartCard
+                        c={ctx}
+                        mode={chartMode.ads}
+                        setMode={setMode}
+                        id="cAds"
+                        k="ads"
+                        titleKey="an.adsDay"
+                        iconId="i-mega"
+                        points={analytics.ads_per_day}
+                        kind="bar"
+                      />
+                    }
+                  />
+                )}
+              </div>
+
+              <section
+                className="card tabs-card"
+                id="tabsCard"
+                ref={tabsCard}
+                hidden={navOn !== "users" && navOn !== "activity"}
+              >
+                <div className="tabs" role="tablist" style={{ display: "none" }}>
                   <button
                     role="tab"
                     id="tabUsers"
