@@ -12,10 +12,10 @@ flowchart LR
     subgraph Render["One Docker service (Render free)"]
         App[FastAPI API<br/>+ React app at /next/<br/>+ old pages at /]
     end
-    App --> DB[(PostgreSQL<br/>Neon free)]
+    App --> DB[(PostgreSQL<br/>Supabase free)]
     App --> LLM[Gemini, Groq<br/>ad words, photo check]
     App --> Img[Cloudflare FLUX<br/>optional backgrounds]
-    App --> Mail[Brevo or Mailjet<br/>verification codes]
+    App --> Mail[Gmail Apps Script, or SMTP, Mailjet, Brevo<br/>sign-up codes]
 ```
 
 One image serves the API, the React app and the old static pages from the same address, so the sign-in cookie works
@@ -30,8 +30,8 @@ the database (`stored_files`) until a free bucket without a card is available.
 | Images | Pillow | Server render is the final, verified image ([ADR 0001](adr/0001-ad-stored-as-layers.md)) |
 | Passwords | scrypt (standard library) | No auth provider |
 | Frontend | React 19, TypeScript 7, Vite 8, Tailwind CSS 4, TanStack Router and Query, React Hook Form + Zod, i18next | Exact versions in `web/package-lock.json`; Vite, not Next.js ([ADR 0005](adr/0005-vite-spa-frontend.md)) |
-| Database | PostgreSQL 19 locally and in CI; SQLite for quick tests | Neon in production |
-| Hosting | Render (free, Docker, Singapore), Neon (free, Singapore) | Both sleep when idle |
+| Database | PostgreSQL 19 locally and in CI; SQLite for quick tests | Supabase in production |
+| Hosting | Render (free, Docker, Singapore), Supabase (free, Singapore) | Both can pause when idle |
 | CI | GitHub Actions | Render deploys a merge only after its checks pass |
 | Quality | Ruff, mypy strict, import-linter, pytest, Vitest, Oxlint | See [08-testing.md](08-testing.md) |
 
@@ -84,7 +84,7 @@ its own approval ([ADR 0011](adr/0011-immutable-ad-versions.md)).
 | --- | --- |
 | `backend/app/api/v1/` | Routers: auth, admin, brands, products, ads, health. Some still hold logic and queries (moved out in P2) |
 | `backend/app/domain/` | Pure logic: normalising, grounding, generation, moderation, images, roles, security, records (Protocols) |
-| `backend/app/providers/` | Network adapters: LLM (Gemini, Groq), mail (Brevo, Mailjet), vision (Gemini) |
+| `backend/app/providers/` | Network adapters: LLM (Gemini, Groq), mail (Gmail Apps Script, SMTP, Mailjet, Brevo), vision (Gemini) |
 | `backend/app/rendering/` | Scene, layout, templates, backgrounds, fonts: scene -> PNG |
 | `backend/app/verification/` | The ad checks (price, claims, brand, integrity) |
 | `backend/app/storage/` | Photo storage: local folder, database, S3 |

@@ -77,7 +77,7 @@ make db-viewer    # Adminer on http://localhost:8080 (server db, user/password/d
 ```
 
 `DATABASE_URL=postgresql://adbanao:adbanao@localhost:5432/adbanao` in `.env` uses the Docker database. The URL helper
-accepts `postgres://` and `postgresql://` as Neon gives them. Never run `docker compose down -v`: it deletes the data.
+accepts `postgres://` and `postgresql://` as Supabase gives them. Never run `docker compose down -v`: it deletes the data.
 
 ## Changing the schema
 

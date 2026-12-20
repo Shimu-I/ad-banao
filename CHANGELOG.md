@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed
+- **Sign-up now waits for the emailed code.** With email set up, "Create account" makes no account: it emails a 6-digit code (10 minutes, 5 tries, one resend a minute, five a day) and the sign-up screen asks for it. The account is created, already confirmed, and signed in only when the right code is typed. Without email set up (local development) sign-up still creates the account at once. New routes: `POST /auth/signup/verify` and `POST /auth/signup/resend`; `POST /auth/signup` answers 202 instead of 201 when a code is needed.
+- **Free mail without a paid or third-party sender:** codes can be sent from your own Gmail through a small Google Apps Script (`GMAIL_SCRIPT_URL`, `GMAIL_SCRIPT_SECRET`, setup in `docs/mail/gmail-apps-script.md`), or by plain SMTP (`SMTP_USERNAME`, `SMTP_PASSWORD`; Gmail app password). Render's free plan blocks SMTP ports 25, 465 and 587, so on Render the Apps Script is the way. Mailjet and Brevo stay as optional fallbacks, tried in turn if the way before fails.
+- **Database migration `0010`** adds the `pending_signups` table (it only adds a table; `users` is untouched). Accounts made before this keep working: if they were never confirmed they still see the "Confirm your email" box after signing in.
+
 ### Fixed
 - CI after the quality-gates merge (#149): the React dashboard, admin sign-in and admin console carry the `data-testid` hooks the Selenium tests use again, and the dashboard shows "Email confirmed" after the emailed code, as the old page did. The golden ad pictures are redrawn from the test's own fixture photo, Prettier skips the frozen copies in `web/src/legacy/*.html`, the React parity job installs Playwright, and `docs/testing/` is no longer git-ignored so the catalogue the checks read can be committed.
 

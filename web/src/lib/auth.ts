@@ -71,7 +71,22 @@ export interface User {
 }
 
 export const login = (email: string, password: string) => request("POST", "/auth/login", { email, password });
-/** confirmEmailDomain: the person saw "Did you mean ...?" and keeps the domain they typed. */
+/** The answer to a sign-up when email is set up: a code was emailed and no account exists yet (HTTP 202). */
+export interface PendingSignup {
+  status: "code_sent";
+  email: string;
+  signup_token: string;
+  code_minutes: number;
+  resend_after: number;
+}
+
+export const isPendingSignup = (answer: unknown): answer is PendingSignup =>
+  typeof answer === "object" && answer !== null && "signup_token" in answer;
+
+/**
+ * confirmEmailDomain: the person saw "Did you mean ...?" and keeps the domain they typed.
+ * Resolves with the new User (email not set up on the server: signed in at once) or a PendingSignup (type the code).
+ */
 export const signup = (
   email: string,
   password: string,
@@ -79,23 +94,54 @@ export const signup = (
   businessName: string | null,
   confirmEmailDomain: boolean,
 ) =>
-  request("POST", "/auth/signup", {
+  request<User | PendingSignup>("POST", "/auth/signup", {
     email,
     password,
     display_name: displayName,
     business_name: businessName || null,
     confirm_email_domain: !!confirmEmailDomain,
   });
+/** The emailed code: the right one creates the account and signs the person in. */
+export const signupVerify = (signupToken: string, code: string) =>
+  request<User>("POST", "/auth/signup/verify", { signup_token: signupToken, code });
+/** Email a new code for the same sign-up (one a minute). */
+export const signupResend = (signupToken: string) =>
+  request("POST", "/auth/signup/resend", { signup_token: signupToken });
 export const me = () => request<User>("GET", "/users/me");
 export const logout = () => request("POST", "/auth/logout");
 export const updateProfile = (fields: Record<string, unknown>) => request<User>("PATCH", "/users/me", fields);
 export const changePassword = (current: string, next: string) =>
   request("POST", "/users/me/password", { current_password: current, new_password: next });
 
-/** For pages that need a signed-in person: sends visitors who are not signed in to the sign-in page. */
+const SUSPENDED_KEY = "adbanao-suspended";
+
+/** True when the API refused a request because an admin suspended this account. */
+export const isSuspended = (err: unknown): boolean =>
+  err instanceof ApiError && err.status === 403 && /suspended/i.test(err.message);
+
+/** The sign-in form shows "this account has been suspended" once, after a page sent the person there. */
+export function takeSuspendedNotice(storage: Storage = sessionStorage): boolean {
+  try {
+    const on = storage.getItem(SUSPENDED_KEY) === "1";
+    storage.removeItem(SUSPENDED_KEY);
+    return on;
+  } catch {
+    return false;
+  }
+}
+
+/** For pages that need a signed-in person: sends visitors who are not signed in, or whose account an admin
+ * suspended, to the sign-in page (which then says the account is suspended). */
 export function requireUser(signinUrl = "/index.html#signin"): Promise<User> {
   return me().catch((err: unknown) => {
-    if (err instanceof ApiError && err.status === 401) window.location.href = signinUrl;
+    if (isSuspended(err)) {
+      try {
+        sessionStorage.setItem(SUSPENDED_KEY, "1");
+      } catch {
+        /* storage unavailable: the sign-in form says it when they try */
+      }
+      window.location.href = signinUrl;
+    } else if (err instanceof ApiError && err.status === 401) window.location.href = signinUrl;
     throw err;
   });
 }

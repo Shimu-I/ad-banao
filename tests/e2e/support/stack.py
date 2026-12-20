@@ -91,12 +91,20 @@ class Stack:
         assert match, f"the email has no {route} link"
         return match.group(1)
 
+    def _finish_sign_up(self, client: httpx.Client, address: str, token: str) -> httpx.Response:
+        """Type the emailed code for a sign-up that is waiting for it: creates the account and signs the client in."""
+        return client.post(
+            "/api/v1/auth/signup/verify", json={"signup_token": token, "code": self.latest_code(address)}
+        )
+
     def sign_up(self, email: str | None = None, name: str | None = None, *, verify: bool = True) -> Account:
         """Create an account; with verify, confirm its email with the code from the mail sink."""
         address = email or new_email()
         client = self.client()
         body = {"email": address, "password": PASSWORD, "display_name": name or address.split("@")[0]}
         response = client.post("/api/v1/auth/signup", json=body)
+        if response.status_code == 202:  # email is on: the account exists only after the emailed code is typed
+            response = self._finish_sign_up(client, address, response.json()["signup_token"])
         assert response.status_code == 201, response.text
         account = Account(address, PASSWORD, client)
         if verify and response.json().get("needs_email_verification"):
@@ -109,6 +117,8 @@ class Stack:
         client = self.client()
         body = {"email": email, "password": PASSWORD, "display_name": name}
         response = client.post("/api/v1/auth/signup", json=body)
+        if response.status_code == 202:
+            response = self._finish_sign_up(client, email, response.json()["signup_token"])
         if response.status_code == 409:
             response = client.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
         assert response.status_code in (200, 201), response.text

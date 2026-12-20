@@ -7,6 +7,7 @@ import { AdminLogin } from "@/pages/AdminLogin";
 import { Create } from "@/pages/Create";
 import { Dashboard } from "@/pages/Dashboard";
 import { Home } from "@/pages/Home";
+import { HeroPreview } from "@/pages/hero-new/HeroNew";
 import { ForgotPassword, ResetPassword } from "@/pages/PasswordReset";
 import { Privacy } from "@/pages/Privacy";
 import { Terms } from "@/pages/Terms";
@@ -34,6 +35,7 @@ const page = (path: string, component: () => ReactElement) =>
 const routeTree = rootRoute.addChildren([
   homeRoute,
   page("/legacy/home", LegacyHome),
+  page("/hero-preview", HeroPreview), // the new hero on its own
   page("/privacy", Privacy),
   page("/terms", Terms),
   page("/forgot", ForgotPassword),

@@ -1,0 +1,183 @@
+/* New look for the hero's headline, buttons and floating chips. Everything is under .hero or .hh-, so no other page changes. */
+
+/* headline: heavier, with "stand out." in italic green and a curved line under it */
+.hero .display {
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.hero .display em {
+  position: relative;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.hero .display em::after {
+  content: "";
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  bottom: -0.12em;
+  height: 0.14em;
+  border-bottom: 0.045em solid var(--leaf);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+
+/* buttons: round, with a sparkle; "Make your first ad now" keeps the plain solid green of .btn (same as Get Started) */
+.hero #trySample,
+.hero #seeHow {
+  border-radius: 999px;
+  padding-inline: 1.5rem;
+}
+.hero #trySample .spark {
+  fill: currentColor;
+  stroke: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+.hero #seeHow {
+  background: color-mix(in srgb, var(--bg), transparent 70%);
+}
+
+/* chips floating around the card */
+.hh-chips {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.hh-chip {
+  position: absolute;
+  height: auto;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0.7rem 0.9rem rgba(20, 50, 30, 0.22));
+  animation: hh-float 5s ease-in-out infinite;
+}
+.hh-details {
+  left: 6%;
+  top: -10%;
+  width: 8.8rem;
+  animation-duration: 5.2s;
+}
+.hh-ready {
+  left: 77%;
+  top: -9%;
+  width: 9.2rem;
+  animation-duration: 6s;
+  animation-delay: -1.4s;
+}
+.hh-mega {
+  left: -8%;
+  top: 24%;
+  width: 7rem;
+  animation-duration: 4.6s;
+  animation-delay: -2.2s;
+}
+.hh-image {
+  left: -6%;
+  top: 76%;
+  width: 6.6rem;
+  animation-duration: 5.6s;
+  animation-delay: -0.6s;
+}
+.hh-chart {
+  left: 103%;
+  top: 62%;
+  width: 7.6rem;
+  animation-duration: 6.4s;
+  animation-delay: -3s;
+}
+@keyframes hh-float {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  50% {
+    translate: 0 -0.7rem;
+    rotate: 1.2deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hh-chip {
+    animation: none;
+  }
+}
+@media (max-width: 959px) {
+  .hh-chip {
+    scale: 0.7;
+  }
+  .hh-mega {
+    left: 4%;
+  }
+  .hh-chart {
+    left: 94%;
+  }
+}
+@media (max-width: 560px) {
+  .hh-chips {
+    display: none;
+  }
+}
+
+/* room above the card for the two top chips, so they never slide under the page header on short screens */
+@media (min-width: 960px) {
+  .hero .stage {
+    margin-top: 2.6rem;
+  }
+}
+
+/* wider page edges on the home page: the logo, nav and hero sit closer to the screen sides, with more room
+   between the hero text and the card. Only on wide screens; phones keep the normal .wrap. */
+@media (min-width: 960px) {
+  body:has(.hero) header > .wrap,
+  .hero > .wrap.hero-grid {
+    max-width: 1440px;
+    padding-inline: clamp(32px, 5vw, 72px);
+  }
+  /* the card keeps the width where the photo fills it beside the form (no empty strip under the photo); the text column takes the rest */
+  .hero > .wrap.hero-grid {
+    padding-right: clamp(40px, 6.5vw, 96px);
+    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+    column-gap: clamp(2rem, 3.6vw, 4.5rem);
+  }
+}
+@media (min-width: 1366px) {
+  .hero > .wrap.hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 600px);
+  }
+  .hero .stage {
+    max-width: 600px;
+  }
+}
+
+/* the two hero buttons stay on one line on desktop screens (1280px and up); on narrow laptops, tablets and
+   phones the text column is too narrow, so they may stack as before */
+@media (min-width: 1280px) {
+  .hero .hero-copy > .flex.flex-wrap {
+    flex-wrap: nowrap;
+  }
+  .hero #trySample,
+  .hero #seeHow {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 1280px) and (max-width: 1365px) {
+  .hero #trySample,
+  .hero #seeHow {
+    padding-inline: 1.1rem;
+    font-size: 0.95rem;
+  }
+}
+.hero .lede {
+  max-width: min(29rem, 100%);
+}
+/* the English headline keeps its three lines on wide screens, so it never runs into the megaphone chip */
+html:not([lang="bn"]) .hero .display {
+  max-width: 7.6em;
+}
+/* the Bangla labels are much longer and would run into the card, so on wide screens they may still stack */
+@media (min-width: 960px) {
+  [lang="bn"] .hero .hero-copy > .flex.flex-wrap {
+    flex-wrap: wrap;
+  }
+}

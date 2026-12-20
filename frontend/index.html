@@ -168,6 +168,190 @@
   /* Bangla letters are wider and taller than Latin ones, so the Bangla headline gets its own smaller size to match the English layout */
   [lang="bn"] .display { font-size: clamp(1.75rem, 3.1vw, 2.6rem); line-height: 1.3; letter-spacing: 0; }
   .display em { font-style: italic; font-weight: 600; color: var(--leaf); }
+/* New look for the hero's headline, buttons and floating chips. Everything is under .hero or .hh-, so no other page changes. */
+
+/* headline: heavier, with "stand out." in italic green and a curved line under it */
+.hero .display {
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.hero .display em {
+  position: relative;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.hero .display em::after {
+  content: "";
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  bottom: -0.12em;
+  height: 0.14em;
+  border-bottom: 0.045em solid var(--leaf);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+
+/* buttons: round, with a sparkle; "Make your first ad now" keeps the plain solid green of .btn (same as Get Started) */
+.hero #trySample,
+.hero #seeHow {
+  border-radius: 999px;
+  padding-inline: 1.5rem;
+}
+.hero #trySample .spark {
+  fill: currentColor;
+  stroke: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+.hero #seeHow {
+  background: color-mix(in srgb, var(--bg), transparent 70%);
+}
+
+/* chips floating around the card */
+.hh-chips {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.hh-chip {
+  position: absolute;
+  height: auto;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0.7rem 0.9rem rgba(20, 50, 30, 0.22));
+  animation: hh-float 5s ease-in-out infinite;
+}
+.hh-details {
+  left: 6%;
+  top: -10%;
+  width: 8.8rem;
+  animation-duration: 5.2s;
+}
+.hh-ready {
+  left: 77%;
+  top: -9%;
+  width: 9.2rem;
+  animation-duration: 6s;
+  animation-delay: -1.4s;
+}
+.hh-mega {
+  left: -8%;
+  top: 24%;
+  width: 7rem;
+  animation-duration: 4.6s;
+  animation-delay: -2.2s;
+}
+.hh-image {
+  left: -6%;
+  top: 76%;
+  width: 6.6rem;
+  animation-duration: 5.6s;
+  animation-delay: -0.6s;
+}
+.hh-chart {
+  left: 103%;
+  top: 62%;
+  width: 7.6rem;
+  animation-duration: 6.4s;
+  animation-delay: -3s;
+}
+@keyframes hh-float {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  50% {
+    translate: 0 -0.7rem;
+    rotate: 1.2deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hh-chip {
+    animation: none;
+  }
+}
+@media (max-width: 959px) {
+  .hh-chip {
+    scale: 0.7;
+  }
+  .hh-mega {
+    left: 4%;
+  }
+  .hh-chart {
+    left: 94%;
+  }
+}
+@media (max-width: 560px) {
+  .hh-chips {
+    display: none;
+  }
+}
+
+/* room above the card for the two top chips, so they never slide under the page header on short screens */
+@media (min-width: 960px) {
+  .hero .stage {
+    margin-top: 2.6rem;
+  }
+}
+
+/* wider page edges on the home page: the logo, nav and hero sit closer to the screen sides, with more room
+   between the hero text and the card. Only on wide screens; phones keep the normal .wrap. */
+@media (min-width: 960px) {
+  body:has(.hero) header > .wrap,
+  .hero > .wrap.hero-grid {
+    max-width: 1440px;
+    padding-inline: clamp(32px, 5vw, 72px);
+  }
+  /* the card keeps the width where the photo fills it beside the form (no empty strip under the photo); the text column takes the rest */
+  .hero > .wrap.hero-grid {
+    padding-right: clamp(40px, 6.5vw, 96px);
+    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+    column-gap: clamp(2rem, 3.6vw, 4.5rem);
+  }
+}
+@media (min-width: 1366px) {
+  .hero > .wrap.hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 600px);
+  }
+  .hero .stage {
+    max-width: 600px;
+  }
+}
+
+/* the two hero buttons stay on one line on desktop screens (1280px and up); on narrow laptops, tablets and
+   phones the text column is too narrow, so they may stack as before */
+@media (min-width: 1280px) {
+  .hero .hero-copy > .flex.flex-wrap {
+    flex-wrap: nowrap;
+  }
+  .hero #trySample,
+  .hero #seeHow {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 1280px) and (max-width: 1365px) {
+  .hero #trySample,
+  .hero #seeHow {
+    padding-inline: 1.1rem;
+    font-size: 0.95rem;
+  }
+}
+.hero .lede {
+  max-width: min(29rem, 100%);
+}
+/* the English headline keeps its three lines on wide screens, so it never runs into the megaphone chip */
+html:not([lang="bn"]) .hero .display {
+  max-width: 7.6em;
+}
+/* the Bangla labels are much longer and would run into the card, so on wide screens they may still stack */
+@media (min-width: 960px) {
+  [lang="bn"] .hero .hero-copy > .flex.flex-wrap {
+    flex-wrap: wrap;
+  }
+}
+
   .lede { font: 400 clamp(1.02rem, 1.5vw, 1.2rem)/1.55 var(--ff-serif); color: var(--fg-soft); max-width: 29rem; margin: 0; }
   .hero-note { display: flex; align-items: center; gap: .6rem; font: 400 .92rem var(--ff-serif); color: var(--fg-soft); }
   .hero-note svg { width: 1.5rem; height: 1.5rem; color: var(--brand); }
@@ -704,16 +888,17 @@
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <div class="eyebrow upper"><span data-i18n="eyebrow.create">Your ideas, beautifully advertised.</span></div>
-        <h1 class="display" data-i18n-html="h1">From product details to ads that stand out.</h1>
+        <h1 class="display" data-i18n-html="h1">From product details to ads that <em>stand out.</em></h1>
         <p class="lede" data-i18n="lede">Bring your product information to life with eye-catching advertisements. Create, customize, and review every detail before publishing.</p>
         <div class="hero-note"><svg aria-hidden="true"><use href="#i-shield-fill"/></svg><span data-i18n="note">Create. Check. Correct. Approve.</span></div>
         <div class="flex flex-wrap gap-3">
-          <button type="button" id="trySample" class="btn"><span data-i18n="trySample">Make your ad now</span><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button type="button" id="trySample" class="btn"><svg class="i spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7zM19 15c.3 2 1 2.7 3 3-2 .3-2.7 1-3 3-.3-2-1-2.7-3-3 2-.3 2.7-1 3-3z"/></svg><span data-i18n="trySample">Make your first ad now</span><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></button>
           <button type="button" id="seeHow" class="btn-line"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="seeHow">See How It Works</span></button>
         </div>
       </div>
 
       <div class="stage" id="stage">
+<div class="hh-chips" aria-hidden="true"><img class="hh-chip hh-details" src="/assets/img/hero-chips/details-checked.webp" alt=""><img class="hh-chip hh-ready" src="/assets/img/hero-chips/ad-ready.webp" alt=""><img class="hh-chip hh-mega" src="/assets/img/hero-chips/megaphone.webp" alt=""><img class="hh-chip hh-image" src="/assets/img/hero-chips/image.webp" alt=""><img class="hh-chip hh-chart" src="/assets/img/hero-chips/chart.webp" alt=""></div>
 <svg class="stage-ticks" viewBox="0 0 60 56" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"><path class="tk tk1" d="M8 30l-4-18"/><path class="tk tk2" d="M24 20l10-14"/><path class="tk tk3" d="M38 38l18-6"/></g></svg>
 
         <div class="win" role="group" aria-label="Ad maker">
@@ -954,9 +1139,9 @@
       'signin': 'Sign in', 'getStarted': 'Get Started', 'startFree': 'Start free', 'dash': 'Dashboard',
       'aria.lang': 'Switch language', 'aria.theme': 'Switch between light and dark', 'aria.menu': 'Open menu',
       'eyebrow.create': 'Your ideas, beautifully advertised.',
-      'h1': 'From product details to ads that stand out.',
+      'h1': 'From product details to ads that <em>stand out.</em>',
       'lede': 'Bring your product information to life with eye-catching advertisements. Create, customize, and review every detail before publishing.',
-      'trySample': 'Make your ad now', 'seeHow': 'See How It Works', 'note': 'Create. Check. Correct. Approve.',
+      'trySample': 'Make your first ad now', 'seeHow': 'See How It Works', 'note': 'Create. Check. Correct. Approve.',
       'f.title': 'Product Details', 'f.name': 'Product Name', 'f.price': 'Price (৳)', 'f.feature': 'Key Feature', 'f.adprice': 'Ad Price',
       'f.check': 'Generate Ad', 'f.checking': 'Generating…',
       'st.issue1': '1 thing to fix before you approve', 'st.issueN': '{n} things to fix before you approve', 'st.approved': 'Approved. Copy the ad text to share it.',
@@ -1008,7 +1193,7 @@
       'eyebrow.create': 'আপনার আইডিয়াগুলোকে দিন আকর্ষণীয় বিজ্ঞাপনের রূপ।',
       'h1': 'পণ্যের তথ্য থেকে তৈরি করুন নজরকাড়া বিজ্ঞাপন, যা সহজেই সবার দৃষ্টি আকর্ষণ করবে।',
       'lede': 'আপনার পণ্যের তথ্যকে রূপ দিন দৃষ্টিনন্দন বিজ্ঞাপনে। বিজ্ঞাপন তৈরি করুন, নিজের মতো সাজান এবং প্রকাশ করার আগে প্রতিটি বিষয় যাচাই করে নিন।',
-      'trySample': 'এখনই আপনার বিজ্ঞাপন তৈরি করুন', 'seeHow': 'কীভাবে কাজ করে দেখুন', 'note': 'তৈরি করুন। যাচাই করুন। ঠিক করুন। অনুমোদন করুন।',
+      'trySample': 'এখনই আপনার প্রথম বিজ্ঞাপন তৈরি করুন', 'seeHow': 'কীভাবে কাজ করে দেখুন', 'note': 'তৈরি করুন। যাচাই করুন। ঠিক করুন। অনুমোদন করুন।',
       'f.title': 'পণ্যের তথ্য', 'f.name': 'পণ্যের নাম', 'f.price': 'দাম (৳)', 'f.feature': 'মূল বৈশিষ্ট্য', 'f.adprice': 'বিজ্ঞাপনের দাম',
       'f.check': 'বিজ্ঞাপন তৈরি করুন', 'f.checking': 'তৈরি হচ্ছে…',
       'st.issue1': 'অনুমোদনের আগে ১টি বিষয় ঠিক করুন', 'st.issueN': 'অনুমোদনের আগে {n}টি বিষয় ঠিক করুন', 'st.approved': 'অনুমোদিত। শেয়ার করতে বিজ্ঞাপনের লেখা কপি করুন।',

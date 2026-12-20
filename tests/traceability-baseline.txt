@@ -40,9 +40,14 @@ web/src/legacy/LegacyPages.test.tsx  # TODO(P1-25): legacy tests written before 
 web/src/legacy/pages/adsApi.test.ts  # TODO(P1-25): legacy tests written before the catalogue
 web/src/legacy/pages/avatarCrop.test.ts  # TODO(P1-25): legacy tests written before the catalogue
 web/src/legacy/pages/cutout.test.ts  # TODO(P1-25): legacy tests written before the catalogue
-web/src/legacy/pages/emailGate.test.ts  # TODO(P1-25): legacy tests written before the catalogue
 web/src/legacy/pages/photoPrep.test.ts  # TODO(P1-25): legacy tests written before the catalogue
 web/src/legacy/pages/postText.test.ts  # TODO(P1-25): legacy tests written before the catalogue
 web/src/lib/utils.test.ts  # TODO(P1-25): legacy tests written before the catalogue
 web/src/locales/locales.test.ts  # TODO(P1-25): legacy tests written before the catalogue
 web/src/pages/Privacy.test.tsx  # TODO(P1-25): legacy tests written before the catalogue
+backend/tests/api/test_api_signup_code.py  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
+web/src/components/EmailGate.test.tsx  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
+web/src/pages/Create.test.tsx  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
+web/src/pages/Home.test.tsx  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
+web/src/pages/Terms.test.tsx  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
+web/src/pages/create/model.test.ts  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
