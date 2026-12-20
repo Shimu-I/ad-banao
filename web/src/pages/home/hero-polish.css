@@ -124,3 +124,70 @@
     margin-top: 2.6rem;
   }
 }
+
+/* wider page edges on the home page: the logo, nav and hero sit closer to the screen sides, with more room
+   between the hero text and the card. Only on wide screens; phones keep the normal .wrap. */
+@media (min-width: 960px) {
+  body:has(.hero) header > .wrap,
+  .hero > .wrap.hero-grid {
+    max-width: 1400px;
+    padding-inline: clamp(32px, 5vw, 72px);
+  }
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    column-gap: clamp(3rem, 6vw, 6.5rem);
+  }
+  /* keep the chart chip that hangs off the card's right side inside the screen */
+  .hero .stage {
+    width: calc(100% - clamp(2.5rem, 4.5vw, 4.5rem));
+    margin-left: auto;
+    margin-right: clamp(2.5rem, 4.5vw, 4.5rem);
+  }
+}
+
+/* the two hero buttons stay on one line; they only stack on narrow phones */
+.hero .hero-copy > .flex.flex-wrap {
+  flex-wrap: nowrap;
+}
+.hero #trySample,
+.hero #seeHow {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 1279px) {
+  .hero #trySample,
+  .hero #seeHow {
+    padding-inline: 1.1rem;
+    font-size: 0.95rem;
+  }
+}
+@media (max-width: 1099px) and (min-width: 960px) {
+  .hero #trySample,
+  .hero #seeHow {
+    padding-inline: 0.9rem;
+    font-size: 0.88rem;
+    gap: 0.45rem;
+  }
+}
+/* on narrow laptops the picture chip moves onto the card's edge so it doesn't sit on See How It Works */
+@media (min-width: 960px) and (max-width: 1199px) {
+  .hh-image {
+    left: 4%;
+  }
+}
+@media (min-width: 960px) and (max-width: 1023px) {
+  .hh-image {
+    left: 10%;
+  }
+}
+@media (max-width: 519px) {
+  .hero .hero-copy > .flex.flex-wrap {
+    flex-wrap: wrap;
+  }
+}
+/* the Bangla labels are much longer and would run into the card, so on wide screens they may still stack */
+@media (min-width: 960px) {
+  [lang="bn"] .hero .hero-copy > .flex.flex-wrap {
+    flex-wrap: wrap;
+  }
+}
