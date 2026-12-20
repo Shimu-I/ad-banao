@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 
 import { AppHeader, type HeaderLabels, type HeaderUser } from "@/components/AppHeader";
 import { go } from "@/lib/nav";
-import { ApiError, logout, request, requireUser, type User } from "@/lib/auth";
+import { ApiError, knownUser, logout, request, requireUser, type User } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/dashboard.css?raw";
 import { EmailGate } from "@/components/EmailGate";
@@ -110,22 +110,34 @@ async function getList<T>(path: string): Promise<T[]> {
   }
 }
 
+// The lists seen last time, for the same person: coming back to the Dashboard shows them at once, then refreshes.
+const seen: { uid: number | null; ads: Ad[] | null; prods: Product[] | null; brands: Brand[] | null } = {
+  uid: null,
+  ads: null,
+  prods: null,
+  brands: null,
+};
+const seenNow = () => {
+  const uid = knownUser()?.id ?? null;
+  return uid !== null && seen.uid === uid ? seen : null;
+};
+
 export function Dashboard() {
   const [lang, setLang] = useState<Lang>(store("adbanao-lang") === "bn" ? "bn" : "en");
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(() => knownUser());
   const [gateEmail, setGateEmail] = useState<string | null>(null); // set when the server wants the emailed code
   const [failed, setFailed] = useState(false);
   // The message at the bottom; it fades after 2.5 s but keeps its text, like the old page.
   const [toast, setToast] = useState<{ key: string; shown: boolean }>({ key: "", shown: false });
   const [tab, setTab] = useState<Tab>("ads");
   const [q, setQ] = useState("");
-  const [ads, setAds] = useState<Ad[] | null>(null);
+  const [ads, setAds] = useState<Ad[] | null>(() => seenNow()?.ads ?? null);
   const [adsErr, setAdsErr] = useState(false);
-  const [prods, setProds] = useState<Product[] | null>(null);
-  const [brands, setBrands] = useState<Brand[] | null>(null);
+  const [prods, setProds] = useState<Product[] | null>(() => seenNow()?.prods ?? null);
+  const [brands, setBrands] = useState<Brand[] | null>(() => seenNow()?.brands ?? null);
   const [errs, setErrs] = useState({ prods: false, brands: false });
-  const [avatarStamp, setAvatarStamp] = useState<number | null>(null);
+  const [avatarStamp, setAvatarStamp] = useState<number | null>(() => (knownUser()?.has_avatar ? Date.now() : null));
 
   usePageChrome({ title: "Dashboard – AdBanao", css, fonts: FONTS });
 
@@ -158,6 +170,7 @@ export function Dashboard() {
   useEffect(() => {
     requireUser("/next/#signin")
       .then((u) => {
+        if (seen.uid !== u.id) Object.assign(seen, { uid: u.id, ads: null, prods: null, brands: null });
         setUser(u);
         if (u.needs_email_verification) setGateEmail(u.email);
         setAvatarStamp(u.has_avatar ? Date.now() : null);
@@ -176,16 +189,16 @@ export function Dashboard() {
   function loadLists() {
     getList<AdRow>("/ads?limit=200")
       .then((rows) => {
-        setAds(
-          rows.map((a) => ({
-            id: a.id,
-            n: a.product_name,
-            h: a.headline || "",
-            s: STATUS[a.status] || "dr",
-            v: a.updated_at,
-            d: a.created_at,
-          })),
-        );
+        const list = rows.map((a) => ({
+          id: a.id,
+          n: a.product_name,
+          h: a.headline || "",
+          s: STATUS[a.status] || "dr",
+          v: a.updated_at,
+          d: a.created_at,
+        }));
+        seen.ads = list;
+        setAds(list);
         setAdsErr(false);
       })
       .catch((e: Error) => {
@@ -196,6 +209,7 @@ export function Dashboard() {
       });
     getList<Brand>("/brands?limit=200")
       .then((b) => {
+        seen.brands = b;
         setBrands(b);
         setErrs((x) => ({ ...x, brands: false }));
       })
@@ -204,9 +218,10 @@ export function Dashboard() {
           setErrs((x) => ({ ...x, brands: true }));
           setBrands((cur) => cur || []);
         }
-      })
-      .then(() => getList<Product>("/products?limit=200"))
+      });
+    getList<Product>("/products?limit=200")
       .then((p) => {
+        seen.prods = p;
         setProds(p);
         setErrs((x) => ({ ...x, prods: false }));
       })

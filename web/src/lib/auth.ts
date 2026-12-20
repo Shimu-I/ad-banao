@@ -72,7 +72,10 @@ export interface User {
 }
 
 export const login = (email: string, password: string) =>
-  request("POST", "/auth/login", { email, password }).finally(forgetMe);
+  request("POST", "/auth/login", { email, password }).finally(() => {
+    forgetMe();
+    lastUser = null;
+  });
 /** confirmEmailDomain: the person saw "Did you mean ...?" and keeps the domain they typed. */
 export const signup = (
   email: string,
@@ -95,16 +98,24 @@ let meCache: { at: number; value: Promise<User> } | null = null;
 export const forgetMe = () => {
   meCache = null;
 };
+// The last person seen on this tab, so the next page can draw the header and its lists at once and refresh them quietly.
+// Cleared when someone signs in, up or out.
+let lastUser: User | null = null;
+export const knownUser = (): User | null => lastUser;
 export const me = (): Promise<User> => {
   if (meCache && Date.now() - meCache.at < ME_TTL_MS) return meCache.value;
-  const value = request<User>("GET", "/users/me");
+  const value = request<User>("GET", "/users/me").then((u) => (lastUser = u));
   meCache = { at: Date.now(), value };
   value.catch(() => {
     if (meCache?.value === value) meCache = null;
   });
   return value;
 };
-export const logout = () => request("POST", "/auth/logout").finally(forgetMe);
+export const logout = () =>
+  request("POST", "/auth/logout").finally(() => {
+    forgetMe();
+    lastUser = null;
+  });
 export const updateProfile = (fields: Record<string, unknown>) =>
   request<User>("PATCH", "/users/me", fields).finally(forgetMe);
 export const changePassword = (current: string, next: string) =>

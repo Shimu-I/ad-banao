@@ -2,7 +2,16 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Poin
 
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
 import { go } from "@/lib/nav";
-import { apiBase, changePassword, forgetMe, logout, requireUser, updateProfile, type User } from "@/lib/auth";
+import {
+  apiBase,
+  changePassword,
+  forgetMe,
+  knownUser,
+  logout,
+  requireUser,
+  updateProfile,
+  type User,
+} from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/profile.css?raw";
 import { cutSquare, dragFocus, frameStyle, type Crop } from "@/legacy/pages/avatarCrop";
@@ -46,7 +55,7 @@ function initialOf(u: User): string {
 export function Profile() {
   usePageChrome({ title: "Your profile – AdBanao", css, fonts: FONTS });
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(() => knownUser());
   const [who, setWho] = useState("Loading…");
   const [avatarStamp, setAvatarStamp] = useState<number | null>(null);
 
