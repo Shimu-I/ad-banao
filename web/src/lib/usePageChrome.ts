@@ -19,11 +19,13 @@ export function usePageChrome({ title, css, fonts = [], bodyClass = "" }: PageCh
   useEffect(() => {
     const undo: Array<() => void> = [];
     for (const href of fonts) {
+      // Fonts stay in the head after the page closes, so coming back to a page (or the next page asking for the
+      // same files) never fetches them again and the text does not flash in a different font.
+      if (document.head.querySelector(`link[rel="stylesheet"][href="${href}"]`)) continue;
       const link = document.createElement("link");
       link.rel = "stylesheet";
       link.href = href;
       document.head.appendChild(link);
-      undo.push(() => link.remove());
     }
     const style = document.createElement("style");
     style.textContent = css;

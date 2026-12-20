@@ -12,7 +12,8 @@ import {
 } from "react";
 
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
-import { apiBase, logout, requireUser, type User } from "@/lib/auth";
+import { go } from "@/lib/nav";
+import { apiBase, knownUser, logout, requireUser, type User } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/create.css?raw";
 import { EmailGate } from "@/components/EmailGate";
@@ -644,7 +645,7 @@ export function Create() {
   const [ed] = useState(() => makeEditor(() => repaint()));
   const { s } = ed;
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(() => knownUser());
   const [gateEmail, setGateEmail] = useState<string | null>(null); // set when the server wants the emailed code
   const [avatarStamp, setAvatarStamp] = useState<number | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -750,7 +751,7 @@ export function Create() {
     logout()
       .catch(() => {})
       .finally(() => {
-        window.location.href = "/next/#signin";
+        go("/next/#signin");
       });
   const switchTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
@@ -1666,7 +1667,7 @@ export function Create() {
             logout()
               .catch(() => {})
               .finally(() => {
-                location.href = "/next/#signin";
+                go("/next/#signin");
               })
           }
         />

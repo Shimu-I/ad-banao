@@ -35,6 +35,10 @@ function messageOf(body: unknown, status: number): string {
 }
 
 export async function request<T = unknown>(method: string, path: string, data?: unknown): Promise<T> {
+  if (method !== "GET") {
+    forgetMe(); // anything that changes data may change who the person is
+    if (path.startsWith("/auth/")) lastUser = null; // signing in, up or out: nobody is "the last person seen" any more
+  }
   const init: RequestInit = { method, credentials: "include", headers: {} };
   if (data !== undefined) {
     (init.headers as Record<string, string>)["Content-Type"] = "application/json";
@@ -107,7 +111,25 @@ export const signupVerify = (signupToken: string, code: string) =>
 /** Email a new code for the same sign-up (one a minute). */
 export const signupResend = (signupToken: string) =>
   request("POST", "/auth/signup/resend", { signup_token: signupToken });
-export const me = () => request<User>("GET", "/users/me");
+// The person is asked for once and remembered for a few seconds, so moving between pages does not wait for the
+// same answer again. Any change (see request) clears it.
+const ME_TTL_MS = 15_000;
+let meCache: { at: number; value: Promise<User> } | null = null;
+export const forgetMe = () => {
+  meCache = null;
+};
+// The last person seen on this tab, so the next page can draw the header and its lists at once and refresh them quietly.
+let lastUser: User | null = null;
+export const knownUser = (): User | null => lastUser;
+export const me = (): Promise<User> => {
+  if (meCache && Date.now() - meCache.at < ME_TTL_MS) return meCache.value;
+  const value = request<User>("GET", "/users/me").then((u) => (lastUser = u));
+  meCache = { at: Date.now(), value };
+  value.catch(() => {
+    if (meCache?.value === value) meCache = null;
+  });
+  return value;
+};
 export const logout = () => request("POST", "/auth/logout");
 export const updateProfile = (fields: Record<string, unknown>) => request<User>("PATCH", "/users/me", fields);
 export const changePassword = (current: string, next: string) =>
