@@ -169,6 +169,7 @@ def upload_logo(
         raise image_error(exc) from exc
     checked = screen_photo(data)
     brand.logo_path = save_image(data, info, get_storage(), "brands")
+    activity.record(db, events.BRAND_LOGO_UPLOADED, user.id, detail=brand.name)
     db.commit()
     db.refresh(brand)
     warnings = [ImageWarningRead(code=w.code, message=w.message) for w in info.warnings]
