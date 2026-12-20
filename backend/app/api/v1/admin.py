@@ -27,9 +27,13 @@ from app.domain.roles import (
     status_change_problem,
 )
 from app.schemas.admin import (
+    AdminUserContent,
     AdminUserDetail,
     AdminUserRow,
     AdminUserUpdate,
+    ContentAd,
+    ContentBrand,
+    ContentProduct,
     DayCount,
     EventPage,
     EventRead,
@@ -39,6 +43,7 @@ from app.schemas.admin import (
     UserBrief,
     UserPage,
 )
+from app.storage import get_storage
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -412,6 +417,90 @@ def user_detail(user_id: PathId, db: Session = Depends(get_db)) -> AdminUserDeta
         has_secret_word=bool(user.admin_secret_hash),
         recent_events=[_event(e) for e in recent],
     )
+
+
+CONTENT_LIMIT = 100
+
+
+@router.get("/users/{user_id}/content", response_model=AdminUserContent)
+def user_content(user_id: PathId, db: Session = Depends(get_db)) -> AdminUserContent:
+    """What this user has made: brands, products and ads, newest first, up to 100 of each."""
+    if db.get(User, user_id) is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    brands = db.scalars(
+        select(Brand)
+        .where(Brand.user_id == user_id)
+        .order_by(Brand.created_at.desc(), Brand.id.desc())
+        .limit(CONTENT_LIMIT)
+    ).all()
+    products = db.execute(
+        select(Product, Brand.name)
+        .join(Brand, Product.brand_id == Brand.id)
+        .where(Brand.user_id == user_id)
+        .order_by(Product.created_at.desc(), Product.id.desc())
+        .limit(CONTENT_LIMIT)
+    ).all()
+    ads = db.execute(
+        select(Ad, Product.name)
+        .join(Product, Ad.product_id == Product.id)
+        .join(Brand, Product.brand_id == Brand.id)
+        .where(Brand.user_id == user_id)
+        .order_by(Ad.updated_at.desc(), Ad.id.desc())
+        .limit(CONTENT_LIMIT)
+    ).all()
+    owned = Brand.user_id == user_id
+    return AdminUserContent(
+        brands=[
+            ContentBrand(
+                id=b.id, name=b.name, is_archived=b.is_archived, has_logo=bool(b.logo_path), created_at=b.created_at
+            )
+            for b in brands
+        ],
+        products=[
+            ContentProduct(
+                id=p.id,
+                name=p.name,
+                brand_name=brand_name,
+                is_archived=p.is_archived,
+                has_photo=bool(p.image_path),
+                created_at=p.created_at,
+            )
+            for p, brand_name in products
+        ],
+        ads=[
+            ContentAd(
+                id=a.id,
+                product_name=product_name,
+                headline=a.headline,
+                language=a.language,
+                status=a.status.value,
+                approved=a.approval_is_valid,
+                has_picture=bool(a.rendered_image_path),
+                created_at=a.created_at,
+                updated_at=a.updated_at,
+            )
+            for a, product_name in ads
+        ],
+        brand_total=_count(db, select(func.count(Brand.id)).where(owned)),
+        product_total=_count(db, select(func.count(Product.id)).join(Brand, Product.brand_id == Brand.id).where(owned)),
+        ad_total=_count(
+            db,
+            select(func.count(Ad.id))
+            .join(Product, Ad.product_id == Product.id)
+            .join(Brand, Product.brand_id == Brand.id)
+            .where(owned),
+        ),
+    )
+
+
+@router.get("/ads/{ad_id}/image", **binary_route("image/png", description="One user's ad picture, for an admin."))
+def admin_ad_image(ad_id: PathId, db: Session = Depends(get_db)) -> Response:
+    """The rendered picture of any user's ad. Reading it is not a download and is not logged as one."""
+    ad = db.get(Ad, ad_id)
+    png = get_storage().get(ad.rendered_image_path) if ad is not None and ad.rendered_image_path else None
+    if png is None:
+        raise HTTPException(status_code=404, detail="The picture of this ad is missing")
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": "private, no-store"})
 
 
 @router.patch("/users/{user_id}", response_model=AdminUserRow)
