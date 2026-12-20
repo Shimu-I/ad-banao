@@ -14,6 +14,7 @@ import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/admin.css?raw";
 import contentCss from "./adminContent.css?raw";
 import analyticsCss from "./adminAnalytics.css?raw";
+import userCss from "./adminUser.css?raw";
 import { AdminAnalytics, type AnalyticsData } from "./AdminAnalytics";
 import { AdminContent } from "./AdminContent";
 import { AdminIcons } from "./AdminIcons";
@@ -488,9 +489,11 @@ export function Admin() {
   const [whoOpen, setWhoOpen] = useState(false);
 
   const [detail, setDetail] = useState<UserDetail | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const lastFocus = useRef<Element | null>(null);
-  const panelIn = useRef<HTMLDivElement>(null);
+  // the user page (#user/<id>) replaces the dashboard while it is open
+  const [userId, setUserId] = useState<number | null>(null);
+  const [userMissing, setUserMissing] = useState(false);
+  const panelOpen = userId !== null;
+  const panelIn = useRef<HTMLHeadingElement>(null);
 
   const [toastState, setToastState] = useState<{ msg: string; bad: boolean; shown: boolean }>({
     msg: "",
@@ -537,7 +540,7 @@ export function Admin() {
 
   usePageChrome({
     title: lang === "bn" ? "অ্যাডবানাও অ্যাডমিন" : "AdBanao Admin",
-    css: css + contentCss + analyticsCss,
+    css: css + contentCss + analyticsCss + userCss,
     fonts: FONTS,
   });
   useLayoutEffect(() => {
@@ -674,6 +677,15 @@ export function Admin() {
   // ---- the left menu, the tabs and the address hash ----
   const route = useCallback(() => {
     const hash = (location.hash || "#dashboard").slice(1);
+    const user = /^user\/(\d+)$/.exec(hash);
+    if (user) {
+      setUserId(+user[1]);
+      setNavOn("users");
+      setSideOpen(false);
+      window.scrollTo?.(0, 0);
+      return;
+    }
+    setUserId(null);
     setNavOn(hash);
     if (hash === "users" || hash === "activity") {
       setTab(hash);
@@ -718,26 +730,34 @@ export function Admin() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [panelOpen]);
 
-  // ---- the user panel ----
-  async function openPanel(id: number) {
-    lastFocus.current = document.activeElement;
+  // ---- the user page ----
+  async function loadUser(id: number) {
     try {
       const d = await api<UserDetail>("GET", "/admin/users/" + id);
+      setUserMissing(false);
       setDetail(d);
-      setPanelOpen(true);
     } catch (e) {
-      fail(e);
+      if ((e as ApiFail).status === 404) {
+        setDetail(null);
+        setUserMissing(true);
+      } else fail(e);
     }
   }
-  function closePanel() {
-    setPanelOpen(false);
-    setDetail(null);
-    const f = lastFocus.current as HTMLElement | null;
-    if (f && f.focus) f.focus();
-  }
   useEffect(() => {
-    if (panelOpen) panelIn.current?.focus();
-  }, [panelOpen]);
+    if (view !== "app" || userId === null) {
+      setDetail(null);
+      setUserMissing(false);
+      return;
+    }
+    void loadUser(userId).then(() => panelIn.current?.focus());
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, userId]);
+  function openPanel(id: number) {
+    location.hash = "user/" + id;
+  }
+  function closePanel() {
+    location.hash = "users";
+  }
 
   // ---- the confirm box ----
   function askConfirm(
@@ -774,7 +794,7 @@ export function Admin() {
           else await api("PATCH", "/admin/users/" + d.id, note ? { ...a.body, reason: note } : a.body);
           toast(t(a.toast));
           setReloadKey((n) => n + 1);
-          await openPanel(d.id);
+          await loadUser(d.id);
         } catch (e) {
           toast((e as Error).message || t("t.fail"), true);
         }
@@ -1037,7 +1057,7 @@ export function Admin() {
               </button>
             </section>
 
-            <div id="app" hidden={view !== "app"}>
+            <div id="app" hidden={view !== "app" || panelOpen}>
               <div className="bar">
                 <div className="seg" role="group" aria-label="Period" id="period">
                   <button
@@ -1541,163 +1561,191 @@ export function Admin() {
                 </div>
               </section>
             </div>
+            {view === "app" && panelOpen && (
+              <section className="upage" id="userPage" aria-labelledby="pName" data-testid="user-page">
+                <button className="back" type="button" data-testid="panel-close" id="panelClose" onClick={closePanel}>
+                  ‹ {t("u.back")}
+                </button>
+                {userMissing && (
+                  <div className="card denied">
+                    <h2 id="pName">{t("u.notFound")}</h2>
+                  </div>
+                )}
+                {!userMissing && !detail && <p className="p-note">{t("p.loading")}</p>}
+                {detail && (
+                  <>
+                    <header className="card u-head">
+                      <span className="av big" aria-hidden="true">
+                        {initial(detail.display_name)}
+                      </span>
+                      <div className="u-who">
+                        <h2 id="pName" tabIndex={-1} ref={panelIn}>
+                          {detail.display_name}
+                        </h2>
+                        <div className="p-mail">{detail.email}</div>
+                        <div className="badges">
+                          <span className={"badge " + (detail.is_active ? "ok" : "bad")}>
+                            {t(detail.is_active ? "s.active" : "s.suspended")}
+                          </span>
+                          <span className={"badge" + (detail.role === "admin" ? " admin" : "")}>
+                            {t("r." + detail.role)}
+                          </span>
+                          {detail.is_demo && <span className="badge demo">{t("demo")}</span>}
+                          {self && <span className="badge">{t("you")}</span>}
+                        </div>
+                      </div>
+                      <div className="u-actions" id="pActions">
+                        <button
+                          type="button"
+                          className={"btn " + (detail.is_active ? "danger" : "primary")}
+                          disabled={self && detail.is_active}
+                          data-testid={detail.is_active ? "user-suspend" : "user-reactivate"}
+                          onClick={() => change(detail.is_active ? "suspend" : "react")}
+                        >
+                          <Icon id={detail.is_active ? "i-ban" : "i-check"} />
+                          {t(detail.is_active ? "act.suspend" : "act.reactivate")}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={self}
+                          onClick={() => change(detail.role === "admin" ? "remove" : "make")}
+                        >
+                          <Icon id="i-shield" />
+                          {t(detail.role === "admin" ? "act.removeAdmin" : "act.makeAdmin")}
+                        </button>
+                        <button type="button" className="btn" onClick={() => change("out")}>
+                          <Icon id="i-out" />
+                          {t("act.signout")}
+                        </button>
+                      </div>
+                      {self && <p className="p-note u-self">{t("selfNote")}</p>}
+                    </header>
+
+                    {!detail.is_active && (
+                      <div className="u-banner" role="status">
+                        <Icon id="i-ban" />
+                        <span>
+                          {t("u.suspendedBanner", {
+                            d: detail.suspended_at ? fmtDate(detail.suspended_at) : "–",
+                            r: detail.suspended_reason || t("p.noReason"),
+                          })}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="u-nums">
+                      {(
+                        [
+                          ["h.ads", nf(detail.ads)],
+                          ["h.products", nf(detail.products)],
+                          ["h.brands", nf(detail.brands)],
+                          ["h.signins", nf(detail.sign_ins)],
+                          ["p.joined", fmtDate(detail.created_at)],
+                          ["p.last", ago(detail.last_active)],
+                        ] as Array<[string, string]>
+                      ).map(([k, v]) => (
+                        <div className="card" key={k}>
+                          <b>{v}</b>
+                          <span>{t(k)}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="u-cols">
+                      <section className="card">
+                        <h3>{t("u.details")}</h3>
+                        <dl className="facts" id="pFacts">
+                          {(
+                            [
+                              ["p.business", detail.business_name || "–"],
+                              ["p.phone", detail.phone || "–"],
+                              ["p.language", langName(detail.language)],
+                              ["p.joined", fmtDate(detail.created_at)],
+                              ["p.sessions", nf(detail.open_sessions)],
+                            ] as Array<[string, string]>
+                          )
+                            .concat(
+                              detail.role === "admin"
+                                ? [["p.secret", t(detail.has_secret_word ? "yes" : "no")] as [string, string]]
+                                : [],
+                            )
+                            .map((r) => (
+                              <Fragment key={r[0]}>
+                                <dt>{t(r[0])}</dt>
+                                <dd>{r[1]}</dd>
+                              </Fragment>
+                            ))}
+                        </dl>
+                      </section>
+                      <section className="card">
+                        <h3>{t("p.usage")}</h3>
+                        {!(detail.usage && detail.usage.length) ? (
+                          <p className="p-note">{t("p.noUsage")}</p>
+                        ) : (
+                          <ul className="an-bars" data-testid="user-usage">
+                            {detail.usage.map((u) => (
+                              <li key={u.event_type}>
+                                <span>{t("f." + u.event_type)}</span>
+                                <span className="track" aria-hidden="true">
+                                  <span
+                                    style={{
+                                      width: (u.count * 100) / Math.max(1, ...detail.usage!.map((x) => x.count)) + "%",
+                                    }}
+                                  />
+                                </span>
+                                <b>{nf(u.count)}</b>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </section>
+                    </div>
+
+                    <div className="card u-made">
+                      <AdminContent
+                        key={detail.id}
+                        userId={detail.id}
+                        load={(path) => api<never>("GET", path)}
+                        apiBase={API}
+                        t={t}
+                        ago={ago}
+                        fmtDate={fmtDate}
+                      />
+                    </div>
+
+                    <section className="card">
+                      <h3>{t("p.recent")}</h3>
+                      <ul className="feed small" id="pFeed">
+                        {!detail.recent_events.length && <li className="empty">{t("noEvents")}</li>}
+                        {feedItems(detail.recent_events, false)}
+                      </ul>
+                      <button
+                        className="btn"
+                        type="button"
+                        id="pViewAll"
+                        onClick={() => {
+                          setAct({
+                            ...act,
+                            userId: detail.id,
+                            userName: detail.display_name,
+                            group: "all",
+                            scope: "all",
+                            page: 1,
+                          });
+                          location.hash = "activity";
+                        }}
+                      >
+                        {t("p.viewall")}
+                      </button>
+                    </section>
+                  </>
+                )}
+              </section>
+            )}
           </main>
         </div>
       </div>
-
-      <aside
-        className="panel"
-        id="panel"
-        aria-label="User details"
-        hidden={!panelOpen}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) closePanel();
-        }}
-      >
-        <div className="panel-in" role="dialog" aria-modal="true" aria-labelledby="pName" tabIndex={-1} ref={panelIn}>
-          <button
-            className="icon-btn close"
-            id="panelClose"
-            data-testid="panel-close"
-            type="button"
-            aria-label="Close"
-            onClick={closePanel}
-          >
-            <Icon id="i-x" />
-          </button>
-          <div className="p-head">
-            <span className="av big" id="pAv">
-              {detail ? initial(detail.display_name) : ""}
-            </span>
-            <div>
-              <h2 id="pName">{detail?.display_name}</h2>
-              <div className="p-mail" id="pMail">
-                {detail?.email}
-              </div>
-              <div className="badges" id="pBadges">
-                {detail && (
-                  <>
-                    <span className={"badge " + (detail.is_active ? "ok" : "bad")}>
-                      {t(detail.is_active ? "s.active" : "s.suspended")}
-                    </span>
-                    <span className={"badge" + (detail.role === "admin" ? " admin" : "")}>{t("r." + detail.role)}</span>
-                    {detail.is_demo && <span className="badge demo">{t("demo")}</span>}
-                    {self && <span className="badge">{t("you")}</span>}
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-          <dl className="facts" id="pFacts">
-            {detail &&
-              (
-                [
-                  ["p.business", detail.business_name || "–"],
-                  ["p.phone", detail.phone || "–"],
-                  ["p.language", langName(detail.language)],
-                  ["p.joined", fmtDate(detail.created_at)],
-                  ["p.last", ago(detail.last_active)],
-                  ["h.signins", nf(detail.sign_ins)],
-                  ["h.brands", nf(detail.brands)],
-                  ["h.products", nf(detail.products)],
-                  ["h.ads", nf(detail.ads)],
-                  ["p.sessions", nf(detail.open_sessions)],
-                ] as Array<[string, string]>
-              )
-                .concat(
-                  !detail.is_active
-                    ? ([
-                        ["p.suspendedOn", detail.suspended_at ? fmtDate(detail.suspended_at) : "–"],
-                        ["p.reason", detail.suspended_reason || t("p.noReason")],
-                      ] as Array<[string, string]>)
-                    : [],
-                )
-                .concat(
-                  detail.role === "admin"
-                    ? [["p.secret", t(detail.has_secret_word ? "yes" : "no")] as [string, string]]
-                    : [],
-                )
-                .map((r) => (
-                  <Fragment key={r[0]}>
-                    <dt>{t(r[0])}</dt>
-                    <dd>{r[1]}</dd>
-                  </Fragment>
-                ))}
-          </dl>
-          <div className="p-actions" id="pActions">
-            {detail && (
-              <>
-                <button
-                  type="button"
-                  className={"btn " + (detail.is_active ? "danger" : "primary")}
-                  disabled={self && detail.is_active}
-                  data-testid={detail.is_active ? "user-suspend" : "user-reactivate"}
-                  onClick={() => change(detail.is_active ? "suspend" : "react")}
-                >
-                  <Icon id={detail.is_active ? "i-ban" : "i-check"} />
-                  {t(detail.is_active ? "act.suspend" : "act.reactivate")}
-                </button>
-                <button
-                  type="button"
-                  className="btn "
-                  disabled={self}
-                  onClick={() => change(detail.role === "admin" ? "remove" : "make")}
-                >
-                  <Icon id="i-shield" />
-                  {t(detail.role === "admin" ? "act.removeAdmin" : "act.makeAdmin")}
-                </button>
-                <button type="button" className="btn " onClick={() => change("out")}>
-                  <Icon id="i-out" />
-                  {t("act.signout")}
-                </button>
-                {self && <p className="p-note">{t("selfNote")}</p>}
-              </>
-            )}
-          </div>
-          <h3>{t("p.usage")}</h3>
-          {detail && !(detail.usage && detail.usage.length) ? (
-            <p className="p-note">{t("p.noUsage")}</p>
-          ) : (
-            <ul className="p-usage" data-testid="user-usage">
-              {detail?.usage?.map((u) => (
-                <li key={u.event_type}>
-                  <span>{t("f." + u.event_type)}</span>
-                  <b>{nf(u.count)}</b>
-                </li>
-              ))}
-            </ul>
-          )}
-          <h3>{t("p.recent")}</h3>
-          <ul className="feed small" id="pFeed">
-            {detail && !detail.recent_events.length && <li className="empty">{t("noEvents")}</li>}
-            {detail && feedItems(detail.recent_events, false)}
-          </ul>
-          {detail && (
-            <AdminContent
-              key={detail.id}
-              userId={detail.id}
-              load={(path) => api<never>("GET", path)}
-              apiBase={API}
-              t={t}
-              ago={ago}
-            />
-          )}
-          <button
-            className="btn"
-            type="button"
-            id="pViewAll"
-            onClick={() => {
-              if (!detail) return;
-              setAct({ ...act, userId: detail.id, userName: detail.display_name, group: "all", scope: "all", page: 1 });
-              closePanel();
-              setTab("activity");
-              tabsCard.current?.scrollIntoView?.({ block: "start" });
-            }}
-          >
-            {t("p.viewall")}
-          </button>
-        </div>
-      </aside>
 
       <dialog
         id="confirm"
