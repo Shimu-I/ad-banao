@@ -59,6 +59,14 @@ class Stack:
     def client(self) -> httpx.Client:
         """A new client with its own cookies; closed by close()."""
         client = httpx.Client(base_url=self.base_url, timeout=60)
+
+        def send_csrf_token(request: httpx.Request) -> None:
+            # Like the web app (P2-12): repeat the csrf_token cookie in X-CSRF-Token on requests that change something.
+            token = client.cookies.get("csrf_token")
+            if token and request.method not in ("GET", "HEAD", "OPTIONS"):
+                request.headers.setdefault("X-CSRF-Token", token)
+
+        client.event_hooks["request"] = [send_csrf_token]
         self._clients.append(client)
         return client
 

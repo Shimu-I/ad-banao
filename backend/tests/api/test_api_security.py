@@ -58,7 +58,8 @@ def test_the_production_cookie_has_every_flag_and_no_domain(monkeypatch, new_cli
     finally:
         get_settings.cache_clear()
 
-    flags = [part.strip().lower() for part in response.headers["set-cookie"].split(";")]
+    session_cookie = next(c for c in response.headers.get_list("set-cookie") if c.startswith(COOKIE))
+    flags = [part.strip().lower() for part in session_cookie.split(";")]
     assert response.status_code == 201
     assert {"httponly", "secure", "samesite=lax", "path=/"} <= set(flags)
     assert not [flag for flag in flags if flag.startswith("domain=")]
@@ -72,7 +73,8 @@ def test_signing_in_issues_a_new_token_and_ends_the_one_sent(new_client):
     credentials = {"email": email, "password": PASSWORD}
 
     def sign_in_with(cookie: str) -> str:
-        response = new_client().post(LOGIN, json=credentials, headers={"Cookie": f"{COOKIE}={cookie}"})
+        headers = {"Cookie": f"{COOKIE}={cookie}; csrf_token=t0k", "X-CSRF-Token": "t0k"}  # a page that holds a session
+        response = new_client().post(LOGIN, json=credentials, headers=headers)
         assert response.status_code == 200
         return str(response.cookies[COOKIE])
 
