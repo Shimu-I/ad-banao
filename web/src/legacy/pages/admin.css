@@ -1326,7 +1326,30 @@ dialog p {
   }
 }
 
-/* The home page styles a .dot and a header line; keep them off the admin page */
+/* The green gradient line from under the Home nav bar, as the bottom edge of this header so it stays attached
+   to it. It runs across the whole content area, edge to edge. */
+header.top {
+  position: relative;
+  padding-bottom: 14px;
+}
 header.top::after {
-  display: none !important;
+  content: "";
+  position: absolute;
+  left: -28px;
+  right: -28px;
+  bottom: -1px;
+  height: 4px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #14402b 0%, #2f7a4f 24%, #8cc9a2 46%, #d6d28c 58%, #2f7a4f 78%, #14402b 100%);
+  box-shadow: 0 8px 18px -6px rgba(20, 64, 43, 0.5);
+}
+:root[data-theme="dark"] header.top::after {
+  background: linear-gradient(90deg, #1e5a3a 0%, #3e9a63 26%, #8fe0a8 48%, #d6d28c 60%, #3e9a63 80%, #1e5a3a 100%);
+  box-shadow: 0 8px 18px -6px rgba(0, 0, 0, 0.7);
+}
+@media (max-width: 960px) {
+  header.top::after {
+    left: -16px;
+    right: -16px;
+  }
 }
