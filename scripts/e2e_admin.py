@@ -8,13 +8,14 @@ Needs the API started in development mode with that ADMIN_EMAILS, and the demo u
 (python scripts/seed_demo.py). Creates and suspends one throwaway user.
 """
 
-import http.cookiejar
 import json
 import sys
 import time
 import urllib.error
 import urllib.request
 from typing import Any
+
+from csrf_client import csrf_opener
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000").rstrip("/")
 PW = "Demo-pass-123"
@@ -23,7 +24,7 @@ failures: list[str] = []
 
 def client() -> urllib.request.OpenerDirector:
     """A new browser-like client with its own cookie jar."""
-    return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    return csrf_opener()
 
 
 def call(op: urllib.request.OpenerDirector, method: str, path: str, body: object = None) -> tuple[int, Any]:

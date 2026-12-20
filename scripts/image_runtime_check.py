@@ -29,6 +29,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from http import HTTPStatus
 
+from csrf_client import csrf_opener
 from security_gate import IMAGE, GateError, build_image, docker  # the image trivy scans, built the same way
 
 POSTGRES_IMAGE = "postgres:19"
@@ -89,9 +90,8 @@ class Client:
     def __init__(self, base: str, *, follow_redirects: bool = False) -> None:
         """Keep the base address and start an empty cookie jar."""
         self.base = base
-        cookies = urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar(LocalhostIsSecure()))
-        handlers: list[urllib.request.BaseHandler] = [cookies] if follow_redirects else [cookies, NoRedirect()]
-        self.opener = urllib.request.build_opener(*handlers)
+        extra: list[urllib.request.BaseHandler] = [] if follow_redirects else [NoRedirect()]
+        self.opener = csrf_opener(http.cookiejar.CookieJar(LocalhostIsSecure()), *extra)
 
     def request(self, method: str, path: str, body: object = None, upload: tuple[bytes, str] | None = None) -> Response:
         """Send a JSON body or an upload (raw body and content type); status 0 when nothing answered."""
