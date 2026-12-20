@@ -157,7 +157,7 @@ STEPS: list[Step] = [
     ("name back", typing("#fName", "Classic Panjabi")),
     ("bad price then Generate", bad_price_then_generate),
     ("See how it works", click_and_wait("#seeHow", 4800)),
-    ("Make your ad now (signed out)", click_and_wait("#trySample", 1200)),
+    ("Make your first ad now (signed out)", click_and_wait("#trySample", 1200)),
 ]
 
 
