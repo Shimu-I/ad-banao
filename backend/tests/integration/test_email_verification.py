@@ -40,10 +40,26 @@ def mail(monkeypatch):
 
 
 def _signup(name):
+    """An account made the old way (before sign-up waited for its code): signed in, address not yet confirmed.
+
+    The sign-up route now makes no account while email is on, so the account is added directly and signed in
+    through the login route, then a code is emailed with "Send again" like the "Confirm your email" box does.
+    """
+    from app.domain.security import hash_password
+
+    email = f"{name}@example.com"
+    with SessionLocal() as db:
+        db.add(User(email=email, password_hash=hash_password(PASSWORD), display_name=name))
+        db.commit()
     c = TestClient(app)
-    r = c.post("/api/v1/auth/signup", json={"email": f"{name}@example.com", "password": PASSWORD, "display_name": name})
-    assert r.status_code == 201, r.text
-    return c, r.json()
+    r = c.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
+    assert r.status_code == 200, r.text
+    user = r.json()
+    if user["needs_email_verification"]:
+        _age_last_send(email, 120)
+        sent = c.post("/api/v1/auth/email/send")
+        assert sent.status_code in (204, 502), sent.text
+    return c, user
 
 
 def _code(sent):

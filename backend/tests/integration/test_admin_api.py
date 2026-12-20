@@ -59,6 +59,23 @@ def member():
         yield c
 
 
+def _make_ad(member, monkeypatch):
+    """Give the member's product a photo and draw one ad from it, without any AI provider."""
+    import io
+
+    from PIL import Image
+
+    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [])
+    product = member.get("/api/v1/products").json()[0]
+    member.patch(f"/api/v1/products/{product['id']}", json={"key_features": ["Fresh"], "unit": "1 pc"})
+    buf = io.BytesIO()
+    Image.new("RGB", (800, 800), (30, 120, 70)).save(buf, "JPEG")
+    up = member.post(f"/api/v1/products/{product['id']}/image", files={"file": ("p.jpg", buf.getvalue(), "image/jpeg")})
+    assert up.status_code == 200, up.text
+    r = member.post(f"/api/v1/products/{product['id']}/ads", json={})
+    assert r.status_code == 201, r.text
+
+
 @pytest.mark.tc("API-AUTH-012")
 def test_admin_login_cannot_be_used_to_become_admin(member):
     r = member.post(
@@ -375,3 +392,83 @@ def test_csv_exports(admin):
     a = admin.get("/api/v1/admin/export/activity.csv?period=30d")
     assert a.status_code == 200
     assert "signup" in a.text
+
+
+@pytest.mark.tc("API-AUTH-012")
+def test_admin_sees_what_a_user_made_and_nobody_else_does(admin, member):
+    uid = member.user["id"]
+    content = admin.get(f"/api/v1/admin/users/{uid}/content")
+    assert content.status_code == 200, content.text
+    body = content.json()
+    assert [p["name"] for p in body["products"]] == ["Thing"]
+    assert len(body["brands"]) == 1
+    assert body["products"][0]["brand_name"] == body["brands"][0]["name"]
+    assert (body["brand_total"], body["product_total"], body["ad_total"]) == (1, 1, 0)
+    assert admin.get("/api/v1/admin/users/999999/content").status_code == 404
+    assert admin.get("/api/v1/admin/ads/999999/image").status_code == 404
+    assert member.get(f"/api/v1/admin/users/{uid}/content").status_code == 403
+    assert member.get("/api/v1/admin/ads/1/image").status_code == 403
+
+
+@pytest.mark.tc("API-ADMIN-001")
+def test_users_list_counts_each_users_ads_and_sorts_by_them(admin, member, monkeypatch):
+    uid = member.user["id"]
+    _make_ad(member, monkeypatch)
+    rows = admin.get("/api/v1/admin/users?sort=ads&direction=desc&per_page=100").json()["items"]
+    mine = next(r for r in rows if r["id"] == uid)
+    assert mine["ads"] == 1
+    assert rows[0]["ads"] >= 1  # most ads first
+    assert admin.get(f"/api/v1/admin/users/{uid}").json()["ads"] == 1
+    usage = {u["event_type"]: u["count"] for u in admin.get(f"/api/v1/admin/users/{uid}").json()["usage"]}
+    assert usage.get("ad_created") == 1
+    assert usage.get("brand_created") == 1
+    csv = admin.get("/api/v1/admin/export/users.csv").content.decode("utf-8-sig")
+    assert ",ads,suspended_at" in csv.splitlines()[0]
+
+
+@pytest.mark.tc("REG-011")
+def test_suspension_keeps_the_admins_note_and_reactivation_clears_it(admin, member):
+    uid = member.user["id"]
+    r = admin.patch(f"/api/v1/admin/users/{uid}", json={"is_active": False, "reason": "Spam ads (ToS 4.2)"})
+    assert r.status_code == 200, r.text
+    assert r.json()["suspended_at"]
+    detail = admin.get(f"/api/v1/admin/users/{uid}").json()
+    assert detail["suspended_reason"] == "Spam ads (ToS 4.2)"
+    assert "Spam ads" not in member.get("/api/v1/users/me").json()["detail"]  # the note stays with admins
+    ev = admin.get(f"/api/v1/admin/activity?event_type=admin_suspended&user_id={uid}").json()["items"]
+    assert ev[0]["detail"] == "Spam ads (ToS 4.2)"
+    assert admin.patch(f"/api/v1/admin/users/{uid}", json={"reason": "only a note"}).status_code == 422
+    assert admin.patch(f"/api/v1/admin/users/{uid}", json={"is_active": False, "reason": "x" * 301}).status_code == 422
+    back = admin.patch(f"/api/v1/admin/users/{uid}", json={"is_active": True}).json()
+    assert back["suspended_at"] is None
+    assert admin.get(f"/api/v1/admin/users/{uid}").json()["suspended_reason"] is None
+
+
+@pytest.mark.tc("API-ADMIN-001")
+def test_analytics_counts_accounts_ads_engagement_and_hours(admin, member, monkeypatch):
+    _make_ad(member, monkeypatch)
+    r = admin.get("/api/v1/admin/analytics?period=7d")
+    assert r.status_code == 200, r.text
+    a = r.json()
+    assert a["total_users"] >= 2
+    assert a["total_users"] == a["active_accounts"] + a["suspended_accounts"]
+    assert a["admins"] >= 1
+    assert a["total_ads"] >= 1
+    assert a["ads_in_period"] >= 1
+    assert a["creators"] >= 1
+    assert a["users_without_ads"] == a["total_users"] - a["creators"]
+    assert a["dau"] >= 1
+    assert a["wau"] >= a["dau"]
+    assert a["mau"] >= a["wau"]
+    assert len(a["ads_per_day"]) == 7
+    assert sum(d["count"] for d in a["ads_per_day"]) == a["ads_in_period"]
+    assert len(a["by_hour"]) == 24
+    assert sum(h["count"] for h in a["by_hour"]) > 0
+    use = {f["event_type"]: f["count"] for f in a["feature_use"]}
+    assert use["ad_created"] >= 1
+    assert use["product_created"] >= 1
+    assert any(c["user"]["id"] == member.user["id"] for c in a["top_creators"])
+    lv = a["levels"]
+    assert lv["power"] + lv["regular"] + lv["signed_in_only"] + lv["inactive"] <= a["total_users"]
+    assert admin.get("/api/v1/admin/analytics?period=custom").status_code == 422
+    assert member.get("/api/v1/admin/analytics").status_code == 403

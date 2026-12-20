@@ -45,7 +45,7 @@ Routes that name their own problem keep that name, for example `not_verified` an
 | Group | Endpoints |
 | --- | --- |
 | Health | `GET /health`, `GET /health/db` (503 without connection details when down), `GET /health/providers` (which AI services have a key and which model; nothing is called, no key shown) |
-| Auth | `POST /auth/signup`, `POST /auth/login`, `POST /auth/admin-login`, `POST /auth/logout`, `POST /auth/email/send`, `POST /auth/email/verify` |
+| Auth | `POST /auth/signup` (201 account made; 202 with email set up: a code was emailed and no account exists yet), `POST /auth/signup/verify` (the code creates the account), `POST /auth/signup/resend`, `POST /auth/login`, `POST /auth/admin-login`, `POST /auth/logout`, `POST /auth/email/send`, `POST /auth/email/verify` |
 | Me | `GET`/`PATCH /users/me`, `POST`/`GET`/`DELETE /users/me/avatar`, `POST /users/me/password` |
 | Brands | `POST`/`GET /brands`, `GET`/`PATCH /brands/{id}`, `POST /brands/{id}/archive`, `/restore`, `GET`/`POST /brands/{id}/logo` |
 | Products | `POST`/`GET /products`, `GET`/`PATCH /products/{id}`, archive, restore, `POST /products/{id}/image`, `GET /products/{id}/photo`, `GET /products/{id}/readiness`, `POST /products/{id}/generate-copy` |

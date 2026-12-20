@@ -58,7 +58,6 @@ reports/
 
 # mutmut working copy (make mutation, P1-19)
 mutants/
-# Local agent notes, never committed
+# Local agent notes, never committed (docs/agent/ IS committed: scripts/traceability.py reads docs/agent/TASKS.md)
 CLAUDE.md
-docs/agent/
 # docs/testing/ is NOT ignored: scripts/verify.py, traceability.py and security_gate.py read it, and CI needs it.

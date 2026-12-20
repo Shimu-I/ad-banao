@@ -6,6 +6,7 @@ import {
   apiBase,
   changePassword,
   forgetMe,
+  isSuspended,
   knownUser,
   logout,
   requireUser,
@@ -105,7 +106,9 @@ export function Profile() {
   useEffect(() => {
     requireUser("/next/#signin")
       .then(fill)
-      .catch(() => setWho("Could not load your profile."));
+      .catch((err: unknown) => {
+        if (!isSuspended(err)) setWho("Could not load your profile.");
+      });
   }, []);
 
   const API = apiBase();

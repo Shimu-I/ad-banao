@@ -210,8 +210,10 @@ html {
   background: var(--bg);
 }
 
-/* The navbar stays on top while you scroll. A green gradient line and a soft shadow make that easy to see. */
-header::after {
+/* The navbar stays on top while you scroll. A green gradient line and a soft shadow make that easy to see.
+   Only the sticky navbar gets it: on a header that is not positioned (Terms, Privacy, admin sign-in) the line
+   would hang off the window instead and show up as a stray bar across the middle of the page. */
+#root > div > header::after {
   content: "";
   position: absolute;
   left: 0;
@@ -222,7 +224,7 @@ header::after {
   background: linear-gradient(90deg, #14402b 0%, #2f7a4f 24%, #8cc9a2 46%, #d6d28c 58%, #2f7a4f 78%, #14402b 100%);
   box-shadow: 0 8px 18px -6px rgba(20, 64, 43, 0.5);
 }
-:root[data-theme="dark"] header::after {
+:root[data-theme="dark"] #root > div > header::after {
   background: linear-gradient(90deg, #1e5a3a 0%, #3e9a63 26%, #8fe0a8 48%, #d6d28c 60%, #3e9a63 80%, #1e5a3a 100%);
   box-shadow: 0 8px 18px -6px rgba(0, 0, 0, 0.7);
 }

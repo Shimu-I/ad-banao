@@ -1,0 +1,17 @@
+# Gitleaks config (read by scripts/security_gate.py and the security workflow).
+# Keeps every built-in rule; adds one narrow exception.
+[extend]
+useDefault = true
+
+# scripts/sonar.sh logs in to a *local* SonarQube container with its factory
+# login admin:admin, only to replace it with a random password on first run
+# (`sh scripts/sonar.sh token`). It is a public, documented default, not a secret.
+# Scoped to one rule, one file and that exact value, so any other credential
+# (in this file or anywhere else) is still reported.
+[[allowlists]]
+description = "Local SonarQube factory login in scripts/sonar.sh"
+targetRules = ["curl-auth-user"]
+condition = "AND"
+paths = ['''^scripts/sonar\.sh$''']
+regexTarget = "match"
+regexes = ['''-u admin:admin\b''']

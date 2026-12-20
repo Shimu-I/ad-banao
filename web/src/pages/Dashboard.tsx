@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 
 import { AppHeader, type HeaderLabels, type HeaderUser } from "@/components/AppHeader";
 import { go } from "@/lib/nav";
-import { ApiError, knownUser, logout, request, requireUser, type User } from "@/lib/auth";
+import { ApiError, isSuspended, knownUser, logout, request, requireUser, type User } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/dashboard.css?raw";
 import { EmailGate } from "@/components/EmailGate";
@@ -181,7 +181,7 @@ export function Dashboard() {
         }
       })
       .catch((err: unknown) => {
-        if (err instanceof ApiError && err.status === 401) return; // already on its way to the sign-in page
+        if ((err instanceof ApiError && err.status === 401) || isSuspended(err)) return; // on its way to sign-in
         setFailed(true);
       });
   }, []);
