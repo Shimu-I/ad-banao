@@ -12,7 +12,7 @@ export const en = {
   "aria.theme": "Switch between light and dark",
   "aria.menu": "Open menu",
   "eyebrow.create": "Your ideas, beautifully advertised.",
-  h1: "From product details to ads that stand out.",
+  h1: "From product details to ads that <em>stand out.</em>",
   lede: "Bring your product information to life with eye-catching advertisements. Create, customize, and review every detail before publishing.",
   trySample: "Make your ad now",
   seeHow: "See How It Works",

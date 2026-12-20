@@ -1,0 +1,880 @@
+/* New hero. Scoped: every selector starts with .nh-hero. Sizes are in cqw (1cqw = 16.72px of the 1672px design),
+   so the whole hero scales like the picture it is built from. */
+.nh-hero {
+  --nh-ink: #123d29;
+  --nh-ink-soft: #2d4a3a;
+  --nh-green: #0f4a30;
+  --nh-gold: #d9b95f;
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: 1672 / 941;
+  background-size: cover;
+  background-position: center;
+  color: var(--nh-ink);
+  font-family: "Source Serif 4", "Noto Serif Bengali", Georgia, serif;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+.nh-hero *,
+.nh-hero *::before,
+.nh-hero *::after {
+  box-sizing: border-box;
+}
+.nh-hero a {
+  color: inherit;
+  text-decoration: none;
+}
+.nh-hero .nh-inner {
+  position: absolute;
+  inset: 0;
+}
+
+/* soft cream wash so the copy stays readable over the background */
+.nh-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(250, 240, 222, 0.78) 0%,
+    rgba(250, 240, 222, 0.5) 34%,
+    rgba(250, 240, 222, 0) 55%
+  );
+}
+
+/* ---- nav pill ---- */
+.nh-hero .nh-nav {
+  position: absolute;
+  left: 6.2cqw;
+  top: 1.8cqw;
+  width: 87.4cqw;
+  height: 4.4cqw;
+  display: flex;
+  align-items: center;
+  padding: 0 1.5cqw 0 1.5cqw;
+  gap: 3cqw;
+  border-radius: 1.4cqw;
+  background: rgba(245, 236, 220, 0.62);
+  border: 0.12cqw solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 0.6cqw 2cqw rgba(60, 80, 50, 0.14),
+    inset 0 0.1cqw 0.3cqw rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(1.2cqw);
+}
+.nh-hero .nh-brand {
+  display: flex;
+  align-items: center;
+  gap: 1.1cqw;
+}
+.nh-hero .nh-logo {
+  display: grid;
+  place-items: center;
+  width: 3.3cqw;
+  height: 3.3cqw;
+  border-radius: 0.9cqw;
+  background: var(--nh-green);
+  color: #fff;
+  font-weight: 700;
+  font-size: 2.3cqw;
+  line-height: 1;
+  padding-bottom: 0.3cqw;
+}
+.nh-hero .nh-wordmark {
+  font-size: 2.1cqw;
+  font-weight: 500;
+  color: var(--nh-green);
+}
+.nh-hero .nh-links {
+  display: flex;
+  gap: 2.9cqw;
+  margin-left: 4.3cqw;
+  font-size: 1.28cqw;
+  font-weight: 500;
+}
+.nh-hero .nh-nav-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 1.1cqw;
+}
+.nh-hero .nh-lang {
+  font-family: inherit;
+  font-size: 1.15cqw;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--nh-ink);
+  border: 0;
+  cursor: pointer;
+  padding: 1cqw 1.1cqw;
+  border-radius: 99cqw;
+  background: rgba(255, 255, 255, 0.55);
+}
+.nh-hero .nh-theme {
+  border: 0;
+  background: none;
+  color: var(--nh-ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.nh-hero .nh-theme svg {
+  width: 1.35cqw;
+  height: 1.35cqw;
+}
+.nh-hero .nh-dash {
+  font-size: 1.2cqw;
+  font-weight: 600;
+  padding: 0.85cqw 1.35cqw;
+  border-radius: 99cqw;
+  border: 0.1cqw solid var(--nh-green);
+  color: var(--nh-green);
+}
+.nh-hero .nh-avatar {
+  width: 2.9cqw;
+  height: 2.9cqw;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 0.15cqw #fff;
+}
+
+/* ---- left copy ---- */
+.nh-hero .nh-copy {
+  position: absolute;
+  left: 7.1cqw;
+  top: 11.6cqw;
+  width: 33cqw;
+}
+.nh-hero .nh-eyebrow {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  font-size: 0.98cqw;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--nh-green);
+  font-family: Inter, system-ui, sans-serif;
+}
+.nh-hero .nh-eyebrow::before {
+  content: "";
+  width: 2.6cqw;
+  height: 0.12cqw;
+  background: var(--nh-green);
+}
+.nh-hero .nh-title {
+  margin: 1.4cqw 0 0;
+  font-size: 4.5cqw;
+  line-height: 1.04;
+  max-width: 30cqw;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #0f3a26;
+}
+.nh-hero .nh-title em {
+  position: relative;
+  font-style: italic;
+  font-weight: 600;
+  color: #1e6b43;
+  white-space: nowrap;
+}
+.nh-hero .nh-title em::after {
+  content: "";
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  bottom: -0.7cqw;
+  height: 0.5cqw;
+  border-bottom: 0.16cqw solid #1e6b43;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+.nh-hero .nh-lede {
+  margin: 2.6cqw 0 0;
+  font-size: 1.28cqw;
+  line-height: 1.5;
+  color: var(--nh-ink-soft);
+  max-width: 31cqw;
+}
+.nh-hero .nh-cta {
+  width: max-content;
+  margin-top: 2.5cqw;
+  display: flex;
+  gap: 1.2cqw;
+}
+.nh-hero .nh-btn {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8cqw;
+  height: 3.5cqw;
+  padding: 0 1.7cqw;
+  border-radius: 99cqw;
+  background: linear-gradient(180deg, #14543a, #0d3a27);
+  color: #fff;
+  font-size: 1.2cqw;
+  font-weight: 500;
+  box-shadow:
+    0 0.6cqw 1.4cqw rgba(15, 74, 48, 0.3),
+    inset 0 0.1cqw 0.2cqw rgba(255, 255, 255, 0.25);
+}
+.nh-hero .nh-btn svg {
+  width: 1.3cqw;
+  height: 1.3cqw;
+  flex: none;
+}
+.nh-hero .nh-btn-line {
+  background: rgba(255, 255, 255, 0.25);
+  color: var(--nh-ink);
+  border: 0.1cqw solid var(--nh-green);
+  box-shadow: none;
+}
+
+/* ---- stage: chips + tablet ---- */
+.nh-hero .nh-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.nh-hero .nh-stage > * {
+  pointer-events: auto;
+}
+.nh-hero .nh-chip {
+  position: absolute;
+  height: auto;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 1cqw 1.4cqw rgba(20, 50, 30, 0.22));
+  z-index: 3;
+  user-select: none;
+}
+.nh-hero .nh-chip-details {
+  left: 49.7cqw;
+  top: 11.4cqw;
+  width: 11.7cqw;
+}
+.nh-hero .nh-chip-ready {
+  left: 91.4cqw;
+  top: 11.9cqw;
+  width: 12.1cqw;
+}
+.nh-hero .nh-chip-mega {
+  left: 45.2cqw;
+  top: 23cqw;
+  width: 10.3cqw;
+}
+.nh-hero .nh-chip-image {
+  left: 45.6cqw;
+  top: 33.5cqw;
+  width: 9.4cqw;
+}
+.nh-hero .nh-chip-chart {
+  left: 93.3cqw;
+  top: 26.3cqw;
+  width: 10.9cqw;
+}
+
+.nh-hero .nh-tablet {
+  position: absolute;
+  left: 49cqw;
+  top: 11cqw;
+  width: 42cqw;
+  aspect-ratio: 1512 / 1040;
+  z-index: 2;
+}
+.nh-hero .nh-card {
+  position: absolute;
+  inset: 0;
+}
+/* the app window sits where the frame's opening is; at rest it is bent onto the tilted frame's corners */
+.nh-hero .nh-content {
+  position: absolute;
+  left: 7.297%;
+  top: 12.567%;
+  width: 85.347%;
+  height: 74.171%;
+  transform-origin: 0 0;
+  transform: var(--nh-rest, none);
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.nh-hero .nh-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+  filter: brightness(0.88) saturate(1.1) drop-shadow(0 1.6cqw 2.2cqw rgba(8, 40, 22, 0.35));
+  transition: opacity 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.nh-hero .nh-frame-flat {
+  opacity: 0;
+  top: 9.089%;
+  height: 81.822%;
+}
+.nh-hero .nh-mirror {
+  transform: scaleX(-1);
+}
+/* hover, keyboard focus, the 360° turn and small screens: the card is flat, like the current hero's card on hover */
+.nh-hero .nh-tablet:hover .nh-content,
+.nh-hero .nh-tablet:focus-within .nh-content,
+.nh-hero .nh-tablet.nh-spin .nh-content {
+  transform: none;
+}
+.nh-hero .nh-tablet:hover .nh-frame-tilted,
+.nh-hero .nh-tablet:focus-within .nh-frame-tilted,
+.nh-hero .nh-tablet.nh-spin .nh-frame-tilted {
+  opacity: 0;
+}
+.nh-hero .nh-tablet:hover .nh-frame-flat,
+.nh-hero .nh-tablet:focus-within .nh-frame-flat,
+.nh-hero .nh-tablet.nh-spin .nh-frame-flat {
+  opacity: 1;
+}
+@media (max-width: 900px) {
+  .nh-hero .nh-content {
+    transform: none;
+  }
+  .nh-hero .nh-frame-tilted {
+    opacity: 0;
+  }
+  .nh-hero .nh-frame-flat {
+    opacity: 1;
+  }
+}
+.nh-hero .nh-screen {
+  width: 100%;
+  height: 100%;
+  border-radius: 1.6cqw;
+  overflow: hidden;
+  background: linear-gradient(160deg, #e9e8d2, #dde3c7);
+  display: flex;
+  flex-direction: column;
+  box-shadow:
+    0 0 0 0.12cqw rgba(255, 255, 255, 0.85),
+    0 0.3cqw 0.8cqw rgba(0, 30, 15, 0.25);
+}
+.nh-hero .nh-win-top {
+  display: flex;
+  align-items: center;
+  gap: 0.6cqw;
+  padding: 0.8cqw 1.4cqw;
+  height: 2.7cqw;
+  background: transparent;
+}
+.nh-hero .nh-logo-s {
+  width: 1.5cqw;
+  height: 1.5cqw;
+  font-size: 1.1cqw;
+  border-radius: 0.4cqw;
+  padding-bottom: 0.1cqw;
+}
+.nh-hero .nh-win-name {
+  font-size: 1.05cqw;
+  font-weight: 600;
+  color: var(--nh-green);
+}
+.nh-hero .nh-win-links {
+  margin-left: 1cqw;
+  display: flex;
+  gap: 1.2cqw;
+  font-size: 0.7cqw;
+}
+.nh-hero .nh-start {
+  margin-left: auto;
+  font-size: 0.8cqw;
+  font-weight: 700;
+  color: #fff;
+  background: var(--nh-green);
+  padding: 0.55cqw 1.1cqw;
+  border-radius: 0.6cqw;
+  font-family: Inter, system-ui, sans-serif;
+}
+.nh-hero .nh-win-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 13.2cqw 1fr;
+  gap: 0.9cqw;
+  padding: 0 1cqw 1cqw 0;
+  min-height: 0;
+}
+.nh-hero .nh-form {
+  padding: 0 0.9cqw 0 1.4cqw;
+  display: flex;
+  flex-direction: column;
+  font-family: Inter, system-ui, sans-serif;
+}
+.nh-hero .nh-form h2 {
+  margin: 0 0 0.1cqw;
+  font-size: 1.05cqw;
+  font-weight: 700;
+  font-family: "Source Serif 4", Georgia, serif;
+  color: var(--nh-green);
+}
+.nh-hero .nh-form label {
+  display: block;
+  font-size: 0.72cqw;
+  color: #2d4a3a;
+  margin-top: 0.26cqw;
+}
+.nh-hero .nh-form input {
+  display: block;
+  width: 100%;
+  margin-top: 0.25cqw;
+  height: 1.5cqw;
+  padding: 0 0.7cqw;
+  font:
+    500 0.82cqw Inter,
+    system-ui,
+    sans-serif;
+  color: #12301f;
+  background: #f3f2e4;
+  border: 0.08cqw solid #dfe4d2;
+  border-radius: 0.5cqw;
+}
+.nh-hero .nh-slider {
+  position: relative;
+  margin-top: 0.6cqw;
+  height: 0.3cqw;
+  border-radius: 9cqw;
+  background: #d9dfc9;
+}
+.nh-hero .nh-slider i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 82%;
+  border-radius: 9cqw;
+  background: var(--nh-green);
+}
+.nh-hero .nh-slider i::after {
+  content: "";
+  position: absolute;
+  right: -0.4cqw;
+  top: -0.3cqw;
+  width: 0.9cqw;
+  height: 0.9cqw;
+  border-radius: 50%;
+  background: var(--nh-green);
+}
+.nh-hero .nh-gen {
+  margin-top: 0.5cqw;
+  height: 1.65cqw;
+  border: 0;
+  border-radius: 0.5cqw;
+  background: var(--nh-green);
+  color: #fff;
+  font:
+    600 0.82cqw Inter,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.nh-hero .nh-ad {
+  position: relative;
+  border-radius: 1.2cqw;
+  overflow: hidden;
+  min-height: 0;
+  background-size: cover;
+  background-position: center 40%;
+  color: #123d29;
+  filter: saturate(0.95) brightness(0.93);
+}
+/* The picture already holds the ornament line and the price; only the two text lines are live. The picture is
+   scaled to the box's width and shifted up, so its ornament line is found from the box's own size (--dv). */
+.nh-hero .nh-ad {
+  font-size: 1cqw; /* 1em inside the ad = 1cqw of the hero */
+}
+.nh-hero .nh-ad-fit {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  --dv: calc(32cqw - (100cqw - 100cqh) * 0.4);
+}
+.nh-hero .nh-ad-title {
+  position: absolute;
+  left: 5.5cqw;
+  width: 42cqw;
+  bottom: calc(100cqh - var(--dv) + 1.2em);
+  font-size: 1.8em;
+  line-height: 1.02;
+  font-weight: 700;
+}
+.nh-hero .nh-ad-feat {
+  position: absolute;
+  left: 8cqw;
+  width: 30cqw;
+  top: calc(var(--dv) + 1.4em);
+  font-size: 1.05em;
+  line-height: 1.12;
+  font-weight: 500;
+  text-align: center;
+}
+
+/* ---- feature strip ---- */
+.nh-hero .nh-features {
+  position: absolute;
+  left: 9cqw;
+  right: 12cqw;
+  bottom: 3.1cqw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+}
+.nh-hero .nh-features li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  padding-left: 1.5cqw;
+  color: var(--nh-green);
+}
+.nh-hero .nh-features li + li {
+  border-left: 0.1cqw solid rgba(15, 74, 48, 0.35);
+}
+.nh-hero .nh-features svg {
+  width: 2.4cqw;
+  height: 2.4cqw;
+  flex: none;
+}
+.nh-hero .nh-features b {
+  display: block;
+  font-size: 1.28cqw;
+  font-weight: 500;
+  color: #12301f;
+}
+.nh-hero .nh-features span {
+  display: block;
+  font-size: 0.98cqw;
+  color: #4a5a4e;
+  margin-top: 0.25cqw;
+}
+
+/* ---- phones and small tablets: stack the pieces instead of scaling the poster down ---- */
+@media (max-width: 900px) {
+  .nh-hero {
+    aspect-ratio: auto;
+    container-type: normal;
+    background-position: 68% 100%;
+  }
+  .nh-hero::before {
+    background: linear-gradient(
+      180deg,
+      rgba(250, 240, 222, 0.8),
+      rgba(250, 240, 222, 0.35) 60%,
+      rgba(250, 240, 222, 0)
+    );
+  }
+  .nh-hero .nh-inner {
+    position: relative;
+    inset: auto;
+    padding: 16px 16px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .nh-hero .nh-nav,
+  .nh-hero .nh-copy,
+  .nh-hero .nh-stage,
+  .nh-hero .nh-features,
+  .nh-hero .nh-tablet {
+    position: relative;
+    left: auto;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    width: auto;
+    height: auto;
+  }
+  .nh-hero .nh-nav {
+    padding: 8px 12px;
+    border-radius: 999px;
+    gap: 12px;
+  }
+  .nh-hero .nh-links,
+  .nh-hero .nh-lang,
+  .nh-hero .nh-theme {
+    display: none;
+  }
+  .nh-hero .nh-brand .nh-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    font-size: 24px;
+  }
+  .nh-hero .nh-wordmark {
+    font-size: 22px;
+  }
+  .nh-hero .nh-dash {
+    font-size: 13px;
+    padding: 8px 14px;
+  }
+  .nh-hero .nh-avatar {
+    width: 34px;
+    height: 34px;
+  }
+  .nh-hero .nh-eyebrow {
+    font-size: 11px;
+  }
+  .nh-hero .nh-eyebrow::before {
+    width: 28px;
+  }
+  .nh-hero .nh-title {
+    font-size: 40px;
+    margin-top: 12px;
+  }
+  .nh-hero .nh-title em::after {
+    bottom: -6px;
+    height: 6px;
+    border-bottom-width: 2px;
+  }
+  .nh-hero .nh-lede {
+    font-size: 16px;
+    margin-top: 22px;
+    max-width: none;
+  }
+  .nh-hero .nh-cta {
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 22px;
+  }
+  .nh-hero .nh-btn {
+    height: 48px;
+    padding: 0 22px;
+    font-size: 16px;
+    gap: 10px;
+  }
+  .nh-hero .nh-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+  .nh-hero .nh-stage {
+    pointer-events: auto;
+    height: 400px;
+  }
+  .nh-hero .nh-tablet {
+    position: absolute;
+    left: 50%;
+    top: 56px;
+    width: 42cqw;
+    height: auto;
+    zoom: 2.1;
+    transform: translateX(-50%);
+  }
+  .nh-hero .nh-chip {
+    transform: translate(-50%, -50%) scale(0.7);
+  }
+  .nh-hero .nh-chip-details {
+    left: 24%;
+    top: 22px;
+    width: 150px;
+  }
+  .nh-hero .nh-chip-ready {
+    left: 78%;
+    top: 30px;
+    width: 150px;
+  }
+  .nh-hero .nh-chip-mega {
+    left: 11%;
+    top: 300px;
+    width: 100px;
+  }
+  .nh-hero .nh-chip-image {
+    left: 80%;
+    top: 350px;
+    width: 100px;
+  }
+  .nh-hero .nh-chip-chart {
+    left: 90%;
+    top: 220px;
+    width: 110px;
+  }
+  .nh-hero .nh-cta {
+    width: auto;
+  }
+  .nh-hero .nh-features {
+    flex-wrap: wrap;
+    row-gap: 18px;
+  }
+  .nh-hero .nh-features li {
+    flex: 1 1 45%;
+    padding-left: 0;
+    border: 0 !important;
+  }
+  .nh-hero .nh-features svg {
+    width: 30px;
+    height: 30px;
+  }
+  .nh-hero .nh-features b {
+    font-size: 16px;
+  }
+  .nh-hero .nh-features span {
+    font-size: 13px;
+  }
+}
+
+/* ---- dark theme (the hero's own toggle; the background image is swapped in HeroNew.tsx) ---- */
+.nh-hero.nh-dark {
+  --nh-ink: #eaf3e4;
+  --nh-ink-soft: #c5d6c6;
+  --nh-green: #8fe0a8;
+  color: var(--nh-ink);
+}
+.nh-hero.nh-dark::before {
+  background: linear-gradient(90deg, rgba(4, 16, 10, 0.55) 0%, rgba(4, 16, 10, 0.25) 40%, rgba(4, 16, 10, 0) 60%);
+}
+.nh-hero.nh-dark .nh-nav {
+  background: rgba(12, 34, 24, 0.55);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 0.6cqw 2cqw rgba(0, 0, 0, 0.4);
+}
+.nh-hero.nh-dark .nh-logo {
+  background: #1f6b46;
+}
+.nh-hero.nh-dark .nh-lang {
+  background: rgba(255, 255, 255, 0.1);
+}
+.nh-hero.nh-dark .nh-title,
+.nh-hero.nh-dark .nh-features b {
+  color: #f1f7ec;
+}
+.nh-hero.nh-dark .nh-title em {
+  color: #8fe0a8;
+}
+.nh-hero.nh-dark .nh-title em::after {
+  border-bottom-color: #8fe0a8;
+}
+.nh-hero.nh-dark .nh-features span {
+  color: #b3c2b6;
+}
+.nh-hero.nh-dark .nh-btn {
+  background: linear-gradient(180deg, #2a8a5a, #17603d);
+}
+.nh-hero.nh-dark .nh-btn-line {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--nh-ink);
+  border-color: #8fe0a8;
+}
+.nh-hero.nh-dark .nh-dash {
+  color: #8fe0a8;
+  border-color: #8fe0a8;
+}
+
+/* the little app window keeps its own light colours in dark mode */
+.nh-hero.nh-dark .nh-screen {
+  --nh-ink: #12301f;
+  --nh-ink-soft: #2d4a3a;
+  --nh-green: #0f4a30;
+  color: #12301f;
+}
+
+/* ---- floating chips: each one drifts and tilts a little, out of step with the others ---- */
+@keyframes nh-float {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  50% {
+    translate: 0 -0.9cqw;
+    rotate: 1.2deg;
+  }
+}
+.nh-hero .nh-chip {
+  animation: nh-float 5s ease-in-out infinite;
+}
+.nh-hero .nh-chip-details {
+  animation-duration: 5.2s;
+}
+.nh-hero .nh-chip-ready {
+  animation-duration: 6s;
+  animation-delay: -1.4s;
+}
+.nh-hero .nh-chip-mega {
+  animation-duration: 4.6s;
+  animation-delay: -2.2s;
+}
+.nh-hero .nh-chip-image {
+  animation-duration: 5.6s;
+  animation-delay: -0.6s;
+}
+.nh-hero .nh-chip-chart {
+  animation-duration: 6.4s;
+  animation-delay: -3s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nh-hero .nh-chip {
+    animation: none;
+  }
+}
+
+/* ---- on the Home page: the glass pill becomes the page's real header and the hero slides up under it ---- */
+.nh-hero.nh-embedded {
+  aspect-ratio: 1672 / 941;
+  margin-top: var(--nh-hdr, -5.4rem);
+}
+.nh-hero.nh-embedded .nh-nav {
+  display: none;
+}
+body:has(.nh-embedded) #root > div > header {
+  background: transparent;
+  padding-top: 0.7rem;
+}
+body:has(.nh-embedded) header::after {
+  display: none;
+}
+body:has(.nh-embedded) header .hdr {
+  padding: 0.5rem 1rem;
+  border-radius: 1.1rem;
+  background: rgba(245, 236, 220, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 0.6rem 1.6rem rgba(60, 80, 50, 0.14),
+    inset 0 1px 3px rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(14px);
+}
+:root[data-theme="dark"] body:has(.nh-embedded) header .hdr {
+  background: rgba(12, 34, 24, 0.55);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 0.6rem 1.6rem rgba(0, 0, 0, 0.4);
+}
+@media (max-width: 900px) {
+  .nh-hero.nh-embedded {
+    aspect-ratio: auto;
+    margin-top: 0;
+  }
+  .nh-hero.nh-embedded .nh-copy,
+  .nh-hero.nh-embedded .nh-stage {
+    translate: none;
+  }
+}
+
+/* ---- sit the tablet on the podium: tint the glass green, cast a shadow, and mirror it in the floor ---- */
+.nh-hero .nh-card {
+  -webkit-box-reflect: below -0.6cqw linear-gradient(transparent 80%, rgba(255, 255, 255, 0.1));
+}
+.nh-hero .nh-tablet::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -9%;
+  height: 12%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(6, 32, 18, 0.5), transparent 70%);
+  filter: blur(0.8cqw);
+  pointer-events: none;
+  z-index: -1;
+}
+.nh-hero .nh-content::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 1.6cqw;
+  background: linear-gradient(135deg, rgba(120, 170, 130, 0.14), rgba(20, 60, 35, 0.12));
+  mix-blend-mode: multiply;
+}

@@ -1,0 +1,136 @@
+/* New look for the hero's headline, buttons and floating chips. Everything is under .hero or .hh-, so no other page changes. */
+
+/* headline: heavier, with "stand out." in italic green and a curved line under it */
+.hero .display {
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.hero .display em {
+  position: relative;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.hero .display em::after {
+  content: "";
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  bottom: -0.12em;
+  height: 0.14em;
+  border-bottom: 0.045em solid var(--leaf);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+
+/* buttons: round, with a soft gradient and a sparkle */
+.hero #trySample,
+.hero #seeHow {
+  border-radius: 999px;
+  padding-inline: 1.5rem;
+}
+.hero #trySample {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--brand), #fff 9%),
+    color-mix(in srgb, var(--brand), #000 18%)
+  );
+  box-shadow:
+    0 10px 22px -10px var(--brand),
+    inset 0 1px 1px rgba(255, 255, 255, 0.25);
+}
+.hero #trySample .spark {
+  fill: currentColor;
+  stroke: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+.hero #seeHow {
+  background: color-mix(in srgb, var(--bg), transparent 70%);
+}
+
+/* chips floating around the card */
+.hh-chips {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.hh-chip {
+  position: absolute;
+  height: auto;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0.7rem 0.9rem rgba(20, 50, 30, 0.22));
+  animation: hh-float 5s ease-in-out infinite;
+}
+.hh-details {
+  left: 6%;
+  top: -10%;
+  width: 8.8rem;
+  animation-duration: 5.2s;
+}
+.hh-ready {
+  left: 77%;
+  top: -9%;
+  width: 9.2rem;
+  animation-duration: 6s;
+  animation-delay: -1.4s;
+}
+.hh-mega {
+  left: -8%;
+  top: 24%;
+  width: 7rem;
+  animation-duration: 4.6s;
+  animation-delay: -2.2s;
+}
+.hh-image {
+  left: -6%;
+  top: 76%;
+  width: 6.6rem;
+  animation-duration: 5.6s;
+  animation-delay: -0.6s;
+}
+.hh-chart {
+  left: 103%;
+  top: 62%;
+  width: 7.6rem;
+  animation-duration: 6.4s;
+  animation-delay: -3s;
+}
+@keyframes hh-float {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  50% {
+    translate: 0 -0.7rem;
+    rotate: 1.2deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hh-chip {
+    animation: none;
+  }
+}
+@media (max-width: 959px) {
+  .hh-chip {
+    scale: 0.7;
+  }
+  .hh-mega {
+    left: 4%;
+  }
+  .hh-chart {
+    left: 94%;
+  }
+}
+@media (max-width: 560px) {
+  .hh-chips {
+    display: none;
+  }
+}
+
+/* room above the card for the two top chips, so they never slide under the page header on short screens */
+@media (min-width: 960px) {
+  .hero .stage {
+    margin-top: 2.6rem;
+  }
+}

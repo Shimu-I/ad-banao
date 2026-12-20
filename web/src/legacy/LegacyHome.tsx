@@ -1,9 +1,12 @@
 import { useEffect } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { runLegacyHome } from "./home";
 import html from "./home.html?raw";
 import "./home.css";
 import "./compat.css";
+import "@/pages/home/hero-polish.css";
+import { HeroChips } from "@/pages/home/HeroChips";
 
 let started = false;
 
@@ -25,6 +28,10 @@ function loadAuthHelper(): Promise<void> {
  */
 export function LegacyHome() {
   useEffect(() => {
+    // the floating chips of the new hero polish, in the same place as on the React page (first child of the stage)
+    const stage = document.getElementById("stage");
+    if (stage && !stage.querySelector(".hh-chips"))
+      stage.insertAdjacentHTML("afterbegin", renderToStaticMarkup(<HeroChips />));
     if (started) return;
     started = true;
     void loadAuthHelper().then(runLegacyHome);
