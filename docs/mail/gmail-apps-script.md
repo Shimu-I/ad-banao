@@ -54,9 +54,9 @@ Set these two as private settings on the host (on Render: your service → Envir
 | `GMAIL_SCRIPT_URL` | the Web app URL from step 5 |
 | `GMAIL_SCRIPT_SECRET` | the same text you put in `SECRET` |
 
-The logo in the email is the picture at `FRONTEND_ORIGIN` + `/assets/img/email-logo.png` (only when `FRONTEND_ORIGIN`
-is an `https://` address). Many mail apps hide pictures until the reader allows them; the email then still shows the
-text "AdBanao" and the code.
+The logo in the email (green square, white "a.") is drawn with a coloured table cell and text, not a picture, so it
+shows even when the mail app hides pictures (Gmail always does for mail in Spam, and elsewhere until the reader presses
+"Display images"). Nothing needs to be set for it.
 
 Optional: `MAIL_FROM_NAME` (default `AdBanao`) is the sender name people see.
 

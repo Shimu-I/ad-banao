@@ -190,21 +190,11 @@
   border-radius: 0 0 50% 50% / 0 0 100% 100%;
 }
 
-/* buttons: round, with a soft gradient and a sparkle */
+/* buttons: round, with a sparkle; "Make your first ad now" keeps the plain solid green of .btn (same as Get Started) */
 .hero #trySample,
 .hero #seeHow {
   border-radius: 999px;
   padding-inline: 1.5rem;
-}
-.hero #trySample {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--brand), #fff 9%),
-    color-mix(in srgb, var(--brand), #000 18%)
-  );
-  box-shadow:
-    0 10px 22px -10px var(--brand),
-    inset 0 1px 1px rgba(255, 255, 255, 0.25);
 }
 .hero #trySample .spark {
   fill: currentColor;
@@ -844,7 +834,7 @@
         <p class="lede" data-i18n="lede">Bring your product information to life with eye-catching advertisements. Create, customize, and review every detail before publishing.</p>
         <div class="hero-note"><svg aria-hidden="true"><use href="#i-shield-fill"/></svg><span data-i18n="note">Create. Check. Correct. Approve.</span></div>
         <div class="flex flex-wrap gap-3">
-          <button type="button" id="trySample" class="btn"><svg class="i spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7zM19 15c.3 2 1 2.7 3 3-2 .3-2.7 1-3 3-.3-2-1-2.7-3-3 2-.3 2.7-1 3-3z"/></svg><span data-i18n="trySample">Make your ad now</span><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          <button type="button" id="trySample" class="btn"><svg class="i spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7zM19 15c.3 2 1 2.7 3 3-2 .3-2.7 1-3 3-.3-2-1-2.7-3-3 2-.3 2.7-1 3-3z"/></svg><span data-i18n="trySample">Make your first ad now</span><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></button>
           <button type="button" id="seeHow" class="btn-line"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="seeHow">See How It Works</span></button>
         </div>
       </div>
@@ -1093,7 +1083,7 @@
       'eyebrow.create': 'Your ideas, beautifully advertised.',
       'h1': 'From product details to ads that <em>stand out.</em>',
       'lede': 'Bring your product information to life with eye-catching advertisements. Create, customize, and review every detail before publishing.',
-      'trySample': 'Make your ad now', 'seeHow': 'See How It Works', 'note': 'Create. Check. Correct. Approve.',
+      'trySample': 'Make your first ad now', 'seeHow': 'See How It Works', 'note': 'Create. Check. Correct. Approve.',
       'f.title': 'Product Details', 'f.name': 'Product Name', 'f.price': 'Price (৳)', 'f.feature': 'Key Feature', 'f.adprice': 'Ad Price',
       'f.check': 'Generate Ad', 'f.checking': 'Generating…',
       'st.issue1': '1 thing to fix before you approve', 'st.issueN': '{n} things to fix before you approve', 'st.approved': 'Approved. Copy the ad text to share it.',
@@ -1145,7 +1135,7 @@
       'eyebrow.create': 'আপনার আইডিয়াগুলোকে দিন আকর্ষণীয় বিজ্ঞাপনের রূপ।',
       'h1': 'পণ্যের তথ্য থেকে তৈরি করুন নজরকাড়া বিজ্ঞাপন, যা সহজেই সবার দৃষ্টি আকর্ষণ করবে।',
       'lede': 'আপনার পণ্যের তথ্যকে রূপ দিন দৃষ্টিনন্দন বিজ্ঞাপনে। বিজ্ঞাপন তৈরি করুন, নিজের মতো সাজান এবং প্রকাশ করার আগে প্রতিটি বিষয় যাচাই করে নিন।',
-      'trySample': 'এখনই আপনার বিজ্ঞাপন তৈরি করুন', 'seeHow': 'কীভাবে কাজ করে দেখুন', 'note': 'তৈরি করুন। যাচাই করুন। ঠিক করুন। অনুমোদন করুন।',
+      'trySample': 'এখনই আপনার প্রথম বিজ্ঞাপন তৈরি করুন', 'seeHow': 'কীভাবে কাজ করে দেখুন', 'note': 'তৈরি করুন। যাচাই করুন। ঠিক করুন। অনুমোদন করুন।',
       'f.title': 'পণ্যের তথ্য', 'f.name': 'পণ্যের নাম', 'f.price': 'দাম (৳)', 'f.feature': 'মূল বৈশিষ্ট্য', 'f.adprice': 'বিজ্ঞাপনের দাম',
       'f.check': 'বিজ্ঞাপন তৈরি করুন', 'f.checking': 'তৈরি হচ্ছে…',
       'st.issue1': 'অনুমোদনের আগে ১টি বিষয় ঠিক করুন', 'st.issueN': 'অনুমোদনের আগে {n}টি বিষয় ঠিক করুন', 'st.approved': 'অনুমোদিত। শেয়ার করতে বিজ্ঞাপনের লেখা কপি করুন।',
