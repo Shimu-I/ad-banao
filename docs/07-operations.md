@@ -77,7 +77,7 @@ The full description is in the archive: [22-admin.md](archive/22-admin.md).
 ## Deploy
 
 One Docker image (`backend/Dockerfile`: builds the React app, then the API image) runs on Render's free plan,
-described in `render.yaml`, with PostgreSQL on Neon's free plan, both in Singapore. Render deploys the branch
+described in `render.yaml`, with PostgreSQL on Supabase's free plan, both in Singapore. Render deploys the branch
 `step-01-repo-setup` after its CI checks pass (`autoDeployTrigger: checksPass`). Until go-live (P8, ADR 0013) work is
 local first: nothing is pushed to that branch.
 
@@ -86,7 +86,7 @@ Settings online (secret values are typed into Render, never committed):
 | Variable | Meaning |
 | --- | --- |
 | `APP_ENV` | `production` (set by the image): secure cookie, no bootstrap from `ADMIN_EMAILS`, tables only by migrations |
-| `DATABASE_URL` | The Neon connection string (direct, `?sslmode=require`) |
+| `DATABASE_URL` | The Supabase connection string |
 | `FRONTEND_ORIGIN` | The service's own `https://` address |
 | `STORAGE_BACKEND` | `database` (photos in PostgreSQL) or `s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL`, `S3_REGION`; never `local` online |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Known issue: `httpx` is missing from `backend/requirements.txt`, so these cannot run in the image yet (P1-22) |
@@ -107,7 +107,7 @@ Not set up yet. Planned with go-live: a daily database backup to free object sto
 
 ## Costs
 
-Everything runs on free tiers with no card: Render, Neon, GitHub Actions, the Gemini, Groq and Cloudflare Workers AI
+Everything runs on free tiers with no card: Render, Supabase, GitHub Actions, the Gemini, Groq and Cloudflare Workers AI
 free allowances, free mail (your own Gmail through a Google Apps Script, see docs/mail/gmail-apps-script.md; Mailjet or Brevo as fallbacks). Limits that follow from this: services sleep when idle, AI calls are rate
 limited, and free AI providers may use submitted data. Paid upgrades (always-on hosting, paid AI, cloud OCR) are not
 planned; the old cost survey is in [12-deployment-and-costs.md](archive/12-deployment-and-costs.md).
