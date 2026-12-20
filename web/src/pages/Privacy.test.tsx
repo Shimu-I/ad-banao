@@ -11,7 +11,7 @@ describe("Privacy notice", () => {
       expect(screen.getByRole("heading", { name: heading })).toBeTruthy();
     }
     expect(document.body.textContent).toContain("Your photos are not sent to an AI service");
-    expect(document.body.textContent).toContain("Mailjet");
+    expect(document.body.textContent).toContain("Gmail");
     expect(screen.getByRole("link", { name: "Read the Terms" }).getAttribute("href")).toBe("/next/terms");
   });
 });
