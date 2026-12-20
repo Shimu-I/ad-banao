@@ -36,7 +36,6 @@ const routeTree = rootRoute.addChildren([
   homeRoute,
   page("/legacy/home", LegacyHome),
   page("/hero-preview", HeroPreview), // the new hero on its own
-  page("/classic-hero", () => <Home hero="classic" />), // the whole Home page with the original hero, kept safe
   page("/privacy", Privacy),
   page("/terms", Terms),
   page("/forgot", ForgotPassword),

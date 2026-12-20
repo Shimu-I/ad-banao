@@ -287,10 +287,10 @@
 /* the app window sits where the frame's opening is; at rest it is bent onto the tilted frame's corners */
 .nh-hero .nh-content {
   position: absolute;
-  left: 7.14%;
-  top: 9.23%;
-  width: 85.65%;
-  height: 81.25%;
+  left: 7.297%;
+  top: 12.567%;
+  width: 85.347%;
+  height: 74.171%;
   transform-origin: 0 0;
   transform: var(--nh-rest, none);
   transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -302,11 +302,16 @@
   height: 100%;
   pointer-events: none;
   user-select: none;
-  filter: drop-shadow(0 1.6cqw 2.2cqw rgba(8, 40, 22, 0.3));
+  filter: brightness(0.88) saturate(1.1) drop-shadow(0 1.6cqw 2.2cqw rgba(8, 40, 22, 0.35));
   transition: opacity 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .nh-hero .nh-frame-flat {
   opacity: 0;
+  top: 9.089%;
+  height: 81.822%;
+}
+.nh-hero .nh-mirror {
+  transform: scaleX(-1);
 }
 /* hover, keyboard focus, the 360° turn and small screens: the card is flat, like the current hero's card on hover */
 .nh-hero .nh-tablet:hover .nh-content,
@@ -338,9 +343,9 @@
 .nh-hero .nh-screen {
   width: 100%;
   height: 100%;
-  border-radius: 1.3cqw;
+  border-radius: 1.6cqw;
   overflow: hidden;
-  background: #f6f1e5;
+  background: linear-gradient(160deg, #e9e8d2, #dde3c7);
   display: flex;
   flex-direction: column;
   box-shadow:
@@ -352,8 +357,8 @@
   align-items: center;
   gap: 0.6cqw;
   padding: 0.8cqw 1.4cqw;
-  height: 3.2cqw;
-  background: #f6f1e5;
+  height: 2.7cqw;
+  background: transparent;
 }
 .nh-hero .nh-logo-s {
   width: 1.5cqw;
@@ -398,7 +403,7 @@
   font-family: Inter, system-ui, sans-serif;
 }
 .nh-hero .nh-form h2 {
-  margin: 0 0 0.3cqw;
+  margin: 0 0 0.1cqw;
   font-size: 1.05cqw;
   font-weight: 700;
   font-family: "Source Serif 4", Georgia, serif;
@@ -408,26 +413,26 @@
   display: block;
   font-size: 0.72cqw;
   color: #2d4a3a;
-  margin-top: 0.38cqw;
+  margin-top: 0.26cqw;
 }
 .nh-hero .nh-form input {
   display: block;
   width: 100%;
   margin-top: 0.25cqw;
-  height: 1.7cqw;
+  height: 1.5cqw;
   padding: 0 0.7cqw;
   font:
     500 0.82cqw Inter,
     system-ui,
     sans-serif;
   color: #12301f;
-  background: #fff;
+  background: #f3f2e4;
   border: 0.08cqw solid #dfe4d2;
   border-radius: 0.5cqw;
 }
 .nh-hero .nh-slider {
   position: relative;
-  margin-top: 0.8cqw;
+  margin-top: 0.6cqw;
   height: 0.3cqw;
   border-radius: 9cqw;
   background: #d9dfc9;
@@ -452,8 +457,8 @@
   background: var(--nh-green);
 }
 .nh-hero .nh-gen {
-  margin-top: 0.7cqw;
-  height: 1.9cqw;
+  margin-top: 0.5cqw;
+  height: 1.65cqw;
   border: 0;
   border-radius: 0.5cqw;
   background: var(--nh-green);
@@ -471,25 +476,36 @@
   overflow: hidden;
   min-height: 0;
   background-size: cover;
-  background-position: center top;
+  background-position: center 40%;
   color: #123d29;
+  filter: saturate(0.95) brightness(0.93);
 }
-/* the picture already holds the ornament line and the price; only the two text lines are live */
+/* The picture already holds the ornament line and the price; only the two text lines are live. The picture is
+   scaled to the box's width and shifted up, so its ornament line is found from the box's own size (--dv). */
+.nh-hero .nh-ad {
+  font-size: 1cqw; /* 1em inside the ad = 1cqw of the hero */
+}
+.nh-hero .nh-ad-fit {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  --dv: calc(32cqw - (100cqw - 100cqh) * 0.4);
+}
 .nh-hero .nh-ad-title {
   position: absolute;
-  left: 6.5%;
-  top: 8%;
-  width: 40%;
-  font-size: 2.25cqw;
+  left: 5.5cqw;
+  width: 42cqw;
+  bottom: calc(100cqh - var(--dv) + 1.2em);
+  font-size: 1.8em;
   line-height: 1.02;
   font-weight: 700;
 }
 .nh-hero .nh-ad-feat {
   position: absolute;
-  left: 9%;
-  top: 36%;
-  width: 30%;
-  font-size: 1.25cqw;
+  left: 8cqw;
+  width: 30cqw;
+  top: calc(var(--dv) + 1.4em);
+  font-size: 1.05em;
   line-height: 1.12;
   font-weight: 500;
   text-align: center;
@@ -832,4 +848,31 @@ body:has(.nh-embedded) header .hdr {
   .nh-hero.nh-embedded .nh-stage {
     translate: none;
   }
+}
+
+/* ---- sit the tablet on the podium: tint the glass green, cast a shadow, and mirror it in the floor ---- */
+.nh-hero .nh-card {
+  -webkit-box-reflect: below -0.6cqw linear-gradient(transparent 80%, rgba(255, 255, 255, 0.1));
+}
+.nh-hero .nh-tablet::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -9%;
+  height: 12%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(6, 32, 18, 0.5), transparent 70%);
+  filter: blur(0.8cqw);
+  pointer-events: none;
+  z-index: -1;
+}
+.nh-hero .nh-content::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 1.6cqw;
+  background: linear-gradient(135deg, rgba(120, 170, 130, 0.14), rgba(20, 60, 35, 0.12));
+  mix-blend-mode: multiply;
 }

@@ -56,16 +56,32 @@ function FeatureIcon({ kind }: { kind: string }) {
   );
 }
 
-// Where the glass frame's opening sits in each frame picture (1512 x 1040), as fractions of the picture.
+// The frame pictures: the tilted one is 1512 x 1040 and the straight one is 1672 x 941. The card box has the
+// tilted picture's shape; the straight picture is fitted across its width and centred in it.
 const W = 1512;
 const H = 1040;
-const FLAT = { x: 108 / W, y: 96 / H, w: 1295 / W, h: 845 / H };
+const FLAT_SCALE = W / 1672;
+const FLAT_TOP = (H - 941 * FLAT_SCALE) / 2;
+// where the opening sits in the straight frame, as fractions of the card box
+const FLAT = {
+  x: (122 * FLAT_SCALE) / W,
+  y: (40 * FLAT_SCALE + FLAT_TOP) / H,
+  w: (1427 * FLAT_SCALE) / W,
+  h: (853 * FLAT_SCALE) / H,
+};
 // the four corners (top-left, top-right, bottom-right, bottom-left) of the opening in the tilted frame picture
-const TILT: Array<[number, number]> = [
-  [102 / W, 159 / H],
-  [1319 / W, 25 / H],
-  [1450 / W, 915 / H],
-  [104 / W, 991 / H],
+const TILT_LEFT: Array<[number, number]> = [
+  [112 / W, 160 / H],
+  [1311 / W, 29 / H],
+  [1455 / W, 910 / H],
+  [114 / W, 983 / H],
+];
+// mirrored, for a frame that leans the other way
+const TILT_RIGHT: Array<[number, number]> = [
+  [1 - TILT_LEFT[1]![0], TILT_LEFT[1]![1]],
+  [1 - TILT_LEFT[0]![0], TILT_LEFT[0]![1]],
+  [1 - TILT_LEFT[3]![0], TILT_LEFT[3]![1]],
+  [1 - TILT_LEFT[2]![0], TILT_LEFT[2]![1]],
 ];
 
 /** The matrix3d that bends a w x h rectangle onto four corner points (a perspective fit). */
@@ -112,9 +128,11 @@ interface HeroNewProps {
   dark?: boolean;
   onTry?: () => void;
   onTour?: () => void;
+  /** Which way the frame leans at rest. "right" is the tilted picture mirrored. */
+  tilt?: "left" | "right";
 }
 
-export function HeroNew({ embedded = false, dark: darkProp, onTry, onTour }: HeroNewProps = {}) {
+export function HeroNew({ embedded = false, dark: darkProp, onTry, onTour, tilt = "left" }: HeroNewProps = {}) {
   const tabletRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -131,7 +149,9 @@ export function HeroNew({ embedded = false, dark: darkProp, onTry, onTour }: Her
       const ch = FLAT.h * th;
       const ox = FLAT.x * tw;
       const oy = FLAT.y * th;
-      const q = TILT.map(([x, y]) => [x * tw - ox, y * th - oy] as [number, number]);
+      const q = (tilt === "right" ? TILT_RIGHT : TILT_LEFT).map(
+        ([x, y]) => [x * tw - ox, y * th - oy] as [number, number],
+      );
       content.style.setProperty("--nh-rest", quadMatrix(cw, ch, q));
     };
     fit();
@@ -139,7 +159,7 @@ export function HeroNew({ embedded = false, dark: darkProp, onTry, onTour }: Her
     const ro = new ResizeObserver(fit);
     ro.observe(tablet);
     return () => ro.disconnect();
-  }, []);
+  }, [tilt]);
 
   // One horizontal 360° turn of the card on the first scroll (or after half a second): the same turn,
   // length and easing as the card in the current hero. While it turns the card sits flat.
@@ -334,13 +354,20 @@ export function HeroNew({ embedded = false, dark: darkProp, onTry, onTour }: Her
                         aria-label="Classic Panjabi, Premium Cotton, ৳1,299"
                         style={{ backgroundImage: `url(${panjabi})` }}
                       >
-                        <b className="nh-ad-title">Classic Panjabi</b>
-                        <span className="nh-ad-feat">Premium Cotton</span>
+                        <div className="nh-ad-fit">
+                          <b className="nh-ad-title">Classic Panjabi</b>
+                          <span className="nh-ad-feat">Premium Cotton</span>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-                <img className="nh-frame nh-frame-tilted" src={frameTilted} alt="" aria-hidden="true" />
+                <img
+                  className={`nh-frame nh-frame-tilted${tilt === "right" ? " nh-mirror" : ""}`}
+                  src={frameTilted}
+                  alt=""
+                  aria-hidden="true"
+                />
                 <img className="nh-frame nh-frame-flat" src={frameFlat} alt="" aria-hidden="true" />
               </div>
             </div>
@@ -364,5 +391,7 @@ export function HeroNew({ embedded = false, dark: darkProp, onTry, onTour }: Her
 }
 
 export function HeroPreview() {
-  return <HeroNew />;
+  // /hero-preview?tilt=right shows the mirrored, right-leaning frame
+  const tilt = new URLSearchParams(globalThis.location?.search).get("tilt") === "right" ? "right" : "left";
+  return <HeroNew tilt={tilt} />;
 }
