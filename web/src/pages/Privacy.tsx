@@ -11,7 +11,7 @@ const items: Array<[string, string]> = [
   ],
   [
     "Email",
-    "When you sign up we email one 6-digit code to confirm the address is yours, through a mail service (Mailjet). That is the only email we send.",
+    "When you sign up we email you a 6-digit code to confirm the address is yours, and if you ask to reset your password we email you a link. They are sent through Gmail (a Google service). Those are the only emails we send.",
   ],
   [
     "AI services",
@@ -19,7 +19,7 @@ const items: Array<[string, string]> = [
   ],
   [
     "Where it is stored",
-    "On free hosting: the site runs on Render and the database is on Neon. Your browser keeps one sign-in cookie so you stay signed in.",
+    "On free hosting: the site runs on Render and the database is on Supabase (in Singapore). Your browser keeps one sign-in cookie so you stay signed in.",
   ],
   [
     "Your choices",
