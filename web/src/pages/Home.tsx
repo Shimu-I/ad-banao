@@ -12,6 +12,7 @@ import {
 import { flushSync } from "react-dom";
 
 import { apiBase, logout, me, type User } from "@/lib/auth";
+import { HeroNew } from "@/pages/hero-new/HeroNew";
 import "@/legacy/home.css";
 import "@/legacy/compat.css";
 import { AdArt, AdLeaves, type Art } from "./home/art";
@@ -125,7 +126,8 @@ function sliderFor(n: number) {
  * The home page at /next/: the sample ad maker (all in the browser), features, how it works, examples, questions,
  * and the sign-in and sign-up screen (#signin, #signup) shown under the nav bar.
  */
-export function Home() {
+/** hero="classic" keeps the original hero (served at /classic-hero); the default shows the new one. */
+export function Home({ hero = "new" }: { hero?: "new" | "classic" } = {}) {
   const [lang, setLang] = useState<Lang>(() => (stored("adbanao-lang") === "bn" ? "bn" : "en"));
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [user, setUser] = useState<User | null>(null);
@@ -735,258 +737,262 @@ export function Home() {
       />
       <main id="top" style={authOpen ? { display: "none" } : undefined}>
         {" "}
-        <section className="hero">
-          {" "}
-          <div className="wrap hero-grid">
+        {hero === "classic" ? (
+          <section className="hero">
             {" "}
-            <div className="hero-copy">
+            <div className="wrap hero-grid">
               {" "}
-              <div className="eyebrow upper">
-                <span>{t("eyebrow.create")}</span>
-              </div>{" "}
-              <h1 className="display">{t("h1")}</h1> <p className="lede">{t("lede")}</p>{" "}
-              <div className="hero-note">
+              <div className="hero-copy">
                 {" "}
-                <svg aria-hidden="true">
-                  <use href="#i-shield-fill" />
-                </svg>
-                <span>{t("note")}</span>{" "}
-              </div>{" "}
-              <div className="flex flex-wrap gap-3">
-                {" "}
-                <button type="button" id="trySample" className="btn" onClick={trySample}>
+                <div className="eyebrow upper">
+                  <span>{t("eyebrow.create")}</span>
+                </div>{" "}
+                <h1 className="display">{t("h1")}</h1> <p className="lede">{t("lede")}</p>{" "}
+                <div className="hero-note">
                   {" "}
-                  <span>{t("trySample")}</span>
-                  <svg className="i" aria-hidden="true">
-                    <use href="#i-arrow" />
-                  </svg>{" "}
-                </button>{" "}
-                <button type="button" id="seeHow" className="btn-line" onClick={() => void tour()}>
-                  {" "}
-                  <svg className="i" aria-hidden="true">
-                    <use href="#i-play" />
+                  <svg aria-hidden="true">
+                    <use href="#i-shield-fill" />
                   </svg>
-                  <span>{t("seeHow")}</span>{" "}
-                </button>{" "}
-              </div>{" "}
-            </div>{" "}
-            <div className="stage" id="stage" ref={stageRef}>
-              {" "}
-              <svg className="stage-ticks" viewBox="0 0 60 56" aria-hidden="true">
-                {" "}
-                <g fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round">
+                  <span>{t("note")}</span>{" "}
+                </div>{" "}
+                <div className="flex flex-wrap gap-3">
                   {" "}
-                  <path className="tk tk1" d="M8 30l-4-18" /> <path className="tk tk2" d="M24 20l10-14" />{" "}
-                  <path className="tk tk3" d="M38 38l18-6" />{" "}
-                </g>{" "}
-              </svg>{" "}
-              <div className="win" role="group" aria-label="Ad maker" ref={winRef}>
-                {" "}
-                <div className="win-top" aria-hidden="true">
-                  {" "}
-                  <span className="logo">{"a."}</span>
-                  <span className="wm">{"AdBanao"}</span>{" "}
-                  <span className="win-links">
-                    <span>{t("nav.how")}</span>
-                    <span>{t("nav.features")}</span>
-                    <span>{t("nav.faq")}</span>
-                  </span>{" "}
-                  <button type="button" className="btn" tabIndex={-1} data-act="start">
+                  <button type="button" id="trySample" className="btn" onClick={trySample}>
                     {" "}
-                    <span>{t("startFree")}</span>{" "}
+                    <span>{t("trySample")}</span>
+                    <svg className="i" aria-hidden="true">
+                      <use href="#i-arrow" />
+                    </svg>{" "}
+                  </button>{" "}
+                  <button type="button" id="seeHow" className="btn-line" onClick={() => void tour()}>
+                    {" "}
+                    <svg className="i" aria-hidden="true">
+                      <use href="#i-play" />
+                    </svg>
+                    <span>{t("seeHow")}</span>{" "}
                   </button>{" "}
                 </div>{" "}
-                <div className="win-body">
+              </div>{" "}
+              <div className="stage" id="stage" ref={stageRef}>
+                {" "}
+                <svg className="stage-ticks" viewBox="0 0 60 56" aria-hidden="true">
                   {" "}
-                  <form
-                    className="win-form"
-                    id="adForm"
-                    noValidate
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void checkAd();
-                    }}
-                  >
+                  <g fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round">
                     {" "}
-                    <h2>{t("f.title")}</h2>{" "}
-                    <Field
-                      id="fName"
-                      label={t("f.name")}
-                      value={form.name}
-                      max={40}
-                      inputRef={nameIn}
-                      onChange={(v) => typeForm("name", v)}
-                    />
-                    <Field
-                      id="fPrice"
-                      label={t("f.price")}
-                      value={form.price}
-                      max={9}
-                      decimal
-                      inputRef={priceIn}
-                      onChange={(v) => typeForm("price", v)}
-                    />
-                    <Field
-                      id="fFeature"
-                      label={t("f.feature")}
-                      value={form.feature}
-                      max={36}
-                      onChange={(v) => typeForm("feature", v)}
-                    />
-                    <Field
-                      id="fAdPrice"
-                      label={t("f.adprice")}
-                      value={form.adprice}
-                      max={9}
-                      decimal
-                      onChange={typeAdPrice}
-                    />
-                    <input
-                      id="fSlider"
-                      className="range"
-                      type="range"
-                      min="0"
-                      max={String(slider.max)}
-                      step="1"
-                      value={String(slider.value)}
-                      style={{ "--p": slider.p } as CSSProperties}
-                      onChange={(e) => slide(Number(e.target.value))}
-                      aria-label="Ad price slider"
-                    />{" "}
-                    <button
-                      type="submit"
-                      id="checkBtn"
-                      className="btn sans"
-                      ref={checkRef}
-                      disabled={busy}
-                      aria-busy={busy ? "true" : undefined}
+                    <path className="tk tk1" d="M8 30l-4-18" /> <path className="tk tk2" d="M24 20l10-14" />{" "}
+                    <path className="tk tk3" d="M38 38l18-6" />{" "}
+                  </g>{" "}
+                </svg>{" "}
+                <div className="win" role="group" aria-label="Ad maker" ref={winRef}>
+                  {" "}
+                  <div className="win-top" aria-hidden="true">
+                    {" "}
+                    <span className="logo">{"a."}</span>
+                    <span className="wm">{"AdBanao"}</span>{" "}
+                    <span className="win-links">
+                      <span>{t("nav.how")}</span>
+                      <span>{t("nav.features")}</span>
+                      <span>{t("nav.faq")}</span>
+                    </span>{" "}
+                    <button type="button" className="btn" tabIndex={-1} data-act="start">
+                      {" "}
+                      <span>{t("startFree")}</span>{" "}
+                    </button>{" "}
+                  </div>{" "}
+                  <div className="win-body">
+                    {" "}
+                    <form
+                      className="win-form"
+                      id="adForm"
+                      noValidate
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void checkAd();
+                      }}
                     >
                       {" "}
-                      <span id="checkLabel">{t(busy ? "f.checking" : "f.check")}</span>{" "}
-                    </button>{" "}
-                  </form>{" "}
-                  <div className="win-out">
-                    {" "}
-                    <div className="ad" id="ad" data-art={art}>
-                      {" "}
-                      <svg
-                        className="ad-leaves"
-                        id="adLeaves"
-                        viewBox="0 0 300 312"
-                        preserveAspectRatio="xMidYMid slice"
-                        aria-hidden="true"
+                      <h2>{t("f.title")}</h2>{" "}
+                      <Field
+                        id="fName"
+                        label={t("f.name")}
+                        value={form.name}
+                        max={40}
+                        inputRef={nameIn}
+                        onChange={(v) => typeForm("name", v)}
+                      />
+                      <Field
+                        id="fPrice"
+                        label={t("f.price")}
+                        value={form.price}
+                        max={9}
+                        decimal
+                        inputRef={priceIn}
+                        onChange={(v) => typeForm("price", v)}
+                      />
+                      <Field
+                        id="fFeature"
+                        label={t("f.feature")}
+                        value={form.feature}
+                        max={36}
+                        onChange={(v) => typeForm("feature", v)}
+                      />
+                      <Field
+                        id="fAdPrice"
+                        label={t("f.adprice")}
+                        value={form.adprice}
+                        max={9}
+                        decimal
+                        onChange={typeAdPrice}
+                      />
+                      <input
+                        id="fSlider"
+                        className="range"
+                        type="range"
+                        min="0"
+                        max={String(slider.max)}
+                        step="1"
+                        value={String(slider.value)}
+                        style={{ "--p": slider.p } as CSSProperties}
+                        onChange={(e) => slide(Number(e.target.value))}
+                        aria-label="Ad price slider"
+                      />{" "}
+                      <button
+                        type="submit"
+                        id="checkBtn"
+                        className="btn sans"
+                        ref={checkRef}
+                        disabled={busy}
+                        aria-busy={busy ? "true" : undefined}
                       >
-                        <AdLeaves art={art} />
-                      </svg>{" "}
-                      <div className="ad-art" id="adArt" aria-hidden="true">
-                        <AdArt art={art} />
-                      </div>{" "}
-                      <div className="ad-copy">
                         {" "}
-                        <h3 className="ad-name">
+                        <span id="checkLabel">{t(busy ? "f.checking" : "f.check")}</span>{" "}
+                      </button>{" "}
+                    </form>{" "}
+                    <div className="win-out">
+                      {" "}
+                      <div className="ad" id="ad" data-art={art}>
+                        {" "}
+                        <svg
+                          className="ad-leaves"
+                          id="adLeaves"
+                          viewBox="0 0 300 312"
+                          preserveAspectRatio="xMidYMid slice"
+                          aria-hidden="true"
+                        >
+                          <AdLeaves art={art} />
+                        </svg>{" "}
+                        <div className="ad-art" id="adArt" aria-hidden="true">
+                          <AdArt art={art} />
+                        </div>{" "}
+                        <div className="ad-copy">
                           {" "}
-                          <span
-                            id="adName"
-                            ref={adRefs.name}
+                          <h3 className="ad-name">
+                            {" "}
+                            <span
+                              id="adName"
+                              ref={adRefs.name}
+                              contentEditable
+                              suppressContentEditableWarning
+                              role="textbox"
+                              aria-label="Ad product name"
+                              spellCheck={false}
+                              {...adEvents("name")}
+                            />{" "}
+                          </h3>{" "}
+                          <p
+                            className="ad-feature"
+                            id="adFeature"
+                            ref={adRefs.feature}
                             contentEditable
                             suppressContentEditableWarning
                             role="textbox"
-                            aria-label="Ad product name"
+                            aria-label="Ad key feature"
                             spellCheck={false}
-                            {...adEvents("name")}
+                            {...adEvents("feature")}
                           />{" "}
-                        </h3>{" "}
-                        <p
-                          className="ad-feature"
-                          id="adFeature"
-                          ref={adRefs.feature}
+                        </div>{" "}
+                        <div
+                          className="ad-price"
+                          id="adPrice"
+                          ref={adRefs.price}
                           contentEditable
                           suppressContentEditableWarning
                           role="textbox"
-                          aria-label="Ad key feature"
+                          aria-label="Ad price"
                           spellCheck={false}
-                          {...adEvents("feature")}
+                          {...adEvents("price")}
                         />{" "}
                       </div>{" "}
                       <div
-                        className="ad-price"
-                        id="adPrice"
-                        ref={adRefs.price}
-                        contentEditable
-                        suppressContentEditableWarning
-                        role="textbox"
-                        aria-label="Ad price"
-                        spellCheck={false}
-                        {...adEvents("price")}
-                      />{" "}
-                    </div>{" "}
-                    <div
-                      className={checking ? "status is-checking" : "status"}
-                      id="status"
-                      data-level={view.level}
-                      role="status"
-                      aria-live="polite"
-                    >
-                      {" "}
-                      <span className="si">
-                        <svg aria-hidden="true">
-                          <use id="statusIcon" href={view.level === "ok" ? "#i-check" : "#i-alert"} />
-                        </svg>
-                      </span>{" "}
-                      <span id="statusMsg">{view.msg}</span>{" "}
-                      <button
-                        type="button"
-                        className="link-btn"
-                        id="detailsBtn"
-                        aria-expanded="true"
-                        aria-controls="checkList"
-                        hidden
-                      >
-                        {t(demo.detailsOpen ? "hide" : "details")}
-                      </button>{" "}
-                    </div>{" "}
-                    <ul className="checks" id="checkList">
-                      {view.items.map((it, i) => (
-                        <CheckRow key={i} item={it} onFix={fix} />
-                      ))}
-                    </ul>{" "}
-                    <p className="hint hint-top" id="approveHint" hidden={demo.checked || demo.approved}>
-                      {t("needCheck")}
-                    </p>{" "}
-                    <div className="actions">
-                      {" "}
-                      <button
-                        type="button"
-                        className="btn sans"
-                        id="approveBtn"
-                        ref={approveRef}
-                        aria-describedby="approveHint"
-                        disabled={demo.approved || !view.canApprove}
-                        data-done={demo.approved ? "1" : ""}
-                        onClick={() => setDemo((d) => ({ ...d, approved: true }))}
+                        className={checking ? "status is-checking" : "status"}
+                        id="status"
+                        data-level={view.level}
+                        role="status"
+                        aria-live="polite"
                       >
                         {" "}
-                        <svg className="i" aria-hidden="true">
-                          <use href="#i-check" />
-                        </svg>
-                        <span id="approveLabel">{t(demo.approved ? "approvedBtn" : "approveBtn")}</span>{" "}
-                      </button>{" "}
-                      <button
-                        type="button"
-                        className="btn-line sans"
-                        id="copyBtn"
-                        hidden={!demo.approved}
-                        onClick={() => void copy()}
-                      >
-                        {t("copy")}
-                      </button>{" "}
+                        <span className="si">
+                          <svg aria-hidden="true">
+                            <use id="statusIcon" href={view.level === "ok" ? "#i-check" : "#i-alert"} />
+                          </svg>
+                        </span>{" "}
+                        <span id="statusMsg">{view.msg}</span>{" "}
+                        <button
+                          type="button"
+                          className="link-btn"
+                          id="detailsBtn"
+                          aria-expanded="true"
+                          aria-controls="checkList"
+                          hidden
+                        >
+                          {t(demo.detailsOpen ? "hide" : "details")}
+                        </button>{" "}
+                      </div>{" "}
+                      <ul className="checks" id="checkList">
+                        {view.items.map((it, i) => (
+                          <CheckRow key={i} item={it} onFix={fix} />
+                        ))}
+                      </ul>{" "}
+                      <p className="hint hint-top" id="approveHint" hidden={demo.checked || demo.approved}>
+                        {t("needCheck")}
+                      </p>{" "}
+                      <div className="actions">
+                        {" "}
+                        <button
+                          type="button"
+                          className="btn sans"
+                          id="approveBtn"
+                          ref={approveRef}
+                          aria-describedby="approveHint"
+                          disabled={demo.approved || !view.canApprove}
+                          data-done={demo.approved ? "1" : ""}
+                          onClick={() => setDemo((d) => ({ ...d, approved: true }))}
+                        >
+                          {" "}
+                          <svg className="i" aria-hidden="true">
+                            <use href="#i-check" />
+                          </svg>
+                          <span id="approveLabel">{t(demo.approved ? "approvedBtn" : "approveBtn")}</span>{" "}
+                        </button>{" "}
+                        <button
+                          type="button"
+                          className="btn-line sans"
+                          id="copyBtn"
+                          hidden={!demo.approved}
+                          onClick={() => void copy()}
+                        >
+                          {t("copy")}
+                        </button>{" "}
+                      </div>{" "}
                     </div>{" "}
                   </div>{" "}
                 </div>{" "}
               </div>{" "}
             </div>{" "}
-          </div>{" "}
-        </section>{" "}
+          </section>
+        ) : (
+          <HeroNew embedded dark={theme === "dark"} onTry={trySample} onTour={() => void tour()} />
+        )}{" "}
         <section id="features" className="sect" style={{ scrollMarginTop: "1rem" }} aria-labelledby="featTitle">
           {" "}
           <div className="wrap">
