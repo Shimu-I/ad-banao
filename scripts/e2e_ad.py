@@ -51,17 +51,26 @@ with sync_playwright() as p:
     context = browser.new_context(viewport={"width": 1400, "height": 900}, accept_downloads=True)
     api = context.request  # shares cookies with the pages, so the browser is signed in after sign-up
 
+    def csrf_headers() -> dict[str, str]:
+        """The X-CSRF-Token header the web app would send (P2-12), once the API has set the cookie."""
+        token = next((c["value"] for c in context.cookies() if c["name"] == "csrf_token"), None)
+        return {"X-CSRF-Token": token} if token else {}
+
+    def post(url: str, data: dict[str, Any] | None = None, multipart: dict[str, Any] | None = None) -> APIResponse:
+        """POST as the signed-in browser would, with the CSRF header."""
+        return api.post(url, data=data, multipart=multipart, headers=csrf_headers())
+
     email = f"e2ead{int(time.time())}@example.com"
     ok_json(
-        api.post(
+        post(
             f"{WEB}/api/v1/auth/signup", data={"email": email, "password": "blue-River-42", "display_name": "E2E Ads"}
         ),
         "sign up",
     )
     check("signed up", True)
-    brand = ok_json(api.post(f"{WEB}/api/v1/brands", data={"name": "E2E Brand"}), "brand")
+    brand = ok_json(post(f"{WEB}/api/v1/brands", data={"name": "E2E Brand"}), "brand")
     product = ok_json(
-        api.post(
+        post(
             f"{WEB}/api/v1/products",
             data={
                 "brand_id": brand["id"],
@@ -74,13 +83,13 @@ with sync_playwright() as p:
         "product",
     )
     ok_json(
-        api.post(
+        post(
             f"{WEB}/api/v1/products/{product['id']}/image",
             multipart={"file": {"name": "p.png", "mimeType": "image/png", "buffer": photo_bytes()}},
         ),
         "photo",
     )
-    ad = ok_json(api.post(f"{WEB}/api/v1/products/{product['id']}/ads", data={}), "make ad")
+    ad = ok_json(post(f"{WEB}/api/v1/products/{product['id']}/ads", data={}), "make ad")
     check("an ad was made from the product", bool(ad.get("id")) and bool(ad.get("headline")), str(ad)[:200])
 
     context.add_init_script(

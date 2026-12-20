@@ -12,7 +12,8 @@ SCRIPT = ROOT / "scripts" / "smoke_test.py"
 
 # Load the script without running it, swap the API checks for one Bangla check, then use its real entry point.
 DRIVER = """
-import importlib.util, sys
+import importlib.util, pathlib, sys
+sys.path.insert(0, str(pathlib.Path(sys.argv[1]).parent))  # the script imports its sibling csrf_client
 spec = importlib.util.spec_from_file_location("smoke_test", sys.argv[1])
 smoke = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(smoke)

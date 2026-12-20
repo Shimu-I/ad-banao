@@ -135,7 +135,7 @@
                 "exec": [
                   "pm.test(\"[PM-AUTH-001] status 201\", () => pm.response.to.have.status(201));",
                   "pm.test(\"[PM-AUTH-001] schema UserRead\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_UserRead\"))));",
-                  "pm.test(\"[PM-AUTH-001] session cookie set\", () => pm.expect(pm.response.headers.get(\"Set-Cookie\") || \"\").to.include(\"adbanao_session=\"));",
+                  "pm.test(\"[PM-AUTH-001] session cookie set\", () => pm.expect(pm.response.headers.filter((h) => h.key.toLowerCase() === \"set-cookie\").map((h) => h.value).join(\"\\n\")).to.include(\"adbanao_session=\"));",
                   "pm.test(\"[PM-AUTH-001] email is the one signed up with, lower-case\", () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get(\"email\").toLowerCase()));"
                 ]
               }
@@ -318,7 +318,7 @@
                   "pm.test(\"[API-EMAIL-001] status 422\", () => pm.response.to.have.status(422));",
                   "pm.test(\"[API-EMAIL-001] schema ErrorBody\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_ErrorBody\"))));",
                   "pm.test(\"[API-EMAIL-001] code disposable_email\", () => pm.expect(pm.response.json().code).to.eql(\"disposable_email\"));",
-                  "pm.test(\"[API-EMAIL-001] no session cookie (no account)\", () => pm.expect(pm.response.headers.get(\"Set-Cookie\") || \"\").not.to.include(\"adbanao_session=\"));",
+                  "pm.test(\"[API-EMAIL-001] no session cookie (no account)\", () => pm.expect(pm.response.headers.filter((h) => h.key.toLowerCase() === \"set-cookie\").map((h) => h.value).join(\"\\n\")).not.to.include(\"adbanao_session=\"));",
                   "pm.test(\"[API-EMAIL-001] message asks for a permanent address\", () => pm.expect(pm.response.json().detail.message).to.match(/permanent email/i));"
                 ]
               }
@@ -361,7 +361,7 @@
                   "pm.test(\"[API-EMAIL-002] status 422\", () => pm.response.to.have.status(422));",
                   "pm.test(\"[API-EMAIL-002] schema ErrorBody\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_ErrorBody\"))));",
                   "pm.test(\"[API-EMAIL-002] code undeliverable_domain\", () => pm.expect(pm.response.json().code).to.eql(\"undeliverable_domain\"));",
-                  "pm.test(\"[API-EMAIL-002] no session cookie (no account)\", () => pm.expect(pm.response.headers.get(\"Set-Cookie\") || \"\").not.to.include(\"adbanao_session=\"));"
+                  "pm.test(\"[API-EMAIL-002] no session cookie (no account)\", () => pm.expect(pm.response.headers.filter((h) => h.key.toLowerCase() === \"set-cookie\").map((h) => h.value).join(\"\\n\")).not.to.include(\"adbanao_session=\"));"
                 ]
               }
             }
@@ -403,7 +403,7 @@
                   "pm.test(\"[API-EMAIL-001] status 422\", () => pm.response.to.have.status(422));",
                   "pm.test(\"[API-EMAIL-001] schema ErrorBody\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_ErrorBody\"))));",
                   "pm.test(\"[API-EMAIL-001] code email_typo\", () => pm.expect(pm.response.json().code).to.eql(\"email_typo\"));",
-                  "pm.test(\"[API-EMAIL-001] no session cookie (no account)\", () => pm.expect(pm.response.headers.get(\"Set-Cookie\") || \"\").not.to.include(\"adbanao_session=\"));",
+                  "pm.test(\"[API-EMAIL-001] no session cookie (no account)\", () => pm.expect(pm.response.headers.filter((h) => h.key.toLowerCase() === \"set-cookie\").map((h) => h.value).join(\"\\n\")).not.to.include(\"adbanao_session=\"));",
                   "pm.test(\"[API-EMAIL-001] suggests gmail.com\", () => pm.expect(pm.response.json().detail.suggestion).to.eql(\"gmail.com\"));"
                 ]
               }

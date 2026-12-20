@@ -2,7 +2,12 @@
 
 import json
 import logging
+import re
+import secrets
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from http.cookies import CookieError, SimpleCookie
 
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
@@ -11,6 +16,10 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.core.request_context import REQUEST_ID_HEADER, clean_request_id, request_id_var
 
 access_log = logging.getLogger("app.access")
+
+# Features no page uses; denying them means an injected script or a framed page cannot ask for them either.
+PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
+HSTS = "max-age=31536000; includeSubDomains"  # one year; no preload, which is hard to undo
 
 
 class RequestIdMiddleware:
@@ -106,21 +115,164 @@ class BodySizeLimitMiddleware:
 
 
 class SecurityHeadersMiddleware:
-    """Adds headers every response needs, such as nosniff, so a browser never runs an upload as a page or script."""
+    """Adds the security headers every response needs (P2-12, SEC-HDR-001).
 
-    def __init__(self, app: ASGIApp) -> None:
-        """Wrap the next ASGI app."""
+    nosniff stops a browser from running an upload as a page or script; the Content-Security-Policy limits where
+    scripts, styles, fonts and images may come from and, with frame-ancestors and X-Frame-Options, forbids framing
+    the site; Referrer-Policy and Permissions-Policy trim what other sites learn and which browser features pages may
+    ask for; HSTS (production only, where every address is HTTPS) keeps browsers on HTTPS. A header a route set
+    itself is kept.
+    """
+
+    def __init__(
+        self, app: ASGIApp, csp: str, legacy_csp: str, is_legacy_page: Callable[[str], bool], hsts: bool
+    ) -> None:
+        """Wrap the next ASGI app.
+
+        Args:
+            app: The next ASGI app.
+            csp: The policy for the React app, the API and everything else.
+            legacy_csp: The looser policy for the old pages, whose inline scripts are not moved out yet (P4).
+            is_legacy_page: Tells from a path whether it is an old page that needs `legacy_csp`.
+            hsts: Send Strict-Transport-Security (production only).
+        """
         self.app = app
+        self.csp = csp
+        self.legacy_csp = legacy_csp
+        self.is_legacy_page = is_legacy_page
+        self.hsts = hsts
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Pass the call on and add the headers to the response start."""
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        path: str = scope["path"]
+        policy = self.legacy_csp if self.is_legacy_page(path) else self.csp
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
-                MutableHeaders(scope=message).setdefault("X-Content-Type-Options", "nosniff")
+                headers = MutableHeaders(scope=message)
+                headers.setdefault("X-Content-Type-Options", "nosniff")
+                headers.setdefault("Content-Security-Policy", policy)
+                headers.setdefault("X-Frame-Options", "DENY")  # for browsers that predate frame-ancestors
+                headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+                headers.setdefault("Permissions-Policy", PERMISSIONS_POLICY)
+                if self.hsts:
+                    headers.setdefault("Strict-Transport-Security", HSTS)
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
+
+
+CSRF_COOKIE = "csrf_token"
+CSRF_HEADER = "X-CSRF-Token"
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
+
+
+def _cookies(headers: Headers) -> dict[str, str]:
+    jar: SimpleCookie = SimpleCookie()
+    try:
+        jar.load(headers.get("cookie", ""))
+    except CookieError:
+        return {}
+    return {name: morsel.value for name, morsel in jar.items()}
+
+
+@dataclass(frozen=True, slots=True)
+class CsrfConfig:
+    """What the CSRF check needs to know about the site.
+
+    Attributes:
+        session_cookie: Name of the sign-in cookie; a request without it is not checked for the token.
+        allowed_origins: Origins other than the site's own that may send changes (the dev page on another port).
+        origin_regex: Further allowed origins, for development only.
+        secure: Mark the cookie Secure (production, where the site is HTTPS).
+        domain: The cookie's domain, empty for the host only; matches the sign-in cookie's.
+        protected_prefix: Only paths under it are checked, such as /api/v1.
+    """
+
+    session_cookie: str
+    allowed_origins: tuple[str, ...]
+    origin_regex: str | None
+    secure: bool
+    domain: str
+    protected_prefix: str
+
+
+class CsrfMiddleware:
+    """Double-submit CSRF protection (P2-12, SEC-CSRF-001).
+
+    Every response to a browser without one sets a `csrf_token` cookie that the page's script may read. A request
+    that changes something (not GET, HEAD, OPTIONS) and carries the sign-in cookie must repeat the token in the
+    `X-CSRF-Token` header. Another site can make the browser send the cookies but cannot read the token to copy it,
+    so its forged request is answered 403. Requests without a sign-in cookie change nothing for a signed-in user
+    (sign-up, sign-in, password reset) and pass; a request whose Origin is another site is refused either way.
+    """
+
+    def __init__(self, app: ASGIApp, config: CsrfConfig) -> None:
+        """Wrap the next ASGI app and apply `config`."""
+        self.app = app
+        self.config = config
+        self.origin_regex = re.compile(config.origin_regex) if config.origin_regex else None
+
+    def _origin_ok(self, headers: Headers) -> bool:
+        origin = headers.get("origin")
+        if origin is None:
+            return True  # not a browser cross-site request, or a same-site one that sends none
+        host = headers.get("host", "")
+        if origin.split("://", 1)[-1] == host:
+            return True
+        return origin in self.config.allowed_origins or bool(self.origin_regex and self.origin_regex.match(origin))
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Refuse an unsafe request without a matching token, otherwise pass it on and seed the cookie."""
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = Headers(scope=scope)
+        cookies = _cookies(headers)
+        token = cookies.get(CSRF_COOKIE)
+        unsafe = scope["method"] not in SAFE_METHODS and scope["path"].startswith(self.config.protected_prefix)
+        if unsafe:
+            refusal = self._refusal(headers, cookies, token)
+            if refusal:
+                await self._refuse(scope, send, refusal, token is not None)
+                return
+        issued = None if token else secrets.token_urlsafe(32)
+
+        async def send_with_cookie(message: Message) -> None:
+            if issued and message["type"] == "http.response.start":
+                MutableHeaders(scope=message).append("Set-Cookie", self._cookie(issued))
+            await send(message)
+
+        await self.app(scope, receive, send_with_cookie)
+
+    def _refusal(self, headers: Headers, cookies: dict[str, str], token: str | None) -> str | None:
+        if not self._origin_ok(headers):
+            return "csrf_origin"
+        if self.config.session_cookie not in cookies:
+            return None
+        sent = headers.get(CSRF_HEADER)
+        if not token or not sent or not secrets.compare_digest(token.encode(), sent.encode()):
+            return "csrf_token"
+        return None
+
+    def _cookie(self, value: str) -> str:
+        # Not HttpOnly on purpose: the page's script reads it to send the header. SameSite=Lax like the sign-in cookie.
+        parts = [f"{CSRF_COOKIE}={value}", "Path=/", "SameSite=Lax"]
+        if self.config.secure:
+            parts.append("Secure")
+        if self.config.domain:
+            parts.append(f"Domain={self.config.domain}")
+        return "; ".join(parts)
+
+    async def _refuse(self, scope: Scope, send: Send, code: str, has_token: bool) -> None:
+        detail = "The request did not come from this site's own page. Reload the page and try again."
+        request_id = scope.get("state", {}).get("request_id", "-")
+        body = json.dumps({"detail": detail, "code": code, "request_id": request_id}).encode()
+        out = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
+        if not has_token:  # a client that lost the cookie gets a new one with the refusal, so its retry can work
+            out.append((b"set-cookie", self._cookie(secrets.token_urlsafe(32)).encode()))
+        await send({"type": "http.response.start", "status": 403, "headers": out})
+        await send({"type": "http.response.body", "body": body})

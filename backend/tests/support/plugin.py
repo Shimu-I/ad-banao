@@ -26,7 +26,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
+import httpx
 import pytest
 import pytest_socket
 import time_machine
@@ -58,6 +60,24 @@ def no_outside_network(request: pytest.FixtureRequest) -> None:
     # pytest-socket lifts the restriction again after each test (its own teardown hook).
     if request.node.get_closest_marker("enable_socket") is None:
         pytest_socket.socket_allow_hosts(LOCAL_HOSTS, allow_unix_socket=True)
+
+
+@pytest.fixture(autouse=True)
+def csrf_token_sent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Test clients act like the web app: they send the csrf_token cookie back as X-CSRF-Token (P2-12).
+
+    A test of the CSRF check itself passes its own X-CSRF-Token header (a wrong or empty one), which is kept.
+    """
+    original = httpx.Client.request
+
+    def request(self: httpx.Client, method: str, url: Any, **kwargs: Any) -> httpx.Response:
+        token = self.cookies.get("csrf_token")
+        headers = httpx.Headers(kwargs.pop("headers", None))
+        if token and method.upper() not in {"GET", "HEAD", "OPTIONS"} and "X-CSRF-Token" not in headers:
+            headers["X-CSRF-Token"] = token
+        return original(self, method, url, headers=headers, **kwargs)
+
+    monkeypatch.setattr(httpx.Client, "request", request)
 
 
 @pytest.fixture
