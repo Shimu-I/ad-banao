@@ -48,6 +48,8 @@ from app.schemas.admin import (
     UserBrief,
     UserPage,
 )
+from app.schemas.notifications import NotificationSend, NotificationSent, SentNotification
+from app.services import notifications as notes
 from app.storage import get_storage
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -746,6 +748,36 @@ def sign_out_everywhere(user_id: PathId, admin: User = Depends(require_admin), d
 
 
 # ---------- activity ----------
+
+
+@router.post("/notifications", response_model=NotificationSent, status_code=201)
+def send_notification(
+    body: NotificationSend, admin: User = Depends(require_admin), db: Session = Depends(get_db)
+) -> NotificationSent:
+    """Send a message to one user, or to every active user when no user is named."""
+    if body.user_id is None:
+        ids = notes.active_user_ids(db)
+        detail = f"everyone: {body.title}"
+    else:
+        target = _get_user(db, body.user_id)
+        ids = [target.id]
+        detail = f"{target.email}: {body.title}"
+    sent = notes.notify(db, ids, body.title.strip(), body.body.strip())
+    activity.record(db, events.ADMIN_NOTIFIED, body.user_id, actor_id=admin.id, detail=detail)
+    db.commit()
+    return NotificationSent(sent=sent)
+
+
+@router.get("/notifications/sent", response_model=list[SentNotification])
+def sent_notifications(db: Session = Depends(get_db)) -> list[SentNotification]:
+    """The messages admins sent recently, one line per message (an everyone-message is one line)."""
+    rows = db.execute(
+        select(ActivityEvent)
+        .where(ActivityEvent.event_type == events.ADMIN_NOTIFIED)
+        .order_by(ActivityEvent.id.desc())
+        .limit(30)
+    ).scalars()
+    return [SentNotification(at=_utc(e.created_at), detail=e.detail or "") for e in rows]
 
 
 @router.get("/activity", response_model=EventPage)
