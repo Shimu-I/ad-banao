@@ -57,8 +57,10 @@ def test_session_tokens_are_unique_long_and_url_safe():
 def test_a_token_hash_is_64_hex_and_deterministic():
     token = new_session_token()
 
-    assert re.fullmatch(r"[0-9a-f]{64}", hash_token(token))
-    assert hash_token(token) == hash_token(token)
+    first, second = hash_token(token), hash_token(token)
+
+    assert re.fullmatch(r"[0-9a-f]{64}", first)
+    assert first == second
 
 
 def _calls_compare_digest(function: Callable[..., object]) -> bool:

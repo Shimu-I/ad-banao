@@ -22,7 +22,7 @@ jobs:
         image: postgres:19
         env:
           POSTGRES_USER: adbanao
-          POSTGRES_PASSWORD: adbanao
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}
           POSTGRES_DB: adbanao_test
         ports:
           - 5432:5432
@@ -32,7 +32,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      TEST_DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgresql://adbanao:adbanao@localhost:5432/adbanao_test' || '' }}
+      TEST_DATABASE_URL: ${{ matrix.database == 'postgres' && format('postgresql://adbanao:ci-{0}@localhost:5432/adbanao_test', github.run_id) || '' }}
       # The S3 storage tests run against make s3-test-server (moto) instead of skipping.
       S3_TEST_ENDPOINT: http://localhost:9000
       S3_TEST_BUCKET: adbanao-test
