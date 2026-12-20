@@ -20,12 +20,24 @@ type Theme = "light" | "dark";
 /** The sign-in card's styles: the old page's frame stylesheet, reused as it is (like home.css for the page). */
 const css = homeHtml.slice(homeHtml.indexOf("<style>") + "<style>".length, homeHtml.indexOf("</style>"));
 
+/**
+ * The code step's two small buttons ("Send again", "Use a different email") are real buttons, so they get the look of
+ * the links beside them on the form (.alt a): same font and colour, underlined, no box.
+ */
+const codeButtonsCss = `
+.alt .lnk{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--outline);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.alt .lnk:hover:not(:disabled){color:var(--fg)}
+.alt .lnk:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:3px}
+.alt .lnk:disabled{color:var(--soft);text-decoration:none;cursor:default}
+:root[data-theme=dark] .alt .lnk{color:var(--outline)}
+`;
+
 /** The frame starts as this empty page; React then renders the card into its body. */
 const SKELETON = `<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AdBanao – Sign in</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600;700&family=Hind+Siliguri:wght@400;500;600&family=Noto+Serif+Bengali:wght@600;700&display=swap" rel="stylesheet">
-<style>${css}</style></head><body></body></html>`;
+<style>${css}${codeButtonsCss}</style></head><body></body></html>`;
 
 /** Server answers that mean the email address itself was refused, shown under the email field. */
 const EMAIL_CODES = ["disposable_email", "undeliverable_domain", "special_use_domain", "email_typo"];

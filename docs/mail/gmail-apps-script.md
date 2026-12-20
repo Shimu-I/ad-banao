@@ -22,6 +22,7 @@ Free Gmail accounts can send about 100 emails a day this way
          to: data.to,
          subject: String(data.subject || "").slice(0, 200),
          body: String(data.text || "").slice(0, 5000),
+         htmlBody: data.html ? String(data.html).slice(0, 20000) : undefined,
          name: String(data.name || "AdBanao").slice(0, 60),
        });
        return out({ ok: true });
@@ -53,9 +54,21 @@ Set these two as private settings on the host (on Render: your service → Envir
 | `GMAIL_SCRIPT_URL` | the Web app URL from step 5 |
 | `GMAIL_SCRIPT_SECRET` | the same text you put in `SECRET` |
 
+The logo in the email is the picture at `FRONTEND_ORIGIN` + `/assets/img/email-logo.png` (only when `FRONTEND_ORIGIN`
+is an `https://` address). Many mail apps hide pictures until the reader allows them; the email then still shows the
+text "AdBanao" and the code.
+
 Optional: `MAIL_FROM_NAME` (default `AdBanao`) is the sender name people see.
 
-If you change the script later, use **Deploy → Manage deployments → edit → New version** so the URL stays the same.
+If you change the script later (for example to add the `htmlBody` line above, which gives the email its logo and
+layout), use **Deploy → Manage deployments → edit (pencil) → Version: New version → Deploy** so the URL stays the same.
+Without the `htmlBody` line the app still works; emails are sent as plain text.
+
+## Why a new Gmail sender can land in spam
+
+The app sends a clear subject, a proper HTML + plain-text message and no links, which is all it can do for free. But a
+brand-new sending address has no reputation yet, so Gmail may still put the first emails in Spam. Opening one and
+pressing **Report not spam** teaches Gmail, and later codes usually land in the inbox. Nothing in the app can force it.
 
 ## Other free ways (all optional, tried in this order if the one before fails)
 

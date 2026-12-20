@@ -218,7 +218,9 @@ class FakeSmtp:
         self.log.append(("login", user, password))
 
     def send_message(self, message):
-        self.log.append(("send", message["To"], message["Subject"], message["From"], message.get_content()))
+        self.log.append(
+            ("send", message["To"], message["Subject"], message["From"], message.get_body(("plain",)).get_content())
+        )
 
 
 @pytest.fixture
@@ -267,3 +269,16 @@ def test_smtp_problems_are_clear_mail_errors(smtp, monkeypatch):
     monkeypatch.setattr(mail.smtplib, "SMTP", blocked)
     with pytest.raises(mail.MailError, match="SMTP problem"):
         mail.send_mail(_smtp_settings(), "a@b.co", "s", "t")
+
+
+@pytest.mark.tc("IT-MAIL-001")
+def test_the_html_version_travels_with_every_way_of_sending(script, smtp):
+    calls, _ = script
+    mail.send_mail(_gmail(), "a@b.co", "s", "plain", "<b>fancy</b>")
+    assert calls[0]["json"]["html"] == "<b>fancy</b>"
+    mail.send_mail(_settings(mailjet_api_key="k", mailjet_secret_key="s"), "a@b.co", "s", "plain", "<b>fancy</b>")
+    assert calls[1]["json"]["Messages"][0]["HTMLPart"] == "<b>fancy</b>"
+    mail.send_mail(_settings(brevo_api_key="b"), "a@b.co", "s", "plain", "<b>fancy</b>")
+    assert calls[2]["json"]["htmlContent"] == "<b>fancy</b>"
+    mail.send_mail(_smtp_settings(), "a@b.co", "s", "plain", "<b>fancy</b>")
+    assert smtp.log[-1][-1].startswith("plain")  # the plain text stays the first part of the message

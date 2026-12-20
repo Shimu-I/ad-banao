@@ -15,7 +15,7 @@ from app.core.config import get_settings
 from app.db import activity
 from app.db.models import User, UserSession
 from app.db.session import get_db
-from app.domain import email_policy, events
+from app.domain import email_policy, events, mail_templates
 from app.domain import one_time_codes as otc
 from app.domain.images import CONTENT_TYPES, MIN_SIDE_LOGO, ImageRejected, inspect_image, save_image
 from app.domain.roles import (
@@ -153,16 +153,6 @@ def _email_refused(verdict: email_policy.EmailVerdict) -> HTTPException:
     return HTTPException(status_code=422, detail={"code": code, "message": message, "suggestion": verdict.suggestion})
 
 
-def _signup_code_email(code: str) -> tuple[str, str]:
-    subject = f"{code} is your AdBanao sign-up code"
-    text = (
-        f"Your AdBanao sign-up code is {code}.\n\nType it on the sign-up page to create your account. "
-        f"It works for {CODE_MINUTES} minutes.\n\nIf you did not try to sign up, you can ignore this email: "
-        "no account is made without this code."
-    )
-    return subject, text
-
-
 def _wait_refused(db: Session, email: str, now: datetime) -> HTTPException | None:
     wait = pending_signups.wait_seconds(db, email, now)
     if not wait:
@@ -176,9 +166,15 @@ def _wait_refused(db: Session, email: str, now: datetime) -> HTTPException | Non
 
 
 def _send_signup_code(db: Session, email: str, code: str) -> bool:
-    subject, text = _signup_code_email(code)
+    settings = get_settings()
+    logo = (
+        settings.frontend_origin.rstrip("/") + mail_templates.LOGO_PATH
+        if settings.frontend_origin.startswith("https://")
+        else ""
+    )
+    subject, text, html = mail_templates.signup_code_email(code, CODE_MINUTES, logo)
     try:
-        send_mail(get_settings(), email, subject, text)
+        send_mail(settings, email, subject, text, html)
     except MailError as exc:
         log.warning("Could not send the sign-up code: %s", exc)
         return False

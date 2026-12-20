@@ -59,7 +59,7 @@ def _post(
         raise MailError(f"{to_error} returned {response.status_code}")
 
 
-def _send_mailjet(settings: Settings, to: str, subject: str, text: str) -> None:
+def _send_mailjet(settings: Settings, to: str, subject: str, text: str, html: str) -> None:
     body = {
         "Messages": [
             {
@@ -67,6 +67,7 @@ def _send_mailjet(settings: Settings, to: str, subject: str, text: str) -> None:
                 "To": [{"Email": to}],
                 "Subject": subject,
                 "TextPart": text,
+                **({"HTMLPart": html} if html else {}),
             }
         ]
     }
@@ -78,12 +79,13 @@ def _send_mailjet(settings: Settings, to: str, subject: str, text: str) -> None:
     )
 
 
-def _send_brevo(settings: Settings, to: str, subject: str, text: str) -> None:
+def _send_brevo(settings: Settings, to: str, subject: str, text: str, html: str) -> None:
     body = {
         "sender": {"name": settings.mail_from_name, "email": settings.mail_from_email},
         "to": [{"email": to}],
         "subject": subject,
         "textContent": text,
+        **({"htmlContent": html} if html else {}),
     }
     _post(
         "https://api.brevo.com/v3/smtp/email",
@@ -93,7 +95,7 @@ def _send_brevo(settings: Settings, to: str, subject: str, text: str) -> None:
     )
 
 
-def _send_gmail_script(settings: Settings, to: str, subject: str, text: str) -> None:
+def _send_gmail_script(settings: Settings, to: str, subject: str, text: str, html: str) -> None:
     """POST the message to the Apps Script web app (docs/mail/gmail-apps-script.md), which sends it from that Gmail.
 
     Google answers a script POST with a redirect to the script's output, so redirects are followed. The script answers
@@ -112,6 +114,7 @@ def _send_gmail_script(settings: Settings, to: str, subject: str, text: str) -> 
         "to": to,
         "subject": subject,
         "text": text,
+        "html": html,
         "name": settings.mail_from_name,
     }
     try:
@@ -129,7 +132,7 @@ def _send_gmail_script(settings: Settings, to: str, subject: str, text: str) -> 
         raise MailError(f"the Gmail script refused the message ({str(reason or 'no reason given')[:120]})")
 
 
-def _send_smtp(settings: Settings, to: str, subject: str, text: str) -> None:
+def _send_smtp(settings: Settings, to: str, subject: str, text: str, html: str) -> None:
     """Send over SMTP: port 465 uses TLS from the start, any other port upgrades with STARTTLS."""
     sender = settings.mail_from_email or settings.smtp_username
     message = EmailMessage()
@@ -137,6 +140,8 @@ def _send_smtp(settings: Settings, to: str, subject: str, text: str) -> None:
     message["To"] = to
     message["Subject"] = subject
     message.set_content(text)
+    if html:
+        message.add_alternative(html, subtype="html")
     context = ssl.create_default_context()
     try:
         if settings.smtp_port == SMTP_TLS_PORT:
@@ -155,7 +160,7 @@ def _send_smtp(settings: Settings, to: str, subject: str, text: str) -> None:
         raise MailError(f"SMTP problem ({type(exc).__name__})") from exc
 
 
-Sender = Callable[[Settings, str, str, str], None]
+Sender = Callable[[Settings, str, str, str, str], None]
 
 
 def _senders(settings: Settings) -> list[tuple[str, Sender]]:
@@ -172,21 +177,21 @@ def _senders(settings: Settings) -> list[tuple[str, Sender]]:
     return ways
 
 
-def send_mail(settings: Settings, to: str, subject: str, text: str) -> None:
-    """Send one plain-text email, trying each configured way in turn until one works.
+def send_mail(settings: Settings, to: str, subject: str, text: str, html: str = "") -> None:
+    """Send one email (plain text, plus an HTML version when given), trying each configured way until one works.
 
     A used-up free daily allowance (or an outage) on one falls back to the next. Raises MailError only when every
     way failed.
     """
     if getattr(settings, "mail_sink", ""):  # getattr: callers may pass a settings stand-in without the sink fields
-        return _write_to_sink(settings, to, subject, text)
+        return _write_to_sink(settings, to, subject, text, html)
     ways = _senders(settings)
     if not settings.email_enabled or not ways:
         raise MailError("email is not set up on this server")
     problems = []
     for name, send in ways:
         try:
-            send(settings, to, subject, text)
+            send(settings, to, subject, text, html)
         except MailError as exc:
             problems.append(f"{name}: {exc}")
         else:
@@ -194,7 +199,7 @@ def send_mail(settings: Settings, to: str, subject: str, text: str) -> None:
     raise MailError("; ".join(problems))
 
 
-def _write_to_sink(settings: Settings, to: str, subject: str, text: str) -> None:
+def _write_to_sink(settings: Settings, to: str, subject: str, text: str, html: str = "") -> None:
     """MAIL_SINK=file: keep the message as a numbered JSON file instead of sending it."""
     if settings.mail_sink != "file":
         raise MailError(f"MAIL_SINK must be 'file' or empty, not {settings.mail_sink!r}")
@@ -203,6 +208,8 @@ def _write_to_sink(settings: Settings, to: str, subject: str, text: str) -> None
     # Numbered rather than timestamped: a frozen test clock would give every message the same time.
     number = len(list(folder.glob(f"*{SINK_SUFFIX}"))) + 1
     message = {"to": to.strip().lower(), "subject": subject, "text": text, "sent_at": datetime.now(UTC).isoformat()}
+    if html:
+        message["html"] = html
     (folder / f"{number:08d}{SINK_SUFFIX}").write_text(json.dumps(message, ensure_ascii=False), encoding="utf-8")
 
 
