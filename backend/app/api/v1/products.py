@@ -235,6 +235,7 @@ def upload_product_image(
     # The original bytes are stored untouched; their hash is what integrity checks compare against.
     product.image_path = save_image(data, info, get_storage(), "products")
     product.image_sha256 = info.sha256
+    activity.record(db, events.PRODUCT_PHOTO_UPLOADED, user.id, detail=product.name)
     db.commit()
     db.refresh(product)
     return ProductImageResult(product=ProductRead.model_validate(product), warnings=warnings)
@@ -293,6 +294,8 @@ def generate_product_copy(
     language = (payload or GenerateCopyRequest()).language
     facts = facts_from_product(product, product.brand)
     copy = generate_copy(facts, providers_from_settings(get_settings()), language)
+    activity.record(db, events.COPY_GENERATED, user.id, detail=f"{product.name} ({copy.source})")
+    db.commit()
     return GeneratedCopyRead(
         description=copy.description,
         headline=copy.headline,

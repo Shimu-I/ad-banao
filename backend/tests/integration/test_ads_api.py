@@ -564,6 +564,22 @@ def test_download_is_allowed_only_after_approval(people):
     assert r.json()["code"] == "not_approved"
 
 
+@pytest.mark.tc("API-APPR-002")
+def test_a_download_is_written_to_the_activity_log(people):
+    from app.db import models
+    from app.db.session import SessionLocal
+
+    rina, _ = people
+    ad = _new_ad(rina)
+    rina.post(f"/api/v1/ads/{ad['id']}/verify")
+    rina.post(f"/api/v1/ads/{ad['id']}/approve")
+    assert rina.get(f"/api/v1/ads/{ad['id']}/download").status_code == 200
+    with SessionLocal() as db:
+        rows = db.query(models.ActivityEvent).filter_by(event_type="ad_downloaded").all()
+    assert len(rows) == 1
+    assert rows[0].user_id == rina.get("/api/v1/users/me").json()["id"]
+
+
 @pytest.mark.tc("SEC-AUTHZ-004", "REG-002")
 def test_approval_cannot_be_bypassed(people):
     rina, karim = people

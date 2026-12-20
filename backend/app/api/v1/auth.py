@@ -87,6 +87,8 @@ def send_email_code(db: Session, user: User, base_url: str) -> bool:
     except MailError as exc:
         log.warning("Could not send the confirmation code: %s", exc)
         return False
+    activity.record(db, events.EMAIL_CODE_SENT, user.id)
+    db.commit()
     return True
 
 
@@ -431,6 +433,7 @@ def forgot_password(body: ForgotPasswordRequest, request: Request, db: Session =
         if not wait:
             one_time_links.invalidate_open_links(db, user.id, otc.RESET_LINK, now)
             token = one_time_links.issue_link(db, user, otc.RESET_LINK, now)
+            activity.record(db, events.PASSWORD_RESET_REQUESTED, user.id)
             db.commit()
             link = f"{str(request.base_url).rstrip('/')}/next/reset?token={token}"
             try:
