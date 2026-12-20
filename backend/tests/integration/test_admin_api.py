@@ -472,3 +472,43 @@ def test_analytics_counts_accounts_ads_engagement_and_hours(admin, member, monke
     assert lv["power"] + lv["regular"] + lv["signed_in_only"] + lv["inactive"] <= a["total_users"]
     assert admin.get("/api/v1/admin/analytics?period=custom").status_code == 422
     assert member.get("/api/v1/admin/analytics").status_code == 403
+
+
+@pytest.mark.tc("API-ADMIN-001")
+def test_an_admin_message_reaches_one_user_or_everyone_and_the_bell_reads_it(admin, member):
+    mine = member.user["id"]
+    one = admin.post("/api/v1/admin/notifications", json={"user_id": mine, "title": "Hello", "body": "Just you"})
+    assert one.status_code == 201, one.text
+    assert one.json() == {"sent": 1}
+    bell = member.get("/api/v1/notifications").json()
+    assert bell["unread"] >= 1
+    first = next(n for n in bell["items"] if n["title"] == "Hello")
+    assert first["body"] == "Just you"
+    assert first["read"] is False
+
+    assert member.post(f"/api/v1/notifications/{first['id']}/read").status_code == 204
+    after = member.get("/api/v1/notifications").json()
+    assert next(n for n in after["items"] if n["id"] == first["id"])["read"] is True
+    everyone = admin.post("/api/v1/admin/notifications", json={"title": "To all"})
+    assert everyone.json()["sent"] >= 2  # the admin and this member
+    assert member.post("/api/v1/notifications/read-all").status_code == 204
+    assert member.get("/api/v1/notifications").json()["unread"] == 0
+    assert any("To all" in line["detail"] for line in admin.get("/api/v1/admin/notifications/sent").json())
+
+
+@pytest.mark.tc("API-ADMIN-001")
+def test_only_admins_send_messages_and_nobody_reads_someone_elses(admin, member):
+    assert member.post("/api/v1/admin/notifications", json={"title": "x"}).status_code == 403
+    assert admin.post("/api/v1/admin/notifications", json={"user_id": 999999, "title": "x"}).status_code == 404
+    assert admin.post("/api/v1/admin/notifications", json={"title": ""}).status_code == 422
+    admin.post("/api/v1/admin/notifications", json={"user_id": member.user["id"], "title": "Private"})
+    mine = next(n for n in member.get("/api/v1/notifications").json()["items"] if n["title"] == "Private")
+    assert admin.post(f"/api/v1/notifications/{mine['id']}/read").status_code == 404
+
+
+@pytest.mark.tc("API-ADMIN-001")
+def test_admins_are_told_about_a_new_sign_up(admin):
+    with _client() as c:
+        _signup(c, f"new{uuid.uuid4().hex[:10]}@example.com", "Newcomer Nia")
+    titles = [n["title"] for n in admin.get("/api/v1/notifications").json()["items"]]
+    assert "New sign-up" in titles

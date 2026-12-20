@@ -46,6 +46,7 @@ from app.schemas.auth import (
     UserRead,
     UserUpdate,
 )
+from app.services import notifications as notes
 from app.services import one_time_links, pending_signups
 from app.storage import get_storage
 
@@ -194,6 +195,7 @@ def _create_account(db: Session, response: Response, details: pending_signups.De
         db.rollback()
         raise HTTPException(status_code=409, detail="An account with this email already exists.") from None
     activity.record(db, events.SIGNUP, user.id)
+    notes.notify_admins(db, "New sign-up", f"{user.display_name} ({user.email}) just joined.", notes.KIND_SIGNUP)
     if verified:
         activity.record(db, events.EMAIL_VERIFIED, user.id)
     _start_session(db, user, response)

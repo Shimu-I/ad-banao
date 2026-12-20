@@ -1,0 +1,57 @@
+.notify {
+  margin-bottom: 18px;
+  padding: 22px;
+}
+.notify h2 {
+  margin: 0 0 6px;
+}
+.notify-to {
+  display: flex;
+  gap: 22px;
+  margin: 14px 0;
+  flex-wrap: wrap;
+}
+.notify-to label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.notify-f {
+  display: block;
+  margin-bottom: 14px;
+}
+.notify-f span {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.notify-f input[type="text"],
+.notify-f input[type="email"],
+.notify-f textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field, var(--panel));
+  color: var(--fg);
+  font: inherit;
+}
+.notify-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.notify-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.notify-list small {
+  color: var(--fg-soft);
+  white-space: nowrap;
+}

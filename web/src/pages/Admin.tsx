@@ -10,15 +10,18 @@ import {
   type SyntheticEvent,
 } from "react";
 
+import { NotificationBell } from "@/components/NotificationBell";
 import { go } from "@/lib/nav";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/admin.css?raw";
 import contentCss from "./adminContent.css?raw";
 import analyticsCss from "./adminAnalytics.css?raw";
 import userCss from "./adminUser.css?raw";
+import notifyCss from "./adminNotify.css?raw";
 import { AdminAnalytics, type AnalyticsData } from "./AdminAnalytics";
 import { AdminContent } from "./AdminContent";
 import { AdminIcons } from "./AdminIcons";
+import { AdminNotify } from "./AdminNotify";
 import { T } from "./adminCopy";
 
 const FONTS = [
@@ -541,7 +544,7 @@ export function Admin() {
 
   usePageChrome({
     title: lang === "bn" ? "অ্যাডবানাও অ্যাডমিন" : "AdBanao Admin",
-    css: css + contentCss + analyticsCss + userCss,
+    css: css + contentCss + notifyCss + analyticsCss + userCss,
     fonts: FONTS,
   });
   useLayoutEffect(() => {
@@ -922,6 +925,10 @@ export function Admin() {
               <Icon id="i-chart" />
               <span>{t("nav.analytics")}</span>
             </a>
+            <a href="#notifications" data-nav="notifications" className={navOn === "notifications" ? "on" : undefined}>
+              <Icon id="i-bell" />
+              <span>{t("nav.notify")}</span>
+            </a>
           </nav>
           <div className="side-card" aria-hidden="true">
             <svg viewBox="0 0 120 70" className="shop">
@@ -990,6 +997,7 @@ export function Admin() {
                 <span className="knob"></span>
                 <Icon id="i-moon" cls="moon" />
               </button>
+              <NotificationBell lang={lang} />
               <div className="who">
                 <button
                   className="who-btn"
@@ -1057,7 +1065,7 @@ export function Admin() {
             </section>
 
             <div id="app" hidden={view !== "app" || panelOpen}>
-              <div className="bar">
+              <div className="bar" style={navOn === "notifications" ? { display: "none" } : undefined}>
                 <div className="seg" role="group" aria-label="Period" id="period">
                   <button
                     type="button"
@@ -1152,7 +1160,7 @@ export function Admin() {
                   </button>
                 </div>
               </div>
-              <p className="note" id="rangeNote">
+              <p className="note" id="rangeNote" hidden={navOn === "notifications"}>
                 {overview ? t("range", { a: fmtDay(overview.start, true), b: fmtDay(overview.end, true) }) : ""}
               </p>
 
@@ -1264,6 +1272,8 @@ export function Admin() {
                   </section>
                 </div>
               </div>
+
+              <AdminNotify api={api} t={t} toast={toast} ago={ago} active={navOn === "notifications"} />
 
               <div id="pageAnalytics" hidden={navOn !== "analytics"}>
                 {analytics && (

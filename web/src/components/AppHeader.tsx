@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { NotificationBell } from "./NotificationBell";
+
 export interface HeaderUser {
   initial: string;
   name: string;
@@ -142,6 +144,7 @@ export function AppHeader({
                 </span>
               </button>
             )}
+            {known && <NotificationBell lang={lang?.current ?? "en"} />}
             <button
               type="button"
               id="themeBtn"

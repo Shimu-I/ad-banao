@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Scope
 
-from app.api.v1 import admin, ads, auth, brands, health, products, testing
+from app.api.v1 import admin, ads, auth, brands, health, notifications, products, testing
 from app.api.v1.deps import SESSION_COOKIE
 from app.bootstrap_admin import ensure_admin
 from app.core.config import ENV_FILE, check_production_settings, get_settings
@@ -154,7 +154,7 @@ def create_app() -> FastAPI:
     app.include_router(
         health.router, responses=ERROR_RESPONSES
     )  # /health stays at the root: hosting services and monitors probe it
-    for router in (auth.router, admin.router, brands.router, products.router, ads.router):
+    for router in (auth.router, notifications.router, admin.router, brands.router, products.router, ads.router):
         app.include_router(router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     if settings.app_env == "test":
         app.include_router(testing.router)  # before the page mounts below, which would answer every other path
