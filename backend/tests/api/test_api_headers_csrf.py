@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
-from app.core.security_policy import app_csp, inline_script_hashes, legacy_csp
+from app.core.security_policy import app_csp, inline_script_hashes, is_legacy_page, legacy_csp
 from app.main import create_app
 from tests.api.conftest import PASSWORD, sign_up, unique_email
 
@@ -229,3 +229,21 @@ def test_csrf_the_refusal_carries_the_security_headers_and_request_id(signed_in)
     assert response.status_code == 403
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.json()["request_id"] == response.headers["x-request-id"]
+
+
+@pytest.mark.tc("SEC-HDR-001")
+@pytest.mark.parametrize(
+    ("path", "legacy"),
+    [
+        ("/", True),
+        ("/index.html", True),
+        ("/next/legacy/home", True),
+        ("/next/", False),
+        ("/next/create", False),
+        ("/api/v1/users/me", False),
+        ("/health", False),
+        ("/openapi.json", False),
+    ],
+)
+def test_headers_only_old_pages_and_their_copies_get_the_looser_policy(path, legacy):
+    assert is_legacy_page(path) is legacy

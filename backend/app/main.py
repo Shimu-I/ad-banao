@@ -26,7 +26,7 @@ from app.core.middleware import (
     SecurityHeadersMiddleware,
 )
 from app.core.request_context import REQUEST_ID_HEADER
-from app.core.security_policy import app_csp, legacy_csp
+from app.core.security_policy import app_csp, is_legacy_page, legacy_csp
 from app.db import models  # noqa: F401  (importing registers the tables on Base)
 from app.db.session import Base, SessionLocal, engine
 from app.demo import seed_demo
@@ -117,7 +117,7 @@ def create_app() -> FastAPI:
         SecurityHeadersMiddleware,
         csp=app_csp(web / "index.html"),
         legacy_csp=legacy_csp(),
-        modern_prefixes=(API_PREFIX, "/next", "/health", "/docs", "/redoc", "/openapi.json", "/test"),
+        is_legacy_page=is_legacy_page,
         hsts=production,  # development runs on plain http
     )
     app.add_middleware(RequestIdMiddleware)

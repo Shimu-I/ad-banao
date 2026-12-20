@@ -5,6 +5,7 @@ import logging
 import re
 import secrets
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from http.cookies import CookieError, SimpleCookie
 
@@ -123,20 +124,22 @@ class SecurityHeadersMiddleware:
     itself is kept.
     """
 
-    def __init__(self, app: ASGIApp, csp: str, legacy_csp: str, modern_prefixes: tuple[str, ...], hsts: bool) -> None:
+    def __init__(
+        self, app: ASGIApp, csp: str, legacy_csp: str, is_legacy_page: Callable[[str], bool], hsts: bool
+    ) -> None:
         """Wrap the next ASGI app.
 
         Args:
             app: The next ASGI app.
             csp: The policy for the React app, the API and everything else.
             legacy_csp: The looser policy for the old pages, whose inline scripts are not moved out yet (P4).
-            modern_prefixes: Paths outside the old pages; every other path gets `legacy_csp`.
+            is_legacy_page: Tells from a path whether it is an old page that needs `legacy_csp`.
             hsts: Send Strict-Transport-Security (production only).
         """
         self.app = app
         self.csp = csp
         self.legacy_csp = legacy_csp
-        self.modern_prefixes = modern_prefixes
+        self.is_legacy_page = is_legacy_page
         self.hsts = hsts
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -145,7 +148,7 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
         path: str = scope["path"]
-        policy = self.csp if path.startswith(self.modern_prefixes) else self.legacy_csp
+        policy = self.legacy_csp if self.is_legacy_page(path) else self.csp
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":

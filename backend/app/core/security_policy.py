@@ -54,3 +54,18 @@ def legacy_csp() -> str:
     TODO(P4-12): drop it with frontend/ once the last old page is deleted.
     """
     return "; ".join(("script-src 'self' 'unsafe-inline'", *_COMMON))
+
+
+# Paths served by the app itself; every other path is an old page from frontend/.
+_APP_PREFIXES = ("/api/", "/next", "/health", "/docs", "/redoc", "/openapi.json", "/test")
+# The old page copies kept under /next for the parity checks run inline scripts, also inside the sign-in frame's
+# srcdoc, which inherits the page's policy.
+_LEGACY_COPIES = "/next/legacy/"
+
+
+def is_legacy_page(path: str) -> bool:
+    """Whether a path is served an old page, which still runs inline scripts and so gets `legacy_csp`.
+
+    TODO(P4-12): remove with frontend/ and the /next/legacy copies.
+    """
+    return path.startswith(_LEGACY_COPIES) or not path.startswith(_APP_PREFIXES)
