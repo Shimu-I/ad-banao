@@ -299,60 +299,50 @@
 @media (min-width: 960px) {
   body:has(.hero) header > .wrap,
   .hero > .wrap.hero-grid {
-    max-width: 1400px;
+    max-width: 1440px;
     padding-inline: clamp(32px, 5vw, 72px);
   }
-  .hero-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-    column-gap: clamp(3rem, 6vw, 6.5rem);
+  /* the card keeps the width where the photo fills it beside the form (no empty strip under the photo); the text column takes the rest */
+  .hero > .wrap.hero-grid {
+    padding-right: clamp(40px, 6.5vw, 96px);
+    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+    column-gap: clamp(2rem, 3.6vw, 4.5rem);
   }
-  /* keep the chart chip that hangs off the card's right side inside the screen */
+}
+@media (min-width: 1366px) {
+  .hero > .wrap.hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 600px);
+  }
   .hero .stage {
-    width: calc(100% - clamp(2.5rem, 4.5vw, 4.5rem));
-    margin-left: auto;
-    margin-right: clamp(2.5rem, 4.5vw, 4.5rem);
+    max-width: 600px;
   }
 }
 
-/* the two hero buttons stay on one line; they only stack on narrow phones */
-.hero .hero-copy > .flex.flex-wrap {
-  flex-wrap: nowrap;
+/* the two hero buttons stay on one line on desktop screens (1280px and up); on narrow laptops, tablets and
+   phones the text column is too narrow, so they may stack as before */
+@media (min-width: 1280px) {
+  .hero .hero-copy > .flex.flex-wrap {
+    flex-wrap: nowrap;
+  }
+  .hero #trySample,
+  .hero #seeHow {
+    flex: none;
+    white-space: nowrap;
+  }
 }
-.hero #trySample,
-.hero #seeHow {
-  flex: none;
-  white-space: nowrap;
-}
-@media (max-width: 1279px) {
+@media (min-width: 1280px) and (max-width: 1365px) {
   .hero #trySample,
   .hero #seeHow {
     padding-inline: 1.1rem;
     font-size: 0.95rem;
   }
 }
-@media (max-width: 1099px) and (min-width: 960px) {
-  .hero #trySample,
-  .hero #seeHow {
-    padding-inline: 0.9rem;
-    font-size: 0.88rem;
-    gap: 0.45rem;
-  }
+.hero .lede {
+  max-width: min(29rem, 100%);
 }
-/* on narrow laptops the picture chip moves onto the card's edge so it doesn't sit on See How It Works */
-@media (min-width: 960px) and (max-width: 1199px) {
-  .hh-image {
-    left: 4%;
-  }
-}
-@media (min-width: 960px) and (max-width: 1023px) {
-  .hh-image {
-    left: 10%;
-  }
-}
-@media (max-width: 519px) {
-  .hero .hero-copy > .flex.flex-wrap {
-    flex-wrap: wrap;
-  }
+/* the English headline keeps its three lines on wide screens, so it never runs into the megaphone chip */
+html:not([lang="bn"]) .hero .display {
+  max-width: 7.6em;
 }
 /* the Bangla labels are much longer and would run into the card, so on wide screens they may still stack */
 @media (min-width: 960px) {
