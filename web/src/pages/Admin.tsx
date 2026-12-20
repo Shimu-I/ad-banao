@@ -10,6 +10,7 @@ import {
   type SyntheticEvent,
 } from "react";
 
+import { go } from "@/lib/nav";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/admin.css?raw";
 import { AdminIcons } from "./AdminIcons";
@@ -564,7 +565,7 @@ export function Admin() {
   const fail = (err: unknown) => {
     const e = err as ApiFail;
     if (e.status === 401 || (e.status === 403 && e.message === "Admin sign-in required.")) {
-      window.location.href = "/next/admin-login";
+      go("/next/admin-login");
       return;
     }
     if (e.status === 403 && !meRef.current) {
@@ -975,7 +976,7 @@ export function Admin() {
                       api("POST", "/auth/logout")
                         .catch(() => {})
                         .then(() => {
-                          window.location.href = "/next/admin-login";
+                          go("/next/admin-login");
                         });
                     }}
                   >

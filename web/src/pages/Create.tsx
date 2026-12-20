@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
+import { go } from "@/lib/nav";
 import { apiBase, logout, requireUser, type User } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/create.css?raw";
@@ -750,7 +751,7 @@ export function Create() {
     logout()
       .catch(() => {})
       .finally(() => {
-        window.location.href = "/next/#signin";
+        go("/next/#signin");
       });
   const switchTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
@@ -1666,7 +1667,7 @@ export function Create() {
             logout()
               .catch(() => {})
               .finally(() => {
-                location.href = "/next/#signin";
+                go("/next/#signin");
               })
           }
         />

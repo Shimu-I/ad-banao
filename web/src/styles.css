@@ -1,3 +1,18 @@
 @import "tailwindcss";
 
 /* Everything else comes from src/legacy/home.css (the old home page styles, copied unchanged). */
+
+/* Page changes: a quick cross-fade (the router starts a view transition). Nothing moves, so there is no layout jump,
+   and a person who asked for less motion gets an instant switch. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 140ms;
+  animation-timing-function: ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

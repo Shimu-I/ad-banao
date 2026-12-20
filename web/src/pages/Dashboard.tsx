@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 
 import { AppHeader, type HeaderLabels, type HeaderUser } from "@/components/AppHeader";
+import { go } from "@/lib/nav";
 import { ApiError, logout, request, requireUser, type User } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/dashboard.css?raw";
@@ -102,7 +103,7 @@ async function getList<T>(path: string): Promise<T[]> {
     return await request<T[]>("GET", path);
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) {
-      window.location.href = "/next/#signin";
+      go("/next/#signin");
       throw new Error("401");
     }
     throw e;
@@ -150,7 +151,7 @@ export function Dashboard() {
     logout()
       .catch(() => {})
       .then(() => {
-        window.location.href = "/next/";
+        go("/next/");
       });
   };
 
@@ -224,7 +225,7 @@ export function Dashboard() {
     setQ("");
   };
   const open = (id: number) => {
-    window.location.href = "/next/create?ad=" + id;
+    go("/next/create?ad=" + id);
   };
 
   const labels: HeaderLabels = {
@@ -464,13 +465,7 @@ export function Dashboard() {
                   onChange={(e) => setQ(e.target.value)}
                 />
               </label>
-              <button
-                className="btn"
-                id="new"
-                data-testid="new-ad"
-                type="button"
-                onClick={() => (window.location.href = "/next/create")}
-              >
+              <button className="btn" id="new" data-testid="new-ad" type="button" onClick={() => go("/next/create")}>
                 {"＋ " + t("new")}
               </button>
             </div>

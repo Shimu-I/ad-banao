@@ -35,6 +35,7 @@ function messageOf(body: unknown, status: number): string {
 }
 
 export async function request<T = unknown>(method: string, path: string, data?: unknown): Promise<T> {
+  if (method !== "GET") forgetMe(); // anything that changes data may change who the person is
   const init: RequestInit = { method, credentials: "include", headers: {} };
   if (data !== undefined) {
     (init.headers as Record<string, string>)["Content-Type"] = "application/json";
@@ -56,7 +57,7 @@ export async function request<T = unknown>(method: string, path: string, data?: 
 }
 
 export const adminLogin = (email: string, password: string, secretWord: string) =>
-  request("POST", "/auth/admin-login", { email, password, secret_word: secretWord });
+  request("POST", "/auth/admin-login", { email, password, secret_word: secretWord }).finally(() => forgetMe());
 
 export interface User {
   id: number;
@@ -70,7 +71,8 @@ export interface User {
   needs_email_verification?: boolean;
 }
 
-export const login = (email: string, password: string) => request("POST", "/auth/login", { email, password });
+export const login = (email: string, password: string) =>
+  request("POST", "/auth/login", { email, password }).finally(forgetMe);
 /** confirmEmailDomain: the person saw "Did you mean ...?" and keeps the domain they typed. */
 export const signup = (
   email: string,
@@ -85,12 +87,28 @@ export const signup = (
     display_name: displayName,
     business_name: businessName || null,
     confirm_email_domain: !!confirmEmailDomain,
+  }).finally(forgetMe);
+// The person is asked for once and remembered for a few seconds, so moving between pages does not wait for the
+// same answer again. Any change of sign-in or profile clears it.
+const ME_TTL_MS = 15_000;
+let meCache: { at: number; value: Promise<User> } | null = null;
+export const forgetMe = () => {
+  meCache = null;
+};
+export const me = (): Promise<User> => {
+  if (meCache && Date.now() - meCache.at < ME_TTL_MS) return meCache.value;
+  const value = request<User>("GET", "/users/me");
+  meCache = { at: Date.now(), value };
+  value.catch(() => {
+    if (meCache?.value === value) meCache = null;
   });
-export const me = () => request<User>("GET", "/users/me");
-export const logout = () => request("POST", "/auth/logout");
-export const updateProfile = (fields: Record<string, unknown>) => request<User>("PATCH", "/users/me", fields);
+  return value;
+};
+export const logout = () => request("POST", "/auth/logout").finally(forgetMe);
+export const updateProfile = (fields: Record<string, unknown>) =>
+  request<User>("PATCH", "/users/me", fields).finally(forgetMe);
 export const changePassword = (current: string, next: string) =>
-  request("POST", "/users/me/password", { current_password: current, new_password: next });
+  request("POST", "/users/me/password", { current_password: current, new_password: next }).finally(forgetMe);
 
 /** For pages that need a signed-in person: sends visitors who are not signed in to the sign-in page. */
 export function requireUser(signinUrl = "/index.html#signin"): Promise<User> {

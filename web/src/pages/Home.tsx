@@ -11,6 +11,7 @@ import {
 
 import { flushSync } from "react-dom";
 
+import { go } from "@/lib/nav";
 import { apiBase, logout, me, type User } from "@/lib/auth";
 import "@/legacy/home.css";
 import "@/legacy/compat.css";
@@ -358,7 +359,7 @@ export function Home() {
   const trySample = () => {
     me()
       .then(() => {
-        location.href = "/next/create";
+        go("/next/create");
       })
       .catch(() => {
         location.hash = "#signin";
@@ -566,7 +567,7 @@ export function Home() {
       .catch(() => {})
       .then(() => {
         setUser(null);
-        location.href = "/next/";
+        go("/next/");
       });
   const A = ACCOUNT[lang];
   const initial = user ? (Array.from((user.display_name || user.email || "?").trim())[0] || "?").toUpperCase() : "?";

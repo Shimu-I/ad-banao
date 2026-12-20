@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
-import { apiBase, changePassword, logout, requireUser, updateProfile, type User } from "@/lib/auth";
+import { go } from "@/lib/nav";
+import { apiBase, changePassword, forgetMe, logout, requireUser, updateProfile, type User } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/profile.css?raw";
 import { cutSquare, dragFocus, frameStyle, type Crop } from "@/legacy/pages/avatarCrop";
@@ -122,7 +123,7 @@ export function Profile() {
     logout()
       .catch(() => {})
       .finally(() => {
-        window.location.href = "/next/#signin";
+        go("/next/#signin");
       });
   };
 
@@ -238,6 +239,7 @@ export function Profile() {
       const form = new FormData();
       form.append("file", blob, "profile.jpg");
       const res = await fetch(API + "/users/me/avatar", { method: "POST", body: form, credentials: "include" });
+      forgetMe();
       if (!res.ok) {
         let t = "Could not save the photo.";
         try {
@@ -261,6 +263,7 @@ export function Profile() {
   const removePhoto = async () => {
     try {
       const res = await fetch(API + "/users/me/avatar", { method: "DELETE", credentials: "include" });
+      forgetMe();
       if (!res.ok) throw new Error("Could not remove the photo.");
       setAvatarStamp(null);
       setPhotoMsg(say("Photo removed.", true));
