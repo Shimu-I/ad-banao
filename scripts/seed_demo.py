@@ -6,13 +6,14 @@
 The password is for demos only. Never use it anywhere real.
 """
 
-import http.cookiejar
 import json
 import sys
 import urllib.error
 import urllib.request
 from http import HTTPStatus
 from typing import Any
+
+from csrf_client import csrf_opener
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8000").rstrip("/")
 PASSWORD = "Demo-pass-123"
@@ -70,7 +71,7 @@ def call(opener: urllib.request.OpenerDirector, method: str, path: str, body: ob
 
 
 for u in USERS:
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    opener = csrf_opener()
     status, body = call(
         opener,
         "POST",
@@ -107,7 +108,7 @@ for u in USERS:
 # ADMIN_EMAILS=admin@demo.adbanao.test=banao-demo-secret (development only),
 # or after: make admin EMAIL=admin@demo.adbanao.test
 ADMIN = {"email": "admin@demo.adbanao.test", "display_name": "Demo Admin"}
-opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+opener = csrf_opener()
 status, me = call(
     opener,
     "POST",
