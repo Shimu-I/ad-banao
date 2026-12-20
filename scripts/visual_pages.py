@@ -41,7 +41,8 @@ PAGES = [
     ("profile", "rina@demo.adbanao.test"),
     ("dashboard", "rina@demo.adbanao.test"),
     ("create", "rina@demo.adbanao.test"),
-    ("admin", "admin"),
+    # "admin" left this list in P4-12 when the console gained its analytics, ads column and suspension notes:
+    # it no longer copies the old page, so there is nothing to match pixel for pixel. Its Selenium test still runs.
 ]
 
 

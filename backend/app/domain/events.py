@@ -73,6 +73,12 @@ USER_ACTIVITY = tuple(e for e in ALL_EVENTS if e not in _NOT_USER_ACTIVITY)
 # Events that count as an "action" in the Top users list (work done, not just signing in).
 ACTIONS = (*GROUPS["content"], PASSWORD_CHANGED, PROFILE_UPDATED)
 
+# The product features the admin analytics count, in the order a person meets them.
+FEATURES = (
+    BRAND_CREATED, PRODUCT_CREATED, PRODUCT_PHOTO_UPLOADED, BRAND_LOGO_UPLOADED, COPY_GENERATED,
+    AD_CREATED, AD_REWRITTEN, AD_AI_BACKGROUND, AD_VERIFIED, AD_APPROVED, AD_DOWNLOADED,
+)  # fmt: skip
+
 
 def clean_detail(text: str | None, limit: int = 300) -> str | None:
     """Single line, no control characters, shortened. Never raises."""

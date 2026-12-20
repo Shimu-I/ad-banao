@@ -134,6 +134,7 @@ export const en = {
   // the sign-in and sign-up screen on the home page (#signin, #signup)
   "auth.wb": "Welcome back",
   "auth.ecred": "Incorrect email or password.",
+  "auth.esusp": "This account has been suspended. Contact support.",
   "auth.edup": "An account with this email already exists.",
   "auth.enet": "Cannot reach the server. Try again.",
   "auth.wbs": "Sign in to continue your ads.",

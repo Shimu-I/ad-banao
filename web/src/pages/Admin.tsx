@@ -13,6 +13,8 @@ import {
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/admin.css?raw";
 import contentCss from "./adminContent.css?raw";
+import analyticsCss from "./adminAnalytics.css?raw";
+import { AdminAnalytics, type AnalyticsData } from "./AdminAnalytics";
 import { AdminContent } from "./AdminContent";
 import { AdminIcons } from "./AdminIcons";
 import { T } from "./adminCopy";
@@ -66,11 +68,15 @@ interface UserRow {
   sign_ins: number;
   brands: number;
   products: number;
+  ads: number;
+  suspended_at?: string | null;
 }
 interface UserDetail extends UserRow {
   phone: string | null;
   open_sessions: number;
   has_secret_word?: boolean;
+  suspended_reason?: string | null;
+  usage?: Array<{ event_type: string; count: number }>;
   recent_events: EventRow[];
 }
 interface EventRow {
@@ -169,13 +175,11 @@ const STATS: Array<
 const COLS: Array<[string | null, string]> = [
   ["name", "h.name"],
   ["email", "h.email"],
-  [null, "h.business"],
-  [null, "h.lang"],
   ["joined", "h.joined"],
   ["last_active", "h.last"],
   ["sign_ins", "h.signins"],
-  ["brands", "h.brands"],
   ["products", "h.products"],
+  ["ads", "h.ads"],
   [null, "h.status"],
 ];
 const EV_ICON: Record<string, [string, string]> = {
@@ -218,6 +222,8 @@ const niceMax = (m: number) => {
   const f = m / p;
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
 };
+
+type ChartKey = "signups" | "active" | "ads";
 
 interface Ctx {
   t: (key: string, vars?: Vars) => string;
@@ -273,9 +279,9 @@ function ChartCard({
 }: {
   c: Ctx;
   id: string;
-  k: "signups" | "active";
+  k: ChartKey;
   mode: "chart" | "table";
-  setMode: (k: "signups" | "active", m: "chart" | "table") => void;
+  setMode: (k: ChartKey, m: "chart" | "table") => void;
   titleKey: string;
   iconId: string;
   points: Point[];
@@ -446,9 +452,11 @@ export function Admin() {
   const [dEnd, setDEnd] = useState(today);
 
   const [overview, setOverview] = useState<Overview | null>(null);
-  const [chartMode, setChartMode] = useState<{ signups: "chart" | "table"; active: "chart" | "table" }>({
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [chartMode, setChartMode] = useState<Record<ChartKey, "chart" | "table">>({
     signups: "chart",
     active: "chart",
+    ads: "chart",
   });
   const [resizeTick, setResizeTick] = useState(0);
 
@@ -493,7 +501,8 @@ export function Admin() {
   const tipRef = useRef<HTMLDivElement>(null);
   const tabsCard = useRef<HTMLElement>(null);
 
-  const [confirmText, setConfirmText] = useState({ title: "", body: "", yes: "", danger: false });
+  const [confirmText, setConfirmText] = useState({ title: "", body: "", yes: "", danger: false, reason: false });
+  const [reason, setReason] = useState("");
   const [confirmAsk, setConfirmAsk] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const confirmResolve = useRef<((ok: boolean) => void) | null>(null);
@@ -528,7 +537,7 @@ export function Admin() {
 
   usePageChrome({
     title: lang === "bn" ? "অ্যাডবানাও অ্যাডমিন" : "AdBanao Admin",
-    css: css + contentCss,
+    css: css + contentCss + analyticsCss,
     fonts: FONTS,
   });
   useLayoutEffect(() => {
@@ -613,6 +622,9 @@ export function Admin() {
     api<Overview>("GET", "/admin/overview?" + qs(periodParams()))
       .then((o) => setOverview(o))
       .catch(fail);
+    api<AnalyticsData>("GET", "/admin/analytics?" + qs(periodParams()))
+      .then((a) => setAnalytics(a))
+      .catch(fail);
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [view, period, range, reloadKey]);
 
@@ -666,7 +678,7 @@ export function Admin() {
     if (hash === "users" || hash === "activity") {
       setTab(hash);
       tabsCard.current?.scrollIntoView?.({ block: "start" });
-    }
+    } else if (hash === "analytics") document.getElementById("analytics")?.scrollIntoView?.({ block: "start" });
     setSideOpen(false);
   }, []);
   const ready = view === "app" && !!overview && !!usersData && !!actData;
@@ -728,10 +740,17 @@ export function Admin() {
   }, [panelOpen]);
 
   // ---- the confirm box ----
-  function askConfirm(title: string, body: string, yes: string, danger?: boolean): Promise<boolean> {
+  function askConfirm(
+    title: string,
+    body: string,
+    yes: string,
+    danger?: boolean,
+    withReason?: boolean,
+  ): Promise<boolean> {
     return new Promise((resolve) => {
       confirmResolve.current = resolve;
-      setConfirmText({ title, body, yes, danger: !!danger });
+      setReason("");
+      setConfirmText({ title, body, yes, danger: !!danger, reason: !!withReason });
       setConfirmAsk((n) => n + 1);
     });
   }
@@ -745,19 +764,25 @@ export function Admin() {
     const a = ACTIONS[kind];
     const d = detail;
     if (!d) return;
-    void askConfirm(t(a.k + ".t"), t(a.k + ".b", { n: d.display_name }), t(a.label), a.danger).then(async (ok) => {
-      if (!ok) return;
-      try {
-        if (a.out) await api("POST", "/admin/users/" + d.id + "/sign-out");
-        else await api("PATCH", "/admin/users/" + d.id, a.body);
-        toast(t(a.toast));
-        setReloadKey((n) => n + 1);
-        await openPanel(d.id);
-      } catch (e) {
-        toast((e as Error).message || t("t.fail"), true);
-      }
-    });
+    const withReason = kind === "suspend";
+    void askConfirm(t(a.k + ".t"), t(a.k + ".b", { n: d.display_name }), t(a.label), a.danger, withReason).then(
+      async (ok) => {
+        if (!ok) return;
+        try {
+          const note = withReason ? reasonRef.current.trim() : "";
+          if (a.out) await api("POST", "/admin/users/" + d.id + "/sign-out");
+          else await api("PATCH", "/admin/users/" + d.id, note ? { ...a.body, reason: note } : a.body);
+          toast(t(a.toast));
+          setReloadKey((n) => n + 1);
+          await openPanel(d.id);
+        } catch (e) {
+          toast((e as Error).message || t("t.fail"), true);
+        }
+      },
+    );
   }
+  const reasonRef = useRef("");
+  reasonRef.current = reason;
 
   function download(path: string, name: string) {
     api<Response>("GET", path, undefined, true)
@@ -803,7 +828,7 @@ export function Admin() {
   };
 
   const ctx: Ctx = { t, nf, fmtDay, tipProps };
-  const setMode = (k: "signups" | "active", m: "chart" | "table") => setChartMode((cur) => ({ ...cur, [k]: m }));
+  const setMode = (k: ChartKey, m: "chart" | "table") => setChartMode((cur) => ({ ...cur, [k]: m }));
   void resizeTick; // a window resize re-draws the charts at the new width
 
   const statusEl = (u: UserRow) => (
@@ -874,16 +899,10 @@ export function Admin() {
               <Icon id="i-clock" />
               <span>{t("nav.activity")}</span>
             </a>
-            <span className="soon" aria-disabled="true">
+            <a href="#analytics" data-nav="analytics" className={navOn === "analytics" ? "on" : undefined}>
               <Icon id="i-chart" />
               <span>{t("nav.analytics")}</span>
-              <em>{t("soon")}</em>
-            </span>
-            <span className="soon" aria-disabled="true">
-              <Icon id="i-gear" />
-              <span>{t("nav.settings")}</span>
-              <em>{t("soon")}</em>
-            </span>
+            </a>
           </nav>
           <div className="side-card" aria-hidden="true">
             <svg viewBox="0 0 120 70" className="shop">
@@ -1123,14 +1142,7 @@ export function Admin() {
                   STATS.map(([key, label, ic]) => {
                     const st = overview[key];
                     let detailNode: ReactNode;
-                    if (key === "ads_created" && st.value === 0 && st.previous === 0)
-                      detailNode = (
-                        <>
-                          <Icon id="i-clock" />
-                          {t("comingSoon")}
-                        </>
-                      );
-                    else if (st.change_pct === null)
+                    if (st.change_pct === null)
                       detailNode = (
                         <>
                           <span className="chg flat">–</span>
@@ -1160,6 +1172,16 @@ export function Admin() {
                       </article>
                     );
                   })}
+                {overview && analytics && (
+                  <article className="card stat blocked" data-testid="stat-blocked">
+                    <div className="ic">
+                      <Icon id="i-ban" />
+                    </div>
+                    <div className="n">{nf(analytics.suspended_accounts)}</div>
+                    <div className="l">{t("blocked")}</div>
+                    <div className="d of">{t("blockedOf", { n: nf(analytics.total_users) })}</div>
+                  </article>
+                )}
               </section>
 
               <div className="grid2">
@@ -1221,6 +1243,27 @@ export function Admin() {
                   )}
                 </section>
               </div>
+
+              {analytics && (
+                <AdminAnalytics
+                  a={analytics}
+                  t={t}
+                  nf={nf}
+                  adsChart={
+                    <ChartCard
+                      c={ctx}
+                      mode={chartMode.ads}
+                      setMode={setMode}
+                      id="cAds"
+                      k="ads"
+                      titleKey="an.adsDay"
+                      iconId="i-mega"
+                      points={analytics.ads_per_day}
+                      kind="bar"
+                    />
+                  }
+                />
+              )}
 
               <section className="card tabs-card" id="tabsCard" ref={tabsCard}>
                 <div className="tabs" role="tablist">
@@ -1366,13 +1409,11 @@ export function Admin() {
                                 </div>
                               </td>
                               <td>{u.email}</td>
-                              <td>{u.business_name || "–"}</td>
-                              <td>{langName(u.language)}</td>
                               <td>{fmtDate(u.created_at)}</td>
                               <td>{ago(u.last_active)}</td>
                               <td>{nf(u.sign_ins)}</td>
-                              <td>{nf(u.brands)}</td>
                               <td>{nf(u.products)}</td>
+                              <td>{nf(u.ads)}</td>
                               <td>{statusEl(u)}</td>
                             </tr>
                           );
@@ -1424,6 +1465,10 @@ export function Admin() {
                             <div>
                               <b>{nf(u.products)}</b>
                               <span>{t("h.products")}</span>
+                            </div>
+                            <div>
+                              <b>{nf(u.ads)}</b>
+                              <span>{t("h.ads")}</span>
                             </div>
                           </div>
                         </article>
@@ -1555,9 +1600,18 @@ export function Admin() {
                   ["h.signins", nf(detail.sign_ins)],
                   ["h.brands", nf(detail.brands)],
                   ["h.products", nf(detail.products)],
+                  ["h.ads", nf(detail.ads)],
                   ["p.sessions", nf(detail.open_sessions)],
                 ] as Array<[string, string]>
               )
+                .concat(
+                  !detail.is_active
+                    ? ([
+                        ["p.suspendedOn", detail.suspended_at ? fmtDate(detail.suspended_at) : "–"],
+                        ["p.reason", detail.suspended_reason || t("p.noReason")],
+                      ] as Array<[string, string]>)
+                    : [],
+                )
                 .concat(
                   detail.role === "admin"
                     ? [["p.secret", t(detail.has_secret_word ? "yes" : "no")] as [string, string]]
@@ -1600,6 +1654,19 @@ export function Admin() {
               </>
             )}
           </div>
+          <h3>{t("p.usage")}</h3>
+          {detail && !(detail.usage && detail.usage.length) ? (
+            <p className="p-note">{t("p.noUsage")}</p>
+          ) : (
+            <ul className="p-usage" data-testid="user-usage">
+              {detail?.usage?.map((u) => (
+                <li key={u.event_type}>
+                  <span>{t("f." + u.event_type)}</span>
+                  <b>{nf(u.count)}</b>
+                </li>
+              ))}
+            </ul>
+          )}
           <h3>{t("p.recent")}</h3>
           <ul className="feed small" id="pFeed">
             {detail && !detail.recent_events.length && <li className="empty">{t("noEvents")}</li>}
@@ -1641,6 +1708,19 @@ export function Admin() {
         <form method="dialog">
           <h2 id="cTitle">{confirmText.title}</h2>
           <p id="cBody">{confirmText.body}</p>
+          {confirmText.reason && (
+            <label className="dlg-reason">
+              <span>{t("c.suspend.reason")}</span>
+              <textarea
+                data-testid="suspend-reason"
+                maxLength={300}
+                rows={2}
+                placeholder={t("c.suspend.ph")}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+          )}
           <div className="dlg-actions">
             <button type="submit" className="btn" value="no">
               {t("cancel")}

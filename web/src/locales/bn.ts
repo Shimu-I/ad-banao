@@ -136,6 +136,7 @@ export const bn: Record<keyof typeof en, string> = {
   // the sign-in and sign-up screen on the home page (#signin, #signup)
   "auth.wb": "আবার স্বাগতম",
   "auth.ecred": "ইমেইল বা পাসওয়ার্ড ভুল।",
+  "auth.esusp": "এই অ্যাকাউন্ট স্থগিত। সাপোর্টের সঙ্গে যোগাযোগ করুন।",
   "auth.edup": "এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা হয়েছে।",
   "auth.enet": "সার্ভারের সঙ্গে সংযোগ করা যাচ্ছে না। আবার চেষ্টা করুন।",
   "auth.wbs": "আপনার বিজ্ঞাপন চালিয়ে যেতে সাইন ইন করুন।",

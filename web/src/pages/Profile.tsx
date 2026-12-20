@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
-import { apiBase, changePassword, logout, requireUser, updateProfile, type User } from "@/lib/auth";
+import { apiBase, changePassword, isSuspended, logout, requireUser, updateProfile, type User } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/profile.css?raw";
 import { cutSquare, dragFocus, frameStyle, type Crop } from "@/legacy/pages/avatarCrop";
@@ -95,7 +95,9 @@ export function Profile() {
   useEffect(() => {
     requireUser("/next/#signin")
       .then(fill)
-      .catch(() => setWho("Could not load your profile."));
+      .catch((err: unknown) => {
+        if (!isSuspended(err)) setWho("Could not load your profile.");
+      });
   }, []);
 
   const API = apiBase();

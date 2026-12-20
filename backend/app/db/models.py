@@ -100,6 +100,9 @@ class User(Base):
     language: Mapped[str] = mapped_column(String(5), default="en")  # "en" or "bn"
     role: Mapped[str] = mapped_column(String(10), default="user", server_default="user")
     is_active: Mapped[bool] = mapped_column(default=True, server_default=sa_true())
+    # Set by an admin's suspension, cleared on reactivation. The note is only shown to admins.
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    suspended_reason: Mapped[str | None] = mapped_column(String(300))
     # scrypt hash of the admin's secret word (second sign-in factor). Empty for normal users.
     admin_secret_hash: Mapped[str | None] = mapped_column(String(300))
     # Set when the person typed the code we emailed. Empty = the address was never confirmed.
