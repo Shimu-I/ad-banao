@@ -72,10 +72,7 @@ export interface User {
 }
 
 export const login = (email: string, password: string) =>
-  request("POST", "/auth/login", { email, password }).finally(() => {
-    forgetMe();
-    lastUser = null;
-  });
+  request("POST", "/auth/login", { email, password }).finally(forgetPerson);
 /** confirmEmailDomain: the person saw "Did you mean ...?" and keeps the domain they typed. */
 export const signup = (
   email: string,
@@ -111,11 +108,11 @@ export const me = (): Promise<User> => {
   });
   return value;
 };
-export const logout = () =>
-  request("POST", "/auth/logout").finally(() => {
-    forgetMe();
-    lastUser = null;
-  });
+const forgetPerson = () => {
+  forgetMe();
+  lastUser = null;
+};
+export const logout = () => request("POST", "/auth/logout").finally(forgetPerson);
 export const updateProfile = (fields: Record<string, unknown>) =>
   request<User>("PATCH", "/users/me", fields).finally(forgetMe);
 export const changePassword = (current: string, next: string) =>
