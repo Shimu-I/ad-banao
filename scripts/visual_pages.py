@@ -110,6 +110,9 @@ def shot(
         sign_in(ctx, who)
     page = ctx.new_page()
     page.goto(BASE + path, wait_until="networkidle")
+    # The notification bell (P4-12) is new on the React pages and has no old copy, so it is hidden here; everything
+    # else on the page is still compared pixel for pixel.
+    page.add_style_tag(content=".nb { display: none !important; }")
     page.wait_for_timeout(1500)
     page.evaluate("document.fonts.ready.then(() => 1)")
     # Chromium draws a photo that arrived in pieces a shade differently from one it had whole, and which one
