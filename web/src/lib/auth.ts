@@ -113,10 +113,35 @@ export const updateProfile = (fields: Record<string, unknown>) => request<User>(
 export const changePassword = (current: string, next: string) =>
   request("POST", "/users/me/password", { current_password: current, new_password: next });
 
-/** For pages that need a signed-in person: sends visitors who are not signed in to the sign-in page. */
+const SUSPENDED_KEY = "adbanao-suspended";
+
+/** True when the API refused a request because an admin suspended this account. */
+export const isSuspended = (err: unknown): boolean =>
+  err instanceof ApiError && err.status === 403 && /suspended/i.test(err.message);
+
+/** The sign-in form shows "this account has been suspended" once, after a page sent the person there. */
+export function takeSuspendedNotice(storage: Storage = sessionStorage): boolean {
+  try {
+    const on = storage.getItem(SUSPENDED_KEY) === "1";
+    storage.removeItem(SUSPENDED_KEY);
+    return on;
+  } catch {
+    return false;
+  }
+}
+
+/** For pages that need a signed-in person: sends visitors who are not signed in, or whose account an admin
+ * suspended, to the sign-in page (which then says the account is suspended). */
 export function requireUser(signinUrl = "/index.html#signin"): Promise<User> {
   return me().catch((err: unknown) => {
-    if (err instanceof ApiError && err.status === 401) window.location.href = signinUrl;
+    if (isSuspended(err)) {
+      try {
+        sessionStorage.setItem(SUSPENDED_KEY, "1");
+      } catch {
+        /* storage unavailable: the sign-in form says it when they try */
+      }
+      window.location.href = signinUrl;
+    } else if (err instanceof ApiError && err.status === 401) window.location.href = signinUrl;
     throw err;
   });
 }

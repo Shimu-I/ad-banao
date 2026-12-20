@@ -9,7 +9,16 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import { ApiError, isPendingSignup, login, signup, signupResend, signupVerify, type PendingSignup } from "@/lib/auth";
+import {
+  ApiError,
+  isPendingSignup,
+  login,
+  signup,
+  signupResend,
+  signupVerify,
+  takeSuspendedNotice,
+  type PendingSignup,
+} from "@/lib/auth";
 import homeHtml from "@/legacy/home.html?raw";
 import { AUTH, type Lang } from "./copy";
 import { SunMoon } from "@/components/SunMoon";
@@ -169,6 +178,7 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
     setPending(null);
     setMenu(false);
     setFMode(mode);
+    if (mode === "in" && takeSuspendedNotice()) setY1(AUTH[lang].esusp);
     const timer = setTimeout(() => (mode === "up" ? e2 : e1).current?.focus({ preventScroll: true }), 60);
     return () => clearTimeout(timer);
     // only a new opening resets the frame; language and theme changes are followed below

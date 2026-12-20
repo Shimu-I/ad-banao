@@ -9,6 +9,7 @@ interface MadeAd {
   status: string;
   approved: boolean;
   has_picture: boolean;
+  created_at?: string;
   updated_at: string;
 }
 interface MadeProduct {
@@ -45,10 +46,12 @@ interface Props {
   apiBase: string;
   t: Tr;
   ago: (iso: string) => string;
+  /** Full dates for the ad cards ("20 Dec 2026"). */
+  fmtDate?: (iso: string) => string;
 }
 
-/** What a user has made (ads, products, brands), shown in the admin's user panel. */
-export function AdminContent({ userId, load, apiBase, t, ago }: Props) {
+/** What a user has made, on the admin's user page: every ad as a picture card, then products and brands. */
+export function AdminContent({ userId, load, apiBase, t, ago, fmtDate = (iso) => iso.slice(0, 10) }: Props) {
   const [made, setMade] = useState<Made | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -78,72 +81,84 @@ export function AdminContent({ userId, load, apiBase, t, ago }: Props) {
         <>
           <h4>{t("p.ads", { n: String(made.ad_total) })}</h4>
           {!made.ads.length && <p className="p-note">{t("p.none")}</p>}
-          <ul className="made-list" data-testid="user-ads">
-            {made.ads.map((a) => (
-              <li key={a.id}>
-                {a.has_picture ? (
-                  <a href={apiBase + "/admin/ads/" + a.id + "/image"} target="_blank" rel="noopener">
-                    <img
-                      className="made-pic"
-                      src={apiBase + "/admin/ads/" + a.id + "/image"}
-                      alt={t("p.adPic", { n: a.headline || a.product_name })}
-                      loading="lazy"
-                    />
-                  </a>
-                ) : (
-                  <span className="made-pic none" aria-hidden="true"></span>
-                )}
-                <div>
-                  <div className="what">{a.headline || a.product_name}</div>
-                  <div className="meta">
-                    {a.product_name} · {t("ad." + a.status)}
-                    {a.approved ? " · " + t("ad.approvedNow") : ""} · {a.language.toUpperCase()}
+          <ul className="ad-grid" data-testid="user-ads">
+            {made.ads.map((a) => {
+              const pic = apiBase + "/admin/ads/" + a.id + "/image";
+              const made_at = a.created_at || a.updated_at;
+              return (
+                <li key={a.id} className="ad-card">
+                  {a.has_picture ? (
+                    <a href={pic} target="_blank" rel="noopener" className="ad-pic">
+                      <img src={pic} alt={t("p.adPic", { n: a.headline || a.product_name })} loading="lazy" />
+                    </a>
+                  ) : (
+                    <span className="ad-pic none" aria-hidden="true">
+                      {t("p.noPicture")}
+                    </span>
+                  )}
+                  <div className="ad-body">
+                    <div className="what">{a.headline || a.product_name}</div>
+                    <div className="meta">{a.product_name}</div>
+                    <div className="ad-tags">
+                      <span className={"badge" + (a.approved ? " ok" : "")}>
+                        {a.approved ? t("ad.approvedNow") : t("ad." + a.status)}
+                      </span>
+                      <span className="badge">{a.language.toUpperCase()}</span>
+                    </div>
+                    <div className="meta">
+                      <time dateTime={made_at}>{t("p.madeOn", { d: fmtDate(made_at) })}</time>
+                      {a.updated_at !== made_at ? " · " + t("p.changed", { a: ago(a.updated_at) }) : ""}
+                    </div>
                   </div>
-                </div>
-                <time dateTime={a.updated_at}>{ago(a.updated_at)}</time>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
           {more(made.ads.length, made.ad_total)}
 
-          <h4>{t("p.products", { n: String(made.product_total) })}</h4>
-          {!made.products.length && <p className="p-note">{t("p.none")}</p>}
-          <ul className="made-list" data-testid="user-products">
-            {made.products.map((p) => (
-              <li key={p.id}>
-                <span className="made-pic none" aria-hidden="true"></span>
-                <div>
-                  <div className="what">{p.name}</div>
-                  <div className="meta">
-                    {p.brand_name}
-                    {p.is_archived ? " · " + t("p.archived") : ""}
-                    {p.has_photo ? "" : " · " + t("p.noPhoto")}
-                  </div>
-                </div>
-                <time dateTime={p.created_at}>{ago(p.created_at)}</time>
-              </li>
-            ))}
-          </ul>
-          {more(made.products.length, made.product_total)}
-
-          <h4>{t("p.brands", { n: String(made.brand_total) })}</h4>
-          {!made.brands.length && <p className="p-note">{t("p.none")}</p>}
-          <ul className="made-list" data-testid="user-brands">
-            {made.brands.map((b) => (
-              <li key={b.id}>
-                <span className="made-pic none" aria-hidden="true"></span>
-                <div>
-                  <div className="what">{b.name}</div>
-                  <div className="meta">
-                    {b.is_archived ? t("p.archived") : t("p.active")}
-                    {b.has_logo ? "" : " · " + t("p.noLogo")}
-                  </div>
-                </div>
-                <time dateTime={b.created_at}>{ago(b.created_at)}</time>
-              </li>
-            ))}
-          </ul>
-          {more(made.brands.length, made.brand_total)}
+          <div className="made-cols">
+            <div>
+              <h4>{t("p.products", { n: String(made.product_total) })}</h4>
+              {!made.products.length && <p className="p-note">{t("p.none")}</p>}
+              <ul className="made-list" data-testid="user-products">
+                {made.products.map((p) => (
+                  <li key={p.id}>
+                    <span className="made-pic none" aria-hidden="true"></span>
+                    <div>
+                      <div className="what">{p.name}</div>
+                      <div className="meta">
+                        {p.brand_name}
+                        {p.is_archived ? " · " + t("p.archived") : ""}
+                        {p.has_photo ? "" : " · " + t("p.noPhoto")}
+                      </div>
+                    </div>
+                    <time dateTime={p.created_at}>{ago(p.created_at)}</time>
+                  </li>
+                ))}
+              </ul>
+              {more(made.products.length, made.product_total)}
+            </div>
+            <div>
+              <h4>{t("p.brands", { n: String(made.brand_total) })}</h4>
+              {!made.brands.length && <p className="p-note">{t("p.none")}</p>}
+              <ul className="made-list" data-testid="user-brands">
+                {made.brands.map((b) => (
+                  <li key={b.id}>
+                    <span className="made-pic none" aria-hidden="true"></span>
+                    <div>
+                      <div className="what">{b.name}</div>
+                      <div className="meta">
+                        {b.is_archived ? t("p.archived") : t("p.active")}
+                        {b.has_logo ? "" : " · " + t("p.noLogo")}
+                      </div>
+                    </div>
+                    <time dateTime={b.created_at}>{ago(b.created_at)}</time>
+                  </li>
+                ))}
+              </ul>
+              {more(made.brands.length, made.brand_total)}
+            </div>
+          </div>
         </>
       )}
     </section>
