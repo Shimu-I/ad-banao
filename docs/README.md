@@ -23,6 +23,9 @@ Also in this folder:
   [20-test-on-your-pc.md](archive/20-test-on-your-pc.md), [21-faculty-demo.md](archive/21-faculty-demo.md),
   [23-team-roles.md](archive/23-team-roles.md), [31-testing.md](archive/31-testing.md),
   [35-demo-accounts.md](archive/35-demo-accounts.md).
+- [team-work-log.md](team-work-log.md): who pushed or merged what and when, what each piece added, what conflicted
+  with main, and whether it still works. Add a row for every bigger push or merge.
+- [36-testing-demo-guide.md](36-testing-demo-guide.md): how to run the tests and the demo, locally and on GitHub.
 - `agent/` (task ledger, phases, standards) and `testing/` (the test catalogue) are working folders for the team and
   the coding agent; they are not part of the published repository.
 
