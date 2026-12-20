@@ -12,6 +12,8 @@ import {
 
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/admin.css?raw";
+import contentCss from "./adminContent.css?raw";
+import { AdminContent } from "./AdminContent";
 import { AdminIcons } from "./AdminIcons";
 import { T } from "./adminCopy";
 
@@ -524,7 +526,11 @@ export function Admin() {
     return fmtDate(iso);
   };
 
-  usePageChrome({ title: lang === "bn" ? "অ্যাডবানাও অ্যাডমিন" : "AdBanao Admin", css, fonts: FONTS });
+  usePageChrome({
+    title: lang === "bn" ? "অ্যাডবানাও অ্যাডমিন" : "AdBanao Admin",
+    css: css + contentCss,
+    fonts: FONTS,
+  });
   useLayoutEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
@@ -1599,6 +1605,16 @@ export function Admin() {
             {detail && !detail.recent_events.length && <li className="empty">{t("noEvents")}</li>}
             {detail && feedItems(detail.recent_events, false)}
           </ul>
+          {detail && (
+            <AdminContent
+              key={detail.id}
+              userId={detail.id}
+              load={(path) => api<never>("GET", path)}
+              apiBase={API}
+              t={t}
+              ago={ago}
+            />
+          )}
           <button
             className="btn"
             type="button"

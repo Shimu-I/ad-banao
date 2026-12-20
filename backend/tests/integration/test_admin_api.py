@@ -375,3 +375,19 @@ def test_csv_exports(admin):
     a = admin.get("/api/v1/admin/export/activity.csv?period=30d")
     assert a.status_code == 200
     assert "signup" in a.text
+
+
+@pytest.mark.tc("API-AUTH-012")
+def test_admin_sees_what_a_user_made_and_nobody_else_does(admin, member):
+    uid = member.user["id"]
+    content = admin.get(f"/api/v1/admin/users/{uid}/content")
+    assert content.status_code == 200, content.text
+    body = content.json()
+    assert [p["name"] for p in body["products"]] == ["Thing"]
+    assert len(body["brands"]) == 1
+    assert body["products"][0]["brand_name"] == body["brands"][0]["name"]
+    assert (body["brand_total"], body["product_total"], body["ad_total"]) == (1, 1, 0)
+    assert admin.get("/api/v1/admin/users/999999/content").status_code == 404
+    assert admin.get("/api/v1/admin/ads/999999/image").status_code == 404
+    assert member.get(f"/api/v1/admin/users/{uid}/content").status_code == 403
+    assert member.get("/api/v1/admin/ads/1/image").status_code == 403

@@ -117,3 +117,49 @@ class AdminUserUpdate(BaseModel):
 
     role: Literal["user", "admin"] | None = None
     is_active: bool | None = None
+
+
+class ContentBrand(BaseModel):
+    """One brand of a user, as the admin sees it."""
+
+    id: int
+    name: str
+    is_archived: bool
+    has_logo: bool
+    created_at: UtcDateTime
+
+
+class ContentProduct(BaseModel):
+    """One product of a user, with the brand it belongs to."""
+
+    id: int
+    name: str
+    brand_name: str
+    is_archived: bool
+    has_photo: bool
+    created_at: UtcDateTime
+
+
+class ContentAd(BaseModel):
+    """One ad of a user: its words, where it stands and when it changed."""
+
+    id: int
+    product_name: str
+    headline: str | None
+    language: str
+    status: str
+    approved: bool
+    has_picture: bool
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+
+
+class AdminUserContent(BaseModel):
+    """Everything a user has made, newest first (up to 100 of each kind)."""
+
+    brands: list[ContentBrand]
+    products: list[ContentProduct]
+    ads: list[ContentAd]
+    brand_total: int
+    product_total: int
+    ad_total: int
