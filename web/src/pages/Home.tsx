@@ -127,13 +127,14 @@ function sliderFor(n: number) {
  * The home page at /next/: the sample ad maker (all in the browser), features, how it works, examples, questions,
  * and the sign-in and sign-up screen (#signin, #signup) shown under the nav bar.
  */
-/** "stand out." is set apart in the English headline (italic, green, with a curved underline); other languages stay plain. */
+/** The English headline marks a phrase with <em>…</em> (italic green with a curved underline); it is split here, never injected as HTML. */
 function headline(text: string) {
-  const m = /^(.*?)(stand out\.)$/.exec(text);
+  const m = /^(.*?)<em>(.*?)<\/em>(.*)$/.exec(text);
   return m ? (
     <>
       {m[1]}
       <em>{m[2]}</em>
+      {m[3]}
     </>
   ) : (
     text
