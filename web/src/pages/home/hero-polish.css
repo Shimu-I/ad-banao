@@ -21,21 +21,11 @@
   border-radius: 0 0 50% 50% / 0 0 100% 100%;
 }
 
-/* buttons: round, with a soft gradient and a sparkle */
+/* buttons: round, with a sparkle; "Make your ad now" keeps the plain solid green of .btn (same as Get Started) */
 .hero #trySample,
 .hero #seeHow {
   border-radius: 999px;
   padding-inline: 1.5rem;
-}
-.hero #trySample {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--brand), #fff 9%),
-    color-mix(in srgb, var(--brand), #000 18%)
-  );
-  box-shadow:
-    0 10px 22px -10px var(--brand),
-    inset 0 1px 1px rgba(255, 255, 255, 0.25);
 }
 .hero #trySample .spark {
   fill: currentColor;
