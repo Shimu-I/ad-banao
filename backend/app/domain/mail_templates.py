@@ -41,7 +41,7 @@ def signup_code_email(code: str, minutes: int, logo_url: str = "") -> tuple[str,
 <td style="font:700 22px/1 Georgia,'Times New Roman',serif;color:{GREEN}">{BRAND}</td>
 </tr></table></td></tr>
 <tr><td style="padding:8px 28px 0;font:16px/1.5 Arial,Helvetica,sans-serif;color:#25322b">Your sign-up code is</td></tr>
-<tr><td style="padding:8px 28px 0"><div style="display:inline-block;padding:12px 20px;background:#eef5ef;border-radius:10px;font:700 32px/1.2 'Courier New',monospace;letter-spacing:8px;color:{GREEN}">{escape(code)}</div></td></tr>
+<tr><td style="padding:8px 28px 0"><div style="display:inline-block;padding:16px 28px;background:#e3f0e6;border:2px solid #b9d8c2;border-radius:12px;font:700 44px/1.1 'Courier New',monospace;letter-spacing:10px;color:{GREEN}">{escape(code)}</div></td></tr>
 <tr><td style="padding:16px 28px 0;font:15px/1.5 Arial,Helvetica,sans-serif;color:#25322b">Type it on the {BRAND} sign-up page to create your account. It works for {minutes} minutes.</td></tr>
 <tr><td style="padding:16px 28px 24px;font:13px/1.5 Arial,Helvetica,sans-serif;color:#6b766f">If you did not try to sign up, you can ignore this email. No account is made without this code.</td></tr>
 </table></td></tr></table></body></html>"""
