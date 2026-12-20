@@ -77,6 +77,7 @@ def test_stored_payloads_stay_inert_for_the_seller_and_the_admin(driver, base_ur
 
     AdminLoginPage(driver, base_url).sign_in(ADMIN_EMAIL, PASSWORD, ADMIN_SECRET)
     admin = AdminPage(driver, base_url)
+    admin.go_users()
     admin.type("user-search", HEADLINE_PAYLOAD)  # a payload in the search box is only text, too
     _no_script_ran(driver)
     admin.search(named.email)

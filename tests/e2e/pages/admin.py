@@ -25,8 +25,14 @@ class AdminLoginPage(Page):
 class AdminPage(Page):
     """The admin console."""
 
+    def go_users(self) -> None:
+        """Open the Users page from the left menu (the console shows one page at a time)."""
+        self.driver.execute_script("location.hash = 'users'")
+        self.visible("user-search")
+
     def search(self, text: str) -> None:
         """Search the user list and wait until only matching rows show."""
+        self.go_users()
         self.type("user-search", text)
         self.wait().until(lambda d: self._only_matches(text))
 
