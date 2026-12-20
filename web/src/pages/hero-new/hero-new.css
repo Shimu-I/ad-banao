@@ -100,8 +100,10 @@
   gap: 1.1cqw;
 }
 .nh-hero .nh-lang {
-  font: 600 1.15cqw/1 inherit;
   font-family: inherit;
+  font-size: 1.15cqw;
+  font-weight: 600;
+  line-height: 1;
   color: var(--nh-ink);
   border: 0;
   cursor: pointer;
