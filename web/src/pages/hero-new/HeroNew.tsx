@@ -268,7 +268,7 @@ export function HeroNew({ embedded = false, dark: darkProp, onTry, onTour, tilt 
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
                   <path d="M12 2c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7zM19 15c.3 2 1 2.7 3 3-2 .3-2.7 1-3 3-.3-2-1-2.7-3-3 2-.3 2.7-1 3-3z" />
                 </svg>
-                Make your first ad
+                Make your first ad now
                 <svg
                   viewBox="0 0 24 24"
                   width="20"

@@ -21,7 +21,7 @@
   border-radius: 0 0 50% 50% / 0 0 100% 100%;
 }
 
-/* buttons: round, with a sparkle; "Make your first ad" keeps the plain solid green of .btn (same as Get Started) */
+/* buttons: round, with a sparkle; "Make your first ad now" keeps the plain solid green of .btn (same as Get Started) */
 .hero #trySample,
 .hero #seeHow {
   border-radius: 999px;
