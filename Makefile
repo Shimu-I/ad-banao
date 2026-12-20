@@ -68,7 +68,7 @@ commit-messages:  ## Conventional Commits + task id for TITLE (text) and RANGE (
 
 web-build:  ## Install web/ from its lock file and build web/dist (fails when package-lock.json is missing)
 	@test -f web/package-lock.json || { echo "web/package-lock.json is missing: run npm install in web/ and commit it"; exit 1; }
-	npm --prefix web ci
+	npm --prefix web ci --ignore-scripts
 	npm --prefix web run build
 
 page-shots:  ## Open every page and save a picture (API at :8000 with the demo accounts; SHOTS_ADMIN_* for the admin pages)

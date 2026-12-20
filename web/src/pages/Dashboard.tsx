@@ -147,7 +147,7 @@ export function Dashboard() {
   }, [lang]);
 
   const signout = () => {
-    logout()
+    void logout()
       .catch(() => {})
       .then(() => {
         window.location.href = "/next/";

@@ -38,9 +38,8 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Install the dev tools (Semgrep, pip-audit), the web packages and the scanner binaries
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes -r backend/requirements-dev.txt
-          npm --prefix web ci
+          pip install --only-binary :all: --require-hashes -r backend/requirements-dev.txt
+          npm --prefix web ci --ignore-scripts
           make security-tools
       - name: make verify-security without ZAP (SEC-SCAN-001..006, 009, 010; ZAP has its own job below)
         run: make verify-security PY=python ARGS="--skip zap"
@@ -99,8 +98,7 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - name: Install the dev tools (the gate script)
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes -r backend/requirements-dev.txt
+          pip install --only-binary :all: --require-hashes -r backend/requirements-dev.txt
       - name: make verify-security, ZAP only (SEC-SCAN-007, 008; starts and removes the compose.test.yml stack)
         run: make verify-security PY=python ARGS="--only zap"
       - name: Summary

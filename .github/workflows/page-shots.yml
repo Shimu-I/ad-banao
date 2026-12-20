@@ -24,8 +24,7 @@ jobs:
       - name: Install the API and Selenium
         # The runner image has Chrome; Selenium Manager fetches the matching driver.
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes -r backend/requirements-dev.txt
+          pip install --only-binary :all: --require-hashes -r backend/requirements-dev.txt
       - name: Open every page (make page-shots starts a throw-away API with the demo accounts and this admin)
         env:
           SHOTS_ADMIN_EMAIL: shots-admin@example.test

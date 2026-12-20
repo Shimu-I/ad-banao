@@ -20,7 +20,7 @@ ln -sfn "$ROOT/tests" "$BASE/tests"  # Newman runs ../tests/postman from the web
 rsync -a --delete --exclude node_modules --exclude dist --exclude coverage "$ROOT/web/" "$COPY/"
 STAMP="$COPY/node_modules/.installed-lock"
 if [ ! -f "$STAMP" ] || ! cmp -s "$COPY/package-lock.json" "$STAMP"; then
-  (cd "$COPY" && npm ci --no-audit --no-fund)
+  (cd "$COPY" && npm ci --ignore-scripts --no-audit --no-fund)
   cp "$COPY/package-lock.json" "$STAMP"
 fi
 cd "$COPY"

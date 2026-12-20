@@ -25,8 +25,7 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - name: Install the dev tools (mutmut comes with them)
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes -r backend/requirements-dev.txt
+          pip install --only-binary :all: --require-hashes -r backend/requirements-dev.txt
       # PY=python: the make target uses the runner's Python instead of .venv.
       - name: Mutation test (LINT-ALL-023)
         run: make mutation PY=python

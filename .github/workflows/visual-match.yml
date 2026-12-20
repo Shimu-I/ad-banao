@@ -24,8 +24,7 @@ jobs:
       - name: Install Selenium and Pillow
         # The runner image has Chrome; Selenium Manager fetches the matching driver.
         run: |
-          python -m pip install --upgrade pip
-          pip install --require-hashes -r backend/requirements-dev.txt
+          pip install --only-binary :all: --require-hashes -r backend/requirements-dev.txt
       - name: Compare old and new pages pixel by pixel
         run: make visual-match PY=python
       - name: Keep the pictures

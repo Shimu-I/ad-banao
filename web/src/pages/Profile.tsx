@@ -391,7 +391,7 @@ export function Profile() {
                 </select>
               </div>
               <div className="span2 pf-actions">
-                <button id="saveBtn" className="btn" disabled={saving}>
+                <button type="submit" id="saveBtn" className="btn" disabled={saving}>
                   Save changes
                 </button>
                 <p id="profile-msg" role="status" className={profileMsg.cls}>
@@ -436,7 +436,7 @@ export function Profile() {
                 />
               </div>
               <div className="pf-actions">
-                <button id="pwBtn" className="btn-line" disabled={changing}>
+                <button type="submit" id="pwBtn" className="btn-line" disabled={changing}>
                   Update password
                 </button>
                 <p id="password-msg" role="status" className={passwordMsg.cls}>
