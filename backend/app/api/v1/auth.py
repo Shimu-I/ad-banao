@@ -167,12 +167,7 @@ def _wait_refused(db: Session, email: str, now: datetime) -> HTTPException | Non
 
 def _send_signup_code(db: Session, email: str, code: str) -> bool:
     settings = get_settings()
-    logo = (
-        settings.frontend_origin.rstrip("/") + mail_templates.LOGO_PATH
-        if settings.frontend_origin.startswith("https://")
-        else ""
-    )
-    subject, text, html = mail_templates.signup_code_email(code, CODE_MINUTES, logo)
+    subject, text, html = mail_templates.signup_code_email(code, CODE_MINUTES)
     try:
         send_mail(settings, email, subject, text, html)
     except MailError as exc:

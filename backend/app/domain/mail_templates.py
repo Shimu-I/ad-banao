@@ -1,19 +1,30 @@
 # ruff: noqa: E501  (the HTML template below is one long line per table row, as mail apps want it)
 """The words and layout of the emails the app sends. Pure: no network, no settings.
 
-Every email goes out as plain text plus a small HTML version. Mail apps that block remote pictures (most do, until the
-reader allows them) still show the text header "AdBanao" and the code, because the logo is only an extra picture with
-alt text. The emails carry no links: a message with only a code and no links is what spam filters trust most.
+Every email goes out as plain text plus a small HTML version. The logo mark (the green square with a white "a.") is
+drawn with a coloured table cell and text, not a picture: Gmail and most mail apps hide remote pictures until the reader
+presses "Display images", and never ask at all for mail in Spam, which left an empty box where the logo should be. A
+drawn mark shows everywhere, with nothing to fetch. The emails carry no links: a message with only a code and no links
+is what spam filters trust most.
 """
 
 from html import escape
 
 BRAND = "AdBanao"
 GREEN = "#1b4d34"
-LOGO_PATH = "/assets/img/email-logo.png"  # served by the app itself, from frontend/assets/img
+
+# The logo mark as table cells: the same green rounded square with a white "a." as frontend/assets/img/email-logo.png.
+# bgcolor is for mail apps that drop CSS backgrounds; the font stack matches the site's bold sans-serif.
+LOGO_MARK = (
+    f'<table role="presentation" cellpadding="0" cellspacing="0" aria-label="{BRAND} logo"><tr>'
+    f'<td width="40" height="40" align="center" valign="middle" bgcolor="{GREEN}" '
+    f'style="width:40px;height:40px;background:{GREEN};border-radius:10px;'
+    'font:700 24px/40px Arial,Helvetica,sans-serif;color:#ffffff;text-align:center;mso-line-height-rule:exactly">'
+    "a.</td></tr></table>"
+)
 
 
-def signup_code_email(code: str, minutes: int, logo_url: str = "") -> tuple[str, str, str]:
+def signup_code_email(code: str, minutes: int) -> tuple[str, str, str]:
     """The sign-up code email as (subject, plain text, HTML)."""
     subject = f"AdBanao sign-up code: {code}"
     text = (
@@ -21,12 +32,6 @@ def signup_code_email(code: str, minutes: int, logo_url: str = "") -> tuple[str,
         f"Your sign-up code is {code}\n\n"
         f"Type it on the AdBanao sign-up page to create your account. It works for {minutes} minutes.\n\n"
         "If you did not try to sign up, you can ignore this email. No account is made without this code."
-    )
-    picture = (
-        f'<img src="{escape(logo_url, quote=True)}" width="40" height="40" alt="" '
-        'style="display:block;border:0;border-radius:10px">'
-        if logo_url
-        else ""
     )
     html = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -37,7 +42,7 @@ def signup_code_email(code: str, minutes: int, logo_url: str = "") -> tuple[str,
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:14px;border:1px solid #e3dccb">
 <tr><td style="padding:24px 28px 8px">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td style="padding-right:10px">{picture}</td>
+<td style="padding-right:10px">{LOGO_MARK}</td>
 <td style="font:700 22px/1 Georgia,'Times New Roman',serif;color:{GREEN}">{BRAND}</td>
 </tr></table></td></tr>
 <tr><td style="padding:8px 28px 0;font:16px/1.5 Arial,Helvetica,sans-serif;color:#25322b">Your sign-up code is</td></tr>
