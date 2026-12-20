@@ -23,6 +23,17 @@ class SignUpPage(Page):
         self.click("signup-terms")
         self.click("signup-submit")
 
+    def confirm_code(self, code: str) -> None:
+        """Type the emailed code on the sign-up screen's code step (still inside the frame), and send it."""
+        self.visible("signup-code")
+        self.type("signup-code", code)
+        self.click("signup-code-submit")
+
+    def code_error(self) -> str:
+        """The message under the code box after a wrong code (still inside the frame)."""
+        self.wait().until(lambda d: d.find_element(*tid("signup-code-error")).text.strip())
+        return self.text_of("signup-code-error")
+
     def sign_in(self, email: str, password: str) -> None:
         """Fill and send the sign-in form."""
         self._enter_frame("#signin")

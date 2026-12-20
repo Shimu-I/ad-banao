@@ -71,7 +71,22 @@ export interface User {
 }
 
 export const login = (email: string, password: string) => request("POST", "/auth/login", { email, password });
-/** confirmEmailDomain: the person saw "Did you mean ...?" and keeps the domain they typed. */
+/** The answer to a sign-up when email is set up: a code was emailed and no account exists yet (HTTP 202). */
+export interface PendingSignup {
+  status: "code_sent";
+  email: string;
+  signup_token: string;
+  code_minutes: number;
+  resend_after: number;
+}
+
+export const isPendingSignup = (answer: unknown): answer is PendingSignup =>
+  typeof answer === "object" && answer !== null && "signup_token" in answer;
+
+/**
+ * confirmEmailDomain: the person saw "Did you mean ...?" and keeps the domain they typed.
+ * Resolves with the new User (email not set up on the server: signed in at once) or a PendingSignup (type the code).
+ */
 export const signup = (
   email: string,
   password: string,
@@ -79,13 +94,19 @@ export const signup = (
   businessName: string | null,
   confirmEmailDomain: boolean,
 ) =>
-  request("POST", "/auth/signup", {
+  request<User | PendingSignup>("POST", "/auth/signup", {
     email,
     password,
     display_name: displayName,
     business_name: businessName || null,
     confirm_email_domain: !!confirmEmailDomain,
   });
+/** The emailed code: the right one creates the account and signs the person in. */
+export const signupVerify = (signupToken: string, code: string) =>
+  request<User>("POST", "/auth/signup/verify", { signup_token: signupToken, code });
+/** Email a new code for the same sign-up (one a minute). */
+export const signupResend = (signupToken: string) =>
+  request("POST", "/auth/signup/resend", { signup_token: signupToken });
 export const me = () => request<User>("GET", "/users/me");
 export const logout = () => request("POST", "/auth/logout");
 export const updateProfile = (fields: Record<string, unknown>) => request<User>("PATCH", "/users/me", fields);

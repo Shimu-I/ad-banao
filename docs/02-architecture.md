@@ -15,7 +15,7 @@ flowchart LR
     App --> DB[(PostgreSQL<br/>Neon free)]
     App --> LLM[Gemini, Groq<br/>ad words, photo check]
     App --> Img[Cloudflare FLUX<br/>optional backgrounds]
-    App --> Mail[Brevo or Mailjet<br/>verification codes]
+    App --> Mail[Gmail Apps Script, or SMTP, Mailjet, Brevo<br/>sign-up codes]
 ```
 
 One image serves the API, the React app and the old static pages from the same address, so the sign-in cookie works
@@ -84,7 +84,7 @@ its own approval ([ADR 0011](adr/0011-immutable-ad-versions.md)).
 | --- | --- |
 | `backend/app/api/v1/` | Routers: auth, admin, brands, products, ads, health. Some still hold logic and queries (moved out in P2) |
 | `backend/app/domain/` | Pure logic: normalising, grounding, generation, moderation, images, roles, security, records (Protocols) |
-| `backend/app/providers/` | Network adapters: LLM (Gemini, Groq), mail (Brevo, Mailjet), vision (Gemini) |
+| `backend/app/providers/` | Network adapters: LLM (Gemini, Groq), mail (Gmail Apps Script, SMTP, Mailjet, Brevo), vision (Gemini) |
 | `backend/app/rendering/` | Scene, layout, templates, backgrounds, fonts: scene -> PNG |
 | `backend/app/verification/` | The ad checks (price, claims, brand, integrity) |
 | `backend/app/storage/` | Photo storage: local folder, database, S3 |
