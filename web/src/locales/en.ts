@@ -14,7 +14,7 @@ export const en = {
   "eyebrow.create": "Your ideas, beautifully advertised.",
   h1: "From product details to ads that <em>stand out.</em>",
   lede: "Bring your product information to life with eye-catching advertisements. Create, customize, and review every detail before publishing.",
-  trySample: "Make your ad now",
+  trySample: "Make your first ad",
   seeHow: "See How It Works",
   note: "Create. Check. Correct. Approve.",
   "feat.eyebrow": "Features",
