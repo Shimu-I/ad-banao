@@ -108,6 +108,6 @@ Not set up yet. Planned with go-live: a daily database backup to free object sto
 ## Costs
 
 Everything runs on free tiers with no card: Render, Neon, GitHub Actions, the Gemini, Groq and Cloudflare Workers AI
-free allowances, Brevo or Mailjet free mail. Limits that follow from this: services sleep when idle, AI calls are rate
+free allowances, free mail (your own Gmail through a Google Apps Script, see docs/mail/gmail-apps-script.md; Mailjet or Brevo as fallbacks). Limits that follow from this: services sleep when idle, AI calls are rate
 limited, and free AI providers may use submitted data. Paid upgrades (always-on hosting, paid AI, cloud OCR) are not
 planned; the old cost survey is in [12-deployment-and-costs.md](archive/12-deployment-and-costs.md).

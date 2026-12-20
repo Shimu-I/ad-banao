@@ -179,4 +179,13 @@ export const en = {
   "auth.etypo": "Did you mean {d}?",
   "auth.euse": "Use {d}",
   "auth.ekeep": "Keep my address",
+  "auth.cdt": "Check your email",
+  "auth.cds": "We sent a 6-digit code to {e}. Type it here to create your account. It works for {m} minutes.",
+  "auth.cdl": "6-digit code",
+  "auth.cdb": "Confirm and create account",
+  "auth.cdr": "Send the code again",
+  "auth.cdw": "Send again in {s}s",
+  "auth.cdn": "A new code is on its way. Check your inbox and spam.",
+  "auth.cdbad": "Type the 6 digits from the email.",
+  "auth.cdback": "Use a different email",
 } as const;

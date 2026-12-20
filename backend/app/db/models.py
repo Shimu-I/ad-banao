@@ -168,6 +168,31 @@ class OneTimeCode(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class PendingSignup(Base):
+    """A sign-up waiting for its emailed code (migration 0010). No account exists until the right code is typed.
+
+    One row per sign-up attempt, found by a random token the sign-up page keeps; only SHA-256 digests of the token
+    and of the code are stored, and the password is already scrypt-hashed. Several rows may share an email, so a
+    stranger who starts a sign-up with someone else's address cannot change the details of that person's own attempt.
+    """
+
+    __tablename__ = "pending_signups"
+    __table_args__ = (Index("ix_pending_signups_email", "email"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    email: Mapped[str] = mapped_column(String(254))  # stored lower-case, like users.email
+    password_hash: Mapped[str] = mapped_column(String(300))
+    display_name: Mapped[str] = mapped_column(String(100))
+    business_name: Mapped[str | None] = mapped_column(String(200))
+    code_hash: Mapped[str] = mapped_column(String(64))
+    code_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    code_sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    sends: Mapped[int] = mapped_column(default=1, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class ActivityEvent(Base):
     """One line of the activity log.
 

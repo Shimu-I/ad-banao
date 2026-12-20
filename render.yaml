@@ -21,3 +21,7 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      - key: GMAIL_SCRIPT_URL   # sign-up code emails: the web-app address of the Google Apps Script (docs/mail/gmail-apps-script.md)
+        sync: false             # (Render's free plan blocks SMTP, so Gmail is reached through that script over HTTPS)
+      - key: GMAIL_SCRIPT_SECRET
+        sync: false

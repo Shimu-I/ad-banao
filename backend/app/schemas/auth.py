@@ -103,6 +103,33 @@ class EmailCode(BaseModel):
     code: str = Field(pattern=r"^\d{6}$")
 
 
+class PendingSignupRead(BaseModel):
+    """Sign-up answer when email is set up: a code was emailed and no account exists yet (202).
+
+    The page keeps signup_token (in memory only) and sends it back with the code to POST /auth/signup/verify.
+    """
+
+    status: Literal["code_sent"] = "code_sent"
+    email: str
+    signup_token: str
+    code_minutes: int
+    resend_after: int
+
+
+class SignupToken(BaseModel):
+    """Which sign-up attempt a resend is for."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    signup_token: str = Field(min_length=1, max_length=200)
+
+
+class SignupCode(SignupToken):
+    """The emailed six-digit code for one sign-up attempt."""
+
+    code: str = Field(pattern=r"^\d{6}$")
+
+
 class UserUpdate(BaseModel):
     """Only the fields that are sent are changed. Send null to clear business name or phone."""
 
