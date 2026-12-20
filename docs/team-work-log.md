@@ -71,17 +71,23 @@ Commit subjects must be Conventional Commits `type(scope): text (task-id)`.
 
 Docs consolidated into `docs/01-product.md` to `docs/10-security-and-privacy.md` plus `glossary.md`; the older documents moved to `docs/archive/`; ADRs 0009 to 0013 added.
 
-### 3.6 Where the changes are (by area)
+### 3.6 Where the changes are (by area, feature commit `bed66e8`: 469 files, +59,437 / -6,315)
 
-| Area | Files | Notes |
-| --- | --- | --- |
-| `backend/app` | 70 (+14,466) | `auth.py` +202/-62, `ads.py` +87, `middleware.py` +82, `models.py` +84, new `one_time_codes.py`, `records.py`, `schemas/types.py` |
-| `backend/tests` | 107 (+8,338) | unit, API, DB, golden-image |
-| `scripts` | 44 | `verify.py`, `security_gate.py`, `traceability.py`, `evidence_site.py`, `mutation_score.py`, `check_*` |
-| `web/src` | 47 (+18,522/-4,661) | mostly Prettier; real changes in `Admin.tsx`, `AdminLogin.tsx`, `Dashboard.tsx`, `Profile.tsx`, `AppHeader.tsx`, `router.tsx`, new `PasswordReset.tsx` |
-| `postman` | 60 | Newman collections |
-| `.github` | 11 | workflows, `renovate.json`, `CODEOWNERS` |
-| `docs` | many | see 3.5 |
+| Area | Files | Lines | Notes |
+| --- | --- | --- | --- |
+| `backend/app` | 70 | +14,466 / -669 | `auth.py` (+202/-62), `ads.py` (+87), `middleware.py`, `models.py`, new `one_time_codes.py`, `records.py`, `schemas/types.py`, `providers/dns.py`, `api/v1/testing.py` |
+| `backend/tests` | 107 | +8,338 / -297 | 49 unit files, 18 integration, 10 api, 21 golden pictures, support code |
+| `scripts` | 41 | +6,081 | see 3.9 |
+| `docs` | 64 | +1,966 | consolidation, ADRs 0009 to 0013 |
+| `tests` (Selenium + Postman data) | 27 | +3,791 | `tests/e2e/` (admin, ads, auth, i18n, regressions, security, smoke) |
+| `postman` | 60 | +992 | Newman collection, fixtures |
+| `tools` | 3 | +2,174 | Allure setup |
+| `.github` | 11 | +514 / -261 | workflows, `CODEOWNERS`, `renovate.json` |
+| `backend/alembic` | 10 | +73 / -22 | migration 0009 and lint fixes |
+| `web/src` | 39 | +16,574 / -4,251 | **almost all Prettier re-wrapping of the frozen `legacy/` files.** His real web changes are small: `PasswordReset.tsx` (154), `test/static-checks.test.ts` (52), `pw.*` words in `locales/en.ts` and `bn.ts` (51 each), `Privacy.tsx` (35), `api/client.test.ts` (27), `router.tsx` (6) |
+
+Correction to the first version of this file: the merge commit `e98d7d8` is 20 files, +5,531 lines; the large Admin, Dashboard,
+Profile and AppHeader numbers in the PR belong to the React pages that came in from main when he merged, not to his own edits.
 
 ### 3.7 Conflicts with the main branch and how he resolved them (commit `e98d7d8`)
 
@@ -100,6 +106,59 @@ He reported two known issues in the PR: 20 golden-image tests failing (UT-RND-00
 ### 3.8 Review state at merge
 
 SonarCloud's Quality Gate failed, and GitHub code scanning flagged a gitleaks "basic auth in curl" finding in `scripts/sonar.sh`. The PR was merged anyway one minute after opening.
+
+### 3.9 Second-pass read: scripts, workflows, middleware, tests
+
+Read from the code on `step-01-repo-setup` after the first version of this file was written.
+
+**Runner and gates (`scripts/`)**
+
+| Script | What it does |
+| --- | --- |
+| `verify.py` | One runner for every check, the same locally and in CI: stages `fast`, `full`, `e2e`, `security`, `evidence`, `demo`. Each step writes JUnit XML and a log under `reports/`, and the run ends with `reports/summary.md`. |
+| `security_gate.py` | Runs one scanner (Semgrep, pip-audit, osv, gitleaks, Hadolint, Trivy, ZAP baseline/API), keeps the findings the gate counts, drops those covered by an unexpired exception, fails on expired or unused exceptions. Reads `docs/testing/security.md`. |
+| `traceability.py` | Every catalogue case due in a finished phase must have a test, every test must carry a case ID, every ID must exist. Reads the tables in `docs/testing/*.md` and `docs/agent/TASKS.md`. |
+| `mutation_score.py` | mutmut on `backend/app/domain`, gate at 80% killed (he reports 83.3%). |
+| `check_coverage.py` | Backend branch coverage at least 85%, domain at least 95%. |
+| `check_todos.py` | Every TODO/FIXME must name a task, e.g. `TODO(P3-07)`. |
+| `check_licences.py` | Dependency licences against an allow-list; exceptions in `tests/licence-exceptions.txt`. |
+| `check_commit_msg.py` | Conventional Commits with a task id at the end of the subject. |
+| `approve_goldens.py` | A changed golden picture becomes the new golden only when a person approves it with a reason (logged in `backend/tests/goldens/APPROVALS.md`). |
+| `demo_tests.py` | "Evaluator mode": runs every suite in order with banners, visible browser, builds `reports/index.html`. |
+| `image_runtime_check.py` | Starts the Docker image with production settings against a throw-away Postgres and checks migrations, health routes, request ids, non-root user, unsafe settings refused. This is the `docker-image` job. |
+| `evidence_site.py`, `s3_test_server.py`, `sonar.sh` | Evidence website from `reports/`; local S3 (moto) for storage tests; local SonarQube. |
+
+Makefile targets he added include `verify-fast`, `verify`, `verify-security`, `image-check`, `evidence`, `mutation`,
+`goldens-review`, `goldens-approve`, `demo-tests`, `traceability`, `docs-links`, `commit-messages`, `test-pg`, `sonar`.
+
+**Workflows (`.github/workflows/`)**
+
+| Workflow | When it runs |
+| --- | --- |
+| `commit-messages` | every pull request (title and each commit) |
+| `docs` | pull requests and pushes: lychee link check |
+| `security` | pull requests, pushes, daily 02:30 Dhaka; ZAP in its own job; uploads SARIF to GitHub code scanning |
+| `evidence` | pushes and on demand: all suites then the Allure/evidence site |
+| `mutation` | weekly, Monday 03:00 Dhaka |
+| `renovate.json` | Monday mornings, 3-day release delay, security alerts at any time |
+
+`CODEOWNERS` currently names only `@Shimu-I`, including for `/docs/testing/`, `/backend/tests/`, `/.github/` and `/backend/alembic/`.
+
+**Middleware (`backend/app/core/middleware.py`)**
+
+- `RequestIdMiddleware`: gives every request an id, returns it in a header, writes one access-log line (path only, never the query string).
+- `BodySizeLimitMiddleware`: a declared `Content-Length` over the limit is answered 413 `too_large` at once; a chunked body is counted while read and stopped at the limit.
+- `SecurityHeadersMiddleware`: adds `X-Content-Type-Options: nosniff`.
+
+**Test-only routes:** `api/v1/testing.py` mounts `/test/mail/latest` and similar only when `APP_ENV=test`; elsewhere they answer 404 (case SEC-AUTHZ-006). The Selenium and Newman runs read confirmation mail from there.
+
+**Tests:** `backend/tests/` has `unit` (49 files), `integration` (18), `api` (10, Schemathesis), `goldens` (21 files), `support` (fakes and factories) and `evaluation`;
+`tests/e2e/` has Selenium page objects and journeys; `tests/postman/` has the Newman collection with CI, local and live environments.
+
+**Noted while reading (not bugs I proved):**
+- `CODEOWNERS` lists a single owner, so required reviews cannot be met by anyone else until more handles are added (branch protection is task P8-02).
+- `scripts/sonar.sh` was flagged by gitleaks on #149 (curl with basic auth); it writes secrets only to `.env`.
+- `docs/agent/TASKS.md` (task ledger) is also not in the repository, so traceability and `check_todos` only run in a reduced form in CI until it is committed.
 
 ## 4. What broke after #149 and who fixed it
 
