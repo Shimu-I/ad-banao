@@ -147,3 +147,6 @@ Fake providers: `Ok(json)`, `Fail(ProviderError)`, `Invents(json with 199)`.
 | UT-WEB-001 | Editor reducer | P4 | move, resize, undo x2, redo | state equals expected snapshot; history length rules | P1 |
 | UT-WEB-002 | API error mapping | P4 | 422 envelope | ApiError with code, message, requestId | P1 |
 | UT-WEB-003 | i18n completeness | P4 | compare en and bn keys | identical key sets | P1 |
+| UT-WEB-004 | In-app link opens without reload | P4 | link to `/next/create?ad=3#x` clicked plainly | the router gets `/next/create?ad=3#x` | P1 |
+| UT-WEB-005 | Links left to the browser | P4 | `target=_blank`, `download`, other site, `/api/...`, Ctrl-click, no link | none is taken over | P1 |
+| UT-WEB-006 | Link to the open page | P4 | link to the page already open, with and without `#hash` | no reload for the plain link; a hash link scrolls in the browser | P1 |

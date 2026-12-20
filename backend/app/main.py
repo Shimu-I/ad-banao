@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -51,11 +52,25 @@ class SPAStaticFiles(StaticFiles):
     async def get_response(self, path: str, scope: Scope) -> Response:
         """Serve the file, or index.html for a page route without a file so the app's router can handle it."""
         try:
-            return await super().get_response(path, scope)
+            response = await super().get_response(path, scope)
         except StarletteHTTPException as exc:
             if exc.status_code == HTTPStatus.NOT_FOUND and "." not in Path(path).name:
-                return await super().get_response("index.html", scope)
+                return _page_headers(await super().get_response("index.html", scope), "index.html")
             raise
+        return _page_headers(response, path)
+
+
+def _page_headers(response: Response, path: str) -> Response:
+    """Set the cache rules for the built app.
+
+    Files under assets/ have a hash in their name and never change, so the browser keeps them for a year. The page
+    itself (index.html) is checked every time, so a new deploy shows up at once.
+    """
+    if path.startswith("assets/"):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    elif path in ("", ".", "index.html") or path.endswith(".html") or "." not in Path(path).name:
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 # When the React app is built, the old page addresses lead to it. The hash (#signin) is kept by the browser.
@@ -92,6 +107,8 @@ def create_app() -> FastAPI:
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=MAX_REQUEST_BYTES)
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestIdMiddleware)
+    # Text answers (scripts, styles, JSON) are compressed; images are already compressed and are left alone.
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
     # CORS is added last, so it is outermost: every answer from the layers inside, errors included, carries the CORS
     # headers the page needs to read it. Preflight answers come from CORS itself and so carry no request id.
     app.add_middleware(

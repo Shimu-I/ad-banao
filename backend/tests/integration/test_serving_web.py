@@ -72,3 +72,16 @@ def test_without_a_build_there_is_no_next_route_and_the_old_pages_stay(tmp_path,
         assert c.get("/next/").status_code == 404
         assert "<html" in c.get("/", follow_redirects=False).text.lower()
     get_settings.cache_clear()
+
+
+def test_hashed_assets_are_cached_for_a_year_and_the_page_is_always_checked(client):
+    asset = client.get("/next/assets/app.js")
+    assert asset.headers["cache-control"] == "public, max-age=31536000, immutable"
+    for path in ("/next/", "/next/profile"):
+        assert client.get(path).headers["cache-control"] == "no-cache"
+
+
+def test_big_text_answers_are_compressed(client, tmp_path):
+    (tmp_path / "assets" / "big.js").write_text("console.log('x');" * 500)
+    r = client.get("/next/assets/big.js", headers={"accept-encoding": "gzip"})
+    assert r.headers["content-encoding"] == "gzip"
