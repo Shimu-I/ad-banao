@@ -17,6 +17,17 @@ export interface LegalText {
   otherLabel: string;
 }
 
+/** Turn "heading, then its text" blocks separated by a blank line into the list the page shows. */
+export function parseNotice(raw: string): Array<[string, string]> {
+  return raw
+    .trim()
+    .split(/\n\s*\n/)
+    .map((block) => {
+      const [heading, ...rest] = block.trim().split("\n");
+      return [heading, rest.join(" ")];
+    });
+}
+
 const COMMON = {
   en: { footer: "AdBanao is a student project at United International University.", back: "Back to AdBanao" },
   bn: { footer: "AdBanao ইউনাইটেড ইন্টারন্যাশনাল ইউনিভার্সিটির একটি শিক্ষার্থী প্রকল্প।", back: "AdBanao-তে ফিরুন" },
