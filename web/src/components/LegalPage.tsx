@@ -1,7 +1,5 @@
-import { useLayoutEffect, useState } from "react";
-
 import css from "@/pages/legal.css?raw";
-import { SunMoon } from "@/components/SunMoon";
+import { SiteTop } from "@/components/SiteTop";
 import { usePageChrome } from "@/lib/usePageChrome";
 
 const FONTS = [
@@ -16,48 +14,13 @@ export interface LegalPageProps {
   other: { href: string; label: string };
 }
 
-function storedTheme(): "light" | "dark" {
-  try {
-    return localStorage.getItem("adbanao-theme") === "dark" ? "dark" : "light";
-  } catch {
-    return "light";
-  }
-}
-
 /** The page shell for the Privacy and Terms notices: the site's brand bar, light and dark, and a readable card. */
 export function LegalPage({ title, lead, items, other }: LegalPageProps) {
-  const [theme, setTheme] = useState<"light" | "dark">(storedTheme);
   usePageChrome({ title: `AdBanao – ${title}`, css, fonts: FONTS, bodyClass: "legal" });
-  useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
-
-  const flip = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    try {
-      localStorage.setItem("adbanao-theme", next);
-    } catch {
-      /* the choice just is not remembered */
-    }
-  };
 
   return (
     <>
-      <header className="legal-top">
-        <a className="legal-brand" href="/next/" aria-label="AdBanao home">
-          <span className="legal-logo" aria-hidden="true">
-            a.
-          </span>
-          AdBanao
-        </a>
-        <div className="legal-actions">
-          <button type="button" className="legal-theme" onClick={flip} aria-label="Switch light or dark">
-            <SunMoon />
-          </button>
-          <a href="/next/">Back to AdBanao</a>
-        </div>
-      </header>
+      <SiteTop />
       <main className="legal-card">
         <h1>{title}</h1>
         <p className="legal-lead">{lead}</p>
