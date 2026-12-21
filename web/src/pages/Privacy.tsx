@@ -23,7 +23,7 @@ const items: Array<[string, string]> = [
   ],
   [
     "Your choices",
-    "You can edit your profile and your ads any time. To have your account and data removed, ask the person who runs this site.",
+    "You can edit your profile and your ads any time. You can download a backup of your brands, products and ads, and delete your account yourself, from your Profile page. Deleting removes your account and everything you made.",
   ],
   [
     "Who runs this",

@@ -1,0 +1,61 @@
+"""A person's own data: download a backup, and delete the account."""
+
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.api.v1.common import binary_route
+from app.api.v1.deps import SESSION_COOKIE, get_current_user
+from app.core.config import get_settings
+from app.db import activity
+from app.db.models import User
+from app.db.session import get_db
+from app.domain import events
+from app.domain.roles import ROLE_ADMIN
+from app.domain.security import verify_password
+from app.schemas.auth import AccountDelete
+from app.services import account_data
+from app.storage import get_storage
+
+router = APIRouter(prefix="/users/me", tags=["account"])
+
+
+@router.get(
+    "/export",
+    **binary_route("application/zip", description="A ZIP with your brands, products, ads and their pictures."),
+)
+def download_backup(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """Everything the person made, as a ZIP they can keep and restore later. The password is never in it."""
+    data = account_data.build_backup(account_data.Account(db, user), get_storage())
+    activity.record(db, events.BACKUP_DOWNLOADED, user.id)
+    db.commit()
+    name = f"adbanao-backup-{datetime.now(UTC):%Y-%m-%d}.zip"
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"},
+    )
+
+
+@router.post("/delete", status_code=204)
+def delete_my_account(
+    body: AccountDelete, response: Response, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> None:
+    """Delete the account and everything in it, after checking the password. This cannot be undone."""
+    if not verify_password(body.password, user.password_hash):
+        raise HTTPException(status_code=400, detail="That password is not right.")
+    if user.role == ROLE_ADMIN:
+        others = db.scalar(
+            select(func.count())
+            .select_from(User)
+            .where(User.role == ROLE_ADMIN, User.is_active.is_(True), User.id != user.id)
+        )
+        if not others:
+            raise HTTPException(
+                status_code=409,
+                detail="You are the only admin. Make someone else an admin before deleting this account.",
+            )
+    account_data.delete_account(db, user, get_storage(), events.ACCOUNT_DELETED)
+    response.delete_cookie(SESSION_COOKIE, path="/", domain=get_settings().cookie_domain or None)
