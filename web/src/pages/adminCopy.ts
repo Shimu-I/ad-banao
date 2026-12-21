@@ -12,6 +12,8 @@ export const T: Record<"en" | "bn", Record<string, string>> = {
     "nav.notify": "Notifications",
     "nav.reports": "Reports",
     "e.issue_reported": "Reported a problem",
+    "e.backup_downloaded": "Downloaded a backup of their data",
+    "e.account_deleted": "Deleted their account",
     "e.admin_resolved_report": "Answered a problem report",
     "r.heading": "Problem reports",
     "r.help":
@@ -279,6 +281,8 @@ export const T: Record<"en" | "bn", Record<string, string>> = {
     "nav.notify": "নোটিফিকেশন",
     "nav.reports": "রিপোর্ট",
     "e.issue_reported": "সমস্যা জানিয়েছেন",
+    "e.backup_downloaded": "নিজের তথ্যের ব্যাকআপ নামিয়েছেন",
+    "e.account_deleted": "নিজের অ্যাকাউন্ট মুছে ফেলেছেন",
     "e.admin_resolved_report": "সমস্যার রিপোর্টের উত্তর দিয়েছেন",
     "r.heading": "সমস্যার রিপোর্ট",
     "r.help":

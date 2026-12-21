@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 
+import { AccountData } from "@/components/AccountData";
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
 import { go } from "@/lib/nav";
 import {
@@ -467,6 +468,8 @@ export function Profile() {
               </ul>
             </div>
           </section>
+
+          <AccountData />
         </div>
       </main>
 

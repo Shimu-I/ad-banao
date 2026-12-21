@@ -1,0 +1,40 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { AccountData } from "./AccountData";
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("your data and account", () => {
+  it("[UT-WEB-003] asks for the password and a tick before it will delete, and shows a wrong password", async () => {
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ detail: "That password is not right." }), { status: 400 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AccountData />);
+    fireEvent.click(screen.getByTestId("delete-open"));
+    const confirm = screen.getByTestId("delete-confirm") as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(screen.getByTestId("delete-password"), { target: { value: "wrong" } });
+    expect(confirm.disabled).toBe(true); // still needs the tick
+    fireEvent.click(screen.getByTestId("delete-sure"));
+    expect(confirm.disabled).toBe(false);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.getByTestId("delete-error").textContent).toBe("That password is not right."));
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toContain("/users/me/delete");
+    expect(JSON.parse(String(init.body))).toEqual({ password: "wrong" });
+  });
+
+  it("[UT-WEB-003] downloads the backup file", async () => {
+    const fetchMock = vi.fn(async () => new Response(new Blob(["zip"]), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const made = vi.fn(() => "blob:backup");
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: made, revokeObjectURL: vi.fn() }));
+    render(<AccountData />);
+    fireEvent.click(screen.getByTestId("backup-download"));
+    await waitFor(() => expect(screen.getByTestId("backup-note").textContent).toContain("downloaded"));
+    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("/users/me/export");
+    expect(made).toHaveBeenCalled();
+  });
+});

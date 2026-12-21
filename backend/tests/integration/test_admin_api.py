@@ -545,3 +545,99 @@ def test_reports_are_for_signed_in_people_and_only_admins_read_them(admin, membe
     assert member.post("/api/v1/reports", json={"message": "hi"}).status_code == 422  # too short
     with _client() as anonymous:
         assert anonymous.post("/api/v1/reports", json={"message": "No account here"}).status_code == 401
+
+
+def _new_member(name="Second Member"):
+    c = _client()
+    c.__enter__()
+    tag = uuid.uuid4().hex[:12]
+    c.user = _signup(c, f"s{tag}@example.com", name)
+    b = c.post("/api/v1/brands", json={"name": f"B{tag}"}).json()
+    c.post("/api/v1/products", json={"brand_id": b["id"], "name": "Thing", "price": "10"})
+    return c
+
+
+@pytest.mark.tc("API-ADMIN-001")
+def test_a_person_can_download_a_backup_of_their_own_data(member, monkeypatch):
+    import io
+    import json
+    import zipfile
+
+    _make_ad(member, monkeypatch)
+    res = member.get("/api/v1/users/me/export")
+    assert res.status_code == 200, res.text
+    assert res.headers["content-type"] == "application/zip"
+    assert "attachment" in res.headers["content-disposition"]
+    with zipfile.ZipFile(io.BytesIO(res.content)) as zf:
+        names = zf.namelist()
+        doc = json.loads(zf.read("adbanao-backup.json"))
+        assert doc["format"] == "adbanao-backup"
+        assert [b["name"] for b in doc["brands"]] == [doc["brands"][0]["name"]]
+        assert len(doc["products"]) == 1
+        assert len(doc["ads"]) == 1
+        assert doc["ads"][0]["rendered_image_key"] in {n.removeprefix("files/") for n in names}
+        assert doc["products"][0]["image_key"] in {n.removeprefix("files/") for n in names}
+        text = zf.read("adbanao-backup.json").decode()
+        assert "password" not in text
+        assert member.user["email"] not in text
+    with _client() as anonymous:
+        assert anonymous.get("/api/v1/users/me/export").status_code == 401
+
+
+def _backup_keys(client):
+    """The stored pictures a person's backup holds."""
+    import io
+    import zipfile
+
+    with zipfile.ZipFile(io.BytesIO(client.get("/api/v1/users/me/export").content)) as zf:
+        return {n.removeprefix("files/") for n in zf.namelist() if n.startswith("files/")}
+
+
+@pytest.mark.tc("API-ADMIN-001")
+def test_deleting_your_account_removes_everything_but_keeps_pictures_others_still_use(admin, member, monkeypatch):
+    import io
+
+    from PIL import Image
+
+    from app.storage import get_storage
+
+    uid = member.user["id"]
+    _make_ad(member, monkeypatch)
+    other = _new_member()
+    _make_ad(other, monkeypatch)  # the same photo and ad, so the same stored files
+    unique = Image.new("RGB", (800, 800), (uuid.uuid4().int % 256, 10, 200))
+    buf = io.BytesIO()
+    unique.save(buf, "JPEG")
+    pid = member.post(
+        "/api/v1/products", json={"brand_id": member.get("/api/v1/brands").json()[0]["id"], "name": "Own"}
+    ).json()["id"]
+    assert (
+        member.post(
+            f"/api/v1/products/{pid}/image", files={"file": ("u.jpg", buf.getvalue(), "image/jpeg")}
+        ).status_code
+        == 200
+    )
+    mine, theirs = _backup_keys(member), _backup_keys(other)
+    only_mine = mine - theirs
+    shared = mine & theirs
+    assert only_mine
+    assert shared
+
+    assert member.post("/api/v1/users/me/delete", json={"password": "wrong-password-1"}).status_code == 400
+    assert member.get("/api/v1/users/me").status_code == 200  # nothing happened
+
+    gone = member.post("/api/v1/users/me/delete", json={"password": PW})
+    assert gone.status_code == 204, gone.text
+    assert member.get("/api/v1/users/me").status_code == 401  # the cookie was cleared and the session is gone
+    assert admin.get(f"/api/v1/admin/users/{uid}").status_code == 404
+    with _client() as c:
+        assert c.post("/api/v1/auth/login", json={"email": member.user["email"], "password": PW}).status_code == 401
+    storage = get_storage()
+    assert not any(storage.exists(k) for k in only_mine)
+    assert all(storage.exists(k) for k in shared)
+    assert _backup_keys(other) == theirs  # the other person lost nothing
+
+    log = admin.get("/api/v1/admin/activity?event_type=account_deleted").json()
+    assert any(e["detail"] == "an account was deleted" for e in log["items"])
+    assert member.user["email"] not in str(log)
+    other.__exit__(None, None, None)
