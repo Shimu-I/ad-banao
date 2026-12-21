@@ -120,7 +120,7 @@ export function AdminNotify({
           <textarea
             rows={4}
             value={body}
-            maxLength={1000}
+            maxLength={5000}
             onChange={(e) => setBody(e.target.value)}
             data-testid="notify-body"
           />

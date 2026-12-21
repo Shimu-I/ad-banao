@@ -1,6 +1,6 @@
 .rp-fab {
   position: fixed;
-  left: 18px;
+  right: 18px;
   bottom: 18px;
   z-index: 55;
   width: 46px;
@@ -10,13 +10,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--line, #d9d4c4);
-  background: var(--panel, #fffdf8);
-  color: var(--fg, #1f2b24);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+  border: 0;
+  background: var(--brand, #1f5a3a);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
 }
 .rp-fab:hover {
-  background: var(--pane, #f3efe2);
+  background: color-mix(in srgb, var(--brand, #1f5a3a) 85%, #000);
 }
 .rp-fab svg {
   width: 22px;

@@ -17,7 +17,7 @@ def notify(db: Session, user_ids: Iterable[int], title: str, body: str = "", kin
     """Add one notification for each user id; returns how many."""
     count = 0
     for user_id in user_ids:
-        db.add(Notification(user_id=user_id, title=title[:160], body=body[:1000], kind=kind))
+        db.add(Notification(user_id=user_id, title=title[:160], body=body[:5000], kind=kind))
         count += 1
     return count
 
