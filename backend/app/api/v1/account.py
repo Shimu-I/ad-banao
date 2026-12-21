@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -59,3 +59,20 @@ def delete_my_account(
             )
     account_data.delete_account(db, user, get_storage(), events.ACCOUNT_DELETED)
     response.delete_cookie(SESSION_COOKIE, path="/", domain=get_settings().cookie_domain or None)
+
+
+@router.post("/import")
+def restore_from_backup(
+    file: UploadFile = File(...), user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> dict[str, int]:
+    """Put a backup ZIP back: its brands, products and ads are added to this account (ads come back as drafts)."""
+    raw = file.file.read(account_data.MAX_ZIP_BYTES + 1)
+    try:
+        counts = account_data.restore_backup(db, user, raw, get_storage())
+    except account_data.BackupRejectedError as error:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(error)) from None
+    detail = f"{counts['brands']} brands, {counts['products']} products, {counts['ads']} ads"
+    activity.record(db, events.BACKUP_RESTORED, user.id, detail=detail)
+    db.commit()
+    return counts

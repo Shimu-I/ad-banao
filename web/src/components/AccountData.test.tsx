@@ -37,4 +37,30 @@ describe("your data and account", () => {
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("/users/me/export");
     expect(made).toHaveBeenCalled();
   });
+
+  it("[UT-WEB-003] sends a chosen backup file and says what came back", async () => {
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ brands: 1, products: 2, ads: 3 }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AccountData />);
+    const file = new File(["zip"], "backup.zip", { type: "application/zip" });
+    fireEvent.change(screen.getByTestId("restore-file"), { target: { files: [file] } });
+    await waitFor(() =>
+      expect(screen.getByTestId("restore-note").textContent).toContain("Restored 1 brands, 2 products and 3 ads"),
+    );
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toContain("/users/me/import");
+    expect(init.body).toBeInstanceOf(FormData);
+  });
+
+  it("[UT-WEB-003] shows the reason when a file is refused", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ detail: "That is not a ZIP file." }), { status: 400 })),
+    );
+    render(<AccountData />);
+    fireEvent.change(screen.getByTestId("restore-file"), { target: { files: [new File(["x"], "x.zip")] } });
+    await waitFor(() => expect(screen.getByTestId("restore-note").textContent).toBe("That is not a ZIP file."));
+  });
 });

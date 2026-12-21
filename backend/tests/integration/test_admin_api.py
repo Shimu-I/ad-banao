@@ -641,3 +641,59 @@ def test_deleting_your_account_removes_everything_but_keeps_pictures_others_stil
     assert any(e["detail"] == "an account was deleted" for e in log["items"])
     assert member.user["email"] not in str(log)
     other.__exit__(None, None, None)
+
+
+@pytest.mark.tc("API-ADMIN-001")
+def test_a_backup_can_be_restored_into_another_account(member, monkeypatch):
+    import io
+    import json
+    import zipfile
+
+    _make_ad(member, monkeypatch)
+    backup = member.get("/api/v1/users/me/export").content
+    other = _new_member("Restorer")
+    before = len(other.get("/api/v1/brands").json())
+    try:
+        res = other.post("/api/v1/users/me/import", files={"file": ("b.zip", backup, "application/zip")})
+        assert res.status_code == 200, res.text
+        assert res.json() == {"brands": 1, "products": 1, "ads": 1}
+        assert len(other.get("/api/v1/brands").json()) == before + 1  # added, nothing replaced
+        assert _backup_keys(member) <= _backup_keys(other)  # the pictures came back with the same names
+        doc = json.loads(
+            zipfile.ZipFile(io.BytesIO(other.get("/api/v1/users/me/export").content)).read("adbanao-backup.json")
+        )
+        assert {a["status"] for a in doc["ads"]} == {"draft"}  # restored ads are checked again before use
+        assert len(doc["ads"]) == 1
+
+        for bad in (b"not a zip", b""):
+            r = other.post("/api/v1/users/me/import", files={"file": ("b.zip", bad, "application/zip")})
+            assert r.status_code == 400
+        wrong = io.BytesIO()
+        with zipfile.ZipFile(wrong, "w") as zf:
+            zf.writestr("adbanao-backup.json", json.dumps({"format": "something-else", "version": 1}))
+        r = other.post("/api/v1/users/me/import", files={"file": ("b.zip", wrong.getvalue(), "application/zip")})
+        assert r.status_code == 400
+
+        fake = io.BytesIO()  # a picture whose bytes do not match its name is left out, not stored
+        with zipfile.ZipFile(fake, "w") as zf:
+            zf.writestr(
+                "adbanao-backup.json",
+                json.dumps(
+                    {
+                        "format": "adbanao-backup",
+                        "version": 1,
+                        "brands": [{"id": 1, "name": "Fake", "logo_key": "brands/" + "a" * 64 + ".png"}],
+                    }
+                ),
+            )
+            zf.writestr("files/brands/" + "a" * 64 + ".png", b"not an image")
+        r = other.post("/api/v1/users/me/import", files={"file": ("b.zip", fake.getvalue(), "application/zip")})
+        assert r.status_code == 200
+        assert r.json()["brands"] == 1
+        fakes = [b for b in other.get("/api/v1/brands").json() if b["name"] == "Fake"]
+        assert fakes
+        assert not fakes[0].get("logo_path")
+        with _client() as anonymous:
+            assert anonymous.post("/api/v1/users/me/import", files={"file": ("b.zip", backup)}).status_code == 401
+    finally:
+        other.__exit__(None, None, None)

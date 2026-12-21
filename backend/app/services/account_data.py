@@ -5,11 +5,13 @@ the account uses. Picture keys are made from the picture's own SHA-256, so putti
 the same keys and the JSON still points at them.
 """
 
+import hashlib
 import io
 import json
 import re
 import zipfile
 from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from sqlalchemy import String, cast, delete, or_, select, update
@@ -19,6 +21,7 @@ from app.db import activity
 from app.db.models import (
     ActivityEvent,
     Ad,
+    AdStatus,
     Brand,
     IssueReport,
     Notification,
@@ -30,6 +33,7 @@ from app.db.models import (
     VerificationCheck,
     VerificationReport,
 )
+from app.domain.images import CONTENT_TYPES, ImageRejected, inspect_image
 from app.storage import Storage
 
 FORMAT = "adbanao-backup"
@@ -216,3 +220,173 @@ def delete_account(db: Session, user: User, storage: Storage, event: str) -> int
             storage.delete(key)
             removed += 1
     return removed
+
+
+MAX_ZIP_BYTES = 60 * 1024 * 1024
+MAX_ENTRIES = 1000
+MAX_ENTRY_BYTES = 15 * 1024 * 1024
+MAX_TOTAL_BYTES = 150 * 1024 * 1024
+MAX_JSON_BYTES = 5 * 1024 * 1024
+
+
+class BackupRejectedError(ValueError):
+    """The uploaded file is not a backup this app can read; the message is safe to show the person."""
+
+
+def _text(value: object, limit: int) -> str | None:
+    return value[:limit] if isinstance(value, str) else None
+
+
+def _strings(value: object) -> list[str]:
+    return [v[:300] for v in value if isinstance(v, str)][:50] if isinstance(value, list) else []
+
+
+def _money(value: object) -> Decimal | None:
+    if value is None:
+        return None
+    try:
+        amount = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    return amount if amount.is_finite() and 0 <= amount < Decimal("1e10") else None
+
+
+def _read_zip(raw: bytes) -> tuple[dict[str, Any], dict[str, bytes]]:
+    """Open the ZIP safely: size limits first, then only the JSON and the picture files that are named right."""
+    if len(raw) > MAX_ZIP_BYTES:
+        raise BackupRejectedError("That file is too large to be a backup.")
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(raw))
+    except zipfile.BadZipFile:
+        raise BackupRejectedError("That is not a ZIP file.") from None
+    with zf:
+        infos = zf.infolist()
+        if len(infos) > MAX_ENTRIES or sum(i.file_size for i in infos) > MAX_TOTAL_BYTES:
+            raise BackupRejectedError("That backup is too large.")
+        if any(i.file_size > MAX_ENTRY_BYTES for i in infos):
+            raise BackupRejectedError("That backup holds a file that is too large.")
+        try:
+            meta = next(i for i in infos if i.filename == JSON_NAME)
+        except StopIteration:
+            raise BackupRejectedError("That ZIP is not an AdBanao backup.") from None
+        if meta.file_size > MAX_JSON_BYTES:
+            raise BackupRejectedError("That backup is not readable.")
+        try:
+            doc = json.loads(zf.read(meta))
+        except (ValueError, zipfile.BadZipFile, RuntimeError):
+            raise BackupRejectedError("That backup is not readable.") from None
+        if not isinstance(doc, dict) or doc.get("format") != FORMAT or doc.get("version") != VERSION:
+            raise BackupRejectedError("That ZIP is not an AdBanao backup.")
+        files: dict[str, bytes] = {}
+        for info in infos:
+            name = info.filename
+            if name.startswith("files/") and FILE_KEY.match(name[6:]):
+                files[name[6:]] = zf.read(info)
+    return doc, files
+
+
+def _good_pictures(files: dict[str, bytes], storage: Storage) -> set[str]:
+    """Store each picture that really is the image its name says (SHA-256); return the keys that are safe to use."""
+    good: set[str] = set()
+    for key, data in files.items():
+        stem, _, ext = key.rpartition("/")[2].partition(".")
+        if hashlib.sha256(data).hexdigest() != stem:
+            continue
+        try:
+            info = inspect_image(data)
+        except ImageRejected:
+            continue
+        if info.extension != "." + ext:
+            continue
+        if not storage.exists(key):
+            storage.put(key, data, CONTENT_TYPES[info.extension])
+        good.add(key)
+    return good
+
+
+def restore_backup(db: Session, user: User, raw: bytes, storage: Storage) -> dict[str, int]:
+    """Add the brands, products and ads from a backup to this account. Nothing existing is changed or removed.
+
+    Ads come back as drafts (they have to be checked again). Pictures missing from the ZIP are simply left out.
+    Returns how many brands, products and ads were added.
+    """
+    doc, files = _read_zip(raw)
+    good = _good_pictures(files, storage)
+
+    def key(value: object) -> str | None:
+        return value if isinstance(value, str) and value in good else None
+
+    brand_map: dict[Any, int] = {}
+    for item in [i for i in doc.get("brands", []) if isinstance(i, dict)]:
+        name = _text(item.get("name"), 200)
+        if not name:
+            continue
+        brand = Brand(
+            user_id=user.id,
+            name=name,
+            primary_colors=_strings(item.get("primary_colors")),
+            secondary_colors=_strings(item.get("secondary_colors")),
+            fonts=_strings(item.get("fonts")),
+            logo_path=key(item.get("logo_key")),
+            tone_notes=_text(item.get("tone_notes"), 5000),
+            is_archived=bool(item.get("is_archived")),
+        )
+        db.add(brand)
+        db.flush()
+        brand_map[item.get("id")] = brand.id
+
+    product_map: dict[Any, int] = {}
+    for item in [i for i in doc.get("products", []) if isinstance(i, dict)]:
+        name = _text(item.get("name"), 300)
+        if not name or item.get("brand_id") not in brand_map:
+            continue
+        specs = item.get("specs")
+        product = Product(
+            brand_id=brand_map[item["brand_id"]],
+            name=name,
+            description=_text(item.get("description"), 5000),
+            price=_money(item.get("price")),
+            original_price=_money(item.get("original_price")),
+            currency=(_text(item.get("currency"), 3) or "BDT"),
+            unit=_text(item.get("unit"), 50),
+            specs=specs if isinstance(specs, dict) else {},
+            allowed_claims=_strings(item.get("allowed_claims")),
+            key_features=_strings(item.get("key_features")),
+            image_path=key(item.get("image_key")),
+            image_sha256=_text(item.get("image_sha256"), 64),
+            is_archived=bool(item.get("is_archived")),
+        )
+        db.add(product)
+        db.flush()
+        product_map[item.get("id")] = product.id
+
+    added_ads = 0
+    for item in [i for i in doc.get("ads", []) if isinstance(i, dict)]:
+        if item.get("product_id") not in product_map:
+            continue
+        scene = item.get("scene") if isinstance(item.get("scene"), dict) else None
+        if scene is not None:
+            scene = dict(scene)
+            for name in ("photo_key", "logo_key", "background"):
+                value = scene.get(name)
+                if isinstance(value, str) and value.removeprefix("ai:") not in good:
+                    scene[name] = None
+            if scene.get("product_id") in product_map:
+                scene["product_id"] = product_map[scene["product_id"]]
+            else:
+                scene.pop("product_id", None)
+        db.add(
+            Ad(
+                product_id=product_map[item["product_id"]],
+                headline=_text(item.get("headline"), 300),
+                caption=_text(item.get("caption"), 5000),
+                description=_text(item.get("description"), 5000),
+                language=(_text(item.get("language"), 10) or "en"),
+                template_name=_text(item.get("template_name"), 100),
+                rendered_image_path=key(item.get("rendered_image_key")),
+                scene=scene,
+                status=AdStatus.DRAFT,
+            )
+        )
+        added_ads += 1
+    return {"brands": len(brand_map), "products": len(product_map), "ads": added_ads}
