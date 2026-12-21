@@ -35,6 +35,12 @@ export function AdminIcons() {
             <path d="M10 20a2 2 0 0 0 4 0" />
           </g>
         </symbol>
+        <symbol id="i-flag" viewBox="0 0 24 24">
+          <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 21V4" />
+            <path d="M5 4h11l-2 4 2 4H5" />
+          </g>
+        </symbol>
         <symbol id="i-gear" viewBox="0 0 24 24">
           <g fill="none" stroke="currentColor" strokeWidth="2">
             <circle cx="12" cy="12" r="3" />

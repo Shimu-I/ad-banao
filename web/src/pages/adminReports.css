@@ -1,0 +1,66 @@
+.reports {
+  margin-bottom: 18px;
+  padding: 22px;
+}
+.reports-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.reports-head h2 {
+  margin: 0;
+}
+.reports-head select {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field, var(--panel));
+  color: var(--fg);
+  font: inherit;
+}
+.reports-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+.reports-list li {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.reports-meta {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.reports-meta span,
+.reports-meta small {
+  color: var(--fg-soft);
+  font-size: 13px;
+}
+.reports-msg {
+  margin: 8px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.reports-reply {
+  margin: 8px 0 0;
+  color: var(--fg-soft);
+}
+.reports-act {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.reports-act textarea {
+  flex: 1 1 260px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--field, var(--panel));
+  color: var(--fg);
+  font: inherit;
+}

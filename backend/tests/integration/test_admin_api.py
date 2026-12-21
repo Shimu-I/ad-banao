@@ -512,3 +512,36 @@ def test_admins_are_told_about_a_new_sign_up(admin):
         _signup(c, f"new{uuid.uuid4().hex[:10]}@example.com", "Newcomer Nia")
     titles = [n["title"] for n in admin.get("/api/v1/notifications").json()["items"]]
     assert "New sign-up" in titles
+
+
+@pytest.mark.tc("API-ADMIN-001")
+def test_a_problem_report_reaches_the_admin_who_answers_and_the_person_is_told(admin, member):
+    sent = member.post("/api/v1/reports", json={"message": "The Download button does nothing.", "page": "create"})
+    assert sent.status_code == 201, sent.text
+
+    titles = [n["title"] for n in admin.get("/api/v1/notifications").json()["items"]]
+    assert "New problem report" in titles
+
+    listing = admin.get("/api/v1/admin/reports").json()
+    mine = next(r for r in listing["items"] if r["message"].startswith("The Download"))
+    assert mine["status"] == "open"
+    assert mine["email"] == member.user["email"]
+    assert listing["open"] >= 1
+
+    closed = admin.post(f"/api/v1/admin/reports/{mine['id']}/resolve", json={"reply": "Fixed, please try again."})
+    assert closed.status_code == 200, closed.text
+    assert closed.json()["status"] == "resolved"
+    assert all(r["id"] != mine["id"] for r in admin.get("/api/v1/admin/reports").json()["items"])
+    assert any(r["id"] == mine["id"] for r in admin.get("/api/v1/admin/reports?status=resolved").json()["items"])
+    told = member.get("/api/v1/notifications").json()["items"]
+    assert any(n["body"] == "Fixed, please try again." for n in told)
+
+
+@pytest.mark.tc("API-ADMIN-001")
+def test_reports_are_for_signed_in_people_and_only_admins_read_them(admin, member):
+    assert member.get("/api/v1/admin/reports").status_code == 403
+    assert member.post("/api/v1/admin/reports/1/resolve", json={}).status_code == 403
+    assert admin.post("/api/v1/admin/reports/999999/resolve", json={}).status_code == 404
+    assert member.post("/api/v1/reports", json={"message": "hi"}).status_code == 422  # too short
+    with _client() as anonymous:
+        assert anonymous.post("/api/v1/reports", json={"message": "No account here"}).status_code == 401

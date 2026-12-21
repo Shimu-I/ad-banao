@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
+import { ReportIssue } from "@/components/ReportIssue";
 import { go } from "@/lib/nav";
 import { apiBase, knownUser, logout, requireUser, type User } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
@@ -1672,6 +1673,7 @@ export function Create() {
           }
         />
       )}
+      <ReportIssue />
     </div>
   );
 }

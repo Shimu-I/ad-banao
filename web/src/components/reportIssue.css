@@ -1,0 +1,102 @@
+.rp-fab {
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  z-index: 55;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line, #d9d4c4);
+  background: var(--panel, #fffdf8);
+  color: var(--fg, #1f2b24);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+}
+.rp-fab:hover {
+  background: var(--pane, #f3efe2);
+}
+.rp-fab svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rp-back {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.rp-box {
+  width: min(460px, 100%);
+  background: var(--panel, #fffdf8);
+  color: var(--fg, #1f2b24);
+  border: 1px solid var(--line, #d9d4c4);
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+.rp-box h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+.rp-box p {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: var(--fg-soft, #5b665f);
+}
+.rp-box textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 120px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, #d9d4c4);
+  border-radius: 10px;
+  background: var(--field, var(--panel, #fffdf8));
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+.rp-err {
+  min-height: 18px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #b42318;
+}
+.rp-row {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+.rp-row button {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  font:
+    600 14px system-ui,
+    sans-serif;
+  border: 1px solid var(--line, #d9d4c4);
+  background: transparent;
+  color: inherit;
+}
+.rp-row button.go {
+  background: var(--brand, #1c5a3c);
+  border-color: var(--brand, #1c5a3c);
+  color: #fff;
+}
+.rp-row button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

@@ -18,10 +18,12 @@ import contentCss from "./adminContent.css?raw";
 import analyticsCss from "./adminAnalytics.css?raw";
 import userCss from "./adminUser.css?raw";
 import notifyCss from "./adminNotify.css?raw";
+import reportsCss from "./adminReports.css?raw";
 import { AdminAnalytics, type AnalyticsData } from "./AdminAnalytics";
 import { AdminContent } from "./AdminContent";
 import { AdminIcons } from "./AdminIcons";
 import { AdminNotify } from "./AdminNotify";
+import { AdminReports } from "./AdminReports";
 import { T } from "./adminCopy";
 
 const FONTS = [
@@ -544,7 +546,7 @@ export function Admin() {
 
   usePageChrome({
     title: lang === "bn" ? "অ্যাডবানাও অ্যাডমিন" : "AdBanao Admin",
-    css: css + contentCss + notifyCss + analyticsCss + userCss,
+    css: css + contentCss + notifyCss + reportsCss + analyticsCss + userCss,
     fonts: FONTS,
   });
   useLayoutEffect(() => {
@@ -929,6 +931,10 @@ export function Admin() {
               <Icon id="i-bell" />
               <span>{t("nav.notify")}</span>
             </a>
+            <a href="#reports" data-nav="reports" className={navOn === "reports" ? "on" : undefined}>
+              <Icon id="i-flag" />
+              <span>{t("nav.reports")}</span>
+            </a>
           </nav>
           <div className="side-card" aria-hidden="true">
             <svg viewBox="0 0 120 70" className="shop">
@@ -1065,7 +1071,10 @@ export function Admin() {
             </section>
 
             <div id="app" hidden={view !== "app" || panelOpen}>
-              <div className="bar" style={navOn === "notifications" ? { display: "none" } : undefined}>
+              <div
+                className="bar"
+                style={navOn === "notifications" || navOn === "reports" ? { display: "none" } : undefined}
+              >
                 <div className="seg" role="group" aria-label="Period" id="period">
                   <button
                     type="button"
@@ -1160,7 +1169,7 @@ export function Admin() {
                   </button>
                 </div>
               </div>
-              <p className="note" id="rangeNote" hidden={navOn === "notifications"}>
+              <p className="note" id="rangeNote" hidden={navOn === "notifications" || navOn === "reports"}>
                 {overview ? t("range", { a: fmtDay(overview.start, true), b: fmtDay(overview.end, true) }) : ""}
               </p>
 
@@ -1274,6 +1283,7 @@ export function Admin() {
               </div>
 
               <AdminNotify api={api} t={t} toast={toast} ago={ago} active={navOn === "notifications"} />
+              <AdminReports api={api} t={t} toast={toast} ago={ago} active={navOn === "reports"} />
 
               <div id="pageAnalytics" hidden={navOn !== "analytics"}>
                 {analytics && (
