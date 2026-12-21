@@ -91,48 +91,50 @@ export function AccountData() {
           <p>Keep a copy of your work, or remove your account.</p>
         </div>
       </div>
-      <div className="pf-row">
-        <p>
-          <b>Keep a backup.</b> Download your brands, products and ads, with their pictures, as one file you can keep.
-        </p>
-        <button type="button" className="btn-line" data-testid="backup-download" onClick={download}>
-          Download my backup
-        </button>
+      <div className="pf-tiles">
+        <div className="pf-tile">
+          <p>
+            <b>Export data</b>Download your brands, products and ads, with their pictures, as one file you can keep.
+          </p>
+          <button type="button" className="btn-line" data-testid="backup-download" onClick={download}>
+            Export my data
+          </button>
+        </div>
+        <div className="pf-tile">
+          <p>
+            <b>Import data</b>Bring in the work from a backup file. Nothing you have now is changed.
+          </p>
+          <button type="button" className="btn-line" data-testid="restore-open" onClick={() => pick.current?.click()}>
+            Import data
+          </button>
+          <input
+            ref={pick}
+            type="file"
+            accept=".zip,application/zip"
+            hidden
+            data-testid="restore-file"
+            onChange={(e) => restore(e.target.files?.[0])}
+          />
+        </div>
+        <div className="pf-tile">
+          <p>
+            <b>Delete my account</b>Removes your account and everything you made. This cannot be undone.
+          </p>
+          <button type="button" className="btn-line pf-out" data-testid="delete-open" onClick={() => setOpen(true)}>
+            Delete my account
+          </button>
+        </div>
       </div>
       {note && (
         <p role="status" data-testid="backup-note" className="msg ok">
           {note}
         </p>
       )}
-      <div className="pf-row">
-        <p>
-          <b>Restore a backup.</b> Add the work from a backup file to this account. Nothing you have now is changed.
-        </p>
-        <button type="button" className="btn-line" data-testid="restore-open" onClick={() => pick.current?.click()}>
-          Restore from a backup
-        </button>
-        <input
-          ref={pick}
-          type="file"
-          accept=".zip,application/zip"
-          hidden
-          data-testid="restore-file"
-          onChange={(e) => restore(e.target.files?.[0])}
-        />
-      </div>
       {restoreNote && (
         <p role="status" data-testid="restore-note" className="msg ok">
           {restoreNote}
         </p>
       )}
-      <div className="pf-row">
-        <p>
-          <b>Delete my account.</b> Removes your account and everything you made. This cannot be undone.
-        </p>
-        <button type="button" className="btn-line pf-out" data-testid="delete-open" onClick={() => setOpen(true)}>
-          Delete my account
-        </button>
-      </div>
       {open && (
         <div className="ad-back" role="presentation" onClick={close}>
           <div

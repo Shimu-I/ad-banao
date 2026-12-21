@@ -30,7 +30,7 @@ class NotificationSend(BaseModel):
 
     user_id: DbId | None = None
     title: str = Field(min_length=1, max_length=160)
-    body: str = Field(default="", max_length=1000)
+    body: str = Field(default="", max_length=5000)
 
 
 class NotificationSent(BaseModel):

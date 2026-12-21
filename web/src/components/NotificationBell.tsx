@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { apiBase } from "@/lib/auth";
 import css from "./notificationBell.css?raw";
@@ -13,8 +14,22 @@ export interface Note {
 }
 
 const WORDS = {
-  en: { title: "Notifications", all: "Mark all read", none: "No notifications yet.", aria: "Notifications", ago: ago },
-  bn: { title: "নোটিফিকেশন", all: "সব পড়া হয়েছে", none: "এখনও কোনো নোটিফিকেশন নেই।", aria: "নোটিফিকেশন", ago: agoBn },
+  en: {
+    title: "Notifications",
+    all: "Mark all read",
+    none: "No notifications yet.",
+    aria: "Notifications",
+    close: "Close",
+    ago: ago,
+  },
+  bn: {
+    title: "নোটিফিকেশন",
+    all: "সব পড়া হয়েছে",
+    none: "এখনও কোনো নোটিফিকেশন নেই।",
+    aria: "নোটিফিকেশন",
+    close: "বন্ধ করুন",
+    ago: agoBn,
+  },
 };
 
 function ago(iso: string): string {
@@ -34,6 +49,33 @@ function agoBn(iso: string): string {
   return `${n(Math.floor(s / 86400))} দিন আগে`;
 }
 
+/** A round icon for each kind of notice: an announcement, a new sign-up, a reported problem. */
+function KindIcon({ kind }: { kind: string }) {
+  const path =
+    kind === "signup" ? (
+      <>
+        <circle cx="10" cy="8" r="3.5" />
+        <path d="M3.5 19.5c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" />
+        <path d="M19 8v6M16 11h6" />
+      </>
+    ) : kind === "report" ? (
+      <>
+        <path d="M6 21V4" />
+        <path d="M6 5h11l-2 4 2 4H6" />
+      </>
+    ) : (
+      <>
+        <path d="M4 10v4h3l7 4V6L7 10z" />
+        <path d="M17.5 9.5a4 4 0 0 1 0 5" />
+      </>
+    );
+  return (
+    <span className={`nb-ic nb-ic-${kind === "signup" || kind === "report" ? kind : "message"}`} aria-hidden="true">
+      <svg viewBox="0 0 24 24">{path}</svg>
+    </span>
+  );
+}
+
 async function call<T>(method: string, path: string): Promise<T | null> {
   const res = await fetch(apiBase() + path, { method, credentials: "include" });
   if (!res.ok) throw new Error(String(res.status));
@@ -49,6 +91,7 @@ export function NotificationBell({ lang = "en", poll = 60000 }: { lang?: "en" | 
   const [items, setItems] = useState<Note[]>([]);
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState<Note | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => {
@@ -80,7 +123,10 @@ export function NotificationBell({ lang = "en", poll = 60000 }: { lang?: "en" | 
       if (!wrap.current?.contains(e.target as Node)) setOpen(false);
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        setShown(null);
+      }
     };
     document.addEventListener("click", click);
     document.addEventListener("keydown", key);
@@ -95,6 +141,11 @@ export function NotificationBell({ lang = "en", poll = 60000 }: { lang?: "en" | 
     setItems((list) => list.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
     setUnread((c) => Math.max(0, c - 1));
     call("POST", `/notifications/${n.id}/read`).catch(load);
+  };
+  const openOne = (n: Note) => {
+    readOne(n);
+    setShown(n);
+    setOpen(false);
   };
   const readAll = () => {
     setItems((list) => list.map((x) => ({ ...x, read: true })));
@@ -140,16 +191,48 @@ export function NotificationBell({ lang = "en", poll = 60000 }: { lang?: "en" | 
           <ul className="nb-list">
             {items.map((n) => (
               <li key={n.id}>
-                <button type="button" className={n.read ? "nb-item" : "nb-item unread"} onClick={() => readOne(n)}>
-                  <b>{n.title}</b>
-                  {n.body && <span>{n.body}</span>}
-                  <small>{w.ago(n.created_at)}</small>
+                <button type="button" className={n.read ? "nb-item" : "nb-item unread"} onClick={() => openOne(n)}>
+                  <KindIcon kind={n.kind} />
+                  <span className="nb-text">
+                    <b>{n.title}</b>
+                    {n.body && <span className="nb-prev">{n.body}</span>}
+                    <small>{w.ago(n.created_at)}</small>
+                  </span>
+                  {!n.read && <i className="nb-dot" aria-hidden="true" />}
                 </button>
               </li>
             ))}
           </ul>
         )}
       </div>
+      {shown &&
+        createPortal(
+          <div className="nb-back" role="presentation" onClick={() => setShown(null)}>
+            <div
+              className="nb-full"
+              role="dialog"
+              aria-modal="true"
+              aria-label={shown.title}
+              data-testid="note-full"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="nb-full-head">
+                <KindIcon kind={shown.kind} />
+                <div>
+                  <h2>{shown.title}</h2>
+                  <small>{w.ago(shown.created_at)}</small>
+                </div>
+              </div>
+              {shown.body && <p className="nb-full-body">{shown.body}</p>}
+              <div className="nb-full-actions">
+                <button type="button" className="nb-close" data-testid="note-close" onClick={() => setShown(null)}>
+                  {w.close}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

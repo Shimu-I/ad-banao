@@ -33,7 +33,7 @@ function stubServer() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the notification bell", () => {
-  it("[UT-WEB-003] shows the unread count, lists the messages as plain text and marks one read", async () => {
+  it("[UT-WEB-003] shows the unread count, lists the messages with an icon, as plain text and marks one read", async () => {
     const calls = stubServer();
     render(<NotificationBell poll={600000} />);
     await waitFor(() => expect(screen.getByTestId("bell-count").textContent).toBe("2"));
@@ -42,6 +42,20 @@ describe("the notification bell", () => {
     fireEvent.click(screen.getByText("Welcome <b>back</b>"));
     await waitFor(() => expect(screen.getByTestId("bell-count").textContent).toBe("1"));
     expect(calls).toContain("POST /notifications/2/read");
+  });
+
+  it("[UT-WEB-003] opens the whole announcement in an overlay and closes it", async () => {
+    stubServer();
+    render(<NotificationBell poll={600000} />);
+    await waitFor(() => expect(screen.getByTestId("bell-count")).toBeTruthy());
+    fireEvent.click(screen.getByTestId("bell"));
+    expect(screen.queryByTestId("note-full")).toBeNull();
+    fireEvent.click(screen.getByText("Read this")); // the short preview
+    const full = screen.getByTestId("note-full");
+    expect(full.textContent).toContain("Welcome <b>back</b>");
+    expect(full.textContent).toContain("Read this");
+    fireEvent.click(screen.getByTestId("note-close"));
+    expect(screen.queryByTestId("note-full")).toBeNull();
   });
 
   it("[UT-WEB-003] marks everything read and hides the count", async () => {
