@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { apiBase, ApiError, request } from "@/lib/auth";
 import css from "./accountData.css?raw";
@@ -14,6 +14,8 @@ export function AccountData() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const [restoreNote, setRestoreNote] = useState("");
+  const pick = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const style = document.createElement("style");
@@ -39,6 +41,24 @@ export function AccountData() {
     } catch {
       setNote("Could not make the backup. Please try again.");
     }
+  };
+
+  const restore = async (file: File | undefined) => {
+    if (!file) return;
+    setRestoreNote("Restoring...");
+    const body = new FormData();
+    body.append("file", file);
+    try {
+      const res = await fetch(apiBase() + "/users/me/import", { method: "POST", credentials: "include", body });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Could not restore that file.");
+      setRestoreNote(
+        `Restored ${data.brands} brands, ${data.products} products and ${data.ads} ads. Restored ads are drafts: open them and check them again.`,
+      );
+    } catch (err) {
+      setRestoreNote(err instanceof Error ? err.message : "Could not restore that file.");
+    }
+    if (pick.current) pick.current.value = "";
   };
 
   const close = () => {
@@ -82,6 +102,27 @@ export function AccountData() {
       {note && (
         <p role="status" data-testid="backup-note" className="msg ok">
           {note}
+        </p>
+      )}
+      <div className="pf-row">
+        <p>
+          <b>Restore a backup.</b> Add the work from a backup file to this account. Nothing you have now is changed.
+        </p>
+        <button type="button" className="btn-line" data-testid="restore-open" onClick={() => pick.current?.click()}>
+          Restore from a backup
+        </button>
+        <input
+          ref={pick}
+          type="file"
+          accept=".zip,application/zip"
+          hidden
+          data-testid="restore-file"
+          onChange={(e) => restore(e.target.files?.[0])}
+        />
+      </div>
+      {restoreNote && (
+        <p role="status" data-testid="restore-note" className="msg ok">
+          {restoreNote}
         </p>
       )}
       <div className="pf-row">
