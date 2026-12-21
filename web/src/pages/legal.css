@@ -204,3 +204,9 @@ body.legal {
 .legal-lang:hover {
   border-color: var(--outline);
 }
+/* With the language switch there is no room for the "Back" link on a phone; the logo already goes home. */
+@media (max-width: 520px) {
+  .has-lang .legal-actions a {
+    display: none;
+  }
+}

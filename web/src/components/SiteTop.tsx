@@ -39,7 +39,7 @@ export function SiteTop({ backLabel = "Back to AdBanao", lang, onLang }: SiteTop
   };
 
   return (
-    <header className="legal-top">
+    <header className={lang && onLang ? "legal-top has-lang" : "legal-top"}>
       <a className="legal-brand" href="/next/" aria-label="AdBanao home">
         <span className="legal-logo" aria-hidden="true">
           a.
