@@ -1,24 +1,64 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api, ApiError } from "@/api/client";
+import { SiteTop } from "@/components/SiteTop";
+import { setLang } from "@/i18n";
+import { usePageChrome } from "@/lib/usePageChrome";
+import legalCss from "@/pages/legal.css?raw";
+import css from "@/pages/passwordReset.css?raw";
 
 const MIN_PASSWORD = 8;
+const FONTS = [
+  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600;700&family=Hind+Siliguri:wght@400;500;600&family=Noto+Serif+Bengali:wght@600;700&display=swap",
+];
 
-function Shell({ title, children }: { title: string; children: React.ReactNode }) {
+const ICONS = {
+  mail: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="m3.5 7 8.5 6 8.5-6" />
+    </svg>
+  ),
+  lock: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="5" y="11" width="14" height="9" rx="2.5" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+  ),
+  check: (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </svg>
+  ),
+};
+
+function Shell({
+  title,
+  icon,
+  lede,
+  children,
+}: {
+  title: string;
+  icon: keyof typeof ICONS;
+  lede?: string;
+  children: ReactNode;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === "bn" ? "bn" : "en";
+  usePageChrome({ title: `AdBanao – ${title}`, css: legalCss + css, fonts: FONTS, bodyClass: "legal" });
   return (
-    <main className="mx-auto max-w-md px-4 py-16">
-      <a href="/next/" className="font-sans text-sm font-semibold text-gray-900 underline">
-        AdBanao
-      </a>
-      <h1 className="mt-4 text-3xl font-semibold">{title}</h1>
-      {children}
-    </main>
+    <>
+      <SiteTop lang={lang} onLang={setLang} backLabel={t("pw.home")} />
+      <main className="pw-card">
+        <div className="pw-badge">{ICONS[icon]}</div>
+        <h1>{title}</h1>
+        {lede && <p className="pw-lede">{lede}</p>}
+        {children}
+      </main>
+    </>
   );
 }
-
-const input = "mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 font-sans";
-const button = "mt-6 w-full rounded-lg bg-gray-900 px-4 py-2 font-sans font-semibold text-white disabled:opacity-60";
 
 /** Ask for a reset link. The answer never says whether the address has an account. */
 export function ForgotPassword() {
@@ -45,36 +85,48 @@ export function ForgotPassword() {
     }
   }
 
-  return (
-    <Shell title={t("pw.forgot.title")}>
-      <p className="mt-3 text-gray-600">{t("pw.forgot.lede")}</p>
-      {sent ? (
-        <p className="mt-6 rounded-lg bg-gray-100 p-4" role="status" data-testid="forgot-sent">
+  if (sent) {
+    return (
+      <Shell title={t("pw.forgot.sentTitle")} icon="mail">
+        <p className="pw-sent" role="status" data-testid="forgot-sent">
           {sent}
         </p>
-      ) : (
-        <form onSubmit={submit} noValidate className="mt-6">
-          <label htmlFor="forgot-email" className="font-sans text-sm font-semibold">
-            {t("pw.email")}
-          </label>
+        <p className="pw-tips">{t("pw.forgot.tips")}</p>
+        <button type="button" className="pw-link" onClick={() => setSent(null)}>
+          {t("pw.forgot.again")}
+        </button>
+        <br />
+        <a className="pw-link" href="/next/#signin">
+          {t("pw.back")}
+        </a>
+      </Shell>
+    );
+  }
+  return (
+    <Shell title={t("pw.forgot.title")} icon="lock" lede={t("pw.forgot.lede")}>
+      <form onSubmit={submit} noValidate className="pw-form">
+        <label htmlFor="forgot-email">{t("pw.email")}</label>
+        <div className="pw-field">
           <input
             id="forgot-email"
             data-testid="forgot-email"
             type="email"
             autoComplete="email"
             required
-            className={input}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-          <p className="mt-2 text-sm text-red-700" role="alert" data-testid="forgot-error">
-            {error}
-          </p>
-          <button type="submit" className={button} disabled={busy || !email.includes("@")} data-testid="forgot-submit">
-            {t("pw.forgot.send")}
-          </button>
-        </form>
-      )}
+        </div>
+        <p className="pw-error" role="alert" data-testid="forgot-error">
+          {error}
+        </p>
+        <button type="submit" className="pw-btn" disabled={busy || !email.includes("@")} data-testid="forgot-submit">
+          {t("pw.forgot.send")}
+        </button>
+      </form>
+      <a className="pw-link" href="/next/#signin">
+        {t("pw.back")}
+      </a>
     </Shell>
   );
 }
@@ -84,6 +136,7 @@ export function ResetPassword() {
   const { t } = useTranslation();
   const token = new URLSearchParams(window.location.search).get("token") ?? "";
   const [password, setPassword] = useState("");
+  const [shown, setShown] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -111,41 +164,43 @@ export function ResetPassword() {
 
   if (done) {
     return (
-      <Shell title={t("pw.reset.done")}>
-        <p className="mt-3" role="status" data-testid="reset-done">
+      <Shell title={t("pw.reset.done")} icon="check">
+        <p className="pw-lede" role="status" data-testid="reset-done">
           {t("pw.reset.doneText")}
         </p>
-        <a href="/next/#signin" className={`${button} inline-block text-center`} data-testid="reset-signin">
+        <a href="/next/#signin" className="pw-btn" data-testid="reset-signin">
           {t("pw.reset.signin")}
         </a>
       </Shell>
     );
   }
   return (
-    <Shell title={t("pw.reset.title")}>
+    <Shell title={t("pw.reset.title")} icon="lock" lede={t("pw.reset.lede")}>
       {!token && (
-        <p className="mt-3 text-red-700" role="alert">
+        <p className="pw-error" role="alert">
           {t("pw.reset.noToken")}
         </p>
       )}
-      <form onSubmit={submit} noValidate className="mt-6">
-        <label htmlFor="reset-password" className="font-sans text-sm font-semibold">
-          {t("pw.new")}
-        </label>
-        <input
-          id="reset-password"
-          data-testid="reset-password"
-          type="password"
-          autoComplete="new-password"
-          className={input}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <p className="mt-1 text-sm text-gray-600">{t("pw.short")}</p>
-        <p className="mt-2 text-sm text-red-700" role="alert" data-testid="reset-error">
+      <form onSubmit={submit} noValidate className="pw-form">
+        <label htmlFor="reset-password">{t("pw.new")}</label>
+        <div className="pw-field has-toggle">
+          <input
+            id="reset-password"
+            data-testid="reset-password"
+            type={shown ? "text" : "password"}
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <button type="button" className="pw-toggle" onClick={() => setShown(!shown)} aria-pressed={shown}>
+            {shown ? t("pw.hide") : t("pw.show")}
+          </button>
+        </div>
+        <p className="pw-hint">{t("pw.short")}</p>
+        <p className="pw-error" role="alert" data-testid="reset-error">
           {error}
         </p>
-        <button type="submit" className={button} disabled={busy || !token} data-testid="reset-submit">
+        <button type="submit" className="pw-btn" disabled={busy || !token} data-testid="reset-submit">
           {t("pw.reset.save")}
         </button>
       </form>

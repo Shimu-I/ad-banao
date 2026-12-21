@@ -546,13 +546,8 @@ def forgot_password(body: ForgotPasswordRequest, request: Request, db: Session =
             db.commit()
             link = f"{str(request.base_url).rstrip('/')}/next/reset?token={token}"
             try:
-                send_mail(
-                    get_settings(),
-                    user.email,
-                    "Set a new AdBanao password",
-                    f"Open this link to set a new password (it works once, for {otc.LINK_MINUTES} minutes):\n{link}\n\n"
-                    "If you did not ask for this, ignore this email; your password stays the same.",
-                )
+                subject, text, html = mail_templates.password_reset_email(link, otc.LINK_MINUTES)
+                send_mail(get_settings(), user.email, subject, text, html)
             except MailError as exc:
                 log.warning("Could not send the reset link: %s", exc)
     return MessageRead(detail=FORGOT_MESSAGE)

@@ -188,3 +188,25 @@ body.legal {
   color: var(--outline);
   font-weight: 600;
 }
+.legal-lang {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.4rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--fg);
+  font: 600 0.9rem/1 var(--san);
+  cursor: pointer;
+}
+.legal-lang:hover {
+  border-color: var(--outline);
+}
+/* With the language switch there is no room for the "Back" link on a phone; the logo already goes home. */
+@media (max-width: 520px) {
+  .has-lang .legal-actions a {
+    display: none;
+  }
+}
