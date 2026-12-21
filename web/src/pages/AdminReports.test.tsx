@@ -17,7 +17,7 @@ const ONE = {
 
 describe("admin: problem reports", () => {
   it("[UT-WEB-003] lists the reports as text and closes one with an answer", async () => {
-    const api = vi.fn(async (method: string, path: string) =>
+    const api = vi.fn(async (method: string) =>
       method === "GET" ? { open: 1, items: [ONE] } : { ...ONE, status: "resolved" },
     );
     const toast = vi.fn();
