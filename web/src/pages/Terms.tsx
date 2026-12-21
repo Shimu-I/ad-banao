@@ -75,20 +75,16 @@ const text: Record<"en" | "bn", LegalText> = {
     title: "Terms of use",
     lead: "The simple rules for using AdBanao, in plain words.",
     items: enItems,
-    other: { href: "/next/privacy", label: "Read the Privacy notice" },
-    footer: "AdBanao is a student project at United International University.",
-    back: "Back to AdBanao",
+    otherLabel: "Read the Privacy notice",
   },
   bn: {
     title: "ব্যবহারের শর্ত",
     lead: "AdBanao ব্যবহারের সহজ নিয়ম, সহজ ভাষায়।",
     items: bnItems,
-    other: { href: "/next/privacy", label: "গোপনীয়তা নীতি পড়ুন" },
-    footer: "AdBanao ইউনাইটেড ইন্টারন্যাশনাল ইউনিভার্সিটির একটি শিক্ষার্থী প্রকল্প।",
-    back: "AdBanao-তে ফিরুন",
+    otherLabel: "গোপনীয়তা নীতি পড়ুন",
   },
 };
 
 export function Terms() {
-  return <LegalPage text={text} />;
+  return <LegalPage text={text} otherHref="/next/privacy" />;
 }

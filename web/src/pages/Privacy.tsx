@@ -67,20 +67,16 @@ const text: Record<"en" | "bn", LegalText> = {
     title: "Privacy notice",
     lead: "What AdBanao keeps about you, in plain words.",
     items: enItems,
-    other: { href: "/next/terms", label: "Read the Terms" },
-    footer: "AdBanao is a student project at United International University.",
-    back: "Back to AdBanao",
+    otherLabel: "Read the Terms",
   },
   bn: {
     title: "গোপনীয়তা নীতি",
     lead: "AdBanao আপনার সম্পর্কে কী রাখে, সহজ ভাষায়।",
     items: bnItems,
-    other: { href: "/next/terms", label: "ব্যবহারের শর্ত পড়ুন" },
-    footer: "AdBanao ইউনাইটেড ইন্টারন্যাশনাল ইউনিভার্সিটির একটি শিক্ষার্থী প্রকল্প।",
-    back: "AdBanao-তে ফিরুন",
+    otherLabel: "ব্যবহারের শর্ত পড়ুন",
   },
 };
 
 export function Privacy() {
-  return <LegalPage text={text} />;
+  return <LegalPage text={text} otherHref="/next/terms" />;
 }

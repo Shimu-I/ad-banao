@@ -13,22 +13,27 @@ export interface LegalText {
   title: string;
   lead: string;
   items: Array<[string, string]>;
-  /** the other notice, linked at the bottom */
-  other: { href: string; label: string };
-  /** the line at the bottom and the "back" link */
-  footer: string;
-  back: string;
+  /** the label of the link to the other notice */
+  otherLabel: string;
 }
+
+const COMMON = {
+  en: { footer: "AdBanao is a student project at United International University.", back: "Back to AdBanao" },
+  bn: { footer: "AdBanao ইউনাইটেড ইন্টারন্যাশনাল ইউনিভার্সিটির একটি শিক্ষার্থী প্রকল্প।", back: "AdBanao-তে ফিরুন" },
+};
 
 export interface LegalPageProps {
   text: Record<"en" | "bn", LegalText>;
+  /** where the link to the other notice goes */
+  otherHref: string;
 }
 
 /** The page shell for the Privacy and Terms notices: the site's brand bar, light and dark, and a readable card. */
-export function LegalPage({ text }: LegalPageProps) {
+export function LegalPage({ text, otherHref }: LegalPageProps) {
   const { i18n } = useTranslation();
   const lang = i18n.language === "bn" ? "bn" : "en";
-  const { title, lead, items, other, footer, back } = text[lang];
+  const { title, lead, items, otherLabel } = text[lang];
+  const { footer, back } = COMMON[lang];
   usePageChrome({ title: `AdBanao – ${title}`, css, fonts: FONTS, bodyClass: "legal" });
 
   return (
@@ -44,8 +49,8 @@ export function LegalPage({ text }: LegalPageProps) {
           </section>
         ))}
       </main>
-      <nav className="legal-more" aria-label={other.label}>
-        <a href={other.href}>{other.label}</a>
+      <nav className="legal-more" aria-label={otherLabel}>
+        <a href={otherHref}>{otherLabel}</a>
         <span>{footer}</span>
       </nav>
     </>
