@@ -30,6 +30,9 @@ pip-audit and osv-scanner), trivy (CVE, package), zap (plugin id, URL prefix); `
 | SEC-SCAN-003 | `dep:GHSA-53pm-wgxf-c6qf@wcmatch` wcmatch 8.5.2 in requirements-dev.txt | Dev-only: Semgrep pins wcmatch~=8.3 to match its own ignore patterns; no user input reaches it; not shipped | 2027-03-17 | project owner, 2026-12-17 (P1-17) |
 | SEC-SCAN-003 | `dep:GHSA-qxc2-j82w-r537@@faker-js/faker` faker 5.5.3 under newman in web/package-lock.json | Dev-only: newman's postman-collection needs the faker 5 API (an override to 10 breaks it); used only for Postman dynamic variables our collection does not use; not shipped | 2027-03-17 | project owner, 2026-12-17 (P1-17) |
 | SEC-SCAN-007 | `zap:90003@*` Subresource Integrity missing on the old pages' CDN scripts and fonts | The Tailwind play script and Google Fonts go with the P4 React rewrite; Google Fonts CSS cannot be pinned | 2027-03-31 | project owner, 2026-12-17 (P1-17) |
+| SEC-SCAN-008 | `zap:90003@*` Subresource Integrity missing on the page's Google Fonts stylesheet | Google Fonts CSS cannot be pinned with an integrity hash; same as the SEC-SCAN-007 row above | 2027-03-31 | project owner (Jasmin), 2026-12-21 |
+| SEC-SCAN-007 | `zap:10055@*` CSP allows inline styles (style-src 'unsafe-inline') | The React pages set inline style attributes and the legacy pages carry inline style blocks; scripts are not allowed inline, only styles. Removing it means rewriting every inline style | 2027-03-31 | project owner (Jasmin), 2026-12-21 |
+| SEC-SCAN-008 | `zap:10055@*` CSP allows inline styles (style-src 'unsafe-inline') | Same reason as the SEC-SCAN-007 row for 10055 | 2027-03-31 | project owner (Jasmin), 2026-12-21 |
 
 
 ## Test cases
