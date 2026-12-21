@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.common import PathId, QueryId, binary_route
 from app.api.v1.deps import require_admin
 from app.db import activity
-from app.db.models import ActivityEvent, Ad, Brand, Product, User, UserSession
+from app.db.models import ActivityEvent, Ad, Brand, IssueReport, Product, User, UserSession
 from app.db.session import get_db
 from app.domain import events
 from app.domain.admin_stats import RangeError, fill_days, pct_change, previous_range, resolve_range
@@ -49,6 +49,7 @@ from app.schemas.admin import (
     UserPage,
 )
 from app.schemas.notifications import NotificationSend, NotificationSent, SentNotification
+from app.schemas.reports import AdminReport, AdminReportList, ReportResolve
 from app.services import notifications as notes
 from app.storage import get_storage
 
@@ -766,6 +767,55 @@ def send_notification(
     activity.record(db, events.ADMIN_NOTIFIED, body.user_id, actor_id=admin.id, detail=detail)
     db.commit()
     return NotificationSent(sent=sent)
+
+
+def _as_report(r: IssueReport, who: User | None) -> AdminReport:
+    return AdminReport(
+        id=r.id,
+        user_id=r.user_id,
+        email=who.email if who else None,
+        display_name=who.display_name if who else None,
+        message=r.message,
+        page=r.page,
+        status=r.status,
+        reply=r.reply,
+        created_at=_utc(r.created_at),
+        resolved_at=_utc(r.resolved_at) if r.resolved_at else None,
+    )
+
+
+@router.get("/reports", response_model=AdminReportList)
+def list_reports(
+    status: str = Query("open", pattern="^(open|resolved|all)$"), db: Session = Depends(get_db)
+) -> AdminReportList:
+    """Problem reports from the ad maker, newest first (open ones by default)."""
+    q = select(IssueReport, User).join(User, User.id == IssueReport.user_id, isouter=True)
+    if status != "all":
+        q = q.where(IssueReport.status == status)
+    rows = db.execute(q.order_by(IssueReport.id.desc()).limit(100)).all()
+    open_count = db.scalar(select(func.count()).select_from(IssueReport).where(IssueReport.status == "open"))
+    return AdminReportList(open=open_count or 0, items=[_as_report(r, u) for r, u in rows])
+
+
+@router.post("/reports/{report_id}/resolve", response_model=AdminReport)
+def resolve_report(
+    report_id: PathId, body: ReportResolve, admin: User = Depends(require_admin), db: Session = Depends(get_db)
+) -> AdminReport:
+    """Close a report. A reply, if written, reaches the person under their bell."""
+    report = db.get(IssueReport, report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Report not found.")
+    reply = body.reply.strip()
+    report.status = "resolved"
+    report.reply = reply or None
+    report.resolved_at = datetime.now(UTC)
+    if report.user_id is not None:
+        notes.notify(
+            db, [report.user_id], "We looked at your problem report", reply or "Thank you. We have looked into it."
+        )
+    activity.record(db, events.ADMIN_RESOLVED_REPORT, report.user_id, actor_id=admin.id, detail=f"report {report.id}")
+    db.commit()
+    return _as_report(report, db.get(User, report.user_id) if report.user_id else None)
 
 
 @router.get("/notifications/sent", response_model=list[SentNotification])
