@@ -11,6 +11,7 @@ import {
 
 import { flushSync } from "react-dom";
 
+import { NotificationBell } from "@/components/NotificationBell";
 import { go } from "@/lib/nav";
 import { apiBase, logout, me, type User } from "@/lib/auth";
 import "@/legacy/home.css";
@@ -637,6 +638,7 @@ export function Home() {
               >
                 {t("dash")}
               </a>{" "}
+              {signedIn && <NotificationBell lang={lang} />}{" "}
               <div className={"avatar-wrap" + (signedIn ? " on" : "")} id="avatarWrap" ref={avatarWrap}>
                 {" "}
                 <button
