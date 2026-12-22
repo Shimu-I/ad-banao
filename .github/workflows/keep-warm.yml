@@ -1,7 +1,8 @@
 name: keep-warm
 
 # The free Render service goes to sleep after about 15 minutes without a visit, and the first visit afterwards waits
-# for it to wake up. A light ping every 10 minutes keeps it awake so the pages open at once.
+# for it to wake up. A light ping every 10 minutes keeps it awake so the pages open at once, and the second call keeps
+# the free database in use.
 on:
   schedule:
     - cron: "*/10 * * * *"
@@ -16,3 +17,5 @@ jobs:
     steps:
       - name: Ask the site for its health page
         run: curl --fail --silent --show-error --max-time 60 --retry 2 https://adbanao.onrender.com/health
+      - name: Ask it to reach the database too (keeps the free database in use)
+        run: curl --fail --silent --show-error --max-time 60 --retry 2 https://adbanao.onrender.com/health/db

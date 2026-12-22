@@ -193,12 +193,35 @@ Every check goes through `scripts/verify.py` (wrapped by make), so a local run a
   to code scanning. It runs ZAP against the `compose.test.yml` stack nightly, on demand, and on pull requests labelled `security`.
 - **Pinning:** GitHub Actions are pinned to commit SHAs and the Dockerfile base images to digests; Renovate keeps them current.
 
-## Today
+## Latest recorded results
 
-On 2026-12-17 (`make verify`, 132 s): backend 746 passed and 10 skipped on SQLite; Schemathesis 55 operations with
-0 failures; web 76 tests; traceability green (8 cases due, all with tests). `make verify-e2e` (114 s): Newman 182
-assertions, Selenium 11 passed and 1 skipped on desktop (the live smoke case), 9 passed and 3 skipped in the mobile
-profile. Integration tests also run on PostgreSQL 19 in CI.
+Recorded from the GitHub Actions run of pull request #193 on 2026-12-22 (all checks green; the same checks run on every
+pull request, and the numbers are in each run's job summary).
+
+| Suite | Result |
+| --- | --- |
+| Backend tests (pytest), SQLite | 1,290 passed, 10 skipped, 0 failed (197 s) |
+| Backend tests (pytest), PostgreSQL 19 | 1,297 passed, 3 skipped, 0 failed (351 s) |
+| Web tests (Vitest) | 133 passed, 0 failed |
+| Schemathesis (API fuzzing against the OpenAPI document) | 74 operations, 0 failures |
+| Postman collection (Newman) | 219 assertions, 0 failed |
+| Selenium, desktop | 14 passed, 2 skipped, 0 failed |
+| Selenium, mobile profile | 11 passed, 5 skipped, 0 failed |
+| Smoke test, demo users, admin checks | passed |
+| Static checks | Ruff format and check, mypy strict, import contracts, TODO tags, web typecheck, Oxlint, Prettier: 0 errors |
+| Security | Semgrep, pip-audit, npm audit, exceptions table: passed; the nightly OWASP ZAP start-up failure was fixed on 2026-12-22 (next nightly run will confirm) |
+| Traceability | passed (every due catalogue case has a test) |
+| React parity (pixel comparison with the old pages), page shots, visual match, docker image, start script | passed |
+
+Skipped tests are the live-site cases (need a running public site) and mobile-only or desktop-only variants. A skip
+never hides a failure: a skipped case needs a task id.
+
+The catalogue in `docs/testing/` lists about 300 cases (unit 111, API 72, security 54, Postman 25, integration 24,
+static 23). On 2026-12-17 the numbers were 746 backend tests, 76 web tests and 182 Newman assertions; the growth since
+then comes from notifications, reports, backup/import/delete, password reset, the admin pages and the React pages.
+
+Not recorded by a person's eyes yet: how the animated page changes, the notification overlay and the new Profile tiles
+look in each browser. The animation is covered by a unit test of its direction rules only.
 
 ## Regression proofing (P1-19)
 
