@@ -112,7 +112,12 @@ def shot(
     page.goto(BASE + path, wait_until="networkidle")
     # The notification bell, the report-a-problem button and the Profile data card (P4-12) are new on the React
     # pages and have no old copy, so they are hidden here; everything else is still compared pixel for pixel.
-    page.add_style_tag(content=".nb, .rp-fab, .pf-data { display: none !important; }")
+    page.add_style_tag(
+        content=(
+            ".nb, .rp-fab, .pf-data { display: none !important; } "
+            "*, *::before, *::after { animation: none !important; }"  # cards rise in; compare them at rest
+        )
+    )
     page.wait_for_timeout(1500)
     page.evaluate("document.fonts.ready.then(() => 1)")
     # Chromium draws a photo that arrived in pieces a shade differently from one it had whole, and which one

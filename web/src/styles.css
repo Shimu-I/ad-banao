@@ -16,3 +16,54 @@
     animation: none !important;
   }
 }
+
+/* Loading placeholders: soft pulsing cards where the real ones will appear, so the page does not look empty or stuck. */
+.sk-card {
+  min-height: 170px;
+  border-radius: 16px;
+  background: linear-gradient(
+    100deg,
+    rgba(128, 128, 128, 0.1) 30%,
+    rgba(128, 128, 128, 0.2) 50%,
+    rgba(128, 128, 128, 0.1) 70%
+  );
+  background-size: 300% 100%;
+  animation: sk-shimmer 1.3s ease-in-out infinite;
+}
+@keyframes sk-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* The real cards rise in one after the other when a list arrives. */
+.grid:not(.sk-grid) > * {
+  animation: card-in 260ms ease-out both;
+}
+.grid:not(.sk-grid) > *:nth-child(2) {
+  animation-delay: 40ms;
+}
+.grid:not(.sk-grid) > *:nth-child(3) {
+  animation-delay: 80ms;
+}
+.grid:not(.sk-grid) > *:nth-child(4) {
+  animation-delay: 120ms;
+}
+.grid:not(.sk-grid) > *:nth-child(n + 5) {
+  animation-delay: 160ms;
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-card,
+  .grid:not(.sk-grid) > * {
+    animation: none !important;
+  }
+}
