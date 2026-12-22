@@ -16,9 +16,15 @@ The React app currently wraps the old pages (`web/src/legacy/`) so that one buil
 | `/` | Home (sign in and sign up as `#signin` and `#signup`) |
 | `/dashboard` | Brands, products and ads |
 | `/create` | Create and edit an ad: words, layout, template, size, background, checks, approve, download |
-| `/profile` | Name, business, language, photo, password, email verification |
-| `/privacy` | Privacy notice (the first page written as React) |
-| `/admin-login`, `/admin` | Admin sign-in and console |
+| `/profile` | Name, business, language, photo, password, email verification, **Your data and account**: export, import, delete ([features/account-data.md](features/account-data.md)) |
+| `/forgot`, `/reset` | Forgot and reset password ([features/password-reset.md](features/password-reset.md)) |
+| `/terms`, `/privacy` | Terms of use and Privacy notice, in English and Bangla with a language switch |
+| `/admin-login`, `/admin` | Admin sign-in and console, one page per menu item ([features/admin-pages.md](features/admin-pages.md)) |
+
+Every page change is animated by one central view transition, and lists show placeholder cards while loading
+([features/page-transitions.md](features/page-transitions.md)). The bell ([features/notifications.md](features/notifications.md))
+is in the top bar of every signed-in page, and the Create page has a problem-report button
+([features/report-a-problem.md](features/report-a-problem.md)).
 
 Phase P4 rebuilds these as React features (`web/src/features/<name>/`) on a shared design system
 (`web/src/shared/`) and removes `legacy/` (P4-12).

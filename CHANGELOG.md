@@ -5,6 +5,20 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (December 2026, P4-12)
+- **Notifications:** a bell with unread count in every signed-in top bar (also on the home page), an icon per notice, a two-line preview and a full-message overlay. Admins can send an announcement (up to 5000 characters) to one user or everyone. New table `notifications` (migration `0012`), routes `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all`, `POST /admin/notifications`, `GET /admin/notifications/sent`. See `docs/features/notifications.md`.
+- **Report a problem:** a green flag button at the bottom right of the ad maker; admins read and answer in a new Reports page and the answer reaches the person's bell. New table `issue_reports` (migration `0013`), `POST /reports`, `GET /admin/reports`, `POST /admin/reports/{id}/resolve`. See `docs/features/report-a-problem.md`.
+- **Your data and account (Profile):** export a backup ZIP (`GET /users/me/export`), import it again (`POST /users/me/import`, adds work, ads come back as drafts), and delete your own account (`POST /users/me/delete`, password required). See `docs/features/account-data.md`.
+- **Forgot and reset password** pages redesigned, with a styled HTML email sent through the same mail route as the sign-up code. See `docs/features/password-reset.md`.
+- **Admin console split into pages** (Dashboard, Users, Activity, Analytics, Notifications, Reports). See `docs/features/admin-pages.md`.
+- **Terms of use and Privacy notice in Bangla**, with a language switch in the top bar.
+- **Smoother navigation:** direction-aware page transitions, placeholder cards while lists load, parallel loading on the Dashboard, and a scheduled `keep-warm` workflow that pings the free server every 10 minutes. See `docs/features/page-transitions.md`.
+- `docs/11-technologies.md`: every tool and library, its purpose and the decision behind it. Recorded test results in `docs/08-testing.md`.
+
+### Changed
+- The database moved from Neon to Supabase (free, Singapore). Production is on migration `0013`.
+- The nightly OWASP ZAP scan runs again (it could not start its container); three ZAP findings (SRI on Google Fonts, CSP style-src) and the Pillow `ImageMath` advisory are accepted in `docs/testing/security.md` with an expiry date and an approver.
+
 ### Changed
 - **Sign-up now waits for the emailed code.** With email set up, "Create account" makes no account: it emails a 6-digit code (10 minutes, 5 tries, one resend a minute, five a day) and the sign-up screen asks for it. The account is created, already confirmed, and signed in only when the right code is typed. Without email set up (local development) sign-up still creates the account at once. New routes: `POST /auth/signup/verify` and `POST /auth/signup/resend`; `POST /auth/signup` answers 202 instead of 201 when a code is needed.
 - **Free mail without a paid or third-party sender:** codes can be sent from your own Gmail through a small Google Apps Script (`GMAIL_SCRIPT_URL`, `GMAIL_SCRIPT_SECRET`, setup in `docs/mail/gmail-apps-script.md`), or by plain SMTP (`SMTP_USERNAME`, `SMTP_PASSWORD`; Gmail app password). Render's free plan blocks SMTP ports 25, 465 and 587, so on Render the Apps Script is the way. Mailjet and Brevo stay as optional fallbacks, tried in turn if the way before fails.

@@ -1,6 +1,6 @@
 # Documentation
 
-Twelve documents describe AdBanao as it is now and the agreed target. Read them in order if you are new.
+Thirteen documents describe AdBanao as it is now and the agreed target. Read them in order if you are new.
 Decisions and their reasons are in [adr/](adr/README.md); earlier documents are kept, unchanged, in [archive/](archive/README.md).
 
 | File | What it answers |
@@ -15,6 +15,7 @@ Decisions and their reasons are in [adr/](adr/README.md); earlier documents are 
 | [08-testing.md](08-testing.md) | Test suites, how to run them, gates, evidence for evaluators |
 | [09-contributing.md](09-contributing.md) | Roles, task tracking, branches and commits, code standards, dependencies, secrets |
 | [10-security-and-privacy.md](10-security-and-privacy.md) | Security controls, admin access, privacy, legal wording, open items |
+| [11-technologies.md](11-technologies.md) | Every tool, library and outside service, what it is for here, and the decision behind it (including why Pillow stays) |
 | [glossary.md](glossary.md) | Domain words used in code and docs |
 
 Also in this folder:

@@ -103,7 +103,12 @@ and the image details are in the archive: [30-first-deployment.md](archive/30-fi
 
 ## Backups
 
-Not set up yet. Planned with go-live: a daily database backup to free object storage with one restore tried (P8).
+- **Each person** can download a backup of their own brands, products, ads and pictures and import it again (Profile → Your data and account, [features/account-data.md](features/account-data.md)).
+- **The whole database** is not backed up by us yet; the free Supabase plan keeps no downloadable daily backups. Planned with go-live: a daily database backup to free object storage with one restore tried (P8).
+
+## Keeping the free server awake
+
+Render's free service sleeps after about 15 minutes idle. The GitHub workflow `keep-warm.yml` asks `/health` and `/health/db` every 10 minutes, so the first visit does not wait about a minute and the free Supabase database (which pauses after a week without use) keeps being used. Neither is a guarantee: a platform change can bring the sleep back.
 
 ## Costs
 
