@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import homeHtml from "@/legacy/home.html?raw";
+import { forgetMe } from "@/lib/auth";
 import { Home } from "./Home";
 
 const [pageHtml, frameHtml] = homeHtml.split('<script type="text/plain" id="authSrc">');
@@ -134,6 +135,7 @@ describe("Home page in React", () => {
       vi.fn((url: string) => answer(String(url))),
     );
     cleanup();
+    forgetMe(); // the first page is still waiting for its answer
     const signed = render(<Home />);
     await waitFor(() => expect(signed.container.querySelector("[data-testid=bell]")).not.toBeNull());
   });
