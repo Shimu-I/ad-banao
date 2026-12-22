@@ -27,7 +27,6 @@ for "who am I" first and only then for its lists, and showed a plain "Loading" l
 - **Depth decides the direction**: Home is the top, the Dashboard one step in, the working pages two. Same page (a hash
   or query change) gets no animation.
 - **Subtle and short**: 28 px slide, 160 ms out, 260 ms in; no bounce or zoom.
-- **Animations are switched off in the pixel comparison** with the old pages so it compares pages at rest.
 
 ## Tests
 

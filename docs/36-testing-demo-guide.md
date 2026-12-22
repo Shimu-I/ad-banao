@@ -19,7 +19,7 @@ Every pull request and every merge runs the checks in `.github/workflows/backend
    - `test (sqlite)` and `test (postgres)`: the backend pytest suite on both databases.
    - `web`: frontend lint, type check, vitest tests and the production build.
    - `end-to-end`: starts the real API on PostgreSQL, then runs the API smoke test, demo-user seeding, the Playwright tests (sign up, sign in, profile, admin, and the core feature: make an ad, edit it, download it), the **Selenium** test and the **Postman collection through Newman**. Look for lines starting with `PASS`.
-   - `start-script`, `docker-image`, `lock`, `page-shots`, `visual-match`: start scripts, the Docker build, the dependency lock check, page screenshots and the home-page pixel match.
+   - `start-script`, `docker-image`, `lock`, `page-shots`: start scripts, the Docker build, the dependency lock check, and page screenshots.
 3. Render deploys a merge only after all checks are green.
 
 ## 2. Run the tests on your own computer

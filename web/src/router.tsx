@@ -25,25 +25,18 @@ const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", comp
 const page = (path: string, component: ReturnType<typeof lazy> | (() => ReactElement)) =>
   createRoute({ getParentRoute: () => rootRoute, path, component: component as () => ReactElement });
 
-// path, the file that holds the page, the page's name in that file. The /legacy/* pages are the old copies, kept only so
-// scripts/visual_pages.py can compare them with the React pages.
+// path, the file that holds the page, the page's name in that file.
 const PAGES: Array<[string, () => Promise<Record<string, unknown>>, string]> = [
-  ["/legacy/home", () => import("@/legacy/LegacyHome"), "LegacyHome"],
   ["/hero-preview", () => import("@/pages/hero-new/HeroNew"), "HeroPreview"], // the new hero on its own
   ["/privacy", () => import("@/pages/Privacy"), "Privacy"],
   ["/terms", () => import("@/pages/Terms"), "Terms"],
   ["/forgot", () => import("@/pages/PasswordReset"), "ForgotPassword"],
   ["/reset", () => import("@/pages/PasswordReset"), "ResetPassword"],
   ["/profile", () => import("@/pages/Profile"), "Profile"],
-  ["/legacy/profile", () => import("@/legacy/pages"), "LegacyProfile"],
   ["/dashboard", () => import("@/pages/Dashboard"), "Dashboard"],
-  ["/legacy/dashboard", () => import("@/legacy/pages"), "LegacyDashboard"],
   ["/create", () => import("@/pages/Create"), "Create"],
-  ["/legacy/create", () => import("@/legacy/pages"), "LegacyCreate"],
   ["/admin-login", () => import("@/pages/AdminLogin"), "AdminLogin"],
-  ["/legacy/admin-login", () => import("@/legacy/pages"), "LegacyAdminLogin"],
   ["/admin", () => import("@/pages/Admin"), "Admin"],
-  ["/legacy/admin", () => import("@/legacy/pages"), "LegacyAdmin"],
 ];
 
 const routeTree = rootRoute.addChildren([

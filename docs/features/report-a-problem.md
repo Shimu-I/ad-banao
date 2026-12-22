@@ -28,7 +28,6 @@ moved to the right and recoloured in #190. Task P4-12.
 - **The report survives account deletion** (`user_id` is set to null), so the admin's history is not lost; deleting an
   account removes the person's own reports ([account-data.md](account-data.md)).
 - **Limit of 10 a day** stops a script from filling the table.
-- **The button is hidden in the pixel comparison** with the old pages, because the old pages never had it.
 
 ## Tests
 

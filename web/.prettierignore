@@ -1,3 +1,3 @@
-# Frozen copies of the old HTML pages, served at /next/legacy/ for the React parity check. Reformatting them can move
-# inline whitespace and change pixels, so they stay byte-for-byte as copied.
+# The two old HTML pages kept as the list of data-testid hooks and markup the React pages must keep (Home.test and
+# Create.test read them). They stay byte-for-byte as copied.
 src/legacy/**/*.html

@@ -6,7 +6,6 @@
 | `smoke_test.py` | Tries the running API like a user |
 | `e2e_admin.py` | Admin console checks over HTTP (privileges, suspend, activity log, CSV) |
 | `page_shots.py` | Selenium screenshots of every React page at several window sizes: fits the window, no script errors |
-| `visual_match.py` | Selenium pixel comparison of the old and new home page |
 | `seed_demo.py` | Creates three demo users (see docs/archive/35-demo-accounts.md). Safe to run again |
 | `check_commit_msg.py` | Checks Conventional Commit subjects with a task id (commit-msg hook and CI) |
 | `check_coverage.py` | Coverage gates: 85% backend, 95% `app/domain` (`make coverage`) |

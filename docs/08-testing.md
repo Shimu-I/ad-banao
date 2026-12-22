@@ -16,7 +16,7 @@ and only a person may change a case's expected result, delete a case or skip one
 | Integration and API (IT, API) | pytest + FastAPI test client, SQLite and PostgreSQL | `backend/tests/integration/` | `make test`, `make test-pg` |
 | Browser (E2E) | Selenium 4 + pytest, page objects, desktop and mobile profiles, axe-core, Allure | `tests/e2e/` | `make verify-e2e`, `make demo-tests` |
 | Postman (PM) | Postman collection + Newman (cli, junit, htmlextra) | `tests/postman/` | `make verify-e2e`; `cd web && npm run test:api` (API on :8000) |
-| Live scripts | Python scripts against a running stack | `scripts/smoke_test.py`, `e2e_admin.py`; `page_shots.py` and `visual_match.py` (Selenium screenshot tools) | see `scripts/README.md` |
+| Live scripts | Python scripts against a running stack | `scripts/smoke_test.py`, `e2e_admin.py`; `page_shots.py` (Selenium screenshot tool) | see `scripts/README.md` |
 | Evaluation | Ads with injected errors | `backend/tests/evaluation/` | planned |
 
 ## Case IDs in tests
@@ -69,7 +69,7 @@ The pre-commit hook runs `make verify-fast`, and every CI job installs its tools
 | `backend-ci` lock, start-script, web | `make lock-check`, `make start-scripts-check`, `make web-build` |
 | `security` | `make verify-security ARGS="--skip zap"`; the ZAP job `make verify-security ARGS="--only zap"` |
 | `commit-messages`, `docs` | `make commit-messages` (TITLE, RANGE), `make docs-links` |
-| `evidence`, `mutation`, `page-shots`, `visual-match` | `make evidence`, `make mutation`, `make page-shots`, `make visual-match` |
+| `evidence`, `mutation`, `page-shots` | `make evidence`, `make mutation`, `make page-shots` |
 
 CI passes `PY=python` (no virtual environment there). `scripts/verify.py --only PREFIX` and `--skip PREFIX` choose
 steps by name. The e2e stage writes the compose stack's logs to `reports/logs/compose.log` before it removes the stack.
@@ -211,7 +211,7 @@ pull request, and the numbers are in each run's job summary).
 | Static checks | Ruff format and check, mypy strict, import contracts, TODO tags, web typecheck, Oxlint, Prettier: 0 errors |
 | Security | Semgrep, pip-audit, npm audit, exceptions table: passed; the nightly OWASP ZAP start-up failure was fixed on 2026-12-22 (next nightly run will confirm) |
 | Traceability | passed (every due catalogue case has a test) |
-| React parity (pixel comparison with the old pages), page shots, visual match, docker image, start script | passed |
+| Page shots, docker image, start script | passed. (The React parity and visual-match checks, which compared the React pages pixel by pixel with the old copies, were retired on 2026-12-22 once every page was rewritten and accepted.) |
 
 Skipped tests are the live-site cases (need a running public site) and mobile-only or desktop-only variants. A skip
 never hides a failure: a skipped case needs a task id.
