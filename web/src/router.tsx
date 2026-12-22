@@ -51,6 +51,21 @@ const routeTree = rootRoute.addChildren([
   ...PAGES.map(([path, load, name]) => page(path, lazy(load, name))),
 ]);
 
+/** How "deep" a page is in the app: the home page is the top, the dashboard is one step in, the working pages two. */
+const DEPTH: Record<string, number> = { "/": 0, "/dashboard": 1, "/create": 2, "/profile": 2, "/admin": 2 };
+const depthOf = (pathname: string) => DEPTH[pathname.replace(/^\/next/, "").replace(/(.)\/$/, "$1") || "/"] ?? 1;
+
+/**
+ * The kind of page change, which styles.css turns into a direction: going deeper slides in from the right, going back
+ * slides in from the left, and a move between pages of the same level rises gently. Same page (a hash or a query) = none.
+ */
+export function transitionTypes(from: string, to: string): string[] {
+  if (from === to) return [];
+  const a = depthOf(from);
+  const b = depthOf(to);
+  return [b > a ? "forward" : b < a ? "back" : "level"];
+}
+
 export const router = createRouter({
   routeTree,
   basepath: "/next",
@@ -59,8 +74,12 @@ export const router = createRouter({
   defaultPendingMs: 4000,
   defaultPreload: "intent",
   defaultPreloadDelay: 30,
-  // A short cross-fade between pages. The browser skips it when the person asked for less motion (see styles.css).
-  defaultViewTransition: true,
+  // One transition for every page change (the look is in styles.css). The browser skips it when the person asked for
+  // less motion, and it never waits for anything: the next page is shown as soon as it is ready.
+  defaultViewTransition: {
+    types: ({ fromLocation, toLocation }) =>
+      fromLocation ? transitionTypes(fromLocation.pathname, toLocation.pathname) : [],
+  },
 });
 
 declare module "@tanstack/react-router" {
