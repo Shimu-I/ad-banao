@@ -78,7 +78,6 @@ prices or claims: the words are checked against the product facts ([ADR 0003](ad
 | pytest, pytest-cov, pytest-socket, polyfactory, time-machine, moto | Unit, integration and API tests; coverage; no real network in tests; factories; frozen clock; fake S3 |
 | Schemathesis | Fuzzes the API against its OpenAPI document (74 operations) |
 | Selenium 4, axe-core, Allure | Browser journeys on desktop and mobile, accessibility checks, screenshots |
-| Playwright | Pixel comparison of the React pages with the old pages (`react-parity` job) |
 | Vitest, Testing Library, jsdom | React component tests |
 | Postman collection + Newman | API tests importable in Postman (219 assertions) |
 | Ruff, mypy (strict), import-linter | Lint, format, types, layer rules |

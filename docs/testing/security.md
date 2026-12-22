@@ -25,7 +25,6 @@ pip-audit and osv-scanner), trivy (CVE, package), zap (plugin id, URL prefix); `
 
 | Scan | Finding | Reason | Expires | Approved by |
 |---|---|---|---|---|
-| SEC-SCAN-002 | `semgrep:react-dangerouslysetinnerhtml@web/src/legacy/LegacyPage.tsx` raw HTML in the legacy page wrapper | The HTML is always one of our own page files bundled at build time, never user input; the legacy pages are rewritten in React in P4 | 2027-03-31 | project owner, 2026-12-17 (P1-17) |
 | SEC-SCAN-003 | `dep:GHSA-5h93-6whr-6q8j,GHSA-84m7-p3x7-pcfv,GHSA-qx49-fqc8-xw99,GHSA-rwrf-2pqf-9j8j,GHSA-w4fh-qvv9-3v23@mcp` mcp 1.29.0 in requirements-dev.txt | Dev-only: Semgrep 1.189 (latest) pins mcp==1.29.0 for its MCP server, which we never start; not shipped. Re-check for a Semgrep release | 2027-03-17 | project owner, 2026-12-17 (P1-17) |
 | SEC-SCAN-003 | `dep:GHSA-53pm-wgxf-c6qf@wcmatch` wcmatch 8.5.2 in requirements-dev.txt | Dev-only: Semgrep pins wcmatch~=8.3 to match its own ignore patterns; no user input reaches it; not shipped | 2027-03-17 | project owner, 2026-12-17 (P1-17) |
 | SEC-SCAN-003 | `dep:GHSA-qxc2-j82w-r537@@faker-js/faker` faker 5.5.3 under newman in web/package-lock.json | Dev-only: newman's postman-collection needs the faker 5 API (an override to 10 breaks it); used only for Postman dynamic variables our collection does not use; not shipped | 2027-03-17 | project owner, 2026-12-17 (P1-17) |
