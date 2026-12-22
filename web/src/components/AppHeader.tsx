@@ -110,7 +110,7 @@ export function AppHeader({
   const avatarStyle = user?.avatarUrl ? { backgroundImage: `url("${user.avatarUrl}")` } : undefined;
 
   return (
-    <header>
+    <header style={{ viewTransitionName: "app-header" }}>
       <div className="wrap">
         <div className="hdr">
           <a href="/next/" className="brand-link" aria-label="AdBanao">

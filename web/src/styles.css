@@ -2,12 +2,44 @@
 
 /* Everything else comes from src/legacy/home.css (the old home page styles, copied unchanged). */
 
-/* Page changes: a quick cross-fade (the router starts a view transition). Nothing moves, so there is no layout jump,
-   and a person who asked for less motion gets an instant switch. */
-::view-transition-old(root),
+/* Page changes. The router starts a view transition for every change (router.tsx) and names its direction:
+   "forward" (deeper into the app), "back" (up again) or "level" (a sibling page). The old page eases out and the new one
+   eases in from the side it belongs to, about a quarter of a second in all. The top bar of the app pages keeps its place
+   (it carries a view-transition-name) so only the page under it moves, like screens in one application.
+   Browsers without view transitions just switch; a person who asked for less motion gets no animation at all. */
+:root {
+  --pt-x: 0px;
+  --pt-y: 0px;
+}
+:root:active-view-transition-type(forward) {
+  --pt-x: 28px;
+}
+:root:active-view-transition-type(back) {
+  --pt-x: -28px;
+}
+:root:active-view-transition-type(level) {
+  --pt-y: 12px;
+}
+::view-transition-old(root) {
+  animation: pt-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
+}
 ::view-transition-new(root) {
-  animation-duration: 140ms;
-  animation-timing-function: ease-out;
+  animation: pt-in 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes pt-out {
+  to {
+    opacity: 0;
+    transform: translate(calc(var(--pt-x) * -0.5), calc(var(--pt-y) * -0.5));
+  }
+}
+@keyframes pt-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--pt-x), var(--pt-y));
+  }
+}
+::view-transition-group(app-header) {
+  animation-duration: 260ms;
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
