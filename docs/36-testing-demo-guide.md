@@ -1,5 +1,8 @@
 # Testing and demo guide: how to run every test, locally and on GitHub
 
+For the current list of every test, what it checks and how to run it by hand, see
+[testing/all-tests.md](testing/all-tests.md); this guide was written for 17 Dec 2026 and some of it is older.
+
 Written for Project Update 2 (17 Dec 2026). Every command is run from the repository root with the virtual environment active (`source .venv/bin/activate`) unless it says otherwise. Start with `git checkout step-01-repo-setup && git pull`.
 
 | Kind | Tool | Files |

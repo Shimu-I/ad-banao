@@ -7,6 +7,9 @@ The test cases themselves (IDs, steps, expected results) are written by the team
 and only a person may change a case's expected result, delete a case or skip one. Every bug becomes a regression case
 (`REG-NNN`) with a failing test first.
 
+Every test file that exists, what it checks and how to run it by hand (plus checks to do by hand in a browser) is listed
+in [testing/all-tests.md](testing/all-tests.md).
+
 ## Suites
 
 | Suite | Tool | Where | Run with |
