@@ -1,5 +1,7 @@
 """Profile page, "Your data and account": the delete dialog opens in view and the account really goes (E2E-AUTH-001)."""
 
+import time
+
 import pytest
 from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.by import By
@@ -55,6 +57,8 @@ def test_the_delete_dialog_is_in_view_and_deleting_works(driver, base_url, stack
     vw, vh = probe["viewport"]
     assert x >= 0 and x + w <= vw + 1 and y >= 0 and y + min(h, 100) <= vh, f"the dialog is outside the view: {probe}"
 
+    time.sleep(4)  # it must stay open while the person reads it
+    assert box.is_displayed(), "the delete warning closed by itself"
     driver.find_element(By.CSS_SELECTOR, '[data-testid="delete-continue"]').click()
     wait(ec.visibility_of_element_located((By.CSS_SELECTOR, '[data-testid="delete-password"]'))).send_keys(PASSWORD)
     driver.find_element(By.CSS_SELECTOR, '[data-testid="delete-word"]').send_keys("DELETE")

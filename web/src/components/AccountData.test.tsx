@@ -1,9 +1,12 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AccountData } from "./AccountData";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.getElementById("ad-delete-root")?.remove(); // the dialog lives outside the rendered tree
+});
 
 describe("your data and account", () => {
   it("[UT-WEB-003] asks for the password and a tick before it will delete, and shows a wrong password", async () => {
@@ -28,6 +31,21 @@ describe("your data and account", () => {
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain("/users/me/delete");
     expect(JSON.parse(String(init.body))).toEqual({ password: "wrong" });
+  });
+
+  it("[UT-WEB-003] keeps the delete warning open when the page under it is replaced, and closes only on its buttons", async () => {
+    const { unmount } = render(<AccountData />);
+    fireEvent.click(screen.getByTestId("delete-open"));
+    expect(screen.getByTestId("delete-warn")).toBeTruthy();
+    unmount(); // the page re-renders or is swapped while the person is reading
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(screen.getByTestId("delete-warn")).toBeTruthy();
+    fireEvent.click(document.querySelector(".ad-back") as Element); // a click beside the box does not close it
+    expect(screen.getByTestId("delete-warn")).toBeTruthy();
+    fireEvent.click(screen.getByText("Keep my account"));
+    expect(screen.queryByTestId("delete-warn")).toBeNull();
   });
 
   it("[UT-WEB-003] downloads the backup file", async () => {
