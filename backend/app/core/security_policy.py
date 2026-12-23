@@ -46,23 +46,3 @@ def app_csp(index_html: Path | None) -> str:
     """
     hashes = inline_script_hashes(index_html.read_text(encoding="utf-8")) if index_html and index_html.is_file() else []
     return "; ".join(("script-src " + " ".join(["'self'", *hashes]), *_COMMON))
-
-
-def legacy_csp() -> str:
-    """The looser policy for the old pages in frontend/: they still run inline scripts and handlers.
-
-    TODO(P4-12): drop it with frontend/ once the last old page is deleted.
-    """
-    return "; ".join(("script-src 'self' 'unsafe-inline'", *_COMMON))
-
-
-# Paths served by the app itself; every other path is an old page from frontend/.
-_APP_PREFIXES = ("/api/", "/next", "/health", "/docs", "/redoc", "/openapi.json", "/test")
-
-
-def is_legacy_page(path: str) -> bool:
-    """Whether a path is served an old page, which still runs inline scripts and so gets `legacy_csp`.
-
-    TODO(P4-12): remove with frontend/.
-    """
-    return not path.startswith(_APP_PREFIXES)

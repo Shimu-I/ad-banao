@@ -19,10 +19,7 @@ class Settings(BaseSettings):
     # No credentials in code: DATABASE_URL in .env holds them (.env.example has the local value).
     database_url: str = "postgresql://localhost:5432/adbanao"
     frontend_origin: str = "http://localhost:5173"
-    # Folder with the pages. The API serves it at "/" when it exists (online: one address for page and API).
-    # Empty = the repository's frontend folder.
-    frontend_dir: str = ""
-    # The React app (built by Vite). Served under /next/ while the old pages still live at "/".
+    # The React app (built by Vite). Served under /next/; the old page addresses redirect there.
     # Empty = web/dist in the repository.
     web_dir: str = ""
     # SEED_DEMO=true creates the public demo accounts (with some history) at start-up, once. See app/demo.py.

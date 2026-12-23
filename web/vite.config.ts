@@ -3,8 +3,7 @@ import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vitest/config";
 
-// The app is served by the API under /next/ while the old pages still live at /. When the last page has moved,
-// base becomes "/" and the old frontend/ folder is deleted.
+// The app is served by the API under /next/; the old page addresses redirect there.
 export default defineConfig({
   base: "/next/",
   plugins: [react(), tailwindcss()],

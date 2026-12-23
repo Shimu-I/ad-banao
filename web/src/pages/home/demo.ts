@@ -11,10 +11,10 @@ export const EXAMPLES: Record<string, { art: Art; name: string; price: number; f
 };
 export const ORDER = Object.keys(EXAMPLES);
 export const PHOTOS: Record<Art, string> = {
-  panjabi: "/assets/img/9646be80d5.jpg",
-  cake: "/assets/img/472341ffd5.jpg",
-  beauty: "/assets/img/485f188e20.jpg",
-  phones: "/assets/img/60debb24c6.jpg",
+  panjabi: "/next/img/9646be80d5.jpg",
+  cake: "/next/img/472341ffd5.jpg",
+  beauty: "/next/img/485f188e20.jpg",
+  phones: "/next/img/60debb24c6.jpg",
 };
 export const OPOS: Record<Art, string> = { panjabi: "48% 50%", cake: "56% 50%", beauty: "50% 50%", phones: "52% 50%" };
 

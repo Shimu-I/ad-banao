@@ -1,4 +1,4 @@
-// Copy ported from the old home page (frontend/index.html). Keys keep their old names.
+// Copy ported from the old home page. Keys keep their old names.
 import type { en } from "./en";
 
 export const bn: Record<keyof typeof en, string> = {
@@ -14,7 +14,7 @@ export const bn: Record<keyof typeof en, string> = {
   "aria.theme": "লাইট ও ডার্ক মোড বদলান",
   "aria.menu": "মেনু খুলুন",
   "eyebrow.create": "আপনার আইডিয়াগুলোকে দিন আকর্ষণীয় বিজ্ঞাপনের রূপ।",
-  h1: "পণ্যের তথ্য থেকে তৈরি করুন নজরকাড়া বিজ্ঞাপন, যা সহজেই সবার দৃষ্টি আকর্ষণ করবে।",
+  h1: "পণ্যের তথ্য থেকে তৈরি করুন <em>নজরকাড়া বিজ্ঞাপন,</em> যা সহজেই সবার দৃষ্টি আকর্ষণ করবে।",
   lede: "আপনার পণ্যের তথ্যকে রূপ দিন দৃষ্টিনন্দন বিজ্ঞাপনে। বিজ্ঞাপন তৈরি করুন, নিজের মতো সাজান এবং প্রকাশ করার আগে প্রতিটি বিষয় যাচাই করে নিন।",
   trySample: "এখনই আপনার প্রথম বিজ্ঞাপন তৈরি করুন",
   seeHow: "কীভাবে কাজ করে দেখুন",

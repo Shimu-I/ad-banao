@@ -1,5 +1,5 @@
-/* Copied from the old home page (frontend/index.html) so the React page looks identical.
-   Image paths point at /assets/img, which the API serves from frontend/ until the old pages are removed. */
+/* Copied from the old home page so the React page looks identical.
+   Image paths point at /next/img, which the API serves from web/public/img. */
 
 /* Layout: cream editorial page. Hero pairs serif copy with a tilted app window over a pale-green blob; then features bar, workflow, photo-style example cards, dark banner, FAQ, and a closing band with leaves bottom-left and a Dhaka skyline bottom-right. */
 :root {
@@ -995,7 +995,7 @@ header .hdr {
 /* Panjabi ad uses the supplied photo; name, feature and price stay editable on top of it */
 .ad[data-art="panjabi"] {
   aspect-ratio: 1 / 1;
-  background: #fcf4e2 url(/assets/img/2b83a33c0a.jpg) center / 100% 100% no-repeat;
+  background: #fcf4e2 url(/next/img/2b83a33c0a.jpg) center / 100% 100% no-repeat;
 }
 .ad[data-art="panjabi"] .ad-leaves,
 .ad[data-art="panjabi"] .ad-art {

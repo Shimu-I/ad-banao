@@ -9,7 +9,7 @@ function Free-Port($p) {
   $ok = $true
   Get-NetTCPConnection -LocalPort $p -State Listen -ErrorAction SilentlyContinue | ForEach-Object {
     $cmd = (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.OwningProcess)" -ErrorAction SilentlyContinue).CommandLine
-    if ($cmd -and $cmd.Contains($PSScriptRoot) -and ($cmd -match 'app\.main:app|serve_frontend\.py|multiprocessing')) {
+    if ($cmd -and $cmd.Contains($PSScriptRoot) -and ($cmd -match 'app\.main:app|multiprocessing')) {
       Write-Host "Port ${p}: stopping the old AdBanao server."
       Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue
     } else {
@@ -26,7 +26,14 @@ function Db-Ok {
   $ok = ($LASTEXITCODE -eq 0); Pop-Location; return $ok
 }
 
-if (-not ((Free-Port 8000) -and (Free-Port 5173))) { exit 1 }
+if (-not (Free-Port 8000)) { exit 1 }
+
+if (-not (Test-Path web\dist\index.html)) {
+  if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { Write-Host "ERROR: the app needs Node.js (npm) to be built once. Install Node.js 20 or newer from nodejs.org, then run this again."; exit 1 }
+  Write-Host "Building the app (first time only, about a minute)..."
+  Push-Location web; npm ci --ignore-scripts --no-audit --no-fund | Out-Null; npm run build | Out-Null; $b = $LASTEXITCODE; Pop-Location
+  if ($b -ne 0) { Write-Host "ERROR: the app build failed. Run 'cd web; npm ci; npm run build' to see why."; exit 1 }
+}
 
 if (-not (Db-Ok)) {
   if (Select-String -Path .env -Pattern '^DATABASE_URL=postgres' -Quiet) {
@@ -41,22 +48,20 @@ if (-not (Db-Ok)) {
 
 Push-Location backend; & $py -m alembic upgrade head | Out-Null; $m = $LASTEXITCODE; Pop-Location
 if ($m -ne 0) { Write-Host "ERROR: migration failed."; exit 1 }
-& $py scripts\fix_frontend.py
 & $py scripts\setup_admin.py; if ($LASTEXITCODE -ne 0) { exit 1 }
 
 $api = Start-Process $py -ArgumentList "-m","uvicorn","app.main:app","--host",$h,"--port","8000" -WorkingDirectory (Join-Path $PSScriptRoot "backend") -WindowStyle Hidden -PassThru -RedirectStandardOutput .run-logs\api.log -RedirectStandardError .run-logs\api.err
-$web = Start-Process $py -ArgumentList "scripts\serve_frontend.py","5173",$h -WindowStyle Hidden -PassThru -RedirectStandardOutput .run-logs\web.log -RedirectStandardError .run-logs\web.err
 
 $up = $false
 1..30 | ForEach-Object { if (-not $up) { try { Invoke-WebRequest "http://${h}:8000/health" -UseBasicParsing | Out-Null; $up = $true } catch { Start-Sleep 1 } } }
-if (-not $up) { Write-Host "API did not start. See .run-logs\api.err"; Stop-Process $api.Id,$web.Id -Force -ErrorAction SilentlyContinue; exit 1 }
+if (-not $up) { Write-Host "API did not start. See .run-logs\api.err"; Stop-Process $api.Id -Force -ErrorAction SilentlyContinue; exit 1 }
 
 $email = & $py -c "import sys;sys.path.insert(0,'scripts');import _admin_creds as c;print(c.load()[0])"
 Write-Host "`nAdBanao is running. Use ONLY these links (127.0.0.1):"
-Write-Host "  App:    http://${h}:5173/"
-Write-Host "  Admin:  http://${h}:5173/admin-login.html"
+Write-Host "  App:    http://${h}:8000/"
+Write-Host "  Admin:  http://${h}:8000/next/admin-login"
 Write-Host "  Email:  $email"
 Write-Host "  Password and secret word: in .env (ADBANAO_ADMIN_PASSWORD, ADBANAO_ADMIN_SECRET)"
 Write-Host "Press Ctrl+C or close this window to stop."
 try { while ($true) { Start-Sleep 2 } }
-finally { Stop-Process $api.Id,$web.Id -Force -ErrorAction SilentlyContinue; Free-Port 8000; Free-Port 5173; Write-Host "Stopped." }
+finally { Stop-Process $api.Id -Force -ErrorAction SilentlyContinue; Free-Port 8000; Write-Host "Stopped." }

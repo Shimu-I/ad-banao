@@ -1,4 +1,4 @@
-// Copy ported from the old home page (frontend/index.html). Keys keep their old names.
+// Copy ported from the old home page. Keys keep their old names.
 export const en = {
   "nav.how": "How it works",
   "nav.features": "Features",

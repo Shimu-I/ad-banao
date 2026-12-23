@@ -34,9 +34,7 @@ COPY backend/alembic.ini .
 COPY backend/alembic ./alembic
 COPY backend/app ./app
 COPY backend/docker-entrypoint.sh .
-# The pages are served by the API itself, so the page and the API share one address (and the cookie just works).
-COPY frontend ./frontend
-# The React app (served under /next/ while the old pages still live at /).
+# The React app is served by the API itself, so the page and the API share one address (and the cookie just works).
 COPY --from=web /web/dist ./web-dist
 
 # Run as a normal user, never root. /data is where uploaded photos go until object storage (P5).
@@ -44,7 +42,6 @@ RUN useradd --system --uid 10001 --home-dir /app adbanao \
     && mkdir -p /data/uploads && chown -R adbanao /data \
     && chmod +x docker-entrypoint.sh
 ENV UPLOAD_DIR=/data/uploads \
-    FRONTEND_DIR=/app/frontend \
     WEB_DIR=/app/web-dist
 # By uid, so the runtime can tell the user is not root without reading /etc/passwd.
 USER 10001

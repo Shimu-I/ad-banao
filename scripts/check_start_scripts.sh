@@ -22,7 +22,7 @@ START=$!
 for _ in $(seq 1 90); do curl -fs http://127.0.0.1:8000/health >/dev/null 2>&1 && break; sleep 1; done
 check "API answers /health" "curl -fs http://127.0.0.1:8000/health"
 [ "$MODE" = postgres ] && check "PostgreSQL container is running" "docker compose ps --status running db | grep -q db"
-check "pages are served" "curl -fs http://127.0.0.1:5173/ | grep -qi adbanao"
+check "the app is served" "curl -fsL http://127.0.0.1:8000/ | grep -qi adbanao"
 check "admin login was made and saved in .env" "grep -q '^ADBANAO_ADMIN_PASSWORD=.' .env"
 check "the old published login is not in the repository" "! git grep -q 'admin-aa-bb-demo' -- ':!backend/tests/test_admin_creds.py' ':!scripts/check_start_scripts.sh'"
 
@@ -38,13 +38,12 @@ login() {
 ./stop-adbanao.sh >/dev/null 2>&1; sleep 2
 kill "$START" 2>/dev/null
 check "stop frees port 8000" "! curl -fs http://127.0.0.1:8000/health"
-check "stop frees port 5173" "! curl -fs http://127.0.0.1:5173/"
 
 # a program that is not AdBanao must be left alone
-python3 -m http.server 5173 --bind 127.0.0.1 >/dev/null 2>&1 &
+python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
 OTHER=$!; sleep 1
 ./start-adbanao.sh >/dev/null 2>&1; rc=$?
-[ "$rc" != 0 ] && ok "start refuses when another program holds a port" || bad "start refuses when another program holds a port"
+[[ "$rc" != 0 ]] && ok "start refuses when another program holds the port" || bad "start refuses when another program holds the port"
 check "the other program is still running" "kill -0 $OTHER"
 kill "$OTHER" 2>/dev/null
 
