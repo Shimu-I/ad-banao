@@ -121,3 +121,11 @@
   flex-wrap: wrap;
   margin-top: 14px;
 }
+.ad-box .ad-warn {
+  margin: 0 0 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fdecea;
+  color: #b42318;
+  font-weight: 600;
+}
