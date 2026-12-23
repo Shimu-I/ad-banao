@@ -85,6 +85,7 @@
 .ad-box ul {
   margin: 8px 0 14px;
   padding-left: 20px;
+  list-style: disc;
 }
 .ad-box label {
   display: block;

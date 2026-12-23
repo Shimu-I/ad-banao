@@ -32,6 +32,7 @@ def test_html_in_a_product_name_is_shown_literally(driver, base_url, stack, phot
     steps.shot("dashboard ads")
     _no_script_ran(driver)
     dashboard.show_tab("prods")
+    dashboard.wait().until(lambda _d: dashboard.shown("card-name"))  # the tab fills in a moment after the click
     names = [card.text for card in dashboard.shown("card-name")]
     steps.shot("dashboard products")
     _no_script_ran(driver)
