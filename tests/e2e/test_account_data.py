@@ -63,3 +63,29 @@ def test_the_delete_dialog_is_in_view_and_deleting_works(driver, base_url, stack
     assert (
         stack.client().post("/api/v1/auth/login", json={"email": user.email, "password": PASSWORD}).status_code == 401
     )
+
+
+@pytest.mark.tc("E2E-AUTH-001")
+def test_export_and_import_really_move_the_work(driver, base_url, seller, steps, tmp_path):
+    account, product = seller
+    exported = account.get("/users/me/export")
+    assert exported.status_code == 200, exported.text
+    assert exported.content[:2] == b"PK", "the backup is a zip file"
+    backup = tmp_path / "backup.zip"
+    backup.write_bytes(exported.content)
+
+    driver.get(f"{base_url}/next/profile")
+    file_input = WebDriverWait(driver, 30).until(
+        ec.presence_of_element_located((By.CSS_SELECTOR, '[data-testid="restore-file"]'))
+    )
+    file_input.send_keys(str(backup))
+    note = WebDriverWait(driver, 30).until(
+        lambda d: (
+            lambda t: t if t.startswith(("Restored", "Could not")) else False
+        )(d.find_element(By.CSS_SELECTOR, '[data-testid="restore-note"]').text)
+    )
+    steps.shot("backup restored from the page")
+
+    assert note.startswith("Restored"), note
+    assert "1 brands" in note, note
+    assert product["name"] == "Mustard Oil"
