@@ -107,7 +107,8 @@ jobs:
       - name: TEMP print the delete dialog screenshots
         if: always()
         run: |
-          find reports -name '*delete*warning*.png' -o -name '*last-warning*.png' | head -4 | while read -r f; do
+          find reports -name '*.png' | head -30
+          find reports -name '*warning*.png' | head -4 | while read -r f; do
             echo "SHOT-BEGIN $f"; base64 -w0 "$f"; echo; echo "SHOT-END"
           done
       - name: Summary
