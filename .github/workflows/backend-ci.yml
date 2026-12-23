@@ -104,6 +104,12 @@ jobs:
           npm --prefix web ci
       - name: make verify-e2e
         run: make verify-e2e PY=python
+      - name: TEMP print the delete dialog screenshots
+        if: always()
+        run: |
+          find reports -name '*delete*warning*.png' -o -name '*last-warning*.png' | head -4 | while read -r f; do
+            echo "SHOT-BEGIN $f"; base64 -w0 "$f"; echo; echo "SHOT-END"
+          done
       - name: Summary
         if: always()
         run: cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"
