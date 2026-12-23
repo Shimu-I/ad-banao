@@ -17,7 +17,8 @@ return {found: true, rect: [r.left, r.top, r.width, r.height], viewport: [innerW
   display: cs.display, visibility: cs.visibility, opacity: cs.opacity, background: cs.backgroundColor,
   parentPosition: back && back.position, parentZ: back && back.zIndex, parentTag: box.parentElement.className,
   grandparent: box.parentElement.parentElement && box.parentElement.parentElement.tagName,
-  top: mid && (mid.tagName + '.' + mid.className)};
+  top: mid && (mid.tagName + '.' + mid.className), inside: !!mid && box.contains(mid), color: cs.color,
+  title: getComputedStyle(box.querySelector('h2')).color, titleRect: box.querySelector('h2').getBoundingClientRect().toJSON()};
 """
 
 
@@ -44,6 +45,8 @@ def test_the_delete_dialog_is_in_view_and_deleting_works(driver, base_url, stack
     probe = driver.execute_script(PROBE)
     box = driver.find_element(By.CSS_SELECTOR, '[data-testid="delete-warn"]')
     assert box.is_displayed(), f"the dialog is in the page but not displayed: {probe}"
+    assert probe["inside"], f"something else is drawn over the dialog: {probe}"
+    assert probe["background"] != probe["color"], f"the dialog text and background are the same colour: {probe}"
     x, y, w, h = probe["rect"]
     vw, vh = probe["viewport"]
     assert x >= 0 and x + w <= vw + 1 and y >= 0 and y + min(h, 100) <= vh, f"the dialog is outside the view: {probe}"
