@@ -8,7 +8,8 @@ import css from "./accountData.css?raw";
 /**
  * The two warnings before an account is deleted. It lives in a React root of its own, on the page body, so nothing
  * the page does underneath (a refresh of the profile, a route change, a re-render) can take it away while the person
- * reads it. Only its own buttons, Escape or leaving the page close it.
+ * reads it. Only the close button, Escape, a press
+ * outside the box or leaving the page close it.
  */
 function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<"warn" | "final">("warn");
@@ -51,15 +52,17 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="confirm-back" role="presentation">
+    <div className="confirm-back" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         className="confirm-box"
         role="dialog"
         aria-modal="true"
         aria-label="Delete my account"
         data-testid={step === "warn" ? "delete-warn" : "delete-final"}
-        onClick={(e) => e.stopPropagation()}
       >
+        <button type="button" className="confirm-x" aria-label="Close" onClick={onClose}>
+          ×
+        </button>
         {step === "warn" ? (
           <>
             <h2>Delete your account?</h2>
@@ -71,15 +74,10 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
             <p>
               <b>Safest first:</b> download a backup. You can restore it later in a new account.
             </p>
-            <div className="confirm-actions" style={{ justifyContent: "flex-start", marginTop: 0 }}>
-              <button type="button" className="btn-line" onClick={download} data-testid="delete-backup">
-                Download my backup first
-              </button>
-            </div>
             {note && <p role="status">{note}</p>}
             <div className="confirm-actions">
-              <button type="button" className="btn-line" onClick={onClose}>
-                Keep my account
+              <button type="button" className="btn-line" onClick={download} data-testid="delete-backup">
+                Download my backup first
               </button>
               <button
                 type="button"

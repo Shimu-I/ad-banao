@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AccountData } from "./AccountData";
@@ -33,7 +33,7 @@ describe("your data and account", () => {
     expect(JSON.parse(String(init.body))).toEqual({ password: "wrong" });
   });
 
-  it("[UT-WEB-003] keeps the delete warning open when the page under it is replaced, and closes only on its buttons", async () => {
+  it("[UT-WEB-003] keeps the delete warning open when the page under it is replaced, and closes from its cross, Escape or outside", async () => {
     const { unmount } = render(<AccountData />);
     fireEvent.click(screen.getByTestId("delete-open"));
     expect(screen.getByTestId("delete-warn")).toBeTruthy();
@@ -42,10 +42,21 @@ describe("your data and account", () => {
       await new Promise((r) => setTimeout(r, 50));
     });
     expect(screen.getByTestId("delete-warn")).toBeTruthy();
-    fireEvent.click(document.querySelector(".confirm-back") as Element); // a click beside the box does not close it
+    fireEvent.mouseDown(screen.getByTestId("delete-warn")); // a press inside the box does not close it
     expect(screen.getByTestId("delete-warn")).toBeTruthy();
-    fireEvent.click(screen.getByText("Keep my account"));
-    expect(screen.queryByTestId("delete-warn")).toBeNull();
+    expect(screen.queryByText("Keep my account")).toBeNull();
+    const closers = [
+      () => fireEvent.click(screen.getByLabelText("Close")),
+      () => fireEvent.keyDown(document, { key: "Escape" }),
+      () => fireEvent.mouseDown(document.querySelector(".confirm-back") as Element),
+    ];
+    for (const close of closers) {
+      render(<AccountData />);
+      if (!screen.queryByTestId("delete-warn")) fireEvent.click(screen.getByTestId("delete-open"));
+      await act(async () => close());
+      expect(screen.queryByTestId("delete-warn")).toBeNull();
+      cleanup();
+    }
   });
 
   it("[UT-WEB-003] downloads the backup file", async () => {
