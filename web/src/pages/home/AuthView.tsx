@@ -678,7 +678,7 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
             </div>{" "}
             <div className="right">
               {" "}
-              <img className="ill" src="/assets/img/a267e8ab76.webp" alt="" width="1608" height="978" />{" "}
+              <img className="ill" src="/next/img/a267e8ab76.webp" alt="" width="1608" height="978" />{" "}
               <p className="tag">{t("tag")}</p>{" "}
             </div>{" "}
           </div>{" "}

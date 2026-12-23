@@ -27,7 +27,7 @@ from app.core.middleware import (
     SecurityHeadersMiddleware,
 )
 from app.core.request_context import REQUEST_ID_HEADER
-from app.core.security_policy import app_csp, is_legacy_page, legacy_csp
+from app.core.security_policy import app_csp
 from app.db import models  # noqa: F401  (importing registers the tables on Base)
 from app.db.session import Base, SessionLocal, engine
 from app.demo import seed_demo
@@ -131,8 +131,6 @@ def create_app() -> FastAPI:
     app.add_middleware(
         SecurityHeadersMiddleware,
         csp=app_csp(web / "index.html"),
-        legacy_csp=legacy_csp(),
-        is_legacy_page=is_legacy_page,
         hsts=production,  # development runs on plain http
     )
     app.add_middleware(RequestIdMiddleware)
@@ -171,10 +169,6 @@ def create_app() -> FastAPI:
         for old, new in LEGACY_PAGE_REDIRECTS.items():
             app.add_api_route(old, _redirect_to(new), methods=["GET", "HEAD"], include_in_schema=False)
         app.mount("/next", SPAStaticFiles(directory=web, html=True), name="web")
-    pages = Path(settings.frontend_dir) if settings.frontend_dir else ENV_FILE.parent / "frontend"
-    if pages.is_dir():
-        # Last, so every API route above wins. Unknown API paths still answer with the JSON error body.
-        app.mount("/", StaticFiles(directory=pages, html=True), name="pages")
     return app
 
 

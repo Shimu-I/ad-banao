@@ -5,7 +5,7 @@ How to run AdBanao on your computer, look after the database, use the admin cons
 ## Run it locally
 
 You need Python 3.12, Docker (for PostgreSQL) and Git; Node 24+ only to work on the React app. Run every command in
-the project folder (the one with `Makefile`, `backend` and `frontend`).
+the project folder (the one with `Makefile`, `backend` and `web`).
 
 | Step | Linux / macOS | Windows (PowerShell) |
 | --- | --- | --- |
@@ -14,15 +14,15 @@ the project folder (the one with `Makefile`, `backend` and `frontend`).
 | Stop | `Ctrl+C`, or `./stop-adbanao.sh` | `Ctrl+C`, or `.\stop-adbanao.ps1` |
 | No Docker: SQLite quick start | `./apply-fix.sh --sqlite` | `.\apply-fix.ps1 -Sqlite` |
 
-The start script frees ports 8000 and 5173, starts PostgreSQL, runs migrations, makes the local admin and starts the
-API and the pages. After a `git pull`, run it again (and `apply-fix` first if `backend/requirements.txt` changed).
+The start script frees port 8000, builds the app once (needs Node.js), starts PostgreSQL, runs migrations, makes the
+local admin and starts the API, which serves the app as well. After a `git pull`, run it again (and `apply-fix` first if `backend/requirements.txt` changed).
 
 | What | Address |
 | --- | --- |
-| App (old pages) | http://127.0.0.1:5173/ (use `127.0.0.1`, not `localhost`) |
+| App | http://127.0.0.1:8000/ (use `127.0.0.1`, not `localhost`; it leads to `/next/`) |
 | React app in development | `cd web && npm run dev`, then http://localhost:5174/next/ |
 | API reference | http://127.0.0.1:8000/docs |
-| Admin sign-in | http://127.0.0.1:5173/admin-login.html |
+| Admin sign-in | http://127.0.0.1:8000/next/admin-login |
 
 The first start writes a local admin email, password and secret word into `.env` (`ADBANAO_ADMIN_EMAIL`,
 `ADBANAO_ADMIN_PASSWORD`, `ADBANAO_ADMIN_SECRET`); `.env` is never committed. The start script refuses to make this
@@ -45,7 +45,7 @@ Everyday commands (Linux; on Windows use `.venv\Scripts\python -m ...`):
 
 | Problem | Fix |
 | --- | --- |
-| `Cannot reach the server` | Use `http://127.0.0.1:5173` and keep the start script's terminal open |
+| `Cannot reach the server` | Use `http://127.0.0.1:8000` and keep the start script's terminal open |
 | `Docker could not start the database` | Start Docker Desktop (or `sudo systemctl start docker`), then start again |
 | Signed in but back on the login page | Private window or `Ctrl+Shift+R` (an old page is cached) |
 | Admin sign-in says incorrect | Retype all three fields by hand; the start script recreates the admin |

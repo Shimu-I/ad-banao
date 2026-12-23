@@ -288,8 +288,8 @@ and coverage. Once: Docker running; on Linux `sudo sysctl -w vm.max_map_count=52
 `make sonar-token` (writes the admin password and SONAR_TOKEN to `.env` only). Each scan: `make sonar` measures backend
 (`coverage.xml`) and web (`lcov.info`) coverage, scans, and writes `reports/sonar/summary.json`, which the SonarQube section
 of `reports/index.html` reads. Dashboard: http://localhost:9000/dashboard?id=adbanao. Web coverage there is measured on all
-of `src/` for the dashboard; the 80% gate still covers `features/` and `shared/`. `frontend/` and `web/src/legacy` are
-excluded from coverage and duplication until P4-12 deletes them.
+of `src/` for the dashboard; the 80% gate still covers `features/` and `shared/`. `web/src/legacy` is
+excluded from coverage and duplication.
 
 ### Live demo
 `make demo-tests` (Windows: `.venv\Scripts\python scripts\demo_tests.py`) runs the unit tests, the API tests with

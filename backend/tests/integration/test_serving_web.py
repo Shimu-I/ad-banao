@@ -1,5 +1,8 @@
 """The built React app is served under /next/, with index.html for page routes. The old page addresses lead to it."""
 
+import re
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -59,18 +62,17 @@ def test_a_redirect_keeps_the_query(client):
     assert client.get("/index.html?lang=bn", follow_redirects=False).headers["location"] == "/next/?lang=bn"
 
 
-def test_the_old_assets_and_the_api_still_work(client):
-    assert client.get("/auth/auth.js").status_code == 200
+def test_the_api_still_works_beside_the_app(client):
     assert client.get("/health").json()["status"] == "ok"
     assert client.get("/api/v1/users/me").status_code == 401
 
 
-def test_without_a_build_there_is_no_next_route_and_the_old_pages_stay(tmp_path, monkeypatch):
+def test_without_a_build_there_is_no_next_route_and_no_redirects(tmp_path, monkeypatch):
     monkeypatch.setenv("WEB_DIR", str(tmp_path))  # an empty folder: no index.html
     get_settings.cache_clear()
     with TestClient(create_app()) as c:
         assert c.get("/next/").status_code == 404
-        assert "<html" in c.get("/", follow_redirects=False).text.lower()
+        assert c.get("/", follow_redirects=False).status_code == 404
     get_settings.cache_clear()
 
 
@@ -85,3 +87,15 @@ def test_big_text_answers_are_compressed(client, tmp_path):
     (tmp_path / "assets" / "big.js").write_text("console.log('x');" * 500)
     r = client.get("/next/assets/big.js", headers={"accept-encoding": "gzip"})
     assert r.headers["content-encoding"] == "gzip"
+
+
+def test_every_picture_the_app_points_at_is_in_the_public_folder():
+    root = Path(__file__).resolve().parents[3] / "web"
+    wanted = {
+        name
+        for path in (root / "src").rglob("*")
+        if path.suffix in {".ts", ".tsx", ".css", ".html"}
+        for name in re.findall(r"/next/img/([\w.-]+)", path.read_text(encoding="utf-8"))
+    }
+    assert wanted, "the app is expected to use some pictures"
+    assert wanted <= {p.name for p in (root / "public" / "img").iterdir()}

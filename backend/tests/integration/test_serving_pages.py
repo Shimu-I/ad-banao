@@ -1,4 +1,4 @@
-"""The API also serves the pages, so online the page and the API share one address."""
+"""The API routes win, unknown paths get the standard error body, and no repository files are served."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,17 +10,6 @@ from app.main import app
 def client():
     with TestClient(app) as c:
         yield c
-
-
-@pytest.mark.parametrize("path", ["/", "/index.html", "/admin-login.html", "/dashboard.html"])
-def test_pages_are_served(client, path):
-    r = client.get(path)
-    assert r.status_code == 200
-    assert "<html" in r.text.lower()
-
-
-def test_static_scripts_are_served(client):
-    assert client.get("/auth/auth.js").status_code == 200
 
 
 def test_api_routes_still_win_over_the_pages(client):

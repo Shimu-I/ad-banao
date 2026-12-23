@@ -13,7 +13,7 @@ from html import escape
 BRAND = "AdBanao"
 GREEN = "#1b4d34"
 
-# The logo mark as table cells: the same green rounded square with a white "a." as frontend/assets/img/email-logo.png.
+# The logo mark as table cells: the same green rounded square with a white "a.".
 # bgcolor is for mail apps that drop CSS backgrounds; the font stack matches the site's bold sans-serif.
 LOGO_MARK = (
     f'<table role="presentation" cellpadding="0" cellspacing="0" aria-label="{BRAND} logo"><tr>'

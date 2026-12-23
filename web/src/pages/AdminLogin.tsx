@@ -322,7 +322,7 @@ export function AdminLogin() {
             </div>
           </main>
           <aside className="right" aria-hidden="true">
-            <img className="ill" src="/assets/img/a267e8ab76.webp" alt="" width={1608} height={978} />
+            <img className="ill" src="/next/img/a267e8ab76.webp" alt="" width={1608} height={978} />
             <p className="tag">{t.tag}</p>
           </aside>
         </div>

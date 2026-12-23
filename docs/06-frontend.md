@@ -7,9 +7,8 @@ The web app: what runs today, the rules every page follows, the design system an
 | App | Where | Served at |
 | --- | --- | --- |
 | React app (`web/`) | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Router | `/next/` by the API (built into the Docker image); `npm run dev` on http://localhost:5174 locally, proxying `/api` to :8000 |
-| Old static pages (`frontend/`) | HTML, CSS and plain JavaScript | `/` locally (`scripts/serve_frontend.py` on :5173 via the start script); in the image, the old addresses redirect to `/next/` |
 
-The React app currently wraps the old pages (`web/src/legacy/`) so that one build serves everything:
+The React app is the whole front end. The old page addresses (`/`, `/index.html`, `/profile.html`, ...) redirect to the pages below:
 
 | Route under `/next` | Page |
 | --- | --- |

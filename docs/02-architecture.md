@@ -92,8 +92,7 @@ its own approval ([ADR 0011](adr/0011-immutable-ad-versions.md)).
 | `backend/app/core/` | Settings, logging, errors, request-id middleware |
 | `backend/app/schemas/` | Request and response models |
 | `backend/alembic/` | Migrations |
-| `web/src/` | React app. `legacy/` wraps the old pages until P4 rebuilds them as features |
-| `frontend/` | The old static pages, still served at `/` locally |
+| `web/src/` | React app (`legacy/` keeps helper styles and scripts the pages still use); `web/public/img` holds its photos |
 | `scripts/` | Start, seed, check and test helpers (see `scripts/README.md`) |
 
 ## Target layout

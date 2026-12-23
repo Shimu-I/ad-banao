@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
-from app.core.security_policy import app_csp, inline_script_hashes, is_legacy_page, legacy_csp
+from app.core.security_policy import app_csp, inline_script_hashes
 from app.main import create_app
 from tests.api.conftest import PASSWORD, sign_up, unique_email
 
@@ -119,7 +119,7 @@ def test_headers_the_built_react_page_policy_covers_its_inline_script():
     index = Path(__file__).resolve().parents[3] / "web" / "index.html"
 
     assert inline_script_hashes(index.read_text()), "web/index.html has an inline theme script the policy must hash"
-    assert "'unsafe-inline'" in legacy_csp()
+    assert "'unsafe-inline'" not in app_csp(index).split("style-src")[0]
 
 
 # ------------------------------------------------------------------------------------------ SEC-CSRF-001
@@ -229,21 +229,3 @@ def test_csrf_the_refusal_carries_the_security_headers_and_request_id(signed_in)
     assert response.status_code == 403
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.json()["request_id"] == response.headers["x-request-id"]
-
-
-@pytest.mark.tc("SEC-HDR-001")
-@pytest.mark.parametrize(
-    ("path", "legacy"),
-    [
-        ("/", True),
-        ("/index.html", True),
-        ("/next/legacy/home", False),  # the old copies are gone; any /next address is the React app
-        ("/next/", False),
-        ("/next/create", False),
-        ("/api/v1/users/me", False),
-        ("/health", False),
-        ("/openapi.json", False),
-    ],
-)
-def test_headers_only_old_pages_get_the_looser_policy(path, legacy):
-    assert is_legacy_page(path) is legacy

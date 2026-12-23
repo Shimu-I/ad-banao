@@ -2,7 +2,7 @@
 
 Linux: reads /proc (no lsof needed). Mac: uses lsof. Windows: asks PowerShell (Get-NetTCPConnection, Win32_Process),
 whose answers do not depend on the system language the way netstat's text does.
-Usage: python scripts/free_port.py 8000 5173.
+Usage: python scripts/free_port.py 8000.
 
 Anything else on a port (another project, a database tool) is left alone: the script says what it is
 and exits with code 2 so the start script can tell you to close it yourself.
@@ -19,9 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MARKERS = (
     "app.main:app",
-    "serve_frontend.py",
     "multiprocessing.spawn",
-)  # our API, our page server, and the API's auto-reload worker
+)  # our API and its auto-reload worker
 
 
 def pids_linux(port: int) -> set[int]:
@@ -113,7 +112,7 @@ def describe(pid: int) -> tuple[str, str]:
 
 
 def is_adbanao(cmd: str, cwd: str = "") -> bool:
-    """True only for our own API or page server (so a different project's server is never touched)."""
+    """True only for our own API (so a different project's server is never touched)."""
     if not any(m in cmd for m in MARKERS):
         return False
     if WINDOWS:  # paths there ignore case and may use either slash

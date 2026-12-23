@@ -1,4 +1,4 @@
-// Copy ported from the old home page (frontend/index.html). Keys keep their old names.
+// Copy ported from the old home page. Keys keep their old names.
 import type { en } from "./en";
 
 export const bn: Record<keyof typeof en, string> = {

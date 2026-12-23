@@ -52,7 +52,7 @@ flowchart LR
 
 | Development area | Technologies |
 | --- | --- |
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS, TanStack Router and Query, React Hook Form with Zod, i18next (English and Bangla). Some pages still use older HTML pages in `frontend/` while they are being moved to React in `web/` |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS, TanStack Router and Query, React Hook Form with Zod, i18next (English and Bangla). The app lives in `web/` |
 | Backend | Python, FastAPI, SQLAlchemy, Pydantic, Alembic (database migrations) |
 | Database | PostgreSQL (Docker locally, Supabase online). SQLite for a quick start without Docker |
 | AI / ML | Google Gemini and Groq for ad text. Pillow draws the ad images on the server. Optional: Cloudflare Workers AI (FLUX) for painted backgrounds, and in-browser background removal with BiRefNet through Transformers.js (turned off by default) |
