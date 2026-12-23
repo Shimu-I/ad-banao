@@ -30,6 +30,14 @@ def test_the_delete_dialog_is_in_view_and_deleting_works(driver, base_url, stack
     driver.get(f"{base_url}/next/profile")
     open_button = wait(ec.element_to_be_clickable((By.CSS_SELECTOR, '[data-testid="delete-open"]')))
     driver.execute_script("arguments[0].scrollIntoView({block: 'center'})", open_button)
+    over = driver.execute_script(
+        "const r=arguments[0].getBoundingClientRect();"
+        "const e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);"
+        "const chain=[];for(let n=e;n&&chain.length<6;n=n.parentElement){chain.push(n.tagName+'.'+n.className+'#'+n.id);}"
+        "return {chain, rect:[r.left,r.top,r.width,r.height], vp:[innerWidth,innerHeight]};",
+        open_button,
+    )
+    assert over["chain"][0].startswith("BUTTON"), f"something covers the delete button: {over}"
     open_button.click()
     wait(ec.presence_of_element_located((By.CSS_SELECTOR, '[data-testid="delete-warn"]')))
     steps.shot("first delete warning")
