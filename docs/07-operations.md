@@ -110,6 +110,8 @@ and the image details are in the archive: [30-first-deployment.md](archive/30-fi
 
 Render's free service sleeps after about 15 minutes idle. The GitHub workflow `keep-warm.yml` asks `/health` and `/health/db` every 10 minutes, so the first visit does not wait about a minute and the free Supabase database (which pauses after a week without use) keeps being used. Neither is a guarantee: a platform change can bring the sleep back.
 
+The workflow `exception-watch.yml` runs every Monday and looks on PyPI for a fix for the two open security exceptions (Pillow, and wcmatch through Semgrep). It turns red, and GitHub emails the owner, when a fix is possible; then upgrade and delete the row in `docs/testing/security.md`.
+
 ## Costs
 
 Everything runs on free tiers with no card: Render, Supabase, GitHub Actions, the Gemini, Groq and Cloudflare Workers AI
