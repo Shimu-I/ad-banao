@@ -194,3 +194,9 @@ class MessageRead(BaseModel):
     """A plain message for the person."""
 
     detail: str
+
+
+class AccountDelete(BaseModel):
+    """Deleting your own account asks for the password again."""
+
+    password: str = Field(max_length=128)

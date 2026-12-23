@@ -27,7 +27,6 @@ import argparse
 import datetime as dt
 import fnmatch
 import json
-import os
 import re
 import secrets
 import shutil
@@ -467,7 +466,11 @@ def _zap(arguments: argparse.Namespace, script: str, case: str, options: Callabl
         target = re.sub(r"//(localhost|127\.0\.0\.1)", "//host.docker.internal", target)
         network = []
     name = script.removesuffix(".py")
-    mount = ["-v", f"{REPORTS}:/zap/wrk:rw", "--user", f"{os.getuid()}:{os.getgid()}"] if hasattr(os, "getuid") else []
+    # ZAP runs as its own user (uid 1000) so it can write its home folder; that user needs to write the reports folder.
+    # Running it as the CI runner's uid, as before, made it stop with "Failed to start ZAP".
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    REPORTS.chmod(0o777)
+    mount = ["-v", f"{REPORTS}:/zap/wrk:rw"]
     run(
         [
             command,

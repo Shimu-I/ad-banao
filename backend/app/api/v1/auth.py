@@ -46,6 +46,7 @@ from app.schemas.auth import (
     UserRead,
     UserUpdate,
 )
+from app.services import notifications as notes
 from app.services import one_time_links, pending_signups
 from app.storage import get_storage
 
@@ -194,6 +195,7 @@ def _create_account(db: Session, response: Response, details: pending_signups.De
         db.rollback()
         raise HTTPException(status_code=409, detail="An account with this email already exists.") from None
     activity.record(db, events.SIGNUP, user.id)
+    notes.notify_admins(db, "New sign-up", f"{user.display_name} ({user.email}) just joined.", notes.KIND_SIGNUP)
     if verified:
         activity.record(db, events.EMAIL_VERIFIED, user.id)
     _start_session(db, user, response)
@@ -544,13 +546,8 @@ def forgot_password(body: ForgotPasswordRequest, request: Request, db: Session =
             db.commit()
             link = f"{str(request.base_url).rstrip('/')}/next/reset?token={token}"
             try:
-                send_mail(
-                    get_settings(),
-                    user.email,
-                    "Set a new AdBanao password",
-                    f"Open this link to set a new password (it works once, for {otc.LINK_MINUTES} minutes):\n{link}\n\n"
-                    "If you did not ask for this, ignore this email; your password stays the same.",
-                )
+                subject, text, html = mail_templates.password_reset_email(link, otc.LINK_MINUTES)
+                send_mail(get_settings(), user.email, subject, text, html)
             except MailError as exc:
                 log.warning("Could not send the reset link: %s", exc)
     return MessageRead(detail=FORGOT_MESSAGE)

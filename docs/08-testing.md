@@ -7,6 +7,9 @@ The test cases themselves (IDs, steps, expected results) are written by the team
 and only a person may change a case's expected result, delete a case or skip one. Every bug becomes a regression case
 (`REG-NNN`) with a failing test first.
 
+Every test file that exists, what it checks and how to run it by hand (plus checks to do by hand in a browser) is listed
+in [testing/all-tests.md](testing/all-tests.md).
+
 ## Suites
 
 | Suite | Tool | Where | Run with |
@@ -16,7 +19,7 @@ and only a person may change a case's expected result, delete a case or skip one
 | Integration and API (IT, API) | pytest + FastAPI test client, SQLite and PostgreSQL | `backend/tests/integration/` | `make test`, `make test-pg` |
 | Browser (E2E) | Selenium 4 + pytest, page objects, desktop and mobile profiles, axe-core, Allure | `tests/e2e/` | `make verify-e2e`, `make demo-tests` |
 | Postman (PM) | Postman collection + Newman (cli, junit, htmlextra) | `tests/postman/` | `make verify-e2e`; `cd web && npm run test:api` (API on :8000) |
-| Live scripts | Python scripts against a running stack | `scripts/smoke_test.py`, `e2e_admin.py`; `page_shots.py` and `visual_match.py` (Selenium screenshot tools) | see `scripts/README.md` |
+| Live scripts | Python scripts against a running stack | `scripts/smoke_test.py`, `e2e_admin.py`; `page_shots.py` (Selenium screenshot tool) | see `scripts/README.md` |
 | Evaluation | Ads with injected errors | `backend/tests/evaluation/` | planned |
 
 ## Case IDs in tests
@@ -69,7 +72,7 @@ The pre-commit hook runs `make verify-fast`, and every CI job installs its tools
 | `backend-ci` lock, start-script, web | `make lock-check`, `make start-scripts-check`, `make web-build` |
 | `security` | `make verify-security ARGS="--skip zap"`; the ZAP job `make verify-security ARGS="--only zap"` |
 | `commit-messages`, `docs` | `make commit-messages` (TITLE, RANGE), `make docs-links` |
-| `evidence`, `mutation`, `page-shots`, `visual-match` | `make evidence`, `make mutation`, `make page-shots`, `make visual-match` |
+| `evidence`, `mutation`, `page-shots` | `make evidence`, `make mutation`, `make page-shots` |
 
 CI passes `PY=python` (no virtual environment there). `scripts/verify.py --only PREFIX` and `--skip PREFIX` choose
 steps by name. The e2e stage writes the compose stack's logs to `reports/logs/compose.log` before it removes the stack.
@@ -193,12 +196,35 @@ Every check goes through `scripts/verify.py` (wrapped by make), so a local run a
   to code scanning. It runs ZAP against the `compose.test.yml` stack nightly, on demand, and on pull requests labelled `security`.
 - **Pinning:** GitHub Actions are pinned to commit SHAs and the Dockerfile base images to digests; Renovate keeps them current.
 
-## Today
+## Latest recorded results
 
-On 2026-12-17 (`make verify`, 132 s): backend 746 passed and 10 skipped on SQLite; Schemathesis 55 operations with
-0 failures; web 76 tests; traceability green (8 cases due, all with tests). `make verify-e2e` (114 s): Newman 182
-assertions, Selenium 11 passed and 1 skipped on desktop (the live smoke case), 9 passed and 3 skipped in the mobile
-profile. Integration tests also run on PostgreSQL 19 in CI.
+Recorded from the GitHub Actions run of pull request #193 on 2026-12-22 (all checks green; the same checks run on every
+pull request, and the numbers are in each run's job summary).
+
+| Suite | Result |
+| --- | --- |
+| Backend tests (pytest), SQLite | 1,290 passed, 10 skipped, 0 failed (197 s) |
+| Backend tests (pytest), PostgreSQL 19 | 1,297 passed, 3 skipped, 0 failed (351 s) |
+| Web tests (Vitest) | 133 passed, 0 failed |
+| Schemathesis (API fuzzing against the OpenAPI document) | 74 operations, 0 failures |
+| Postman collection (Newman) | 219 assertions, 0 failed |
+| Selenium, desktop | 14 passed, 2 skipped, 0 failed |
+| Selenium, mobile profile | 11 passed, 5 skipped, 0 failed |
+| Smoke test, demo users, admin checks | passed |
+| Static checks | Ruff format and check, mypy strict, import contracts, TODO tags, web typecheck, Oxlint, Prettier: 0 errors |
+| Security | Semgrep, pip-audit, npm audit, exceptions table: passed; the nightly OWASP ZAP start-up failure was fixed on 2026-12-22 (next nightly run will confirm) |
+| Traceability | passed (every due catalogue case has a test) |
+| Page shots, docker image, start script | passed. (The React parity and visual-match checks, which compared the React pages pixel by pixel with the old copies, were retired on 2026-12-22 once every page was rewritten and accepted.) |
+
+Skipped tests are the live-site cases (need a running public site) and mobile-only or desktop-only variants. A skip
+never hides a failure: a skipped case needs a task id.
+
+The catalogue in `docs/testing/` lists about 300 cases (unit 111, API 72, security 54, Postman 25, integration 24,
+static 23). On 2026-12-17 the numbers were 746 backend tests, 76 web tests and 182 Newman assertions; the growth since
+then comes from notifications, reports, backup/import/delete, password reset, the admin pages and the React pages.
+
+Not recorded by a person's eyes yet: how the animated page changes, the notification overlay and the new Profile tiles
+look in each browser. The animation is covered by a unit test of its direction rules only.
 
 ## Regression proofing (P1-19)
 

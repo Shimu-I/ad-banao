@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { NotificationBell } from "./NotificationBell";
+
 export interface HeaderUser {
   initial: string;
   name: string;
@@ -108,7 +110,7 @@ export function AppHeader({
   const avatarStyle = user?.avatarUrl ? { backgroundImage: `url("${user.avatarUrl}")` } : undefined;
 
   return (
-    <header>
+    <header style={{ viewTransitionName: "app-header" }}>
       <div className="wrap">
         <div className="hdr">
           <a href="/next/" className="brand-link" aria-label="AdBanao">
@@ -142,6 +144,7 @@ export function AppHeader({
                 </span>
               </button>
             )}
+            {known && <NotificationBell lang={lang?.current ?? "en"} />}
             <button
               type="button"
               id="themeBtn"

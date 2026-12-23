@@ -1,7 +1,8 @@
-import { act, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import homeHtml from "@/legacy/home.html?raw";
+import { forgetMe } from "@/lib/auth";
 import { Home } from "./Home";
 
 const [pageHtml, frameHtml] = homeHtml.split('<script type="text/plain" id="authSrc">');
@@ -115,5 +116,27 @@ describe("Home page in React", () => {
     fireEvent.click(q("signup-code-submit"));
     await waitFor(() => expect((doc.querySelector("#done") as HTMLElement).hidden).toBe(false));
     expect(calls.some((c) => c.endsWith("/auth/signup/verify"))).toBe(true);
+  });
+
+  it("[UT-WEB-003] shows the notification bell in the top bar only when signed in", async () => {
+    const answer = (url: string) =>
+      Promise.resolve(
+        new Response(
+          url.includes("/notifications")
+            ? JSON.stringify({ items: [], unread: 0 })
+            : JSON.stringify({ id: 1, email: "a@b.co", display_name: "Ann", role: "user" }),
+          { status: 200 },
+        ),
+      );
+    const { container } = render(<Home />);
+    expect(container.querySelector("[data-testid=bell]")).toBeNull(); // signed out: no bell
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => answer(String(url))),
+    );
+    cleanup();
+    forgetMe(); // the first page is still waiting for its answer
+    const signed = render(<Home />);
+    await waitFor(() => expect(signed.container.querySelector("[data-testid=bell]")).not.toBeNull());
   });
 });

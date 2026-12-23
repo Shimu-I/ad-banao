@@ -35,8 +35,6 @@ backend/tests/unit/test_schemas.py  # TODO(P1-25): legacy tests written before t
 backend/tests/unit/test_storage.py  # TODO(P1-25): legacy tests written before the catalogue
 backend/tests/unit/test_verify_ad.py  # TODO(P1-25): legacy tests written before the catalogue
 web/src/api/client.test.ts  # TODO(P1-25): legacy tests written before the catalogue
-web/src/legacy/LegacyHome.test.tsx  # TODO(P1-25): legacy tests written before the catalogue
-web/src/legacy/LegacyPages.test.tsx  # TODO(P1-25): legacy tests written before the catalogue
 web/src/legacy/pages/adsApi.test.ts  # TODO(P1-25): legacy tests written before the catalogue
 web/src/legacy/pages/avatarCrop.test.ts  # TODO(P1-25): legacy tests written before the catalogue
 web/src/legacy/pages/cutout.test.ts  # TODO(P1-25): legacy tests written before the catalogue

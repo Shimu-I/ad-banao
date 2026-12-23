@@ -237,7 +237,7 @@ def test_csrf_the_refusal_carries_the_security_headers_and_request_id(signed_in)
     [
         ("/", True),
         ("/index.html", True),
-        ("/next/legacy/home", True),
+        ("/next/legacy/home", False),  # the old copies are gone; any /next address is the React app
         ("/next/", False),
         ("/next/create", False),
         ("/api/v1/users/me", False),
@@ -245,5 +245,5 @@ def test_csrf_the_refusal_carries_the_security_headers_and_request_id(signed_in)
         ("/openapi.json", False),
     ],
 )
-def test_headers_only_old_pages_and_their_copies_get_the_looser_policy(path, legacy):
+def test_headers_only_old_pages_get_the_looser_policy(path, legacy):
     assert is_legacy_page(path) is legacy

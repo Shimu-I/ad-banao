@@ -23,6 +23,7 @@ what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md)
 | Production start | The API refuses to start with unsafe settings (non-https origin, development database password, local storage, `ADMIN_EMAILS` set) |
 | Container | Runs as a normal user, never root; hash-checked packages only |
 | Secrets | Environment variables only; `.env` ignored by git; secret scanning on GitHub |
+| Backups and imports | A backup ZIP uploaded by a person is treated as untrusted: size, entry-count and per-file limits, only named files read, pictures accepted only if their SHA-256 matches the name and they decode as the right image type |
 | Dependencies | Pinned lock files with hashes; Renovate updates with security fixes at once ([09-contributing.md](09-contributing.md#dependencies)) |
 
 ## Admin access
@@ -41,7 +42,9 @@ what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md)
 - People are told plainly that free AI providers may use what they submit; nothing confidential is promised on free
   tiers. Prompts to AI providers never contain secrets.
 - Only what the service needs is stored: account details, the brand and product facts, uploaded images and the ads.
-- Data export and account deletion are planned before public launch.
+- People can download a backup of their data and delete their account themselves (Profile). Deleting removes the account
+  and everything made with it; the activity log keeps only that an account was deleted, with no name or address
+  ([features/account-data.md](features/account-data.md)).
 
 ## Legal wording
 

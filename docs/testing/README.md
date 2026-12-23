@@ -47,9 +47,12 @@ unknown. It writes `reports/traceability.html` (case -> test -> last result), th
 | postman.md | PM collection structure and cases |
 | security.md | SEC cases and scanner gates |
 | regression.md | REG cases from bugs |
+| all-tests.md | Not a catalogue: every test file that exists, what it checks, how to run it by hand, and manual browser checks |
 Columns: ID · Title · Phase (when the case becomes due) · Preconditions · Steps · Expected · Priority (P1 must, P2 should).
 
 ## 5. Running (agent and humans use the same commands)
+To run one file, one test or one case by hand, and for what each test file checks, see [all-tests.md](all-tests.md).
+
 | Command | Contents | Target time |
 |---|---|---|
 | `make verify-fast` | format check, lint, types, import contracts, unit tests affected by the diff (pytest-testmon, `vitest --changed`) | < 60 s |

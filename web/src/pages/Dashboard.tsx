@@ -168,13 +168,15 @@ export function Dashboard() {
   };
 
   useEffect(() => {
+    // The lists are asked for at the same time as "who am I", not after it: one round trip less before the cards show.
+    // If the person is not signed in they fail with 401 and the sign-in redirect below takes over.
+    loadLists();
     requireUser("/next/#signin")
       .then((u) => {
         if (seen.uid !== u.id) Object.assign(seen, { uid: u.id, ads: null, prods: null, brands: null });
         setUser(u);
         if (u.needs_email_verification) setGateEmail(u.email);
         setAvatarStamp(u.has_avatar ? Date.now() : null);
-        loadLists();
         if (takeConfirmedNotice()) {
           setToast({ key: "emailOk", shown: true });
           setTimeout(() => setToast({ key: "emailOk", shown: false }), 2500);
@@ -281,6 +283,14 @@ export function Dashboard() {
       <span>{label}</span>
     </div>
   );
+  const loadingGrid = () => (
+    <div className="grid sk-grid" role="status" aria-busy="true" aria-label={t("loading")}>
+      {Array.from({ length: 6 }, (_, i) => (
+        <div className="sk-card" key={i} />
+      ))}
+    </div>
+  );
+
   const empty = (msg: string, link = false) => (
     <div className="empty">
       {msg}
@@ -296,14 +306,14 @@ export function Dashboard() {
   function grid() {
     if (tab === "ads") {
       if (adsErr) return empty(t("err"));
-      if (ads === null) return empty(t("loading"));
+      if (ads === null) return loadingGrid();
       const shown = ads.filter((a) => match(a.n + " " + a.h));
       if (!shown.length) return ads.length ? empty(t("none")) : empty(t("noAds"), true);
       return <div className="grid">{shown.map(adCard)}</div>;
     }
     const rows = tab === "prods" ? prods : brands;
     if (errs[tab]) return empty(t("err"));
-    if (rows === null) return empty(t("loading"));
+    if (rows === null) return loadingGrid();
     if (tab === "prods") {
       const names: Record<number, string> = {};
       (brands || []).forEach((b) => {
