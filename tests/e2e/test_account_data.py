@@ -39,8 +39,6 @@ def test_the_delete_dialog_is_in_view_and_deleting_works(driver, base_url, stack
     x, y, w, h = probe["rect"]
     vw, vh = probe["viewport"]
     assert x >= 0 and x + w <= vw + 1 and y >= 0 and y + min(h, 100) <= vh, f"the dialog is outside the view: {probe}"
-        probe
-    )
 
     driver.find_element(By.CSS_SELECTOR, '[data-testid="delete-continue"]').click()
     wait(ec.visibility_of_element_located((By.CSS_SELECTOR, '[data-testid="delete-password"]'))).send_keys(PASSWORD)
