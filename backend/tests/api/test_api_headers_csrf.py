@@ -72,9 +72,9 @@ def test_headers_hsts_is_sent_in_production_only(monkeypatch, api_app):
     try:
         monkeypatch.setattr("app.main.check_production_settings", lambda settings: None)
         production = create_app()
+        header = TestClient(production).get("/health").headers["strict-transport-security"]
     finally:
-        get_settings.cache_clear()
-    header = TestClient(production).get("/health").headers["strict-transport-security"]
+        get_settings.cache_clear()  # nothing from this test may leak into the next one
 
     assert "max-age=31536000" in header
     assert "includeSubDomains" in header
