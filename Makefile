@@ -156,7 +156,7 @@ clean:  ## Remove caches
 start:  ## One command: fix ports, migrate, set admin, run everything
 	./start-adbanao.sh
 
-stop:  ## Free ports 8000 and 5173
+stop:  ## Free port 8000
 	./stop-adbanao.sh
 
 sonar-up:  ## Start the local SonarQube server at http://localhost:9000 (compose.sonar.yml; about 2 GB RAM)

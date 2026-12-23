@@ -41,6 +41,16 @@ describe("Home page in React", () => {
     expect(container.querySelector("#authFrame")).not.toBeNull();
   });
 
+  it("marks the emphasised words of the headline in both languages, so both get the curved line", () => {
+    for (const lang of ["en", "bn"]) {
+      localStorage.setItem("adbanao-lang", lang);
+      const { container, unmount } = render(<Home />);
+      expect(container.querySelector(".hero .display em")?.textContent, lang).toBeTruthy();
+      unmount();
+    }
+    localStorage.removeItem("adbanao-lang");
+  });
+
   it("opens the sign-in screen for #signin and hides the page under it", () => {
     history.replaceState(null, "", "/#signin");
     const { container } = render(<Home />);

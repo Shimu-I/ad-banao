@@ -21,6 +21,11 @@
   border-radius: 0 0 50% 50% / 0 0 100% 100%;
 }
 
+/* Bangla has no italic letters, so the emphasised words stay upright and only get the curved line */
+:lang(bn) .hero .display em {
+  font-style: normal;
+}
+
 /* buttons: round, with a sparkle; "Make your first ad now" keeps the plain solid green of .btn (same as Get Started) */
 .hero #trySample,
 .hero #seeHow {

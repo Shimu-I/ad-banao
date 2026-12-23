@@ -85,9 +85,9 @@ Open these links. Always type **`127.0.0.1`**, never `localhost`:
 
 | What | Link |
 | --- | --- |
-| The app | http://127.0.0.1:5173/ |
+| The app | http://127.0.0.1:8000/ |
 | API test page | http://127.0.0.1:8000/docs |
-| Admin sign in | http://127.0.0.1:5173/admin-login.html (email, password and secret word are in your `.env`) |
+| Admin sign in | http://127.0.0.1:8000/next/admin-login (email, password and secret word are in your `.env`) |
 
 To stop everything if it is stuck: `./stop-adbanao.sh` (Windows: `.\stop-adbanao.ps1`).
 
@@ -225,7 +225,7 @@ Details and fixes: `docs/07-operations.md` (Deploy).
 | `Permission denied` on a `.sh` file (Linux) | `chmod +x *.sh` |
 | `Running scripts is disabled` (Windows) | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | `python is not recognized` (Windows) | Install Python again and tick **Add to PATH** |
-| The page does not open | Use `http://127.0.0.1:5173`, not `localhost` |
+| The page does not open | Use `http://127.0.0.1:8000`, not `localhost` |
 | Port already in use | `./stop-adbanao.sh` (Windows: `.\stop-adbanao.ps1`), then start again |
 | The database does not start | Is Docker open and running? Or use the SQLite quick try |
 | You still see an old page | Press `Ctrl+Shift+R` or use a private window |

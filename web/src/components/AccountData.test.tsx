@@ -13,11 +13,15 @@ describe("your data and account", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<AccountData />);
     fireEvent.click(screen.getByTestId("delete-open"));
+    expect(screen.queryByTestId("delete-password")).toBeNull(); // the first screen only warns
+    fireEvent.click(screen.getByTestId("delete-continue"));
     const confirm = screen.getByTestId("delete-confirm") as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     fireEvent.change(screen.getByTestId("delete-password"), { target: { value: "wrong" } });
     expect(confirm.disabled).toBe(true); // still needs the tick
     fireEvent.click(screen.getByTestId("delete-sure"));
+    expect(confirm.disabled).toBe(true); // and the word
+    fireEvent.change(screen.getByTestId("delete-word"), { target: { value: "DELETE" } });
     expect(confirm.disabled).toBe(false);
     fireEvent.click(confirm);
     await waitFor(() => expect(screen.getByTestId("delete-error").textContent).toBe("That password is not right."));
