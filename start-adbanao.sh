@@ -12,10 +12,10 @@ db_ok() { (cd backend && "$PY" -c "from app.db.session import engine; engine.con
 free_port 8000 || exit 1
 
 build_web() {
-  [ -f web/dist/index.html ] && return 0
+  [[ -f web/dist/index.html ]] && return 0
   command -v npm >/dev/null || { echo "ERROR: the app needs Node.js (npm) to be built once. Install Node.js 20 or newer from nodejs.org, then run this again."; return 1; }
   echo "Building the app (first time only, about a minute)..."
-  (cd web && npm ci --no-audit --no-fund >/dev/null && npm run build >/dev/null) || { echo "ERROR: the app build failed. Run 'cd web && npm ci && npm run build' to see why."; return 1; }
+  (cd web && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && npm run build >/dev/null) || { echo "ERROR: the app build failed. Run 'cd web && npm ci && npm run build' to see why."; return 1; }
 }
 build_web || exit 1
 

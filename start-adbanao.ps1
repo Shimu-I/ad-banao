@@ -31,7 +31,7 @@ if (-not (Free-Port 8000)) { exit 1 }
 if (-not (Test-Path web\dist\index.html)) {
   if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { Write-Host "ERROR: the app needs Node.js (npm) to be built once. Install Node.js 20 or newer from nodejs.org, then run this again."; exit 1 }
   Write-Host "Building the app (first time only, about a minute)..."
-  Push-Location web; npm ci --no-audit --no-fund | Out-Null; npm run build | Out-Null; $b = $LASTEXITCODE; Pop-Location
+  Push-Location web; npm ci --ignore-scripts --no-audit --no-fund | Out-Null; npm run build | Out-Null; $b = $LASTEXITCODE; Pop-Location
   if ($b -ne 0) { Write-Host "ERROR: the app build failed. Run 'cd web; npm ci; npm run build' to see why."; exit 1 }
 }
 

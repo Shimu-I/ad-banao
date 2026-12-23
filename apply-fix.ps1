@@ -10,7 +10,7 @@ if ($LASTEXITCODE -ne 0) { exit 1 }
 if (-not (Test-Path web\dist\index.html)) {
   if (Get-Command npm -ErrorAction SilentlyContinue) {
     Write-Host "Building the app..."
-    Push-Location web; npm ci --no-audit --no-fund | Out-Null; npm run build | Out-Null; $b = $LASTEXITCODE; Pop-Location
+    Push-Location web; npm ci --ignore-scripts --no-audit --no-fund | Out-Null; npm run build | Out-Null; $b = $LASTEXITCODE; Pop-Location
     if ($b -ne 0) { Write-Host "The app build failed. Run 'cd web; npm ci; npm run build' to see why."; exit 1 }
   } else { Write-Host "NOTE: Node.js is not installed, so the app is not built yet. Install Node.js 20+ (nodejs.org) and run this again." }
 }

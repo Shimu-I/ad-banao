@@ -8,9 +8,9 @@ if [ ! -x .venv/bin/python ]; then
 fi
 .venv/bin/python -m pip install -q -r backend/requirements.txt || exit 1
 .venv/bin/python scripts/fix_env.py "$@" || exit 1
-if [ ! -f web/dist/index.html ]; then
+if [[ ! -f web/dist/index.html ]]; then
   if command -v npm >/dev/null; then
-    echo "Building the app..."; (cd web && npm ci --no-audit --no-fund >/dev/null && npm run build >/dev/null) || { echo "The app build failed. Run 'cd web && npm ci && npm run build' to see why."; exit 1; }
+    echo "Building the app..."; (cd web && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && npm run build >/dev/null) || { echo "The app build failed. Run 'cd web && npm ci && npm run build' to see why."; exit 1; }
   else
     echo "NOTE: Node.js is not installed, so the app is not built yet. Install Node.js 20+ (nodejs.org) and run this again."
   fi

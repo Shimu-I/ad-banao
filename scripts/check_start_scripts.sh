@@ -43,7 +43,7 @@ check "stop frees port 8000" "! curl -fs http://127.0.0.1:8000/health"
 python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
 OTHER=$!; sleep 1
 ./start-adbanao.sh >/dev/null 2>&1; rc=$?
-[ "$rc" != 0 ] && ok "start refuses when another program holds the port" || bad "start refuses when another program holds the port"
+[[ "$rc" != 0 ]] && ok "start refuses when another program holds the port" || bad "start refuses when another program holds the port"
 check "the other program is still running" "kill -0 $OTHER"
 kill "$OTHER" 2>/dev/null
 
