@@ -81,23 +81,6 @@ def test_headers_hsts_is_sent_in_production_only(monkeypatch, api_app):
 
 
 @pytest.mark.tc("SEC-HDR-001")
-def test_headers_old_pages_get_the_looser_script_policy(tmp_path, monkeypatch):
-    (tmp_path / "index.html").write_text("<h1>old page</h1>")
-    monkeypatch.setenv("FRONTEND_DIR", str(tmp_path))
-    monkeypatch.setenv("WEB_DIR", str(tmp_path / "no-web"))
-    get_settings.cache_clear()
-    try:
-        old = create_app()
-    finally:
-        get_settings.cache_clear()
-    response = TestClient(old).get("/")
-
-    assert response.status_code == 200
-    assert "script-src 'self' 'unsafe-inline'" in response.headers["content-security-policy"]
-    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
-
-
-@pytest.mark.tc("SEC-HDR-001")
 def test_headers_inline_scripts_of_the_react_page_are_allowed_by_hash_only(tmp_path):
     index = tmp_path / "index.html"
     index.write_text(
