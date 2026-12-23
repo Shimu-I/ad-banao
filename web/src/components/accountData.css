@@ -52,7 +52,7 @@
   color: #b42318;
   background: transparent;
 }
-.ad-back {
+.confirm-back {
   position: fixed;
   inset: 0;
   z-index: 95;
@@ -62,7 +62,7 @@
   justify-content: center;
   padding: 16px;
 }
-.ad-box {
+.confirm-box {
   width: min(480px, 100%);
   max-height: calc(100vh - 32px);
   overflow-y: auto;
@@ -73,28 +73,28 @@
   padding: 24px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
 }
-.ad-box h2 {
+.confirm-box h2 {
   margin: 0 0 8px;
   font-size: 21px;
 }
-.ad-box p,
-.ad-box li {
+.confirm-box p,
+.confirm-box li {
   font-size: 14px;
   color: var(--fg-soft, #5b665f);
 }
-.ad-box ul {
+.confirm-box ul {
   margin: 8px 0 14px;
   padding-left: 20px;
   list-style: disc;
 }
-.ad-box label {
+.confirm-box label {
   display: block;
   margin: 12px 0 5px;
   font-weight: 600;
   font-size: 14px;
   color: var(--fg, #1f2b24);
 }
-.ad-box input[type="password"] {
+.confirm-box input[type="password"] {
   width: 100%;
   box-sizing: border-box;
   padding: 10px 12px;
@@ -104,25 +104,25 @@
   color: inherit;
   font: inherit;
 }
-.ad-box .ad-check {
+.confirm-box .confirm-check {
   display: flex;
   gap: 8px;
   align-items: flex-start;
   font-weight: 400;
 }
-.ad-box .ad-err {
+.confirm-box .confirm-err {
   min-height: 18px;
   margin: 8px 0 0;
   color: #b42318;
 }
-.ad-actions {
+.confirm-actions {
   display: flex;
   gap: 10px;
   justify-content: flex-end;
   flex-wrap: wrap;
   margin-top: 14px;
 }
-.ad-box .ad-warn {
+.confirm-box .confirm-warn {
   margin: 0 0 6px;
   padding: 10px 12px;
   border-radius: 10px;
