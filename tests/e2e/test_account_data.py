@@ -42,6 +42,9 @@ def test_the_delete_dialog_is_in_view_and_deleting_works(driver, base_url, stack
     open_button.click()
     wait(ec.presence_of_element_located((By.CSS_SELECTOR, '[data-testid="delete-warn"]')))
     steps.shot("first delete warning")
+    import pathlib
+    pathlib.Path("reports/debug").mkdir(parents=True, exist_ok=True)
+    driver.save_screenshot("reports/debug/dialog.png")
     probe = driver.execute_script(PROBE)
     box = driver.find_element(By.CSS_SELECTOR, '[data-testid="delete-warn"]')
     assert box.is_displayed(), f"the dialog is in the page but not displayed: {probe}"
