@@ -9,14 +9,14 @@ contract, with one row per case (`UT-NORM-004`, `API-AUTH-012`, ...). This page 
 No table here has an `ID` column, so `scripts/traceability.py` does not read
 them as catalogue cases, and nothing here changes what the traceability gate requires.
 
-Counted on commit `d288efe` (23 Dec 2026). On that commit `.venv/bin/python -m pytest backend/tests -m "not fuzz"`
-gave 1285 passed, 12 skipped (they need PostgreSQL or the local S3 server), 3 expected failures (regression tests
+Counted on commit `ae92246` (23 Dec 2026). On that commit `.venv/bin/python -m pytest backend/tests -m "not fuzz"`
+gave 1272 passed, 12 skipped (they need PostgreSQL or the local S3 server), 3 expected failures (regression tests
 for bugs that are still open, each naming the task that fixes it), in about 3.5 minutes on SQLite.
 
 | Suite | Where | Files | Tests | Run all of it |
 |---|---|---|---|---|
-| Backend unit, API and integration (pytest) | `backend/tests/` | 81 | 1301 runs (with parameters) | `make test` |
-| Web unit (Vitest) | `web/src/**/*.test.ts(x)` | 27 | 124 | `cd web && npm test` |
+| Backend unit, API and integration (pytest) | `backend/tests/` | 81 | 1288 runs (with parameters) | `make test` |
+| Web unit (Vitest) | `web/src/**/*.test.ts(x)` | 27 | 125 | `cd web && npm test` |
 | Browser end to end (Selenium) | `tests/e2e/` | 7 | 16 | `make verify-e2e` |
 | Postman / Newman | `tests/postman/` | 1 collection | 9 folders, 50 requests | `cd web && npm run test:api` |
 | Browser and live scripts | `scripts/` | 11 | see section 5 | see section 5 |
@@ -1655,7 +1655,7 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 
 **What it checks:** Security headers on every answer (CSP, HSTS in production only, no framing, React inline script allowed by hash) and the CSRF double-submit token: cookie set, header required for signed-in changes, other sites refused.
 
-**Tests:** 19 test functions, 30 runs with parameters. **Case IDs:** SEC-HDR-001, SEC-CSRF-001.
+**Tests:** 17 test functions, 21 runs with parameters. **Case IDs:** SEC-HDR-001, SEC-CSRF-001.
 
 **Run it by hand:**
 
@@ -1670,7 +1670,6 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 - `test_headers_csp_limits_the_api_to_itself_and_forbids_framing`: Headers csp limits the api to itself and forbids framing (SEC-HDR-001)
 - `test_headers_error_answers_carry_them_too`: Headers error answers carry them too (SEC-HDR-001)
 - `test_headers_hsts_is_sent_in_production_only`: Headers hsts is sent in production only (SEC-HDR-001)
-- `test_headers_old_pages_get_the_looser_script_policy`: Headers old pages get the looser script policy (SEC-HDR-001)
 - `test_headers_inline_scripts_of_the_react_page_are_allowed_by_hash_only`: Headers inline scripts of the react page are allowed by hash only (SEC-HDR-001)
 - `test_headers_the_built_react_page_policy_covers_its_inline_script`: Headers the built react page policy covers its inline script (SEC-HDR-001)
 - `test_csrf_first_response_sets_a_readable_token_cookie`: Csrf first response sets a readable token cookie (SEC-CSRF-001)
@@ -1684,7 +1683,6 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 - `test_csrf_the_sites_own_origin_is_accepted`: Csrf the sites own origin is accepted (SEC-CSRF-001)
 - `test_csrf_the_refusal_hands_a_client_without_a_cookie_a_new_one`: Csrf the refusal hands a client without a cookie a new one (SEC-CSRF-001)
 - `test_csrf_the_refusal_carries_the_security_headers_and_request_id`: Csrf the refusal carries the security headers and request id (SEC-CSRF-001)
-- `test_headers_only_old_pages_get_the_looser_policy`: Headers only old pages get the looser policy (8 cases; SEC-HDR-001)
 
 </details>
 
@@ -2241,21 +2239,19 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 #### `backend/tests/integration/test_serving_pages.py`
 
-**What it checks:** The API also serves the old pages and their scripts, API routes win over pages, and other repository files are never served.
+**What it checks:** API routes win over pages, unknown paths get the standard error body, and other repository files are never served.
 
-**Tests:** 5 test functions, 8 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
 
 **Run it by hand:**
 
 ```bash
 .venv/bin/python -m pytest backend/tests/integration/test_serving_pages.py -v
-.venv/bin/python -m pytest "backend/tests/integration/test_serving_pages.py::test_pages_are_served" -v   # one test
+.venv/bin/python -m pytest "backend/tests/integration/test_serving_pages.py::test_api_routes_still_win_over_the_pages" -v   # one test
 ```
 
 <details><summary>Every test in this file</summary>
 
-- `test_pages_are_served`: Pages are served (4 cases)
-- `test_static_scripts_are_served`: Static scripts are served
 - `test_api_routes_still_win_over_the_pages`: Api routes still win over the pages
 - `test_an_unknown_path_still_gets_the_standard_error_body`: An unknown path still gets the standard error body
 - `test_other_files_in_the_repository_are_not_served`: Other files in the repository are not served
@@ -2264,9 +2260,9 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 #### `backend/tests/integration/test_serving_web.py`
 
-**What it checks:** The built React app is served under /next/, page routes get index.html, old page addresses redirect to it, assets are cached for a year, and big answers are compressed.
+**What it checks:** The built React app is served under /next/, page routes get index.html, old page addresses redirect to it, assets are cached for a year, big answers are compressed, and every picture the app points at exists.
 
-**Tests:** 9 test functions, 15 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 10 test functions, 16 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
 
 **Run it by hand:**
 
@@ -2282,10 +2278,11 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_assets_are_served_and_missing_assets_are_404`: Assets are served and missing assets are 404
 - `test_the_old_page_addresses_lead_to_the_react_app`: The old page addresses lead to the react app (7 cases)
 - `test_a_redirect_keeps_the_query`: A redirect keeps the query
-- `test_the_old_assets_and_the_api_still_work`: The old assets and the api still work
-- `test_without_a_build_there_is_no_next_route_and_the_old_pages_stay`: Without a build there is no next route and the old pages stay
+- `test_the_api_still_works_beside_the_app`: The api still works beside the app
+- `test_without_a_build_there_is_no_next_route_and_no_redirects`: Without a build there is no next route and no redirects
 - `test_hashed_assets_are_cached_for_a_year_and_the_page_is_always_checked`: Hashed assets are cached for a year and the page is always checked
 - `test_big_text_answers_are_compressed`: Big text answers are compressed
+- `test_every_picture_the_app_points_at_is_in_the_public_folder`: Every picture the app points at is in the public folder
 
 </details>
 
@@ -2331,7 +2328,7 @@ Checks on the local start-up helpers.
 
 - `test_recognises_our_servers_only`: Recognises our servers only
 - `test_a_foreign_program_is_left_running`: A foreign program is left running
-- `test_our_own_page_server_is_stopped`: Our own page server is stopped
+- `test_our_own_server_is_stopped`: Our own server is stopped
 
 </details>
 
@@ -2808,7 +2805,7 @@ npx vitest run src/pages/Create.test.tsx -t "keeps every data-testid of the old 
 
 **What it checks:** The React Home page keeps every data-testid, opens sign-in for #signin, and sign-up finishes only with the right emailed code.
 
-**Tests:** 5. **Case IDs:** UT-WEB-003.
+**Tests:** 6. **Case IDs:** UT-WEB-003.
 
 **Run it by hand:**
 
@@ -2821,6 +2818,7 @@ npx vitest run src/pages/Home.test.tsx -t "keeps every data-testid of the old pa
 <details><summary>Every test in this file</summary>
 
 - Home page in React: keeps every data-testid of the old page, so the browser tests still find each part
+- Home page in React: marks the emphasised words of the headline in both languages, so both get the curved line
 - Home page in React: opens the sign-in screen for #signin and hides the page under it
 - Home page in React: renders every data-testid of the old sign-in frame inside the frame
 - Home page in React: sign-up waits for the emailed code: the code step shows, and only the right code finishes
