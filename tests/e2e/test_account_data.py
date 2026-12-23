@@ -1,6 +1,7 @@
 """Profile page, "Your data and account": the delete dialog opens in view and the account really goes (E2E-AUTH-001)."""
 
 import pytest
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as ec
 from selenium.webdriver.support.ui import WebDriverWait
@@ -30,15 +31,18 @@ def test_the_delete_dialog_is_in_view_and_deleting_works(driver, base_url, stack
 
     driver.get(f"{base_url}/next/profile")
     open_button = wait(ec.element_to_be_clickable((By.CSS_SELECTOR, '[data-testid="delete-open"]')))
-    driver.execute_script("arguments[0].scrollIntoView({block: 'center', behavior: 'instant'})", open_button)
-    over = driver.execute_script(
-        "const r=arguments[0].getBoundingClientRect();"
+    cover = (
+        "const b=document.querySelector('[data-testid=\"delete-open\"]');"
+        "b.scrollIntoView({block: 'center', behavior: 'instant'});"
+        "const r=b.getBoundingClientRect();"
         "const e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);"
-        "const chain=[];for(let n=e;n&&chain.length<6;n=n.parentElement){chain.push(n.tagName+'.'+n.className+'#'+n.id);}"
-        "return {chain, rect:[r.left,r.top,r.width,r.height], vp:[innerWidth,innerHeight]};",
-        open_button,
+        "return e && b.contains(e) ? '' : (e ? e.tagName + '.' + e.className : 'nothing at the point');"
     )
-    assert over["chain"] and over["chain"][0].startswith("BUTTON"), f"something covers the delete button: {over}"
+    # the page is still settling for a moment (fonts, the avatar), so ask until the button is the top element
+    try:
+        wait(lambda d: d.execute_script(cover) == "")
+    except TimeoutException:
+        raise AssertionError(f"something covers the delete button: {driver.execute_script(cover)}") from None
     open_button.click()
     wait(ec.presence_of_element_located((By.CSS_SELECTOR, '[data-testid="delete-warn"]')))
     steps.shot("first delete warning")
