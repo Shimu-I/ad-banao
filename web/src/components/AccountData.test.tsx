@@ -5,7 +5,7 @@ import { AccountData } from "./AccountData";
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  document.getElementById("ad-delete-root")?.remove(); // the dialog lives outside the rendered tree
+  document.getElementById("delete-account-root")?.remove(); // the dialog lives outside the rendered tree
 });
 
 describe("your data and account", () => {
@@ -42,7 +42,7 @@ describe("your data and account", () => {
       await new Promise((r) => setTimeout(r, 50));
     });
     expect(screen.getByTestId("delete-warn")).toBeTruthy();
-    fireEvent.click(document.querySelector(".ad-back") as Element); // a click beside the box does not close it
+    fireEvent.click(document.querySelector(".confirm-back") as Element); // a click beside the box does not close it
     expect(screen.getByTestId("delete-warn")).toBeTruthy();
     fireEvent.click(screen.getByText("Keep my account"));
     expect(screen.queryByTestId("delete-warn")).toBeNull();

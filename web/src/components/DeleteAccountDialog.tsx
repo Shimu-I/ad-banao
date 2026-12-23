@@ -51,9 +51,9 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="ad-back" role="presentation">
+    <div className="confirm-back" role="presentation">
       <div
-        className="ad-box"
+        className="confirm-box"
         role="dialog"
         aria-modal="true"
         aria-label="Delete my account"
@@ -71,13 +71,13 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
             <p>
               <b>Safest first:</b> download a backup. You can restore it later in a new account.
             </p>
-            <div className="ad-actions" style={{ justifyContent: "flex-start", marginTop: 0 }}>
+            <div className="confirm-actions" style={{ justifyContent: "flex-start", marginTop: 0 }}>
               <button type="button" className="btn-line" onClick={download} data-testid="delete-backup">
                 Download my backup first
               </button>
             </div>
             {note && <p role="status">{note}</p>}
-            <div className="ad-actions">
+            <div className="confirm-actions">
               <button type="button" className="btn-line" onClick={onClose}>
                 Keep my account
               </button>
@@ -94,7 +94,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <h2>Last warning</h2>
-            <p className="ad-warn" role="alert">
+            <p className="confirm-warn" role="alert">
               Deleting your account cannot be undone. Nobody, including us, can bring it back.
             </p>
             <label htmlFor="del-pw">Your password</label>
@@ -117,7 +117,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
             />
-            <label className="ad-check">
+            <label className="confirm-check">
               <input
                 type="checkbox"
                 data-testid="delete-sure"
@@ -126,10 +126,10 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
               />
               <span>I understand my account and everything in it will be deleted.</span>
             </label>
-            <p className="ad-err" role="alert" data-testid="delete-error">
+            <p className="confirm-err" role="alert" data-testid="delete-error">
               {error}
             </p>
-            <div className="ad-actions">
+            <div className="confirm-actions">
               <button type="button" className="btn-line" onClick={() => setStep("warn")}>
                 Back
               </button>
@@ -152,9 +152,9 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
 
 /** Open the warning on the page body, in a root of its own. Only one can be open at a time. */
 export function openDeleteDialog(): void {
-  if (document.getElementById("ad-delete-root")) return;
+  if (document.getElementById("delete-account-root")) return;
   const host = document.createElement("div");
-  host.id = "ad-delete-root";
+  host.id = "delete-account-root";
   document.body.appendChild(host);
   const root = createRoot(host);
   const onClose = () => {

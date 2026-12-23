@@ -81,25 +81,25 @@ export function AdminContent({ userId, load, apiBase, t, ago, fmtDate = (iso) =>
         <>
           <h4>{t("p.ads", { n: String(made.ad_total) })}</h4>
           {!made.ads.length && <p className="p-note">{t("p.none")}</p>}
-          <ul className="ad-grid" data-testid="user-ads">
+          <ul className="saved-grid" data-testid="user-ads">
             {made.ads.map((a) => {
               const pic = apiBase + "/admin/ads/" + a.id + "/image";
               const made_at = a.created_at || a.updated_at;
               return (
-                <li key={a.id} className="ad-card">
+                <li key={a.id} className="saved-card">
                   {a.has_picture ? (
-                    <a href={pic} target="_blank" rel="noopener" className="ad-pic">
+                    <a href={pic} target="_blank" rel="noopener" className="saved-pic">
                       <img src={pic} alt={t("p.adPic", { n: a.headline || a.product_name })} loading="lazy" />
                     </a>
                   ) : (
-                    <span className="ad-pic none" aria-hidden="true">
+                    <span className="saved-pic none" aria-hidden="true">
                       {t("p.noPicture")}
                     </span>
                   )}
-                  <div className="ad-body">
+                  <div className="saved-body">
                     <div className="what">{a.headline || a.product_name}</div>
                     <div className="meta">{a.product_name}</div>
-                    <div className="ad-tags">
+                    <div className="saved-tags">
                       <span className={"badge" + (a.approved ? " ok" : "")}>
                         {a.approved ? t("ad.approvedNow") : t("ad." + a.status)}
                       </span>
