@@ -107,7 +107,7 @@ jobs:
       - name: TEMP print the delete dialog screenshots
         if: always()
         run: |
-          find reports/e2e/E2E-AUTH-001 -name '*.png' | sort | head -4 | while read -r f; do
+          find reports/e2e -name '*warning*.png' | sort | head -4 | while read -r f; do
             echo "SHOT-BEGIN $f"; base64 -w0 "$f"; echo; echo "SHOT-END"
           done
       - name: Summary
