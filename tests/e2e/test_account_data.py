@@ -65,7 +65,7 @@ def test_the_delete_dialog_is_in_view_and_deleting_works(driver, base_url, stack
     )
 
 
-@pytest.mark.tc("E2E-AUTH-001")
+@pytest.mark.tc("E2E-AUTH-006")
 def test_export_and_import_really_move_the_work(driver, base_url, seller, steps, tmp_path):
     account, product = seller
     exported = account.get("/users/me/export")
