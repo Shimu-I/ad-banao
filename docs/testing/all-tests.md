@@ -9,17 +9,17 @@ contract, with one row per case (`UT-NORM-004`, `API-AUTH-012`, ...). This page 
 No table here has an `ID` column, so `scripts/traceability.py` does not read
 them as catalogue cases, and nothing here changes what the traceability gate requires.
 
-Counted on commit `864202e` (20 Dec 2026). On that commit `.venv/bin/python -m pytest backend/tests -m "not fuzz"`
-gave 1275 passed, 12 skipped (they need PostgreSQL or the local S3 server), 3 expected failures (regression tests for bugs that are still
-open, each naming the task that fixes it), in about 2.5 minutes on SQLite.
+Counted on commit `ae92246` (23 Dec 2026). On that commit `.venv/bin/python -m pytest backend/tests -m "not fuzz"`
+gave 1272 passed, 12 skipped (they need PostgreSQL or the local S3 server), 3 expected failures (regression tests
+for bugs that are still open, each naming the task that fixes it), in about 3.5 minutes on SQLite.
 
 | Suite | Where | Files | Tests | Run all of it |
 |---|---|---|---|---|
-| Backend unit, API and integration (pytest) | `backend/tests/` | 81 | 1291 runs (with parameters) | `make test` |
-| Web unit (Vitest) | `web/src/**/*.test.ts(x)` | 21 | 109 | `cd web && npm test` |
+| Backend unit, API and integration (pytest) | `backend/tests/` | 81 | 1288 runs (with parameters) | `make test` |
+| Web unit (Vitest) | `web/src/**/*.test.ts(x)` | 27 | 125 | `cd web && npm test` |
 | Browser end to end (Selenium) | `tests/e2e/` | 7 | 16 | `make verify-e2e` |
 | Postman / Newman | `tests/postman/` | 1 collection | 9 folders, 50 requests | `cd web && npm run test:api` |
-| Browser and live scripts | `scripts/` | 14 | see section 5 | see section 5 |
+| Browser and live scripts | `scripts/` | 11 | see section 5 | see section 5 |
 | Scanners and static gates | `scripts/security_gate.py`, `scripts/verify.py` | | see section 6 | `make verify-security`, `make lint` |
 
 ## 1. Set up once
@@ -29,7 +29,7 @@ From the repository root (Linux, macOS or WSL; on Windows use `.venv\Scripts\pyt
 ```bash
 make setup                         # .venv with the pinned dev packages, git hooks, a .env from .env.example
 cd web && npm ci && cd ..          # web packages: Vitest, Newman, axe-core
-cd web && npm run build && cd ..   # web/dist, needed by the Selenium, page-shot and parity checks
+cd web && npm run build && cd ..   # web/dist, needed by the Selenium and page-shot checks
 ```
 
 Without `make`, the same thing: `python3 -m venv .venv && .venv/bin/pip install --require-hashes -r
@@ -806,7 +806,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** The sign-up code email carries the code in every part, shows the drawn logo even when pictures are blocked, and escapes the code in HTML.
 
-**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** IT-MAIL-001.
+**Tests:** 5 test functions, 5 runs with parameters. **Case IDs:** IT-MAIL-001.
 
 **Run it by hand:**
 
@@ -820,6 +820,8 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_the_code_email_carries_the_code_in_every_part`: The code email carries the code in every part (IT-MAIL-001)
 - `test_the_logo_shows_even_when_the_mail_app_blocks_pictures`: The logo shows even when the mail app blocks pictures (IT-MAIL-001)
 - `test_the_code_is_escaped_in_the_html`: The code is escaped in the html (IT-MAIL-001)
+- `test_the_reset_email_has_a_button_the_link_as_text_and_a_plain_version`: The reset email has a button the link as text and a plain version (IT-MAIL-001)
+- `test_the_reset_link_cannot_break_out_of_the_html`: The reset link cannot break out of the html (IT-MAIL-001)
 
 </details>
 
@@ -1653,7 +1655,7 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 
 **What it checks:** Security headers on every answer (CSP, HSTS in production only, no framing, React inline script allowed by hash) and the CSRF double-submit token: cookie set, header required for signed-in changes, other sites refused.
 
-**Tests:** 19 test functions, 30 runs with parameters. **Case IDs:** SEC-HDR-001, SEC-CSRF-001.
+**Tests:** 17 test functions, 21 runs with parameters. **Case IDs:** SEC-HDR-001, SEC-CSRF-001.
 
 **Run it by hand:**
 
@@ -1668,7 +1670,6 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 - `test_headers_csp_limits_the_api_to_itself_and_forbids_framing`: Headers csp limits the api to itself and forbids framing (SEC-HDR-001)
 - `test_headers_error_answers_carry_them_too`: Headers error answers carry them too (SEC-HDR-001)
 - `test_headers_hsts_is_sent_in_production_only`: Headers hsts is sent in production only (SEC-HDR-001)
-- `test_headers_old_pages_get_the_looser_script_policy`: Headers old pages get the looser script policy (SEC-HDR-001)
 - `test_headers_inline_scripts_of_the_react_page_are_allowed_by_hash_only`: Headers inline scripts of the react page are allowed by hash only (SEC-HDR-001)
 - `test_headers_the_built_react_page_policy_covers_its_inline_script`: Headers the built react page policy covers its inline script (SEC-HDR-001)
 - `test_csrf_first_response_sets_a_readable_token_cookie`: Csrf first response sets a readable token cookie (SEC-CSRF-001)
@@ -1682,7 +1683,6 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 - `test_csrf_the_sites_own_origin_is_accepted`: Csrf the sites own origin is accepted (SEC-CSRF-001)
 - `test_csrf_the_refusal_hands_a_client_without_a_cookie_a_new_one`: Csrf the refusal hands a client without a cookie a new one (SEC-CSRF-001)
 - `test_csrf_the_refusal_carries_the_security_headers_and_request_id`: Csrf the refusal carries the security headers and request id (SEC-CSRF-001)
-- `test_headers_only_old_pages_and_their_copies_get_the_looser_policy`: Headers only old pages and their copies get the looser policy (8 cases; SEC-HDR-001)
 
 </details>
 
@@ -1772,7 +1772,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** The admin console API: secret-word sign-in, who may enter, logging of admin sign-ins and actions, overview numbers, user search and paging, suspend and restore, promote and demote safeguards, sign-out everywhere, CSV exports, and what a user made.
 
-**Tests:** 28 test functions, 28 runs with parameters. **Case IDs:** API-AUTH-012, API-AUTH-013, SEC-AUTHN-003, SEC-AUTHN-005, SEC-LOG-002, REG-011, SEC-AUTHZ-003, API-ADMIN-001, SEC-LOG-001, API-ADMIN-002, SEC-SESS-004, API-ADMIN-003, SEC-INJ-003.
+**Tests:** 36 test functions, 36 runs with parameters. **Case IDs:** API-AUTH-012, API-AUTH-013, SEC-AUTHN-003, SEC-AUTHN-005, SEC-LOG-002, REG-011, SEC-AUTHZ-003, API-ADMIN-001, SEC-LOG-001, API-ADMIN-002, SEC-SESS-004, API-ADMIN-003, SEC-INJ-003.
 
 **Run it by hand:**
 
@@ -1811,6 +1811,14 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_users_list_counts_each_users_ads_and_sorts_by_them`: Users list counts each users ads and sorts by them (API-ADMIN-001)
 - `test_suspension_keeps_the_admins_note_and_reactivation_clears_it`: Suspension keeps the admins note and reactivation clears it (REG-011)
 - `test_analytics_counts_accounts_ads_engagement_and_hours`: Analytics counts accounts ads engagement and hours (API-ADMIN-001)
+- `test_an_admin_message_reaches_one_user_or_everyone_and_the_bell_reads_it`: An admin message reaches one user or everyone and the bell reads it (API-ADMIN-001)
+- `test_only_admins_send_messages_and_nobody_reads_someone_elses`: Only admins send messages and nobody reads someone elses (API-ADMIN-001)
+- `test_admins_are_told_about_a_new_sign_up`: Admins are told about a new sign up (API-ADMIN-001)
+- `test_a_problem_report_reaches_the_admin_who_answers_and_the_person_is_told`: A problem report reaches the admin who answers and the person is told (API-ADMIN-001)
+- `test_reports_are_for_signed_in_people_and_only_admins_read_them`: Reports are for signed in people and only admins read them (API-ADMIN-001)
+- `test_a_person_can_download_a_backup_of_their_own_data`: A person can download a backup of their own data (API-ADMIN-001)
+- `test_deleting_your_account_removes_everything_but_keeps_pictures_others_still_use`: Deleting your account removes everything but keeps pictures others still use (API-ADMIN-001)
+- `test_a_backup_can_be_restored_into_another_account`: A backup can be restored into another account (API-ADMIN-001)
 
 </details>
 
@@ -2231,21 +2239,19 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 #### `backend/tests/integration/test_serving_pages.py`
 
-**What it checks:** The API also serves the old pages and their scripts, API routes win over pages, and other repository files are never served.
+**What it checks:** API routes win over pages, unknown paths get the standard error body, and other repository files are never served.
 
-**Tests:** 5 test functions, 8 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
 
 **Run it by hand:**
 
 ```bash
 .venv/bin/python -m pytest backend/tests/integration/test_serving_pages.py -v
-.venv/bin/python -m pytest "backend/tests/integration/test_serving_pages.py::test_pages_are_served" -v   # one test
+.venv/bin/python -m pytest "backend/tests/integration/test_serving_pages.py::test_api_routes_still_win_over_the_pages" -v   # one test
 ```
 
 <details><summary>Every test in this file</summary>
 
-- `test_pages_are_served`: Pages are served (4 cases)
-- `test_static_scripts_are_served`: Static scripts are served
 - `test_api_routes_still_win_over_the_pages`: Api routes still win over the pages
 - `test_an_unknown_path_still_gets_the_standard_error_body`: An unknown path still gets the standard error body
 - `test_other_files_in_the_repository_are_not_served`: Other files in the repository are not served
@@ -2254,9 +2260,9 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 #### `backend/tests/integration/test_serving_web.py`
 
-**What it checks:** The built React app is served under /next/, page routes get index.html, old page addresses redirect to it, assets are cached for a year, and big answers are compressed.
+**What it checks:** The built React app is served under /next/, page routes get index.html, old page addresses redirect to it, assets are cached for a year, big answers are compressed, and every picture the app points at exists.
 
-**Tests:** 9 test functions, 15 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 10 test functions, 16 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
 
 **Run it by hand:**
 
@@ -2272,10 +2278,11 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_assets_are_served_and_missing_assets_are_404`: Assets are served and missing assets are 404
 - `test_the_old_page_addresses_lead_to_the_react_app`: The old page addresses lead to the react app (7 cases)
 - `test_a_redirect_keeps_the_query`: A redirect keeps the query
-- `test_the_old_assets_and_the_api_still_work`: The old assets and the api still work
-- `test_without_a_build_there_is_no_next_route_and_the_old_pages_stay`: Without a build there is no next route and the old pages stay
+- `test_the_api_still_works_beside_the_app`: The api still works beside the app
+- `test_without_a_build_there_is_no_next_route_and_no_redirects`: Without a build there is no next route and no redirects
 - `test_hashed_assets_are_cached_for_a_year_and_the_page_is_always_checked`: Hashed assets are cached for a year and the page is always checked
 - `test_big_text_answers_are_compressed`: Big text answers are compressed
+- `test_every_picture_the_app_points_at_is_in_the_public_folder`: Every picture the app points at is in the public folder
 
 </details>
 
@@ -2321,7 +2328,7 @@ Checks on the local start-up helpers.
 
 - `test_recognises_our_servers_only`: Recognises our servers only
 - `test_a_foreign_program_is_left_running`: A foreign program is left running
-- `test_our_own_page_server_is_stopped`: Our own page server is stopped
+- `test_our_own_server_is_stopped`: Our own server is stopped
 
 </details>
 
@@ -2354,6 +2361,29 @@ npx vitest run src/api/client.test.ts -t "calls the API under /api/v1 and return
 
 </details>
 
+#### `web/src/components/AccountData.test.tsx`
+
+**What it checks:** Your data on the Profile page: deleting the account needs the password and a tick, the backup downloads, and a chosen backup file is restored or its refusal explained.
+
+**Tests:** 4. **Case IDs:** UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/components/AccountData.test.tsx
+npx vitest run src/components/AccountData.test.tsx -t "asks for the password and a tick before "   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- your data and account: [UT-WEB-003] asks for the password and a tick before it will delete, and shows a wrong password
+- your data and account: [UT-WEB-003] downloads the backup file
+- your data and account: [UT-WEB-003] sends a chosen backup file and says what came back
+- your data and account: [UT-WEB-003] shows the reason when a file is refused
+
+</details>
+
 #### `web/src/components/EmailGate.test.tsx`
 
 **What it checks:** The 6-digit email code box: digits only, focus, send again with its wait message, sign out, and the confirmed notice.
@@ -2382,48 +2412,47 @@ npx vitest run src/components/EmailGate.test.tsx -t "shows the address, keeps on
 
 </details>
 
-#### `web/src/legacy/LegacyHome.test.tsx`
+#### `web/src/components/NotificationBell.test.tsx`
 
-**What it checks:** The old home page inside React renders all its parts and links work under /next/.
+**What it checks:** The notification bell: unread count, messages shown as plain text with icons, the full announcement in an overlay, mark one or all read, and quiet when the server is down.
 
-**Tests:** 2. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 4. **Case IDs:** UT-WEB-003.
 
 **Run it by hand:**
 
 ```bash
 cd web
-npx vitest run src/legacy/LegacyHome.test.tsx
-npx vitest run src/legacy/LegacyHome.test.tsx -t "renders the header, the demo form, the s"   # tests whose name contains this text
+npx vitest run src/components/NotificationBell.test.tsx
+npx vitest run src/components/NotificationBell.test.tsx -t "shows the unread count, lists the messag"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
 
-- LegacyHome (the old home page inside React): renders the header, the demo form, the sections and the footer
-- LegacyHome (the old home page inside React): links to the old pages and pictures by absolute path, so they work under /next/
+- the notification bell: [UT-WEB-003] shows the unread count, lists the messages with an icon, as plain text and marks one read
+- the notification bell: [UT-WEB-003] opens the whole announcement in an overlay and closes it
+- the notification bell: [UT-WEB-003] marks everything read and hides the count
+- the notification bell: [UT-WEB-003] stays quiet when the server cannot be reached
 
 </details>
 
-#### `web/src/legacy/LegacyPages.test.tsx`
+#### `web/src/components/ReportIssue.test.tsx`
 
-**What it checks:** The old pages inside React render, link to React routes, and the Create page starts empty with its background tools hidden until needed.
+**What it checks:** Report a problem: the form asks for a few words, sends the report, says thank you, and shows the server's message on a refusal.
 
-**Tests:** 5. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 2. **Case IDs:** UT-WEB-003.
 
 **Run it by hand:**
 
 ```bash
 cd web
-npx vitest run src/legacy/LegacyPages.test.tsx
-npx vitest run src/legacy/LegacyPages.test.tsx -t "each page renders its markup"   # tests whose name contains this text
+npx vitest run src/components/ReportIssue.test.tsx
+npx vitest run src/components/ReportIssue.test.tsx -t "opens a form, asks for a few words, send"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
 
-- the old pages inside React: each page renders its markup
-- the old pages inside React: links point at the React routes, not at the old .html files
-- the old pages inside React: the create page has Remove background with Keep and Undo, all hidden until they are needed
-- the old pages inside React: the create page has a background picker the user fills in, with nothing chosen for them
-- the old pages inside React: the create page starts empty: no sample product, no demo row, and a place to say what was saved
+- report a problem: [UT-WEB-003] opens a form, asks for a few words, sends the report and says thank you
+- report a problem: [UT-WEB-003] shows the server's reason when the report is refused
 
 </details>
 
@@ -2708,6 +2737,49 @@ npx vitest run src/pages/AdminContent.test.tsx -t "lists ads, products and brand
 
 </details>
 
+#### `web/src/pages/AdminNotify.test.tsx`
+
+**What it checks:** Admin notifications: send to everyone, find one person by email, and a title is required.
+
+**Tests:** 3. **Case IDs:** UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/pages/AdminNotify.test.tsx
+npx vitest run src/pages/AdminNotify.test.tsx -t "sends to everyone and clears the form"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- admin: send a notification: [UT-WEB-003] sends to everyone and clears the form
+- admin: send a notification: [UT-WEB-003] finds one person by email and says so when nobody has it
+- admin: send a notification: [UT-WEB-003] asks for a title before sending
+
+</details>
+
+#### `web/src/pages/AdminReports.test.tsx`
+
+**What it checks:** Admin problem reports: listed as plain text, closed with an answer, and an empty state.
+
+**Tests:** 2. **Case IDs:** UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/pages/AdminReports.test.tsx
+npx vitest run src/pages/AdminReports.test.tsx -t "lists the reports as text and closes one"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- admin: problem reports: [UT-WEB-003] lists the reports as text and closes one with an answer
+- admin: problem reports: [UT-WEB-003] says so when there is nothing to show
+
+</details>
+
 #### `web/src/pages/Create.test.tsx`
 
 **What it checks:** The React Create page keeps every data-testid of the old page and starts at step 1 with Approve and Download off.
@@ -2733,7 +2805,7 @@ npx vitest run src/pages/Create.test.tsx -t "keeps every data-testid of the old 
 
 **What it checks:** The React Home page keeps every data-testid, opens sign-in for #signin, and sign-up finishes only with the right emailed code.
 
-**Tests:** 4. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 6. **Case IDs:** UT-WEB-003.
 
 **Run it by hand:**
 
@@ -2746,9 +2818,52 @@ npx vitest run src/pages/Home.test.tsx -t "keeps every data-testid of the old pa
 <details><summary>Every test in this file</summary>
 
 - Home page in React: keeps every data-testid of the old page, so the browser tests still find each part
+- Home page in React: marks the emphasised words of the headline in both languages, so both get the curved line
 - Home page in React: opens the sign-in screen for #signin and hides the page under it
 - Home page in React: renders every data-testid of the old sign-in frame inside the frame
 - Home page in React: sign-up waits for the emailed code: the code step shows, and only the right code finishes
+- Home page in React: [UT-WEB-003] shows the notification bell in the top bar only when signed in
+
+</details>
+
+#### `web/src/pages/Legal.test.tsx`
+
+**What it checks:** The Terms and Privacy pages can be read in Bangla and switched back to English.
+
+**Tests:** 1. **Case IDs:** UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/pages/Legal.test.tsx
+npx vitest run src/pages/Legal.test.tsx -t "… can be read in Bangla and switched bac"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the notices in Bangla: [UT-WEB-003] … can be read in Bangla and switched back
+
+</details>
+
+#### `web/src/pages/PasswordReset.test.tsx`
+
+**What it checks:** Forgot password sends the address and says to check the inbox; reset password checks the length, can show the password, and confirms when saved.
+
+**Tests:** 2. **Case IDs:** UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/pages/PasswordReset.test.tsx
+npx vitest run src/pages/PasswordReset.test.tsx -t "sends the address, then asks the person "   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- forgot password: [UT-WEB-003] sends the address, then asks the person to check the inbox
+- reset password: [UT-WEB-003] checks the length, can show the password, and confirms when saved
 
 </details>
 
@@ -2812,6 +2927,28 @@ npx vitest run src/pages/create/model.test.ts -t "a saved layout comes back as t
 - the ad editor's model: hidden or empty extra texts are not saved
 - the ad editor's model: risky claims are found unless allowed, and Fix it takes them out
 - the ad editor's model: Bangla ads show Bangla digits
+
+</details>
+
+#### `web/src/router.test.ts`
+
+**What it checks:** Which way the page slides on a page change: forward when going deeper, back when going up, a gentle rise between pages of the same level.
+
+**Tests:** 3. **Case IDs:** UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/router.test.ts
+npx vitest run src/router.test.ts -t "goes forward when the next page is deepe"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the direction of a page change: [UT-WEB-003] goes forward when the next page is deeper in the app
+- the direction of a page change: [UT-WEB-003] goes back when the next page is higher up
+- the direction of a page change: [UT-WEB-003] rises gently between pages of the same level and does nothing on the same page
 
 </details>
 
@@ -3128,9 +3265,6 @@ demo users on a running API.
 | `scripts/smoke_test.py` | Uses the running API like a user (sign up, brand, product, photo, ad, download) and prints one PASS or FAIL line per check | `python scripts/smoke_test.py http://localhost:8000` | `make verify-e2e` |
 | `scripts/e2e_admin.py` | The admin console against a running API: secret-word sign-in, overview, users, suspend one throw-away user | start the API with `ADMIN_EMAILS=admin@demo.adbanao.test=banao-demo-secret`, run `python scripts/seed_demo.py`, then `python scripts/e2e_admin.py http://localhost:8000` | `make verify-e2e` |
 | `scripts/seed_demo.py` | The demo accounts can be created, and a second run changes nothing | `python scripts/seed_demo.py http://localhost:8000` (twice) | `make verify-e2e` |
-| `scripts/hero_behaviour.py` | The React home hero (sample ad maker) behaves exactly like the old one: same clicks and typing on both, compares fields, ad, checks, buttons, focus and a picture after every step | `python scripts/hero_behaviour.py http://localhost:8000` (needs Playwright and `web/dist`) | `react-parity` |
-| `scripts/visual_pages.py` | Every page rewritten in React matches its old copy at `/next/legacy/<name>` pixel for pixel: three window sizes, light and dark, English and Bangla; differences are drawn in `parity-out/` | `SEED_DEMO=true make run`, then `python scripts/visual_pages.py http://localhost:8000` | `react-parity` |
-| `scripts/visual_match.py` | The old home page (`frontend/index.html`) and the React home page match pixel for pixel at several widths, light and dark; pictures in `visual-out/` | `make visual-match` (after `npm run build` in `web/`) | `visual-match` |
 | `scripts/page_shots.py` | Opens every React page at several window sizes as the demo users: fits the window, no script errors; saves a picture of each | `make page-shots` (admin pages need `SHOTS_ADMIN_EMAIL`, `SHOTS_ADMIN_PASSWORD`, `SHOTS_ADMIN_SECRET`) | `page-shots` |
 | `scripts/selenium_auth.py` | The real sign-up, sign-in and sign-out screens in Chrome | `python scripts/selenium_auth.py http://localhost:8000 --show` | older check, kept for demos |
 | `scripts/e2e_ad.py` | The core feature in a real browser: make an ad, edit the headline on the page, see it saved, download the PNG | `python scripts/e2e_ad.py http://localhost:8000` (needs Playwright) | older check, kept for demos |
