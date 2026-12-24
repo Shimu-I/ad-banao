@@ -32,12 +32,21 @@ class UnitOfWork:
     Args:
         session_factory: Opens the session (the app's sessionmaker, or a test session).
         publish: Called with the recorded events after a successful commit; None publishes nothing.
+        owns_session: False when the session belongs to someone else (the request's session): leaving the block
+            still rolls back what was not committed, but leaves the session open for its owner to close.
     """
 
-    def __init__(self, session_factory: Callable[[], Session], publish: Publisher | None = None) -> None:
+    def __init__(
+        self,
+        session_factory: Callable[[], Session],
+        publish: Publisher | None = None,
+        *,
+        owns_session: bool = True,
+    ) -> None:
         """Keep the factory and the publisher; the session opens when the block starts."""
         self._session_factory = session_factory
         self._publish = publish
+        self._owns_session = owns_session
         self._events: list[DomainEvent] = []
         self._session: Session | None = None
 
@@ -63,7 +72,8 @@ class UnitOfWork:
             session.rollback()
         finally:
             self._events = []
-            session.close()
+            if self._owns_session:
+                session.close()
             self._session = None
 
     def repository(self, model: type[T]) -> Repository[T]:
@@ -80,3 +90,8 @@ class UnitOfWork:
         published, self._events = self._events, []
         if self._publish is not None and published:
             self._publish(published)
+
+
+def request_units(session: Session, publish: Publisher | None = None) -> Callable[[], "UnitOfWork"]:
+    """Units of work on a request's session, which the request (not the unit of work) closes at its end."""
+    return lambda: UnitOfWork(lambda: session, publish, owns_session=False)

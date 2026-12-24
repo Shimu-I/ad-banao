@@ -7,7 +7,6 @@ from fastapi import Path, Query, Response, UploadFile
 from app.core.config import Settings
 from app.core.errors import AppError, PayloadTooLargeError, ValidationFailedError
 from app.domain.images import MAX_BYTES, ImageRejected
-from app.domain.moderation import bad_words_message, find_bad_words
 from app.providers import vision
 from app.schemas.types import MAX_ID
 
@@ -48,21 +47,6 @@ def image_error(exc: ImageRejected) -> AppError:
     """Turn a rejected image into an error to raise: too large (413) or not acceptable (422)."""
     error = PayloadTooLargeError if exc.code == "too_large" else ValidationFailedError
     return error(exc.message, code=exc.code)
-
-
-def reject_bad_words(where: str, *texts: object) -> None:
-    """Refuse rude or inappropriate words in anything that can end up in an ad."""
-    flat: list[str] = []
-    for item in texts:
-        if isinstance(item, (list, tuple, set)):
-            flat.extend(str(x) for x in item)
-        elif isinstance(item, dict):
-            flat.extend(str(x) for x in item.values())
-        elif item:
-            flat.append(str(item))
-    words = find_bad_words(*flat)
-    if words:
-        raise ValidationFailedError(bad_words_message(words, where), code="inappropriate_text")
 
 
 def screen_photo(settings: Settings, data: bytes) -> str:

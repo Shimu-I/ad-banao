@@ -20,7 +20,10 @@ from app.domain.email_policy import EmailPolicy
 from app.domain.generation import Provider
 from app.domain.security import hash_token
 from app.repositories import SessionRepository
+from app.services.activity_log import activity_log
+from app.services.ads import AdService
 from app.services.email_policy import build_email_policy
+from app.services.uow import request_units
 from app.storage import Storage
 
 SESSION_COOKIE = "adbanao_session"
@@ -64,6 +67,14 @@ def get_route_resources(settings: RequestSettings, storage: FileStorage, provide
 
 
 Resources = Annotated[RouteResources, Depends(get_route_resources)]
+
+
+def get_ad_service(resources: Resources, db: Session = Depends(get_db)) -> AdService:
+    """The ad use cases on this request's session; their events go to the activity log after each commit."""
+    return AdService(request_units(db, activity_log(db)), resources.storage, resources.providers, resources.settings)
+
+
+Ads = Annotated[AdService, Depends(get_ad_service)]
 
 
 def get_current_session(

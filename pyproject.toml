@@ -80,9 +80,6 @@ layers = [
     "(app.ai) : app.rendering : (app.jobs) : (app.repositories) : app.providers",
     "app.domain",
 ]
-ignore_imports = [
-    "app.domain.ads -> app.rendering.*",  # P2-05: rendering calls move into AdService
-]
 
 [[tool.importlinter.contracts]]
 name = "domain is pure"
@@ -105,7 +102,6 @@ forbidden_modules = [
     "app.verification",
 ]
 ignore_imports = [
-    "app.domain.ads -> app.rendering.*",  # P2-05: rendering calls move into AdService
     "app.domain.ai_background -> app.core.config",  # TODO(P2-11): settings reach it through the AI adapter
     "app.domain.ai_background -> httpx",  # TODO(P2-11): the Cloudflare call moves to a provider adapter
 ]

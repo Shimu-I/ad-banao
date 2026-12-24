@@ -82,10 +82,12 @@ its own approval ([ADR 0011](adr/0011-immutable-ad-versions.md)).
 
 | Folder | What is in it |
 | --- | --- |
-| `backend/app/api/v1/` | Routers: auth, admin, brands, products, ads, health. Some still hold logic and queries (moved out in P2) |
+| `backend/app/api/v1/` | Routers: auth, admin, brands, products, ads, health. The ads router is HTTP only (P2-05); the others still hold logic and queries (moved out in P2-06/07) |
+| `backend/app/services/` | Use cases on a unit of work: `ads.py` (AdService), `uow.py`, `activity_log.py` (events after commit), auth helpers |
+| `backend/app/repositories/` | Owner-scoped queries with eager loading: users, sessions, brands, products, ads |
 | `backend/app/domain/` | Pure logic: normalising, grounding, generation, moderation, images, roles, security, records (Protocols) |
 | `backend/app/providers/` | Network adapters: LLM (Gemini, Groq), mail (Gmail Apps Script, SMTP, Mailjet, Brevo), vision (Gemini) |
-| `backend/app/rendering/` | Scene, layout, templates, backgrounds, fonts: scene -> PNG |
+| `backend/app/rendering/` | Scene, layout, templates, backgrounds, fonts; `drawing.py` turns a saved scene into a PNG |
 | `backend/app/verification/` | The ad checks (price, claims, brand, integrity) |
 | `backend/app/storage/` | Photo storage: local folder, database, S3 |
 | `backend/app/db/` | Models, session, URL helper, activity log |

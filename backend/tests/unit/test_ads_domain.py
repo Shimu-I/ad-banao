@@ -11,8 +11,9 @@ pytest.importorskip("pydantic")
 
 from PIL import Image
 
-from app.domain.ads import SceneError, build_scene, check_choices, content_hash, render_scene, store_png
+from app.domain.ads import SceneError, build_scene, content_hash, store_png
 from app.rendering.backgrounds import BACKGROUNDS, load_background
+from app.rendering.drawing import check_choices, render_scene
 from app.schemas.ads import AdCreate, AdUpdate
 
 

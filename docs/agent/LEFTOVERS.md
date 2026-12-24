@@ -340,3 +340,13 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   `repositories/catalogue.py` (Brand, Product, Ad). Queries are scoped by owner `user_id`; `workspace_id` scoping is P3-03.
 - Routers call the repositories directly until the services exist (P2-05..07); other SQL in routers (auth flows, brand
   name checks, admin `db.get(User, ...)` and aggregate stats) moves with those services.
+
+## P2-05 AdService
+- IT-UOW-002 passes (tests/integration/test_ad_service_events.py); the P2-03 notes on it and on "no service uses the
+  UnitOfWork" are resolved for ads. Brands, products, auth and admin still commit through `get_db` (P2-06/07).
+- The auth dependency (`get_current_session`) reads through the request session, so a transaction is open until the
+  service's first block ends; the AI and storage calls themselves run with none open. Long AI calls become jobs in P2-08.
+- `ai_background` keeps its per-process daily counter and its own Cloudflare call (P2-11, P3-09).
+- Setup-only test edits: imports of `render_scene`/`check_choices` (now app/rendering/drawing.py) in three unit test
+  files, the monkeypatch target `render_ad`, and REG-007's direct call of `list_ads` (now takes the service). No
+  assertion changed.

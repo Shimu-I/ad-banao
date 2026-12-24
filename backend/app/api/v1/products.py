@@ -16,7 +16,6 @@ from app.api.v1.common import (
     binary_route,
     image_error,
     read_upload,
-    reject_bad_words,
     screen_photo,
 )
 from app.api.v1.deps import AiProviders, FileStorage, RequestSettings, get_current_user, get_verified_user
@@ -43,6 +42,7 @@ from app.schemas.profiles import (
     Readiness,
     ReadinessIssue,
 )
+from app.services.text_checks import reject_bad_words
 
 router = APIRouter(prefix="/products", tags=["products"])
 

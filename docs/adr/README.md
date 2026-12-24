@@ -22,6 +22,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0015](0015-app-factory-and-per-app-resources.md) | One app factory; each app owns its engine, storage and AI providers | Proposed (P2-01) |
 | [0016](0016-settings-groups-and-catalogue-enums.md) | Settings in groups with the old names kept; catalogue values as StrEnums | Proposed (P2-02) |
 | [0017](0017-app-errors-and-unit-of-work.md) | Application errors instead of HTTP exceptions; a unit of work that publishes events after commit | Proposed (P2-03) |
+| [0018](0018-ad-service-short-transactions.md) | AdService on the request's session in short transactions; activity lines after commit | Proposed (P2-05) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

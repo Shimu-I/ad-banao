@@ -6,9 +6,10 @@ from typing import Any
 
 import pytest
 
-from app.domain import ads
-from app.domain.ads import SCENE_VERSION, SceneError, build_scene, check_choices, render_scene
+from app.domain.ads import SCENE_VERSION, SceneError, build_scene
+from app.rendering import drawing
 from app.rendering.backgrounds import load_background
+from app.rendering.drawing import check_choices, render_scene
 from app.rendering.scene import AdScene
 
 TEXTS = {"headline": "Mustard Oil", "tagline": "Pure", "cta": "Buy", "description": "Cold pressed."}
@@ -131,7 +132,7 @@ def drawn(monkeypatch) -> list[AdScene]:
         scenes.append(scene)
         return b"PNG"
 
-    monkeypatch.setattr(ads, "render_ad", fake_render)
+    monkeypatch.setattr(drawing, "render_ad", fake_render)
     return scenes
 
 
