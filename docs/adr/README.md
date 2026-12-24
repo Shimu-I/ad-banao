@@ -17,7 +17,8 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0010](0010-workspace-tenancy.md) | Workspaces own all business data | Accepted |
 | [0011](0011-immutable-ad-versions.md) | Immutable ad versions; approval belongs to one version | Accepted (replaces 0004 at P3-07) |
 | [0012](0012-postgres-job-queue.md) | A PostgreSQL job queue instead of a message broker | Accepted |
-| [0013](0013-local-first-single-go-live.md) | Build and verify locally first, go live once at the end | Accepted |
+| [0013](0013-local-first-single-go-live.md) | Build and verify locally first, go live once at the end | Accepted; amended by 0014 (merged PRs deploy app code) |
+| [0014](0014-supabase-gmail-and-deploy-on-merge.md) | Supabase and Gmail replace Neon and Brevo; merged pull requests deploy | Accepted |
 
 Template (from `docs/agent/STANDARDS.md`):
 

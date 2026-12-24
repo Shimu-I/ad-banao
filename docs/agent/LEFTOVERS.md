@@ -285,3 +285,24 @@ One block per finished task. Remove a line when it is done; name the task that w
   GitHub until docs/testing reaches CI (owner decision; the exceptions step already had this problem in security.yml).
 - No catalogue case checks "every workflow run step is a make target"; LINT-ALL-024 proposed to the user.
 - lychee.toml now also excludes venv/ (third-party package docs in the Linux environment broke make docs-links).
+
+## Ledger reconciled with the repo (2026-12-24)
+Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. Rows were moved to match the code:
+- P2-12 done: SEC-HDR-001 and SEC-CSRF-001 tagged and passing (backend/tests/api/test_api_headers_csrf.py, 22 tests).
+  Done out of order: dependency P2-01 is still todo. PR #165 merged with its `parity` check failing; that check was
+  removed in #195, and the follow-up #186 passed every check.
+- P3-13 / P3-14 still wip: email policy (domain/services email_policy.py, providers/dns.py) and the emailed sign-up code
+  (#166) exist. Mail goes through Gmail, not Brevo as the P3-14 title says (needs a plan update or ADR).
+- P4-04 wip: React sign-up code step, forgot/reset pages (#166, #168, #184); not RHF + Zod, no features/auth split.
+- P4-05 wip: Home.tsx in React (#153, #162, #173); web/src/legacy/home.html still exists.
+- P4-10 wip: admin pages in React (analytics, users, notify, reports, content: #160, #161, #174, #182).
+- P4-12 wip: frontend/ removed (#196), old page copies and pixel checks removed (#195). Left: web/src/legacy/
+  (home.html, pages/, css), LEGACY_PAGE_REDIRECTS in backend/app/main.py, SPA still mounted at /next, not /.
+- P4-13 / P4-14 new rows: notifications and problem reports were built without their own catalogue cases; the team
+  must add cases (invariant 9) before they can be done.
+- P7-01 wip: backend/app/storage/s3.py targets R2 / AWS S3 / moto; the plan says MinIO locally and Neon at go-live.
+  No blob copy script or presigned GET yet. Dependency P3-05 still todo.
+- P7-03 wip: route splitting, caching and compression (#167), keep-warm ping (#191); no Lighthouse check yet.
+- P7-09 wip: privacy and terms pages in en and bn (#155, #188), backup download, restore and self-delete on Profile
+  (#187, #189, #199). No workspaces yet, so no workspace erasure (P3-03).
+- Docs say Supabase and Gmail where the phase files say Neon and Brevo (#178, #169): plan drift for the user to settle.
