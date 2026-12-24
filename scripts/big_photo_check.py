@@ -10,7 +10,6 @@ printed. Watch the service's memory graph in the Render dashboard while it runs:
 """
 
 import getpass
-import http.cookiejar
 import io
 import json
 import os
@@ -21,6 +20,7 @@ import urllib.request
 import uuid
 from collections.abc import Callable
 
+from csrf_client import csrf_opener
 from PIL import Image
 
 WIDTH, HEIGHT = 4928, 3264  # 16.1 MP, a common 3:2 camera sensor size
@@ -42,7 +42,7 @@ def big_jpeg() -> bytes:
 def http_sender(base_url: str, timeout: float = 120.0) -> Send:
     """send(method, path, body=None, file=None) over HTTP, keeping the sign-in cookie. `file` is (name, bytes, type)."""
     base = base_url.rstrip("/")
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    opener = csrf_opener()
 
     def send(
         method: str, path: str, body: object = None, file: tuple[str, bytes, str] | None = None

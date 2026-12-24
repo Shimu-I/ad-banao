@@ -10,9 +10,20 @@ import {
   type SyntheticEvent,
 } from "react";
 
+import { NotificationBell } from "@/components/NotificationBell";
+import { go } from "@/lib/nav";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/admin.css?raw";
+import contentCss from "./adminContent.css?raw";
+import analyticsCss from "./adminAnalytics.css?raw";
+import userCss from "./adminUser.css?raw";
+import notifyCss from "./adminNotify.css?raw";
+import reportsCss from "./adminReports.css?raw";
+import { AdminAnalytics, type AnalyticsData } from "./AdminAnalytics";
+import { AdminContent } from "./AdminContent";
 import { AdminIcons } from "./AdminIcons";
+import { AdminNotify } from "./AdminNotify";
+import { AdminReports } from "./AdminReports";
 import { T } from "./adminCopy";
 
 const FONTS = [
@@ -64,11 +75,15 @@ interface UserRow {
   sign_ins: number;
   brands: number;
   products: number;
+  ads: number;
+  suspended_at?: string | null;
 }
 interface UserDetail extends UserRow {
   phone: string | null;
   open_sessions: number;
   has_secret_word?: boolean;
+  suspended_reason?: string | null;
+  usage?: Array<{ event_type: string; count: number }>;
   recent_events: EventRow[];
 }
 interface EventRow {
@@ -167,13 +182,11 @@ const STATS: Array<
 const COLS: Array<[string | null, string]> = [
   ["name", "h.name"],
   ["email", "h.email"],
-  [null, "h.business"],
-  [null, "h.lang"],
   ["joined", "h.joined"],
   ["last_active", "h.last"],
   ["sign_ins", "h.signins"],
-  ["brands", "h.brands"],
   ["products", "h.products"],
+  ["ads", "h.ads"],
   [null, "h.status"],
 ];
 const EV_ICON: Record<string, [string, string]> = {
@@ -216,6 +229,8 @@ const niceMax = (m: number) => {
   const f = m / p;
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
 };
+
+type ChartKey = "signups" | "active" | "ads";
 
 interface Ctx {
   t: (key: string, vars?: Vars) => string;
@@ -271,9 +286,9 @@ function ChartCard({
 }: {
   c: Ctx;
   id: string;
-  k: "signups" | "active";
+  k: ChartKey;
   mode: "chart" | "table";
-  setMode: (k: "signups" | "active", m: "chart" | "table") => void;
+  setMode: (k: ChartKey, m: "chart" | "table") => void;
   titleKey: string;
   iconId: string;
   points: Point[];
@@ -444,9 +459,11 @@ export function Admin() {
   const [dEnd, setDEnd] = useState(today);
 
   const [overview, setOverview] = useState<Overview | null>(null);
-  const [chartMode, setChartMode] = useState<{ signups: "chart" | "table"; active: "chart" | "table" }>({
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [chartMode, setChartMode] = useState<Record<ChartKey, "chart" | "table">>({
     signups: "chart",
     active: "chart",
+    ads: "chart",
   });
   const [resizeTick, setResizeTick] = useState(0);
 
@@ -478,9 +495,11 @@ export function Admin() {
   const [whoOpen, setWhoOpen] = useState(false);
 
   const [detail, setDetail] = useState<UserDetail | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const lastFocus = useRef<Element | null>(null);
-  const panelIn = useRef<HTMLDivElement>(null);
+  // the user page (#user/<id>) replaces the dashboard while it is open
+  const [userId, setUserId] = useState<number | null>(null);
+  const [userMissing, setUserMissing] = useState(false);
+  const panelOpen = userId !== null;
+  const panelIn = useRef<HTMLHeadingElement>(null);
 
   const [toastState, setToastState] = useState<{ msg: string; bad: boolean; shown: boolean }>({
     msg: "",
@@ -491,7 +510,8 @@ export function Admin() {
   const tipRef = useRef<HTMLDivElement>(null);
   const tabsCard = useRef<HTMLElement>(null);
 
-  const [confirmText, setConfirmText] = useState({ title: "", body: "", yes: "", danger: false });
+  const [confirmText, setConfirmText] = useState({ title: "", body: "", yes: "", danger: false, reason: false });
+  const [reason, setReason] = useState("");
   const [confirmAsk, setConfirmAsk] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const confirmResolve = useRef<((ok: boolean) => void) | null>(null);
@@ -524,7 +544,11 @@ export function Admin() {
     return fmtDate(iso);
   };
 
-  usePageChrome({ title: lang === "bn" ? "অ্যাডবানাও অ্যাডমিন" : "AdBanao Admin", css, fonts: FONTS });
+  usePageChrome({
+    title: lang === "bn" ? "অ্যাডবানাও অ্যাডমিন" : "AdBanao Admin",
+    css: css + contentCss + notifyCss + reportsCss + analyticsCss + userCss,
+    fonts: FONTS,
+  });
   useLayoutEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
@@ -564,7 +588,7 @@ export function Admin() {
   const fail = (err: unknown) => {
     const e = err as ApiFail;
     if (e.status === 401 || (e.status === 403 && e.message === "Admin sign-in required.")) {
-      window.location.href = "/next/admin-login";
+      go("/next/admin-login");
       return;
     }
     if (e.status === 403 && !meRef.current) {
@@ -606,6 +630,9 @@ export function Admin() {
     if (view !== "app" || !periodReady) return;
     api<Overview>("GET", "/admin/overview?" + qs(periodParams()))
       .then((o) => setOverview(o))
+      .catch(fail);
+    api<AnalyticsData>("GET", "/admin/analytics?" + qs(periodParams()))
+      .then((a) => setAnalytics(a))
       .catch(fail);
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [view, period, range, reloadKey]);
@@ -656,11 +683,18 @@ export function Admin() {
   // ---- the left menu, the tabs and the address hash ----
   const route = useCallback(() => {
     const hash = (location.hash || "#dashboard").slice(1);
-    setNavOn(hash);
-    if (hash === "users" || hash === "activity") {
-      setTab(hash);
-      tabsCard.current?.scrollIntoView?.({ block: "start" });
+    const user = /^user\/(\d+)$/.exec(hash);
+    if (user) {
+      setUserId(+user[1]);
+      setNavOn("users");
+      setSideOpen(false);
+      window.scrollTo?.(0, 0);
+      return;
     }
+    setUserId(null);
+    setNavOn(hash);
+    if (hash === "users" || hash === "activity") setTab(hash);
+    window.scrollTo?.(0, 0);
     setSideOpen(false);
   }, []);
   const ready = view === "app" && !!overview && !!usersData && !!actData;
@@ -700,32 +734,47 @@ export function Admin() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [panelOpen]);
 
-  // ---- the user panel ----
-  async function openPanel(id: number) {
-    lastFocus.current = document.activeElement;
+  // ---- the user page ----
+  async function loadUser(id: number) {
     try {
       const d = await api<UserDetail>("GET", "/admin/users/" + id);
+      setUserMissing(false);
       setDetail(d);
-      setPanelOpen(true);
     } catch (e) {
-      fail(e);
+      if ((e as ApiFail).status === 404) {
+        setDetail(null);
+        setUserMissing(true);
+      } else fail(e);
     }
   }
-  function closePanel() {
-    setPanelOpen(false);
-    setDetail(null);
-    const f = lastFocus.current as HTMLElement | null;
-    if (f && f.focus) f.focus();
-  }
   useEffect(() => {
-    if (panelOpen) panelIn.current?.focus();
-  }, [panelOpen]);
+    if (view !== "app" || userId === null) {
+      setDetail(null);
+      setUserMissing(false);
+      return;
+    }
+    void loadUser(userId).then(() => panelIn.current?.focus());
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, userId]);
+  function openPanel(id: number) {
+    location.hash = "user/" + id;
+  }
+  function closePanel() {
+    location.hash = "users";
+  }
 
   // ---- the confirm box ----
-  function askConfirm(title: string, body: string, yes: string, danger?: boolean): Promise<boolean> {
+  function askConfirm(
+    title: string,
+    body: string,
+    yes: string,
+    danger?: boolean,
+    withReason?: boolean,
+  ): Promise<boolean> {
     return new Promise((resolve) => {
       confirmResolve.current = resolve;
-      setConfirmText({ title, body, yes, danger: !!danger });
+      setReason("");
+      setConfirmText({ title, body, yes, danger: !!danger, reason: !!withReason });
       setConfirmAsk((n) => n + 1);
     });
   }
@@ -739,19 +788,25 @@ export function Admin() {
     const a = ACTIONS[kind];
     const d = detail;
     if (!d) return;
-    void askConfirm(t(a.k + ".t"), t(a.k + ".b", { n: d.display_name }), t(a.label), a.danger).then(async (ok) => {
-      if (!ok) return;
-      try {
-        if (a.out) await api("POST", "/admin/users/" + d.id + "/sign-out");
-        else await api("PATCH", "/admin/users/" + d.id, a.body);
-        toast(t(a.toast));
-        setReloadKey((n) => n + 1);
-        await openPanel(d.id);
-      } catch (e) {
-        toast((e as Error).message || t("t.fail"), true);
-      }
-    });
+    const withReason = kind === "suspend";
+    void askConfirm(t(a.k + ".t"), t(a.k + ".b", { n: d.display_name }), t(a.label), a.danger, withReason).then(
+      async (ok) => {
+        if (!ok) return;
+        try {
+          const note = withReason ? reasonRef.current.trim() : "";
+          if (a.out) await api("POST", "/admin/users/" + d.id + "/sign-out");
+          else await api("PATCH", "/admin/users/" + d.id, note ? { ...a.body, reason: note } : a.body);
+          toast(t(a.toast));
+          setReloadKey((n) => n + 1);
+          await loadUser(d.id);
+        } catch (e) {
+          toast((e as Error).message || t("t.fail"), true);
+        }
+      },
+    );
   }
+  const reasonRef = useRef("");
+  reasonRef.current = reason;
 
   function download(path: string, name: string) {
     api<Response>("GET", path, undefined, true)
@@ -797,7 +852,7 @@ export function Admin() {
   };
 
   const ctx: Ctx = { t, nf, fmtDay, tipProps };
-  const setMode = (k: "signups" | "active", m: "chart" | "table") => setChartMode((cur) => ({ ...cur, [k]: m }));
+  const setMode = (k: ChartKey, m: "chart" | "table") => setChartMode((cur) => ({ ...cur, [k]: m }));
   void resizeTick; // a window resize re-draws the charts at the new width
 
   const statusEl = (u: UserRow) => (
@@ -868,16 +923,18 @@ export function Admin() {
               <Icon id="i-clock" />
               <span>{t("nav.activity")}</span>
             </a>
-            <span className="soon" aria-disabled="true">
+            <a href="#analytics" data-nav="analytics" className={navOn === "analytics" ? "on" : undefined}>
               <Icon id="i-chart" />
               <span>{t("nav.analytics")}</span>
-              <em>{t("soon")}</em>
-            </span>
-            <span className="soon" aria-disabled="true">
-              <Icon id="i-gear" />
-              <span>{t("nav.settings")}</span>
-              <em>{t("soon")}</em>
-            </span>
+            </a>
+            <a href="#notifications" data-nav="notifications" className={navOn === "notifications" ? "on" : undefined}>
+              <Icon id="i-bell" />
+              <span>{t("nav.notify")}</span>
+            </a>
+            <a href="#reports" data-nav="reports" className={navOn === "reports" ? "on" : undefined}>
+              <Icon id="i-flag" />
+              <span>{t("nav.reports")}</span>
+            </a>
           </nav>
           <div className="side-card" aria-hidden="true">
             <svg viewBox="0 0 120 70" className="shop">
@@ -946,6 +1003,7 @@ export function Admin() {
                 <span className="knob"></span>
                 <Icon id="i-moon" cls="moon" />
               </button>
+              <NotificationBell lang={lang} />
               <div className="who">
                 <button
                   className="who-btn"
@@ -975,7 +1033,7 @@ export function Admin() {
                       void api("POST", "/auth/logout")
                         .catch(() => {})
                         .then(() => {
-                          window.location.href = "/next/admin-login";
+                          go("/next/admin-login");
                         });
                     }}
                   >
@@ -1012,8 +1070,11 @@ export function Admin() {
               </button>
             </section>
 
-            <div id="app" hidden={view !== "app"}>
-              <div className="bar">
+            <div id="app" hidden={view !== "app" || panelOpen}>
+              <div
+                className="bar"
+                style={navOn === "notifications" || navOn === "reports" ? { display: "none" } : undefined}
+              >
                 <div className="seg" role="group" aria-label="Period" id="period">
                   <button
                     type="button"
@@ -1108,116 +1169,152 @@ export function Admin() {
                   </button>
                 </div>
               </div>
-              <p className="note" id="rangeNote">
+              <p className="note" id="rangeNote" hidden={navOn === "notifications" || navOn === "reports"}>
                 {overview ? t("range", { a: fmtDay(overview.start, true), b: fmtDay(overview.end, true) }) : ""}
               </p>
 
-              <section className="stats" id="stats" aria-label="Summary">
-                {overview &&
-                  STATS.map(([key, label, ic]) => {
-                    const st = overview[key];
-                    let detailNode: ReactNode;
-                    if (key === "ads_created" && st.value === 0 && st.previous === 0)
-                      detailNode = (
-                        <>
-                          <Icon id="i-clock" />
-                          {t("comingSoon")}
-                        </>
+              <div id="pageDashboard" hidden={navOn !== "dashboard"}>
+                <section className="stats" id="stats" aria-label="Summary">
+                  {overview &&
+                    STATS.map(([key, label, ic]) => {
+                      const st = overview[key];
+                      let detailNode: ReactNode;
+                      if (st.change_pct === null)
+                        detailNode = (
+                          <>
+                            <span className="chg flat">–</span>
+                            <span className="vs">{t("noCompare")}</span>
+                          </>
+                        );
+                      else {
+                        const up = st.change_pct > 0,
+                          flat = st.change_pct === 0;
+                        detailNode = (
+                          <>
+                            <span className={"chg " + (flat ? "flat" : up ? "up" : "down")}>
+                              {(flat ? "=" : up ? "↑" : "↓") + " " + nf(Math.abs(st.change_pct)) + "%"}
+                            </span>
+                            <span className="vs">{t("vs")}</span>
+                          </>
+                        );
+                      }
+                      return (
+                        <article className="card stat" key={key}>
+                          <div className="ic">
+                            <Icon id={ic} />
+                          </div>
+                          <div className="n">{nf(st.value)}</div>
+                          <div className="l">{t(label)}</div>
+                          <div className="d">{detailNode}</div>
+                        </article>
                       );
-                    else if (st.change_pct === null)
-                      detailNode = (
-                        <>
-                          <span className="chg flat">–</span>
-                          <span className="vs">{t("noCompare")}</span>
-                        </>
-                      );
-                    else {
-                      const up = st.change_pct > 0,
-                        flat = st.change_pct === 0;
-                      detailNode = (
-                        <>
-                          <span className={"chg " + (flat ? "flat" : up ? "up" : "down")}>
-                            {(flat ? "=" : up ? "↑" : "↓") + " " + nf(Math.abs(st.change_pct)) + "%"}
-                          </span>
-                          <span className="vs">{t("vs")}</span>
-                        </>
-                      );
-                    }
-                    return (
-                      <article className="card stat" key={key}>
-                        <div className="ic">
-                          <Icon id={ic} />
-                        </div>
-                        <div className="n">{nf(st.value)}</div>
-                        <div className="l">{t(label)}</div>
-                        <div className="d">{detailNode}</div>
-                      </article>
-                    );
-                  })}
-              </section>
-
-              <div className="grid2">
-                {overview ? (
-                  <ChartCard
-                    c={ctx}
-                    mode={chartMode.signups}
-                    setMode={setMode}
-                    id="cSignups"
-                    k="signups"
-                    titleKey="c.signups"
-                    iconId="i-bars"
-                    points={overview.signups_per_day}
-                    kind="bar"
-                  />
-                ) : (
-                  <section className="card chart" id="cSignups"></section>
-                )}
-                {overview ? (
-                  <ChartCard
-                    c={ctx}
-                    mode={chartMode.active}
-                    setMode={setMode}
-                    id="cActive"
-                    k="active"
-                    titleKey="c.active"
-                    iconId="i-trend"
-                    points={overview.active_per_day}
-                    kind="line"
-                  />
-                ) : (
-                  <section className="card chart" id="cActive"></section>
-                )}
-                <section className="card topc" id="cTop">
-                  {overview && (
-                    <>
-                      <h2>
-                        <Icon id="i-trophy" />
-                        {t("c.top")}
-                      </h2>
-                      {!overview.top_users.length ? (
-                        <div className="empty">{t("noTop")}</div>
-                      ) : (
-                        <ol>
-                          {overview.top_users.map((u, i) => (
-                            <li key={i}>
-                              <span className="rk">{nf(i + 1)}</span>
-                              <Avatar name={u.user.display_name} />
-                              <div>
-                                <b>{u.user.display_name}</b>
-                                <small>{t("topLine", { s: nf(u.sign_ins), a: nf(u.actions) })}</small>
-                              </div>
-                              {u.user.is_demo ? <span className="badge demo">{t("demo")}</span> : null}
-                            </li>
-                          ))}
-                        </ol>
-                      )}
-                    </>
+                    })}
+                  {overview && analytics && (
+                    <article className="card stat blocked" data-testid="stat-blocked">
+                      <div className="ic">
+                        <Icon id="i-ban" />
+                      </div>
+                      <div className="n">{nf(analytics.suspended_accounts)}</div>
+                      <div className="l">{t("blocked")}</div>
+                      <div className="d of">{t("blockedOf", { n: nf(analytics.total_users) })}</div>
+                    </article>
                   )}
                 </section>
+
+                <div className="grid2">
+                  {overview ? (
+                    <ChartCard
+                      c={ctx}
+                      mode={chartMode.signups}
+                      setMode={setMode}
+                      id="cSignups"
+                      k="signups"
+                      titleKey="c.signups"
+                      iconId="i-bars"
+                      points={overview.signups_per_day}
+                      kind="bar"
+                    />
+                  ) : (
+                    <section className="card chart" id="cSignups"></section>
+                  )}
+                  {overview ? (
+                    <ChartCard
+                      c={ctx}
+                      mode={chartMode.active}
+                      setMode={setMode}
+                      id="cActive"
+                      k="active"
+                      titleKey="c.active"
+                      iconId="i-trend"
+                      points={overview.active_per_day}
+                      kind="line"
+                    />
+                  ) : (
+                    <section className="card chart" id="cActive"></section>
+                  )}
+                  <section className="card topc" id="cTop">
+                    {overview && (
+                      <>
+                        <h2>
+                          <Icon id="i-trophy" />
+                          {t("c.top")}
+                        </h2>
+                        {!overview.top_users.length ? (
+                          <div className="empty">{t("noTop")}</div>
+                        ) : (
+                          <ol>
+                            {overview.top_users.map((u, i) => (
+                              <li key={i}>
+                                <span className="rk">{nf(i + 1)}</span>
+                                <Avatar name={u.user.display_name} />
+                                <div>
+                                  <b>{u.user.display_name}</b>
+                                  <small>{t("topLine", { s: nf(u.sign_ins), a: nf(u.actions) })}</small>
+                                </div>
+                                {u.user.is_demo ? <span className="badge demo">{t("demo")}</span> : null}
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+                      </>
+                    )}
+                  </section>
+                </div>
               </div>
 
-              <section className="card tabs-card" id="tabsCard" ref={tabsCard}>
-                <div className="tabs" role="tablist">
+              <AdminNotify api={api} t={t} toast={toast} ago={ago} active={navOn === "notifications"} />
+              <AdminReports api={api} t={t} toast={toast} ago={ago} active={navOn === "reports"} />
+
+              <div id="pageAnalytics" hidden={navOn !== "analytics"}>
+                {analytics && (
+                  <AdminAnalytics
+                    a={analytics}
+                    t={t}
+                    nf={nf}
+                    adsChart={
+                      <ChartCard
+                        c={ctx}
+                        mode={chartMode.ads}
+                        setMode={setMode}
+                        id="cAds"
+                        k="ads"
+                        titleKey="an.adsDay"
+                        iconId="i-mega"
+                        points={analytics.ads_per_day}
+                        kind="bar"
+                      />
+                    }
+                  />
+                )}
+              </div>
+
+              <section
+                className="card tabs-card"
+                id="tabsCard"
+                ref={tabsCard}
+                hidden={navOn !== "users" && navOn !== "activity"}
+              >
+                <div className="tabs" role="tablist" style={{ display: "none" }}>
                   <button
                     role="tab"
                     id="tabUsers"
@@ -1360,13 +1457,11 @@ export function Admin() {
                                 </div>
                               </td>
                               <td>{u.email}</td>
-                              <td>{u.business_name || "–"}</td>
-                              <td>{langName(u.language)}</td>
                               <td>{fmtDate(u.created_at)}</td>
                               <td>{ago(u.last_active)}</td>
                               <td>{nf(u.sign_ins)}</td>
-                              <td>{nf(u.brands)}</td>
                               <td>{nf(u.products)}</td>
+                              <td>{nf(u.ads)}</td>
                               <td>{statusEl(u)}</td>
                             </tr>
                           );
@@ -1418,6 +1513,10 @@ export function Admin() {
                             <div>
                               <b>{nf(u.products)}</b>
                               <span>{t("h.products")}</span>
+                            </div>
+                            <div>
+                              <b>{nf(u.ads)}</b>
+                              <span>{t("h.ads")}</span>
                             </div>
                           </div>
                         </article>
@@ -1490,131 +1589,191 @@ export function Admin() {
                 </div>
               </section>
             </div>
+            {view === "app" && panelOpen && (
+              <section className="upage" id="userPage" aria-labelledby="pName" data-testid="user-page">
+                <button className="back" type="button" data-testid="panel-close" id="panelClose" onClick={closePanel}>
+                  ‹ {t("u.back")}
+                </button>
+                {userMissing && (
+                  <div className="card denied">
+                    <h2 id="pName">{t("u.notFound")}</h2>
+                  </div>
+                )}
+                {!userMissing && !detail && <p className="p-note">{t("p.loading")}</p>}
+                {detail && (
+                  <>
+                    <header className="card u-head">
+                      <span className="av big" aria-hidden="true">
+                        {initial(detail.display_name)}
+                      </span>
+                      <div className="u-who">
+                        <h2 id="pName" tabIndex={-1} ref={panelIn}>
+                          {detail.display_name}
+                        </h2>
+                        <div className="p-mail">{detail.email}</div>
+                        <div className="badges">
+                          <span className={"badge " + (detail.is_active ? "ok" : "bad")}>
+                            {t(detail.is_active ? "s.active" : "s.suspended")}
+                          </span>
+                          <span className={"badge" + (detail.role === "admin" ? " admin" : "")}>
+                            {t("r." + detail.role)}
+                          </span>
+                          {detail.is_demo && <span className="badge demo">{t("demo")}</span>}
+                          {self && <span className="badge">{t("you")}</span>}
+                        </div>
+                      </div>
+                      <div className="u-actions" id="pActions">
+                        <button
+                          type="button"
+                          className={"btn " + (detail.is_active ? "danger" : "primary")}
+                          disabled={self && detail.is_active}
+                          data-testid={detail.is_active ? "user-suspend" : "user-reactivate"}
+                          onClick={() => change(detail.is_active ? "suspend" : "react")}
+                        >
+                          <Icon id={detail.is_active ? "i-ban" : "i-check"} />
+                          {t(detail.is_active ? "act.suspend" : "act.reactivate")}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={self}
+                          onClick={() => change(detail.role === "admin" ? "remove" : "make")}
+                        >
+                          <Icon id="i-shield" />
+                          {t(detail.role === "admin" ? "act.removeAdmin" : "act.makeAdmin")}
+                        </button>
+                        <button type="button" className="btn" onClick={() => change("out")}>
+                          <Icon id="i-out" />
+                          {t("act.signout")}
+                        </button>
+                      </div>
+                      {self && <p className="p-note u-self">{t("selfNote")}</p>}
+                    </header>
+
+                    {!detail.is_active && (
+                      <div className="u-banner" role="status">
+                        <Icon id="i-ban" />
+                        <span>
+                          {t("u.suspendedBanner", {
+                            d: detail.suspended_at ? fmtDate(detail.suspended_at) : "–",
+                            r: detail.suspended_reason || t("p.noReason"),
+                          })}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="u-nums">
+                      {(
+                        [
+                          ["h.ads", nf(detail.ads)],
+                          ["h.products", nf(detail.products)],
+                          ["h.brands", nf(detail.brands)],
+                          ["h.signins", nf(detail.sign_ins)],
+                          ["p.joined", fmtDate(detail.created_at)],
+                          ["p.last", ago(detail.last_active)],
+                        ] as Array<[string, string]>
+                      ).map(([k, v]) => (
+                        <div className="card" key={k}>
+                          <b>{v}</b>
+                          <span>{t(k)}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="u-cols">
+                      <section className="card">
+                        <h3>{t("u.details")}</h3>
+                        <dl className="facts" id="pFacts">
+                          {(
+                            [
+                              ["p.business", detail.business_name || "–"],
+                              ["p.phone", detail.phone || "–"],
+                              ["p.language", langName(detail.language)],
+                              ["p.joined", fmtDate(detail.created_at)],
+                              ["p.sessions", nf(detail.open_sessions)],
+                            ] as Array<[string, string]>
+                          )
+                            .concat(
+                              detail.role === "admin"
+                                ? [["p.secret", t(detail.has_secret_word ? "yes" : "no")] as [string, string]]
+                                : [],
+                            )
+                            .map((r) => (
+                              <Fragment key={r[0]}>
+                                <dt>{t(r[0])}</dt>
+                                <dd>{r[1]}</dd>
+                              </Fragment>
+                            ))}
+                        </dl>
+                      </section>
+                      <section className="card">
+                        <h3>{t("p.usage")}</h3>
+                        {!(detail.usage && detail.usage.length) ? (
+                          <p className="p-note">{t("p.noUsage")}</p>
+                        ) : (
+                          <ul className="an-bars" data-testid="user-usage">
+                            {detail.usage.map((u) => (
+                              <li key={u.event_type}>
+                                <span>{t("f." + u.event_type)}</span>
+                                <span className="track" aria-hidden="true">
+                                  <span
+                                    style={{
+                                      width: (u.count * 100) / Math.max(1, ...detail.usage!.map((x) => x.count)) + "%",
+                                    }}
+                                  />
+                                </span>
+                                <b>{nf(u.count)}</b>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </section>
+                    </div>
+
+                    <div className="card u-made">
+                      <AdminContent
+                        key={detail.id}
+                        userId={detail.id}
+                        load={(path) => api<never>("GET", path)}
+                        apiBase={API}
+                        t={t}
+                        ago={ago}
+                        fmtDate={fmtDate}
+                      />
+                    </div>
+
+                    <section className="card">
+                      <h3>{t("p.recent")}</h3>
+                      <ul className="feed small" id="pFeed">
+                        {!detail.recent_events.length && <li className="empty">{t("noEvents")}</li>}
+                        {feedItems(detail.recent_events, false)}
+                      </ul>
+                      <button
+                        className="btn"
+                        type="button"
+                        id="pViewAll"
+                        onClick={() => {
+                          setAct({
+                            ...act,
+                            userId: detail.id,
+                            userName: detail.display_name,
+                            group: "all",
+                            scope: "all",
+                            page: 1,
+                          });
+                          location.hash = "activity";
+                        }}
+                      >
+                        {t("p.viewall")}
+                      </button>
+                    </section>
+                  </>
+                )}
+              </section>
+            )}
           </main>
         </div>
       </div>
-
-      <aside
-        className="panel"
-        id="panel"
-        aria-label="User details"
-        hidden={!panelOpen}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) closePanel();
-        }}
-      >
-        <div className="panel-in" role="dialog" aria-modal="true" aria-labelledby="pName" tabIndex={-1} ref={panelIn}>
-          <button
-            className="icon-btn close"
-            id="panelClose"
-            data-testid="panel-close"
-            type="button"
-            aria-label="Close"
-            onClick={closePanel}
-          >
-            <Icon id="i-x" />
-          </button>
-          <div className="p-head">
-            <span className="av big" id="pAv">
-              {detail ? initial(detail.display_name) : ""}
-            </span>
-            <div>
-              <h2 id="pName">{detail?.display_name}</h2>
-              <div className="p-mail" id="pMail">
-                {detail?.email}
-              </div>
-              <div className="badges" id="pBadges">
-                {detail && (
-                  <>
-                    <span className={"badge " + (detail.is_active ? "ok" : "bad")}>
-                      {t(detail.is_active ? "s.active" : "s.suspended")}
-                    </span>
-                    <span className={"badge" + (detail.role === "admin" ? " admin" : "")}>{t("r." + detail.role)}</span>
-                    {detail.is_demo && <span className="badge demo">{t("demo")}</span>}
-                    {self && <span className="badge">{t("you")}</span>}
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-          <dl className="facts" id="pFacts">
-            {detail &&
-              (
-                [
-                  ["p.business", detail.business_name || "–"],
-                  ["p.phone", detail.phone || "–"],
-                  ["p.language", langName(detail.language)],
-                  ["p.joined", fmtDate(detail.created_at)],
-                  ["p.last", ago(detail.last_active)],
-                  ["h.signins", nf(detail.sign_ins)],
-                  ["h.brands", nf(detail.brands)],
-                  ["h.products", nf(detail.products)],
-                  ["p.sessions", nf(detail.open_sessions)],
-                ] as Array<[string, string]>
-              )
-                .concat(
-                  detail.role === "admin"
-                    ? [["p.secret", t(detail.has_secret_word ? "yes" : "no")] as [string, string]]
-                    : [],
-                )
-                .map((r) => (
-                  <Fragment key={r[0]}>
-                    <dt>{t(r[0])}</dt>
-                    <dd>{r[1]}</dd>
-                  </Fragment>
-                ))}
-          </dl>
-          <div className="p-actions" id="pActions">
-            {detail && (
-              <>
-                <button
-                  type="button"
-                  className={"btn " + (detail.is_active ? "danger" : "primary")}
-                  disabled={self && detail.is_active}
-                  data-testid={detail.is_active ? "user-suspend" : "user-reactivate"}
-                  onClick={() => change(detail.is_active ? "suspend" : "react")}
-                >
-                  <Icon id={detail.is_active ? "i-ban" : "i-check"} />
-                  {t(detail.is_active ? "act.suspend" : "act.reactivate")}
-                </button>
-                <button
-                  type="button"
-                  className="btn "
-                  disabled={self}
-                  onClick={() => change(detail.role === "admin" ? "remove" : "make")}
-                >
-                  <Icon id="i-shield" />
-                  {t(detail.role === "admin" ? "act.removeAdmin" : "act.makeAdmin")}
-                </button>
-                <button type="button" className="btn " onClick={() => change("out")}>
-                  <Icon id="i-out" />
-                  {t("act.signout")}
-                </button>
-                {self && <p className="p-note">{t("selfNote")}</p>}
-              </>
-            )}
-          </div>
-          <h3>{t("p.recent")}</h3>
-          <ul className="feed small" id="pFeed">
-            {detail && !detail.recent_events.length && <li className="empty">{t("noEvents")}</li>}
-            {detail && feedItems(detail.recent_events, false)}
-          </ul>
-          <button
-            className="btn"
-            type="button"
-            id="pViewAll"
-            onClick={() => {
-              if (!detail) return;
-              setAct({ ...act, userId: detail.id, userName: detail.display_name, group: "all", scope: "all", page: 1 });
-              closePanel();
-              setTab("activity");
-              tabsCard.current?.scrollIntoView?.({ block: "start" });
-            }}
-          >
-            {t("p.viewall")}
-          </button>
-        </div>
-      </aside>
 
       <dialog
         id="confirm"
@@ -1625,6 +1784,19 @@ export function Admin() {
         <form method="dialog">
           <h2 id="cTitle">{confirmText.title}</h2>
           <p id="cBody">{confirmText.body}</p>
+          {confirmText.reason && (
+            <label className="dlg-reason">
+              <span>{t("c.suspend.reason")}</span>
+              <textarea
+                data-testid="suspend-reason"
+                maxLength={300}
+                rows={2}
+                placeholder={t("c.suspend.ph")}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+          )}
           <div className="dlg-actions">
             <button type="submit" className="btn" value="no">
               {t("cancel")}

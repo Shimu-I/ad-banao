@@ -25,8 +25,14 @@ class AdminLoginPage(Page):
 class AdminPage(Page):
     """The admin console."""
 
+    def go_users(self) -> None:
+        """Open the Users page from the left menu (the console shows one page at a time)."""
+        self.driver.execute_script("location.hash = 'users'")
+        self.visible("user-search")
+
     def search(self, text: str) -> None:
         """Search the user list and wait until only matching rows show."""
+        self.go_users()
         self.type("user-search", text)
         self.wait().until(lambda d: self._only_matches(text))
 
@@ -43,7 +49,7 @@ class AdminPage(Page):
         return self.shown("user-row")
 
     def open_user(self, email: str) -> None:
-        """Open a user's details panel."""
+        """Open a user's own page (#user/<id>) from the list."""
         row = next(row for row in self.rows() if row.get_attribute("data-email") == email)
         self.into_view(row).click()
         self.visible("user-suspend")
@@ -56,11 +62,13 @@ class AdminPage(Page):
 
     def status_of(self, email: str) -> str | None:
         """data-active of the user's status badge in the list ("true" or "false")."""
+        if self.shown("panel-close"):  # on the user's page: go back to the list first
+            self.close_panel()
         row = next(row for row in self.rows() if row.get_attribute("data-email") == email)
         return row.find_element(By.CSS_SELECTOR, '[data-testid="user-status"]').get_attribute("data-active")
 
     def close_panel(self) -> None:
-        """Close the user's details panel."""
+        """Leave the user's page with its back link, back to the list."""
         self.click("panel-close")
         self.wait().until(lambda d: not self.shown("panel-close"))
 

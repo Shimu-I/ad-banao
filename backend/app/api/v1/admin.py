@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.common import PathId, QueryId, binary_route
 from app.api.v1.deps import require_admin
 from app.db import activity
-from app.db.models import ActivityEvent, Ad, Brand, Product, User, UserSession
+from app.db.models import ActivityEvent, Ad, Brand, IssueReport, Product, User, UserSession
 from app.db.session import get_db
 from app.domain import events
 from app.domain.admin_stats import RangeError, fill_days, pct_change, previous_range, resolve_range
@@ -27,23 +27,38 @@ from app.domain.roles import (
     status_change_problem,
 )
 from app.schemas.admin import (
+    ActivityLevels,
+    AdminUserContent,
     AdminUserDetail,
     AdminUserRow,
     AdminUserUpdate,
+    Analytics,
+    ContentAd,
+    ContentBrand,
+    ContentProduct,
+    Creator,
     DayCount,
     EventPage,
     EventRead,
+    HourCount,
     Overview,
     Stat,
     TopUser,
+    UsageCount,
     UserBrief,
     UserPage,
 )
+from app.schemas.notifications import NotificationSend, NotificationSent, SentNotification
+from app.schemas.reports import AdminReport, AdminReportList, ReportResolve
+from app.services import notifications as notes
+from app.storage import get_storage
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
 EXPORT_LIMIT = 50_000
 PER_PAGE_CHOICES = (10, 25, 50, 100)
+FEATURES = events.FEATURES
+POWER_ACTIONS = 10  # actions in the period that make an account a "power user"
 
 
 # ---------- helpers ----------
@@ -152,13 +167,24 @@ def _products_sq() -> Subquery:
     )
 
 
+def _ads_sq() -> Subquery:
+    return (
+        select(Brand.user_id.label("uid"), func.count(Ad.id).label("n"))
+        .join(Product, Product.brand_id == Brand.id)
+        .join(Ad, Ad.product_id == Product.id)
+        .group_by(Brand.user_id)
+        .subquery()
+    )
+
+
 def _user_rows_query() -> tuple[Select[Any], dict[str, ColumnElement[Any]]]:
-    si, la, br, pr = _signins_sq(), _last_active_sq(), _brands_sq(), _products_sq()
+    si, la, br, pr, ad = _signins_sq(), _last_active_sq(), _brands_sq(), _products_sq(), _ads_sq()
     cols = {
         "sign_ins": func.coalesce(si.c.n, 0),
         "last_active": la.c.t,
         "brands": func.coalesce(br.c.n, 0),
         "products": func.coalesce(pr.c.n, 0),
+        "ads": func.coalesce(ad.c.n, 0),
     }
     stmt = (
         select(
@@ -167,16 +193,20 @@ def _user_rows_query() -> tuple[Select[Any], dict[str, ColumnElement[Any]]]:
             cols["last_active"].label("last_active"),
             cols["brands"].label("brands"),
             cols["products"].label("products"),
+            cols["ads"].label("ads"),
         )
         .outerjoin(si, si.c.uid == User.id)
         .outerjoin(la, la.c.uid == User.id)
         .outerjoin(br, br.c.uid == User.id)
         .outerjoin(pr, pr.c.uid == User.id)
+        .outerjoin(ad, ad.c.uid == User.id)
     )
     return stmt, cols
 
 
-def _row(u: User, sign_ins: int, last_active: datetime | None, brands: int, products: int) -> dict[str, Any]:
+def _row(
+    u: User, sign_ins: int, last_active: datetime | None, brands: int, products: int, ads: int = 0
+) -> dict[str, Any]:
     return dict(
         id=u.id,
         display_name=u.display_name,
@@ -191,6 +221,8 @@ def _row(u: User, sign_ins: int, last_active: datetime | None, brands: int, prod
         sign_ins=int(sign_ins or 0),
         brands=int(brands or 0),
         products=int(products or 0),
+        ads=int(ads or 0),
+        suspended_at=_utc(u.suspended_at),
     )
 
 
@@ -345,9 +377,136 @@ def overview(
     )
 
 
+# ---------- analytics ----------
+
+
+@router.get("/analytics", response_model=Analytics)
+def analytics(
+    period: Literal["today", "7d", "30d", "custom"] = "30d",
+    start: date | None = None,
+    end: date | None = None,
+    db: Session = Depends(get_db),
+) -> Analytics:
+    """Platform health for one period: accounts, ad creation, engagement levels and when people use the app."""
+    d_start, d_end = _range(period, start, end)
+    lo, hi = _bounds(d_start, d_end)
+    now = datetime.now(UTC)
+    today_lo, _ = _bounds(now.date(), now.date())
+
+    total_users = _count(db, select(func.count(User.id)))
+    suspended = _count(db, select(func.count(User.id)).where(User.is_active.is_(False)))
+    admins = _count(db, select(func.count(User.id)).where(User.role == ROLE_ADMIN))
+    total_ads = _count(db, select(func.count(Ad.id)))
+    ads_in_period = _count(db, select(func.count(Ad.id)).where(Ad.created_at >= lo, Ad.created_at < hi))
+    ad_owners = _ads_sq()
+    creators = _count(db, select(func.count()).select_from(ad_owners))
+
+    def active_since(a: datetime, b: datetime | None = None) -> set[int]:
+        stmt = select(func.distinct(ActivityEvent.user_id)).where(
+            ActivityEvent.event_type.in_(events.USER_ACTIVITY),
+            ActivityEvent.created_at >= a,
+            ActivityEvent.user_id.is_not(None),
+        )
+        if b is not None:
+            stmt = stmt.where(ActivityEvent.created_at < b)
+        return {uid for (uid,) in db.execute(stmt) if uid is not None}
+
+    in_period = active_since(lo, hi)
+    joined_in_period = {
+        uid for (uid,) in db.execute(select(User.id).where(User.created_at >= lo, User.created_at < hi))
+    }
+
+    # Activity levels: sign-ins and actions per account in the period.
+    per_user: dict[int, list[int]] = {}
+    for uid, etype, n in db.execute(
+        select(ActivityEvent.user_id, ActivityEvent.event_type, func.count(ActivityEvent.id))
+        .where(
+            ActivityEvent.user_id.is_not(None),
+            ActivityEvent.created_at >= lo,
+            ActivityEvent.created_at < hi,
+            ActivityEvent.event_type.in_((events.LOGIN, *events.ACTIONS)),
+        )
+        .group_by(ActivityEvent.user_id, ActivityEvent.event_type)
+    ):
+        if uid is None:  # the query already skips rows without a user
+            continue
+        entry = per_user.setdefault(uid, [0, 0])
+        entry[0 if etype == events.LOGIN else 1] += int(n)
+    power = sum(1 for _, acts in per_user.values() if acts >= POWER_ACTIONS)
+    regular = sum(1 for _, acts in per_user.values() if 0 < acts < POWER_ACTIONS)
+    signed_in_only = sum(1 for _, acts in per_user.values() if acts == 0)
+    inactive = max(0, _count(db, select(func.count(User.id)).where(User.created_at < hi)) - len(per_user))
+
+    ad_days: dict[date, int] = {}
+    for (created,) in db.execute(select(Ad.created_at).where(Ad.created_at >= lo, Ad.created_at < hi)):
+        d = _as_day(created)
+        ad_days[d] = ad_days.get(d, 0) + 1
+
+    feature_counts = dict(
+        db.execute(
+            select(ActivityEvent.event_type, func.count(ActivityEvent.id))
+            .where(
+                ActivityEvent.event_type.in_(FEATURES),
+                ActivityEvent.created_at >= lo,
+                ActivityEvent.created_at < hi,
+            )
+            .group_by(ActivityEvent.event_type)
+        ).all()
+    )
+
+    hours = [0] * 24
+    for (created,) in db.execute(
+        select(ActivityEvent.created_at).where(
+            ActivityEvent.event_type.in_(events.USER_ACTIVITY),
+            ActivityEvent.created_at >= lo,
+            ActivityEvent.created_at < hi,
+        )
+    ):
+        hours[_utc(created).astimezone(UTC).hour] += 1
+
+    top = db.execute(
+        select(Brand.user_id, func.count(Ad.id).label("n"))
+        .join(Product, Product.brand_id == Brand.id)
+        .join(Ad, Ad.product_id == Product.id)
+        .where(Ad.created_at >= lo, Ad.created_at < hi)
+        .group_by(Brand.user_id)
+        .order_by(func.count(Ad.id).desc(), Brand.user_id)
+        .limit(5)
+    ).all()
+    top_creators = []
+    for uid, n in top:
+        u = db.get(User, uid)
+        if u is not None:
+            top_creators.append(Creator(user=_brief(u), ads=int(n)))
+
+    return Analytics(
+        start=d_start.isoformat(),
+        end=d_end.isoformat(),
+        total_users=total_users,
+        active_accounts=total_users - suspended,
+        suspended_accounts=suspended,
+        admins=admins,
+        total_ads=total_ads,
+        ads_in_period=ads_in_period,
+        creators=creators,
+        users_without_ads=max(0, total_users - creators),
+        avg_ads_per_creator=round(total_ads / creators, 1) if creators else 0.0,
+        dau=len(active_since(today_lo)),
+        wau=len(active_since(today_lo - timedelta(days=6))),
+        mau=len(active_since(today_lo - timedelta(days=29))),
+        new_active=len(in_period & joined_in_period),
+        returning_active=len(in_period - joined_in_period),
+        levels=ActivityLevels(power=power, regular=regular, signed_in_only=signed_in_only, inactive=inactive),
+        ads_per_day=[DayCount(**day) for day in fill_days(d_start, d_end, ad_days)],
+        feature_use=[UsageCount(event_type=f, count=int(feature_counts.get(f, 0))) for f in FEATURES],
+        by_hour=[HourCount(hour=h, count=c) for h, c in enumerate(hours)],
+        top_creators=top_creators,
+    )
+
+
 # ---------- users ----------
 
-_SORTS = {"joined", "last_active", "name", "email", "sign_ins", "brands", "products"}
+_SORTS = {"joined", "last_active", "name", "email", "sign_ins", "brands", "products", "ads"}
 
 
 @router.get("/users", response_model=UserPage)
@@ -376,6 +535,7 @@ def list_users(
         "sign_ins": cols["sign_ins"],
         "brands": cols["brands"],
         "products": cols["products"],
+        "ads": cols["ads"],
     }[sort]
     order = sort_col.asc() if direction == "asc" else sort_col.desc()
     stmt = stmt.order_by(order.nulls_last() if sort == "last_active" else order, User.id.desc())
@@ -405,13 +565,104 @@ def user_detail(user_id: PathId, db: Session = Depends(get_db)) -> AdminUserDeta
             UserSession.user_id == user_id, UserSession.expires_at > datetime.now(UTC)
         ),
     )
+    usage = db.execute(
+        select(ActivityEvent.event_type, func.count(ActivityEvent.id))
+        .where(ActivityEvent.user_id == user_id, ActivityEvent.event_type.in_(FEATURES))
+        .group_by(ActivityEvent.event_type)
+    ).all()
     return AdminUserDetail(
         **_row(*row),
         phone=user.phone,
         open_sessions=sessions,
         has_secret_word=bool(user.admin_secret_hash),
+        suspended_reason=user.suspended_reason,
+        usage=[UsageCount(event_type=et, count=int(n)) for et, n in sorted(usage, key=lambda r: (-int(r[1]), r[0]))],
         recent_events=[_event(e) for e in recent],
     )
+
+
+CONTENT_LIMIT = 100
+
+
+@router.get("/users/{user_id}/content", response_model=AdminUserContent)
+def user_content(user_id: PathId, db: Session = Depends(get_db)) -> AdminUserContent:
+    """What this user has made: brands, products and ads, newest first, up to 100 of each."""
+    if db.get(User, user_id) is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    brands = db.scalars(
+        select(Brand)
+        .where(Brand.user_id == user_id)
+        .order_by(Brand.created_at.desc(), Brand.id.desc())
+        .limit(CONTENT_LIMIT)
+    ).all()
+    products = db.execute(
+        select(Product, Brand.name)
+        .join(Brand, Product.brand_id == Brand.id)
+        .where(Brand.user_id == user_id)
+        .order_by(Product.created_at.desc(), Product.id.desc())
+        .limit(CONTENT_LIMIT)
+    ).all()
+    ads = db.execute(
+        select(Ad, Product.name)
+        .join(Product, Ad.product_id == Product.id)
+        .join(Brand, Product.brand_id == Brand.id)
+        .where(Brand.user_id == user_id)
+        .order_by(Ad.updated_at.desc(), Ad.id.desc())
+        .limit(CONTENT_LIMIT)
+    ).all()
+    owned = Brand.user_id == user_id
+    return AdminUserContent(
+        brands=[
+            ContentBrand(
+                id=b.id, name=b.name, is_archived=b.is_archived, has_logo=bool(b.logo_path), created_at=b.created_at
+            )
+            for b in brands
+        ],
+        products=[
+            ContentProduct(
+                id=p.id,
+                name=p.name,
+                brand_name=brand_name,
+                is_archived=p.is_archived,
+                has_photo=bool(p.image_path),
+                created_at=p.created_at,
+            )
+            for p, brand_name in products
+        ],
+        ads=[
+            ContentAd(
+                id=a.id,
+                product_name=product_name,
+                headline=a.headline,
+                language=a.language,
+                status=a.status.value,
+                approved=a.approval_is_valid,
+                has_picture=bool(a.rendered_image_path),
+                created_at=a.created_at,
+                updated_at=a.updated_at,
+            )
+            for a, product_name in ads
+        ],
+        brand_total=_count(db, select(func.count(Brand.id)).where(owned)),
+        product_total=_count(db, select(func.count(Product.id)).join(Brand, Product.brand_id == Brand.id).where(owned)),
+        ad_total=_count(
+            db,
+            select(func.count(Ad.id))
+            .join(Product, Ad.product_id == Product.id)
+            .join(Brand, Product.brand_id == Brand.id)
+            .where(owned),
+        ),
+    )
+
+
+@router.get("/ads/{ad_id}/image", **binary_route("image/png", description="One user's ad picture, for an admin."))
+def admin_ad_image(ad_id: PathId, db: Session = Depends(get_db)) -> Response:
+    """The rendered picture of any user's ad. Reading it is not a download and is not logged as one."""
+    ad = db.get(Ad, ad_id)
+    png = get_storage().get(ad.rendered_image_path) if ad is not None and ad.rendered_image_path else None
+    if png is None:
+        raise HTTPException(status_code=404, detail="The picture of this ad is missing")
+    return Response(content=png, media_type="image/png", headers={"Cache-Control": "private, no-store"})
 
 
 @router.patch("/users/{user_id}", response_model=AdminUserRow)
@@ -424,7 +675,7 @@ def update_user(
     """Change one user's status or role, with the safeguards for self and the last admin."""
     target = _get_user(db, user_id)
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
-    if not changes:
+    if not changes.keys() - {"reason"}:
         raise HTTPException(status_code=422, detail="Nothing to change.")
 
     admins = _active_admins(db)
@@ -465,11 +716,15 @@ def update_user(
             db.execute(update(UserSession).where(UserSession.user_id == target.id).values(admin_verified=False))
     if "is_active" in changes and changes["is_active"] != target.is_active:
         target.is_active = changes["is_active"]
+        reason = events.clean_detail(changes.get("reason")) if not target.is_active else None
+        target.suspended_at = None if target.is_active else datetime.now(UTC)
+        target.suspended_reason = reason
         activity.record(
             db,
             events.ADMIN_REACTIVATED if target.is_active else events.ADMIN_SUSPENDED,
             target.id,
             actor_id=admin.id,
+            detail=reason,
         )
         # Suspension takes effect at once without deleting sessions: get_current_session refuses them with 403
         # "suspended", which tells the user why. Reactivation ends them, so an old session never comes back.
@@ -494,6 +749,85 @@ def sign_out_everywhere(user_id: PathId, admin: User = Depends(require_admin), d
 
 
 # ---------- activity ----------
+
+
+@router.post("/notifications", response_model=NotificationSent, status_code=201)
+def send_notification(
+    body: NotificationSend, admin: User = Depends(require_admin), db: Session = Depends(get_db)
+) -> NotificationSent:
+    """Send a message to one user, or to every active user when no user is named."""
+    if body.user_id is None:
+        ids = notes.active_user_ids(db)
+        detail = f"everyone: {body.title}"
+    else:
+        target = _get_user(db, body.user_id)
+        ids = [target.id]
+        detail = f"{target.email}: {body.title}"
+    sent = notes.notify(db, ids, body.title.strip(), body.body.strip())
+    activity.record(db, events.ADMIN_NOTIFIED, body.user_id, actor_id=admin.id, detail=detail)
+    db.commit()
+    return NotificationSent(sent=sent)
+
+
+def _as_report(r: IssueReport, who: User | None) -> AdminReport:
+    return AdminReport(
+        id=r.id,
+        user_id=r.user_id,
+        email=who.email if who else None,
+        display_name=who.display_name if who else None,
+        message=r.message,
+        page=r.page,
+        status=r.status,
+        reply=r.reply,
+        created_at=_utc(r.created_at),
+        resolved_at=_utc(r.resolved_at) if r.resolved_at else None,
+    )
+
+
+@router.get("/reports", response_model=AdminReportList)
+def list_reports(
+    status: str = Query("open", pattern="^(open|resolved|all)$"), db: Session = Depends(get_db)
+) -> AdminReportList:
+    """Problem reports from the ad maker, newest first (open ones by default)."""
+    q = select(IssueReport, User).join(User, User.id == IssueReport.user_id, isouter=True)
+    if status != "all":
+        q = q.where(IssueReport.status == status)
+    rows = db.execute(q.order_by(IssueReport.id.desc()).limit(100)).all()
+    open_count = db.scalar(select(func.count()).select_from(IssueReport).where(IssueReport.status == "open"))
+    return AdminReportList(open=open_count or 0, items=[_as_report(r, u) for r, u in rows])
+
+
+@router.post("/reports/{report_id}/resolve", response_model=AdminReport)
+def resolve_report(
+    report_id: PathId, body: ReportResolve, admin: User = Depends(require_admin), db: Session = Depends(get_db)
+) -> AdminReport:
+    """Close a report. A reply, if written, reaches the person under their bell."""
+    report = db.get(IssueReport, report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Report not found.")
+    reply = body.reply.strip()
+    report.status = "resolved"
+    report.reply = reply or None
+    report.resolved_at = datetime.now(UTC)
+    if report.user_id is not None:
+        notes.notify(
+            db, [report.user_id], "We looked at your problem report", reply or "Thank you. We have looked into it."
+        )
+    activity.record(db, events.ADMIN_RESOLVED_REPORT, report.user_id, actor_id=admin.id, detail=f"report {report.id}")
+    db.commit()
+    return _as_report(report, db.get(User, report.user_id) if report.user_id else None)
+
+
+@router.get("/notifications/sent", response_model=list[SentNotification])
+def sent_notifications(db: Session = Depends(get_db)) -> list[SentNotification]:
+    """The messages admins sent recently, one line per message (an everyone-message is one line)."""
+    rows = db.execute(
+        select(ActivityEvent)
+        .where(ActivityEvent.event_type == events.ADMIN_NOTIFIED)
+        .order_by(ActivityEvent.id.desc())
+        .limit(30)
+    ).scalars()
+    return [SentNotification(at=_utc(e.created_at), detail=e.detail or "") for e in rows]
 
 
 @router.get("/activity", response_model=EventPage)
@@ -550,7 +884,7 @@ def export_users(
     body = to_csv(
         [
             "id", "name", "email", "business", "language", "role", "status", "demo",
-            "joined", "last_active", "sign_ins", "brands", "products",
+            "joined", "last_active", "sign_ins", "brands", "products", "ads", "suspended_at",
         ],
         (
             (
@@ -558,7 +892,8 @@ def export_users(
                 "active" if r.is_active else "suspended", "yes" if r.is_demo else "no",
                 r.created_at.isoformat(),
                 r.last_active.isoformat() if r.last_active else "",
-                r.sign_ins, r.brands, r.products,
+                r.sign_ins, r.brands, r.products, r.ads,
+                r.suspended_at.isoformat() if r.suspended_at else "",
             )
             for r in (AdminUserRow(**_row(*row)) for row in rows)
         ),

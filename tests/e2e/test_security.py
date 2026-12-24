@@ -32,6 +32,7 @@ def test_html_in_a_product_name_is_shown_literally(driver, base_url, stack, phot
     steps.shot("dashboard ads")
     _no_script_ran(driver)
     dashboard.show_tab("prods")
+    dashboard.wait().until(lambda _d: dashboard.shown("card-name"))  # the tab fills in a moment after the click
     names = [card.text for card in dashboard.shown("card-name")]
     steps.shot("dashboard products")
     _no_script_ran(driver)
@@ -77,6 +78,7 @@ def test_stored_payloads_stay_inert_for_the_seller_and_the_admin(driver, base_ur
 
     AdminLoginPage(driver, base_url).sign_in(ADMIN_EMAIL, PASSWORD, ADMIN_SECRET)
     admin = AdminPage(driver, base_url)
+    admin.go_users()
     admin.type("user-search", HEADLINE_PAYLOAD)  # a payload in the search box is only text, too
     _no_script_ran(driver)
     admin.search(named.email)

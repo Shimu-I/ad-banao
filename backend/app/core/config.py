@@ -19,10 +19,7 @@ class Settings(BaseSettings):
     # No credentials in code: DATABASE_URL in .env holds them (.env.example has the local value).
     database_url: str = "postgresql://localhost:5432/adbanao"
     frontend_origin: str = "http://localhost:5173"
-    # Folder with the pages. The API serves it at "/" when it exists (online: one address for page and API).
-    # Empty = the repository's frontend folder.
-    frontend_dir: str = ""
-    # The React app (built by Vite). Served under /next/ while the old pages still live at "/".
+    # The React app (built by Vite). Served under /next/; the old page addresses redirect there.
     # Empty = web/dist in the repository.
     web_dir: str = ""
     # SEED_DEMO=true creates the public demo accounts (with some history) at start-up, once. See app/demo.py.
@@ -52,10 +49,21 @@ class Settings(BaseSettings):
     # AI_FAKE=true: a stand-in that writes from the product facts only, for local demos and end-to-end tests without
     # keys or quota. Never online: production_problems() refuses it.
     ai_fake: bool = False
-    # Email, through a free web-API mail service (Render's free plan blocks SMTP, so Gmail/SMTP cannot work).
-    # Either Mailjet (MAILJET_API_KEY + MAILJET_SECRET_KEY, free 6000 a month) or Brevo (BREVO_API_KEY, 300 a day),
-    # plus MAIL_FROM_EMAIL: a sender address you confirmed with that service. The keys are private settings on the
-    # host. With none set, email is off: nobody is asked to confirm an address.
+    # Email, all free. Pick one way to send (the first one set wins):
+    # 1. GMAIL_SCRIPT_URL + GMAIL_SCRIPT_SECRET: a small Google Apps Script, deployed from the sender's own Gmail,
+    #    that sends the mail (docs/mail/gmail-apps-script.md). The app calls it over HTTPS, so it works on Render's
+    #    free plan, which blocks outgoing SMTP ports 25, 465 and 587. About 100 emails a day on a free Gmail account.
+    # 2. SMTP_USERNAME + SMTP_PASSWORD: plain SMTP, by default Gmail (smtp.gmail.com:587, STARTTLS) with a Google app
+    #    password. Works on your own computer and on hosts that allow SMTP; not on Render's free plan.
+    # 3. MAILJET_API_KEY + MAILJET_SECRET_KEY or BREVO_API_KEY: older web-API option, kept so a site already set up
+    #    with them keeps working. Needs MAIL_FROM_EMAIL.
+    # The values are private settings on the host. With none set, email is off: sign-up creates the account at once.
+    gmail_script_url: str = ""
+    gmail_script_secret: str = ""
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587  # 587 = STARTTLS, 465 = TLS from the start
+    smtp_username: str = ""
+    smtp_password: str = ""
     mailjet_api_key: str = ""
     mailjet_secret_key: str = ""
     brevo_api_key: str = ""
@@ -84,8 +92,12 @@ class Settings(BaseSettings):
 
     @property
     def email_enabled(self) -> bool:
-        """True when a mail provider and a sender address are configured, or the mail sink is on."""
+        """True when a way to send email is configured (Apps Script, SMTP, Mailjet or Brevo), or the mail sink is on."""
         if self.mail_sink:
+            return True
+        if self.gmail_script_url and self.gmail_script_secret:
+            return True
+        if self.smtp_username and self.smtp_password:
             return True
         return bool(self.mail_from_email and (self.brevo_api_key or (self.mailjet_api_key and self.mailjet_secret_key)))
 

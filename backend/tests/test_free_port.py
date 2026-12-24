@@ -21,10 +21,9 @@ def load():
 def test_recognises_our_servers_only():
     fp = load()
     assert fp.is_adbanao(f"{ROOT}/.venv/bin/python -m uvicorn app.main:app --port 8000")
-    assert fp.is_adbanao(f"{ROOT}/.venv/bin/python scripts/serve_frontend.py 5173")
     assert not fp.is_adbanao("/usr/bin/python3 -m uvicorn app.main:app --port 8000")  # someone else's project
     assert not fp.is_adbanao("postgres: main")
-    assert not fp.is_adbanao("python -m http.server 5173")
+    assert not fp.is_adbanao("python -m http.server 8000")
 
 
 def free_port():
@@ -55,10 +54,17 @@ def test_a_foreign_program_is_left_running():
         other.wait()
 
 
-def test_our_own_page_server_is_stopped():
+LISTENER = (
+    "import socket,sys,time;s=socket.socket();s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);"
+    "s.bind(('127.0.0.1',int(sys.argv[1])));s.listen();time.sleep(60)"
+)
+
+
+def test_our_own_server_is_stopped():
     port = free_port()
+    # A stand-in whose command line looks like our API (the marker and the repository path), without needing uvicorn.
     ours = subprocess.Popen(
-        [sys.executable, str(ROOT / "scripts" / "serve_frontend.py"), str(port), "127.0.0.1"],
+        [sys.executable, "-c", LISTENER, str(port), "app.main:app", str(ROOT)],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )

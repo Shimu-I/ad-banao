@@ -21,6 +21,7 @@ ALLOWED_HOSTS = {
     "api.cloudflare.com",  # FLUX backgrounds
     "api.mailjet.com",
     "api.brevo.com",
+    "script.google.com",  # the Gmail Apps Script that sends sign-up codes
     "localhost",  # the default frontend origin in development
 }
 HTTP_CALLS = {"post", "get", "put", "patch", "delete", "request", "stream", "urlopen", "_post_json"}

@@ -8,27 +8,34 @@ from support.stack import PASSWORD
 
 @pytest.mark.tc("E2E-AUTH-001")
 @pytest.mark.mobile
-def test_sign_up_and_confirm_the_email(driver, base_url, stack, new_email_address, steps):
+def test_sign_up_waits_for_the_emailed_code(driver, base_url, stack, new_email_address, steps):
     page = SignUpPage(driver, base_url)
     page.sign_up(new_email_address, PASSWORD)
     steps.shot("sign up form sent")
+    page.visible("signup-code")
+    steps.shot("asked for the emailed code")
+    # no account exists yet: the address cannot sign in until the code is typed
+    assert (
+        stack.client().post("/api/v1/auth/login", json={"email": new_email_address, "password": PASSWORD}).status_code
+        == 401
+    )
+
+    page.type("signup-code", "000000" if stack.latest_code(new_email_address) != "000000" else "111111")
+    page.click("signup-code-submit")
+    assert "not right" in page.code_error()
+    steps.shot("wrong code refused")
+
+    page.confirm_code(stack.latest_code(new_email_address))
     page.wait_until_done()
     steps.shot("account ready")
     HomePage(driver, base_url).go_to_dashboard()
     dashboard = DashboardPage(driver, base_url)
-    dashboard.visible("email-gate")
-    steps.shot("asked for the emailed code")
-
-    dashboard.confirm_email(stack.latest_code(new_email_address))
-    message = dashboard.wait_content("toast", "Email confirmed")
     dashboard.wait_loaded()
-    steps.shot("email confirmed")
+    steps.shot("dashboard, email already confirmed")
 
     assert "/next/dashboard" in driver.current_url
-    assert "Email confirmed" in message
     assert not dashboard.shown("email-gate")
     assert dashboard.account_name() == new_email_address.split("@")[0]
-    steps.shot("header shows the name")
 
 
 @pytest.mark.tc("E2E-AUTH-002")

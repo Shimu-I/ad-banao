@@ -1,5 +1,8 @@
 # Testing and demo guide: how to run every test, locally and on GitHub
 
+For the current list of every test, what it checks and how to run it by hand, see
+[testing/all-tests.md](testing/all-tests.md); this guide was written for 17 Dec 2026 and some of it is older.
+
 Written for Project Update 2 (17 Dec 2026). Every command is run from the repository root with the virtual environment active (`source .venv/bin/activate`) unless it says otherwise. Start with `git checkout step-01-repo-setup && git pull`.
 
 | Kind | Tool | Files |
@@ -19,7 +22,7 @@ Every pull request and every merge runs the checks in `.github/workflows/backend
    - `test (sqlite)` and `test (postgres)`: the backend pytest suite on both databases.
    - `web`: frontend lint, type check, vitest tests and the production build.
    - `end-to-end`: starts the real API on PostgreSQL, then runs the API smoke test, demo-user seeding, the Playwright tests (sign up, sign in, profile, admin, and the core feature: make an ad, edit it, download it), the **Selenium** test and the **Postman collection through Newman**. Look for lines starting with `PASS`.
-   - `start-script`, `docker-image`, `lock`, `page-shots`, `visual-match`: start scripts, the Docker build, the dependency lock check, page screenshots and the home-page pixel match.
+   - `start-script`, `docker-image`, `lock`, `page-shots`: start scripts, the Docker build, the dependency lock check, and page screenshots.
 3. Render deploys a merge only after all checks are green.
 
 ## 2. Run the tests on your own computer

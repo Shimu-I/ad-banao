@@ -5,7 +5,7 @@ How to run AdBanao on your computer, look after the database, use the admin cons
 ## Run it locally
 
 You need Python 3.12, Docker (for PostgreSQL) and Git; Node 24+ only to work on the React app. Run every command in
-the project folder (the one with `Makefile`, `backend` and `frontend`).
+the project folder (the one with `Makefile`, `backend` and `web`).
 
 | Step | Linux / macOS | Windows (PowerShell) |
 | --- | --- | --- |
@@ -14,15 +14,15 @@ the project folder (the one with `Makefile`, `backend` and `frontend`).
 | Stop | `Ctrl+C`, or `./stop-adbanao.sh` | `Ctrl+C`, or `.\stop-adbanao.ps1` |
 | No Docker: SQLite quick start | `./apply-fix.sh --sqlite` | `.\apply-fix.ps1 -Sqlite` |
 
-The start script frees ports 8000 and 5173, starts PostgreSQL, runs migrations, makes the local admin and starts the
-API and the pages. After a `git pull`, run it again (and `apply-fix` first if `backend/requirements.txt` changed).
+The start script frees port 8000, builds the app once (needs Node.js), starts PostgreSQL, runs migrations, makes the
+local admin and starts the API, which serves the app as well. After a `git pull`, run it again (and `apply-fix` first if `backend/requirements.txt` changed).
 
 | What | Address |
 | --- | --- |
-| App (old pages) | http://127.0.0.1:5173/ (use `127.0.0.1`, not `localhost`) |
+| App | http://127.0.0.1:8000/ (use `127.0.0.1`, not `localhost`; it leads to `/next/`) |
 | React app in development | `cd web && npm run dev`, then http://localhost:5174/next/ |
 | API reference | http://127.0.0.1:8000/docs |
-| Admin sign-in | http://127.0.0.1:5173/admin-login.html |
+| Admin sign-in | http://127.0.0.1:8000/next/admin-login |
 
 The first start writes a local admin email, password and secret word into `.env` (`ADBANAO_ADMIN_EMAIL`,
 `ADBANAO_ADMIN_PASSWORD`, `ADBANAO_ADMIN_SECRET`); `.env` is never committed. The start script refuses to make this
@@ -45,7 +45,7 @@ Everyday commands (Linux; on Windows use `.venv\Scripts\python -m ...`):
 
 | Problem | Fix |
 | --- | --- |
-| `Cannot reach the server` | Use `http://127.0.0.1:5173` and keep the start script's terminal open |
+| `Cannot reach the server` | Use `http://127.0.0.1:8000` and keep the start script's terminal open |
 | `Docker could not start the database` | Start Docker Desktop (or `sudo systemctl start docker`), then start again |
 | Signed in but back on the login page | Private window or `Ctrl+Shift+R` (an old page is cached) |
 | Admin sign-in says incorrect | Retype all three fields by hand; the start script recreates the admin |
@@ -77,7 +77,7 @@ The full description is in the archive: [22-admin.md](archive/22-admin.md).
 ## Deploy
 
 One Docker image (`backend/Dockerfile`: builds the React app, then the API image) runs on Render's free plan,
-described in `render.yaml`, with PostgreSQL on Neon's free plan, both in Singapore. Render deploys the branch
+described in `render.yaml`, with PostgreSQL on Supabase's free plan, both in Singapore. Render deploys the branch
 `step-01-repo-setup` after its CI checks pass (`autoDeployTrigger: checksPass`). Until go-live (P8, ADR 0013) work is
 local first: nothing is pushed to that branch.
 
@@ -86,7 +86,7 @@ Settings online (secret values are typed into Render, never committed):
 | Variable | Meaning |
 | --- | --- |
 | `APP_ENV` | `production` (set by the image): secure cookie, no bootstrap from `ADMIN_EMAILS`, tables only by migrations |
-| `DATABASE_URL` | The Neon connection string (direct, `?sslmode=require`) |
+| `DATABASE_URL` | The Supabase connection string |
 | `FRONTEND_ORIGIN` | The service's own `https://` address |
 | `STORAGE_BACKEND` | `database` (photos in PostgreSQL) or `s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL`, `S3_REGION`; never `local` online |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Known issue: `httpx` is missing from `backend/requirements.txt`, so these cannot run in the image yet (P1-22) |
@@ -103,11 +103,18 @@ and the image details are in the archive: [30-first-deployment.md](archive/30-fi
 
 ## Backups
 
-Not set up yet. Planned with go-live: a daily database backup to free object storage with one restore tried (P8).
+- **Each person** can download a backup of their own brands, products, ads and pictures and import it again (Profile → Your data and account, [features/account-data.md](features/account-data.md)).
+- **The whole database** is not backed up by us yet; the free Supabase plan keeps no downloadable daily backups. Planned with go-live: a daily database backup to free object storage with one restore tried (P8).
+
+## Keeping the free server awake
+
+Render's free service sleeps after about 15 minutes idle. The GitHub workflow `keep-warm.yml` asks `/health` and `/health/db` every 10 minutes, so the first visit does not wait about a minute and the free Supabase database (which pauses after a week without use) keeps being used. Neither is a guarantee: a platform change can bring the sleep back.
+
+The workflow `exception-watch.yml` runs every Monday and looks on PyPI for a fix for the two open security exceptions (Pillow, and wcmatch through Semgrep). It turns red, and GitHub emails the owner, when a fix is possible; then upgrade and delete the row in `docs/testing/security.md`.
 
 ## Costs
 
-Everything runs on free tiers with no card: Render, Neon, GitHub Actions, the Gemini, Groq and Cloudflare Workers AI
-free allowances, Brevo or Mailjet free mail. Limits that follow from this: services sleep when idle, AI calls are rate
+Everything runs on free tiers with no card: Render, Supabase, GitHub Actions, the Gemini, Groq and Cloudflare Workers AI
+free allowances, free mail (your own Gmail through a Google Apps Script, see docs/mail/gmail-apps-script.md; Mailjet or Brevo as fallbacks). Limits that follow from this: services sleep when idle, AI calls are rate
 limited, and free AI providers may use submitted data. Paid upgrades (always-on hosting, paid AI, cloud OCR) are not
 planned; the old cost survey is in [12-deployment-and-costs.md](archive/12-deployment-and-costs.md).

@@ -5,13 +5,13 @@ services:
     name: adbanao
     runtime: docker
     plan: free
-    region: singapore           # next to the Neon database
+    region: singapore           # next to the Supabase database
     dockerfilePath: ./backend/Dockerfile
     dockerContext: .
     healthCheckPath: /health
     autoDeployTrigger: checksPass   # deploy a merge only when its CI checks pass (goal P7)
     envVars:
-      - key: DATABASE_URL       # the Neon connection string; you type it in Render, it is never in git
+      - key: DATABASE_URL       # the Supabase connection string; you type it in Render, it is never in git
         sync: false
       - key: FRONTEND_ORIGIN    # this service's own https address, e.g. https://adbanao.onrender.com
         sync: false
@@ -20,4 +20,8 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GROQ_API_KEY
+        sync: false
+      - key: GMAIL_SCRIPT_URL   # sign-up code emails: the web-app address of the Google Apps Script (docs/mail/gmail-apps-script.md)
+        sync: false             # (Render's free plan blocks SMTP, so Gmail is reached through that script over HTTPS)
+      - key: GMAIL_SCRIPT_SECRET
         sync: false

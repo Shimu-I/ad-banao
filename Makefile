@@ -17,7 +17,7 @@ LYCHEE_VERSION := 0.24.2
 
 .PHONY: sonar-up sonar-token sonar
 # Targets CI calls (P1-09: every CI job runs a make target, so local and CI runs are the same commands).
-.PHONY: s3-test-server image-check lock-check start-scripts-check commit-messages web-build page-shots visual-match
+.PHONY: s3-test-server image-check lock-check start-scripts-check commit-messages web-build page-shots
 .PHONY: help setup test test-pg lint fix run db-up db-viewer admin admin-secret seed db-down clean demo-tests coverage lock renovate-check docs-links traceability verify-fast verify verify-e2e verify-security security-tools evidence evidence-site evidence-tools mutation goldens-review goldens-approve
 
 help:  ## Show this list
@@ -73,9 +73,6 @@ web-build:  ## Install web/ from its lock file and build web/dist (fails when pa
 
 page-shots:  ## Open every page and save a picture (API at :8000 with the demo accounts; SHOTS_ADMIN_* for the admin pages)
 	$(PY) scripts/page_shots.py
-
-visual-match:  ## Compare the old pages with the React build pixel by pixel (needs web/dist)
-	$(PY) scripts/visual_match.py
 
 security-tools:  ## Download osv-scanner, gitleaks, Trivy and Hadolint (pinned, SHA-256 checked) into .tools/bin
 	sh scripts/install_security_tools.sh
@@ -159,7 +156,7 @@ clean:  ## Remove caches
 start:  ## One command: fix ports, migrate, set admin, run everything
 	./start-adbanao.sh
 
-stop:  ## Free ports 8000 and 5173
+stop:  ## Free port 8000
 	./stop-adbanao.sh
 
 sonar-up:  ## Start the local SonarQube server at http://localhost:9000 (compose.sonar.yml; about 2 GB RAM)

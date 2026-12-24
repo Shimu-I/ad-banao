@@ -33,6 +33,12 @@ ADMIN_ROLE_CHANGED = "admin_role_changed"
 ADMIN_SUSPENDED = "admin_suspended"
 ADMIN_REACTIVATED = "admin_reactivated"
 ADMIN_SIGNED_OUT_USER = "admin_signed_out_user"
+ADMIN_NOTIFIED = "admin_notified"
+BACKUP_RESTORED = "backup_restored"  # put a backup ZIP back into their account
+BACKUP_DOWNLOADED = "backup_downloaded"  # downloaded a ZIP of their own data
+ACCOUNT_DELETED = "account_deleted"  # a person removed their own account (the line has no name or email)
+ISSUE_REPORTED = "issue_reported"  # a person reported a problem with the ad maker
+ADMIN_RESOLVED_REPORT = "admin_resolved_report"
 ADMIN_LOGIN = "admin_login"
 ADMIN_LOGIN_FAILED = "admin_login_failed"
 
@@ -43,7 +49,8 @@ ALL_EVENTS = (
     PRODUCT_CREATED, PRODUCT_UPDATED, PRODUCT_ARCHIVED, PRODUCT_RESTORED,
     AD_CREATED, AD_UPDATED, AD_VERIFIED, AD_APPROVED, AD_DOWNLOADED, AD_AI_BACKGROUND, AD_REWRITTEN,
     BRAND_LOGO_UPLOADED, PRODUCT_PHOTO_UPLOADED, COPY_GENERATED, EMAIL_CODE_SENT, PASSWORD_RESET_REQUESTED,
-    ADMIN_ROLE_CHANGED, ADMIN_SUSPENDED, ADMIN_REACTIVATED, ADMIN_SIGNED_OUT_USER,
+    ADMIN_ROLE_CHANGED, ADMIN_SUSPENDED, ADMIN_REACTIVATED, ADMIN_SIGNED_OUT_USER, ADMIN_NOTIFIED,
+    ISSUE_REPORTED, BACKUP_DOWNLOADED, BACKUP_RESTORED, ACCOUNT_DELETED, ADMIN_RESOLVED_REPORT,
     ADMIN_LOGIN, ADMIN_LOGIN_FAILED,
 )  # fmt: skip
 
@@ -58,9 +65,11 @@ GROUPS: dict[str, tuple[str, ...]] = {
     ),
     "account": (
         PASSWORD_CHANGED, PASSWORD_RESET, PASSWORD_RESET_REQUESTED, EMAIL_VERIFIED, EMAIL_CODE_SENT, PROFILE_UPDATED,
+        ISSUE_REPORTED, BACKUP_DOWNLOADED, BACKUP_RESTORED, ACCOUNT_DELETED,
     ),
     "admin": (
-        ADMIN_ROLE_CHANGED, ADMIN_SUSPENDED, ADMIN_REACTIVATED, ADMIN_SIGNED_OUT_USER,
+        ADMIN_ROLE_CHANGED, ADMIN_SUSPENDED, ADMIN_REACTIVATED, ADMIN_SIGNED_OUT_USER, ADMIN_NOTIFIED,
+        ADMIN_RESOLVED_REPORT,
         ADMIN_LOGIN, ADMIN_LOGIN_FAILED,
     ),
 }  # fmt: skip
@@ -72,6 +81,12 @@ USER_ACTIVITY = tuple(e for e in ALL_EVENTS if e not in _NOT_USER_ACTIVITY)
 
 # Events that count as an "action" in the Top users list (work done, not just signing in).
 ACTIONS = (*GROUPS["content"], PASSWORD_CHANGED, PROFILE_UPDATED)
+
+# The product features the admin analytics count, in the order a person meets them.
+FEATURES = (
+    BRAND_CREATED, PRODUCT_CREATED, PRODUCT_PHOTO_UPLOADED, BRAND_LOGO_UPLOADED, COPY_GENERATED,
+    AD_CREATED, AD_REWRITTEN, AD_AI_BACKGROUND, AD_VERIFIED, AD_APPROVED, AD_DOWNLOADED,
+)  # fmt: skip
 
 
 def clean_detail(text: str | None, limit: int = 300) -> str | None:

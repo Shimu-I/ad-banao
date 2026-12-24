@@ -1,0 +1,287 @@
+# LEFTOVERS: what is not done in tasks marked `done`
+
+One block per finished task. Remove a line when it is done; name the task that will do it where known.
+
+## P0 at a glance (2026-12-16)
+- Local first (ADR 0013): every live check moved to P8. P0-02 and P0-06 done locally; P0-07 (local rehearsal) is the
+  last P0 task and is the user's.
+  Live items owned by P8: P8-07 (live AI smoke), P8-08 (live 16 MP check), P8-09 (PM-SMOKE-002, E2E-SMOKE-001),
+  P8-13 (live P0-04 check, live rehearsal, "works on the deployed app" for every task).
+- Needs a human decision in docs/testing (invariant 9): UT-GEN-014 list, UT-WEB-004/005 rows, PM-AUTH-001 wording,
+  E2E-AD-001 wording, new REG row for the email-verification test order, REG-001 closure.
+- Everything else below is owned by a later task, or is a note.
+
+## General (not tied to one task)
+- Render settings (GROQ_MODEL, GEMINI_MODEL, keys): P8-04. The keys in `.env` were seen in chat on 2026-12-16; rotate them
+  (P8-03 at the latest). Optional any time: setting GROQ_MODEL=openai/gpt-oss-120b on Render fixes the old live site's AI
+  text without deploying new code.
+- Nothing is deployed by decision (ADR 0013); "works on the deployed app" is checked for every task in P8-13.
+- docs/testing/README.md §7.1 rehearsal list items 1 (wake Render) and 6 (live checks) are live-only: they belong to P8-13.
+  The local rehearsal list is in docs/agent/phases/P0.md P0-07. A human may want to mark this in §7.1.
+- No `make` on this machine, and the Makefile uses `.venv/bin/...` (Linux/Mac paths), so it would not run on Windows
+  anyway. Windows equivalents: `.venv/Scripts/python -m pytest`, `.venv/Scripts/python scripts/demo_tests.py`.
+  `make verify*` targets do not exist yet: P1-12 (scripts/verify.py) should work on Windows too.
+- PostgreSQL run: the user's own Windows service `postgresql-x64-18` holds port 5432, so `make test-pg` reaches it,
+  not Docker's db (password fails). Workaround used: a throwaway `postgres:19` container on port 55432 and
+  TEST_DATABASE_URL=postgresql://adbanao:adbanao@localhost:55432/adbanao_test (559 passed). P1-13 can make the port
+  configurable.
+- 4 S3 storage tests skip without S3_TEST_ENDPOINT (not P0; P1-13 test infrastructure).
+- Local start on Windows (2026-12-16): docker-compose.yml db port is now `${DB_PORT:-5432}`; this machine uses DB_PORT=5433
+  (its Windows PostgreSQL 18 holds 5432). psycopg on Windows hangs ~4.5 min connecting to a stopped database unless
+  `connect_timeout` is set; worked around in `.env` (`?connect_timeout=5`). A code default (connect_args in
+  app/db/session.py) belongs in P2-01/P2-13. Run guide: docs/archive/36-run-locally-and-check-the-database.md.
+
+## P0-01 Default Groq model
+- Real AI calls made locally on 2026-12-16 (both providers OK via providers_from_settings; Gemini id confirmed in
+  the keyed model list). Full local AI smoke is P0-02; live call is P8-07.
+- UT-GEN-014 "allowed list" is not defined in the catalogue; the test uses {gemini-3.5-flash-lite,
+  gemini-3.1-flash-lite} (both in the keyed list, 2026-12-16). Needs a human to confirm or define it in docs/testing.
+- REG-001 (docs/testing/regression.md) still `open`; its "startup logs model list check" is not built and has no
+  task yet (suggest adding it to P1-19). Humans close REG rows.
+- docs/progress-report.md and CHANGELOG.md still name llama-3.3 (historical text; left as is).
+
+## P0-03 Minimal server approval
+- Temporary shape marked `TODO(P3-07)`; version-based approval replaces it.
+- `backend/app/schemas/ads.py` unchanged: the existing `AdRead.approved` is enough; `approved_at` is not in the API.
+
+## P0-05 Hide background removal
+- No catalogue case existed. Proposed rows for docs/testing/unit.md (status `proposed`, need human approval):
+  UT-WEB-004 Cutout flag default | P0 | `cutoutEnabled()` with VITE_FEATURE_CUTOUT unset/""/"false"/"1"; "true" | false x4; true
+  UT-WEB-005 Cutout off skips the model | P0 | flag off; `removeBackground(blob)` | rejects "turned off"; progress callback never called
+  Tests exist in web/src/legacy/pages/cutout.test.ts but carry no case IDs until the rows are approved.
+- "Button absent when flag off" is enforced in create.ts renderCut(), but no test renders the live create page
+  (legacy @ts-nocheck file) and the P0 Selenium suite has no cutout check; belongs in P1-15.
+- To switch it on later: set VITE_FEATURE_CUTOUT=true at web build time (Dockerfile `npm run build` / Render env). Not done.
+
+## P0-04 Verification and approval in the create page
+- Proven in unit tests (adsApi.test.ts) and, end to end, by E2E-AD-003/004 (headed and headless); live try is P8-13.
+- The create page runs the server check after every autosave (cheap, no AI), so each edit adds an `ad_verified` event.
+- The old local "Risky claim" Fix-it shortcut is kept next to the server's list (it can duplicate the claims check).
+- Texts are English only (legacy page has no i18n); P4-09 rewrite moves them to en/bn.
+
+## P0-02 AI smoke (done locally 2026-12-16)
+- Local API (SQLite, real keys, AI_FAKE off): `source: gemini`; with GEMINI_API_KEY blanked: `source: groq`. Live run: P8-07.
+- First run failed for the wrong reason: the smoke brand name `AI smoke <YYYYMMDD-HHMMSS>` was quoted by the models and
+  the grounding check calls a 14-digit run a phone number. Fixed in the script (letters-only tag) with a test
+  (test_ai_text_that_names_the_brand_passes).
+- Product finding, not fixed (needs a catalogue case, owned by new row P6-10): `check_generated_text` flags phone-like
+  numbers and links even when they are in the entered facts (its message says "not entered" but it never checks), so a
+  seller's own phone number or website in the brand/contact (P5-01) would make every AI reply fall back to basic text.
+  Proposed case for docs/testing/unit.md (humans): "contact found in facts is allowed | brand or contact holds
+  01711-223344 or shop.example.com; AI text repeats it | no invented_contact issue; an unknown number still flagged".
+- Gemini answered 503 (overloaded) on the first run; Groq covered it after the fix. Transient; nothing to change.
+
+## P0-06 Memory check (done locally 2026-12-16)
+- API image (backend/Dockerfile) with --memory=512m --memory-swap=512m, Postgres 19, STORAGE_BACKEND=database,
+  APP_ENV=development (so the cookie works over http): idle 72 MB, peak 179 MB (cgroup memory.peak), 0 OOM kills, no 5xx
+  over upload + create + 5 edits. Live run with Render's graph: P8-08.
+- Found: an image built on Windows did not start (`exec ./docker-entrypoint.sh: no such file or directory`) because
+  core.autocrlf=true gave every .sh file CRLF endings. Added `.gitattributes` (`*.sh text eol=lf`) and converted the 6
+  working copies (no content diff). Linux CI and Render were never affected.
+- On Windows, `docker exec ... cat /sys/...` from Git Bash needs MSYS_NO_PATHCONV=1 (path rewriting).
+
+## P0-08 Postman collection v1
+- Live Smoke: PM-SMOKE-001 green against https://adbanao.onrender.com (woke in 32.7 s). PM-SMOKE-002 (a P1 case,
+  built early) skips itself until smoke_email/smoke_password are passed with --env-var.
+- PM-AUTH-001 says `email_verified` false; the API has `needs_email_verification` instead (and mail is off locally),
+  so the test checks the user schema only. Catalogue wording needs a human decision.
+- Collection JSON was generated by a one-off script (not in the repo); edit the JSON or in Postman from now on.
+- htmlextra report loads CSS from CDNs (unstyled offline); `reports/newman/cli.txt` and JUnit open offline.
+- No CSRF token handling yet (CSRF is P2).
+
+## P0-09 Selenium smoke suite
+- E2E-AUTH-001 minimal: no mail sink (P3), so no code step and no "email confirmed" toast; after sign-up the app
+  stays on home (closes the frame), so the test opens the dashboard via the header link and checks the name there.
+- E2E-AD-001 vs P0-04: the page now checks the ad right after saving, so its status becomes "verified". The test
+  checks the server's answer to "create ad" (status draft). Catalogue wording needs a human decision.
+- E2E-SMOKE-001 skips unless SMOKE_EMAIL/SMOKE_PASSWORD are set (live only). No axe-core accessibility check yet,
+  no mobile run, no Allure (P1-15). Chrome only.
+- Added `AI_FAKE=true` (FakeProvider, refused in production) so E2E shows AI-labelled text without keys; also
+  implements API-PROD-007 early.
+
+## P0-10 Demo test command and evidence bundle
+- "Unit" = backend/tests/unit; "API" = backend/tests/integration. Top-level backend/tests/*.py (admin creds, free port)
+  are not in the demo run.
+- Found a test-order bug: test_email_verification.py uses the app without start-up and relies on tables left by
+  earlier files. My new fixtures dropped them; fixed in my fixtures (recreate tables). Proposed regression row for
+  docs/testing/regression.md (humans; REG-002 is taken, next free id is REG-008): "email verification tests need
+  tables created by other files".
+
+## P0-07 Rehearsal (status: todo, rescoped to local)
+- Human task on the local stack; checklist in docs/agent/phases/P0.md P0-07 (live items: P8-13).
+- Headed `scripts/demo_tests.py` already green locally on 2026-12-16 (unit 356, API 191, Newman 87, Selenium 5+1 skip).
+
+## P1-05 Coverage (done 2026-12-16)
+- No catalogue case IDs for the coverage gates (only docs/testing/README.md "Gates"); humans may add one (e.g. a
+  LINT or UT row) so traceability covers them.
+- app/domain gate omits domain/ai_background.py (Cloudflare HTTP call, 54%) until P2-11; it counts in the total.
+- Web gate measures src/features and src/shared only; both are empty, so it reports Unknown (0/0) and passes until P4.
+  The rest of src (legacy excluded) is at 70% statements: main.tsx, router.tsx, i18n.ts have no tests.
+- npm audit on web/: 22 findings (1 critical, 13 high), all in the newman/postman tree (P0-08), none from
+  @vitest/coverage-v8. Invariant 10 is not met today; P1-17 adds the npm audit gate and must resolve them.
+
+## P1-06 Dependency hygiene (done 2026-12-16)
+- Lock files now carry uv's header (Renovate's pip-compile manager needs it and rejects `--no-header`, `-o` and
+  options without `=`); bodies unchanged. One command in scripts/compile_locks.sh for `make lock` and the CI lock job.
+- Renovate PRs end with `(P1-06)` so they pass check_commit_msg.py; P8-03 turns the app on and checks the first PR.
+- Validated with renovate@45 `--strict` on Node 24.16: passes, with warnings that Node is below Renovate's ^24.22.3
+  and RE2 is unusable (regex checks fall back to RegExp). Re-run `make renovate-check` on Node 24.22+ or 26.
+- pre-commit pins ruff v0.16.9 while the lock has ruff 0.17.6; Renovate's "ci tooling" group will propose the bump,
+  and P1-09 aligns hooks with make targets.
+- No catalogue case for the Renovate config; SEC-DEP-001 (pinned, hashed installs) belongs to P1-17.
+
+## P1-07 Docs consolidation (done 2026-12-16)
+- Five demo docs (20, 21, 23, 31, 35) stay in docs/ until after the 17 Dec review (owner decision); their links to moved
+  files now point into archive/. Moving and merging them is P1-24.
+- Rewritten as current facts, checked against the code. Corrected on the way: auth is scrypt + session cookie (old
+  security doc said provider + JWT); OCR is not built; post text is plain browser code, not AI; ownership confirmation
+  and restricted-product warning are not built (marked planned).
+- ADR 0007 and 0008: only the link to their source proposal changed (to ../archive/); decisions untouched.
+- Retired scripts moved unchanged to scripts/archive/ (update_tracker, export_jira_csv, create_github_issues);
+  23-team-roles.md still mentions `scripts/export_jira_csv.py` and jira-import.csv (both archived) until P1-24.
+- lychee 0.24.2 offline with anchor checks; excludes docs/archive, docs/agent, docs/testing, CLAUDE.md (untracked or
+  frozen). Tracked docs mention docs/agent and docs/testing only as code spans, never links, so CI cannot break on them.
+- docs/agent/TASKS.md is the only tracker but is untracked, so team members who clone cannot see it (FOR_TEAM_MEMBER.md
+  says the owner keeps it). Owner may want to decide whether to track it.
+
+## P1-08 Docstrings and TODO markers (done 2026-12-16)
+- D1 removed from the global ignore; 221 docstrings in backend/app and 18 in backend/alembic (env.py, upgrade and
+  downgrade; no schema change). scripts/ keep D1 ignored under TODO(P1-20).
+- check_todos.py checks task ids against docs/agent/TASKS.md, which is untracked: in CI it can only check the form
+  (it prints a note). Tracking the ledger, or a tracked list of ids, would close that gap.
+- A marker is the capital word followed by space, colon, bracket or end of line, so prose that names the markers
+  needs backticks (`TODO`). Markdown files are skipped; docs describe the convention.
+- LINT-PY-005 (no bare broad except, BLE001) is not part of P1-08 and is still open; no task row names it yet.
+
+## P1-11 (traceability)
+- docs/testing/ and docs/agent/TASKS.md are untracked, so scripts/traceability.py cannot run on GitHub CI until they are
+  tracked (or CI gets a copy); not added to a workflow yet. P1-12 puts it in the `verify` stage.
+- `vitest list --json` was not run (no Node on the Linux machine used); the checker fell back to scanning the test files.
+  Confirm the list path on Windows; the matrix should be the same.
+- 452 legacy tests in 49 files sit in tests/traceability-baseline.txt (P1-25). `--phase P1` preview: 193 cases due, 33 with tests.
+
+## P1-12 (verify runner)
+- Pending steps until their tasks: Schemathesis (P1-14), compose.test.yml stack (P1-15), Semgrep/pip-audit/osv/npm audit/
+  gitleaks/Trivy/Hadolint/ZAP (P1-17), evidence site (P1-18). Their commands in verify.py are placeholders to refine there.
+- Not run on PostgreSQL (no Docker on the Linux machine used): the full stage's Docker path (`docker compose up -d --wait
+  db`, create adbanao_test) is untested.
+- Web steps were checked on a Linux copy of web/ (scratch npm ci); web/node_modules is the Windows install. Run
+  `make verify` on Windows once.
+- E2E-AUTH-002 timed out once (first run, while Selenium Manager downloaded Chrome; 78 s vs 20 s), then passed twice.
+  Not reproduced, so no REG row; watch it (P1-19 flake detector).
+- CI workflows still call tools directly; P1-09 switches them and pre-commit to make targets.
+
+## P1-13 (test infrastructure)
+- db_session rollback is proven on SQLite only; no PostgreSQL here (no Docker, no local server). Run
+  `make verify` with Docker once (IT-INFRA-002 says PostgreSQL and SQLite).
+- Verify cell "fixtures used by 3 suites": today unit and integration use them; backend/tests/api (P1-14) is the third.
+  The e2e local stack does not switch MAIL_SINK on yet: that turns email verification on, and E2E-AUTH-001's code
+  step comes with P1-15 (compose.test.yml with MAIL_SINK=file, DNS_FAKE, OAUTH_FAKE_IDP).
+- DNS_FAKE and OAUTH_FAKE_IDP env flags are not wired into the app: there is no real DNS check or OAuth sign-in yet
+  (P3). The fakes keep the interface P3 should implement (resolver `mx`/`a`; standard OIDC endpoints).
+- Legacy integration tests still create/drop all tables per test and use the module SessionLocal; moving them onto
+  db_session/model_factories is part of P1-25 or the P2 refactors, not done here.
+
+## P1-14 (API suite and Schemathesis)
+- API-AUTH-009 also expects "other sessions revoked (P3-02)"; the test checks only the old password failing. Add the
+  session part with P3-02.
+- The API suite and the fuzz run were proven on SQLite only (no Docker here). Run `make verify` once with Docker.
+- UT-IMG-006 (phase P1, no test yet) rejects product photos under 600 px, but the app only warns and
+  `test_low_resolution_warns_but_is_accepted` locks that in. Logos now refuse under 64 px (REG-013). Ask the user which
+  rule wins for product photos before UT-IMG-006 is implemented.
+- REG-009 is fixed at the API edge (`UtcDateTime` in app/schemas). SQLite still hands naive datetimes to the code, which
+  is why deps/auth/admin have `_aware`/`_utc` helpers; a UTC-aware column type in app/db would remove them (P2 refactor).
+- OpenAPI documents errors as `422` and `default` (ErrorBody). Listing each real status per route (401/403/404/409/413/
+  429/503) would make status_code_conformance stricter; worth doing with the P2-14 error envelope.
+- Starlette warns that its TestClient on httpx is deprecated (wants httpx2); harmless today, revisit when upgrading.
+
+## P1-15 (Selenium framework and compose.test.yml)
+- compose.test.yml was never run (no Docker here); verify-e2e used throw-away local APIs. Run `make verify-e2e` once
+  with Docker. There is no web container: the API serves web/dist.
+- DNS_FAKE and OAUTH_FAKE_IDP are not in the stack yet (P3, with the sign-up domain checks and Google sign-in).
+- The Newman stack (:8000) keeps email off until PM-AUTH-004 confirms email in the collection (P3).
+- axe reports 16 serious findings (label-content-name-mismatch x14, color-contrast, aria-dialog-name) on 14 scans; the
+  SEC-A11Y-001 gate (`--a11y-gate`) is due in P4. Details: reports/e2e/axe-summary.json.
+- create and profile have no language switch; E2E-I18N-001 checks them only for raw keys (P4-11).
+- E2E-AD-005 changes the price through the API, since there is no product edit page yet (P4-08).
+- page_shots.py and visual_match.py stay developer tools (Selenium), not catalogue tests. page_shots needs the
+  SHOTS_ADMIN_* variables for the admin pages. Their old typing gaps (mypy) are left for P1-20.
+- The CI end-to-end job now runs the Selenium suite (desktop and mobile) and was not run on GitHub yet (local first).
+
+## P1-16 (Postman framework)
+- The CI `end-to-end` job's Newman step (ci environment, seeded demo admin) was simulated locally, not run on GitHub.
+- `scripts/postman_schemas.py --check` is not a verify step; drift shows up only when Newman fails. Wire it into
+  `make verify` if schema drift becomes a problem (needs a LINT case from the user).
+- The OpenAPI-made schemas check required fields and types but not values such as `status` enums (OpenAPI types them
+  as plain strings); the requests check the values they care about in separate tests.
+- PM-SEC-003/004 (headers, CSRF) are P2: the collection already sends `X-CSRF-Token` once a `csrf_token` cookie exists.
+- PM-AUTH-004 (verify email through the mail sink) is P3 and will move Newman to the mail-sink stack (:8001).
+
+## P1-17 (security pipeline)
+- `make verify-security` passed once with Docker (2026-12-17 09:38): all 12 steps, Trivy and both ZAP scans included.
+  The compose project rename (REG-019) and DB_PORT fix (REG-020) came after; the e2e stage was not re-run on the
+  renamed compose stack (Docker stopped). Run `make verify-e2e` with Docker once.
+- `make verify` on PostgreSQL could not be completed: another session (P1-22) was changing the tree at the same time
+  (collection errors in its email tests, an E501 in its test_runtime_lock.py). Re-run when that work settles.
+- Docker here has no buildx: security_gate.py then builds the image from a staged copy of what
+  backend/Dockerfile.dockerignore allows. `docker compose up --build` still needs buildx (`sudo pacman -S docker-buildx`).
+  The socket ACL from `setfacl` resets when Docker restarts; joining the `docker` group is the lasting fix.
+- Dockerfile now runs `apt-get upgrade` (Debian security fixes ahead of the base image; Trivy found 11 fixable highs).
+- ZAP API scan: the OpenAPI document given to ZAP leaves out sign-out, password change and admin sign-out (they ended
+  the scanner's session); those routes are covered by the API suite. CSRF (P2) will need the X-CSRF-Token too.
+- Accepted exceptions (docs/testing/security.md): zap 10038/10020 (headers) expire 2027-01-31 with P2-12; mcp, wcmatch,
+  faker (dev-only) 2027-03-17; LegacyPage innerHTML and zap 90003 (SRI) 2027-03-31 with the P4 rewrite.
+- npm overrides lift newman's sub-dependencies; faker stays at 5 (newman needs its API). Re-check when newman updates.
+- Semgrep pulled older click, jsonschema and openapi validators into the dev lock (its own pins); runtime lock unchanged.
+- Hadolint publishes no checksums: the pinned sums were taken from the downloaded binaries (trust on first use).
+- frontend/ (still served at /) got the same postMessage origin fix as web/.
+- security.yml and the SARIF upload have not run on GitHub (local first).
+
+## P1-18 (evidence site)
+- New tool (user OK 2026-12-17): Allure 3 (`allure` 3.34.1, Apache-2.0, ~54 MB with plugins; tree MIT/Apache/ISC/BSD/
+  BlueOak/PSF) in tools/allure/ with a lockfile; `make evidence-tools`. Its "awesome"/"classic"/"dashboard" plugins embed
+  Google Analytics; only "allure2" honours ALLURE_NO_ANALYTICS, and the site build fails if any page has a tag.
+- New cases LINT-ALL-020/021 added to docs/testing/lint-static.md with the user's OK.
+- Newman htmlextra loads Bootstrap/jQuery/DataTables from CDNs: the site holds an offline copy with those tags and its
+  scripts removed (all sections expanded, unstyled). reports/newman/index.html stays the original.
+- Checked on Linux without Docker (2026-12-17): `make evidence` built the site; every page opened in headless Chrome with
+  the network off. Not checked: Windows (`allure.cmd` path), the evidence.yml workflow (runs on `main`, after P8-02),
+  a site with Trivy/ZAP results (Docker daemon was down). Allure history lives in reports/allure-history.jsonl locally;
+  CI keeps none until P8-10 publishes the site.
+- Found, not fixed (other tasks): gitleaks SEC-SCAN-005 flags `curl -u` in scripts/sonar.sh:32,34 (emergency T1); Selenium
+  E2E-AD-002 and E2E-ADMIN-001 failed once with StaleElementReferenceException, passed on rerun (flake policy: P1-19);
+  web coverage measures 0 files because web/src/features and web/src/shared do not exist yet (P4).
+
+## P1-19 (regression proofing)
+- User OKs (2026-12-17/18): mutmut 3.10.0 in the dev lock (~30 MB with libcst/textual); cases LINT-ALL-022 (flaky)
+  and LINT-ALL-023 (mutation) added to docs/testing/lint-static.md.
+- Mutation gate built but red: 65.6% killed on 2026-12-18 (1580/2409; 825 survived) -> P1-26. The weekly workflow
+  fails until then. mutmut runs from backend/ (backend/setup.cfg + mutmut-pytest.ini): run from the root, the
+  mutants were named backend.app.* while tests import app.*, and mutmut stopped with 0 checked.
+- Golden images: the 20 goldens were approved by the agent after an eye check ("team review pending" in
+  backend/tests/goldens/APPROVALS.md). The taka sign renders as "Tk" (no glyph in DM Sans) until the Bangla fonts (P5).
+- REG-004 is an E2E test (the post price is built in create.ts from the typed text; no unit seam until P5-12). REG-003
+  measures RSS on Linux and Windows only (skips elsewhere). REG-005/006/007 are strict xfails for P3-09/P3-04/P2-04.
+- web/src/legacy/pages/create.html: data-testid="post-text" added for REG-004; web/dist rebuilt on Linux.
+- Flaky rerun covers pytest steps only (backend, Schemathesis, Selenium); Vitest and Newman have no rerun.
+- Not checked: Windows (pytest plugin path, REG-003 RSS via psapi), mutation.yml on GitHub.
+- The REG workflow lives in docs/08-testing.md; docs/testing/regression.md (humans) only states the rule.
+- REG-021 added and fixed by the agent (team to confirm the row): E2E-ADMIN-001 mobile stale rows in the admin search
+  wait (tests/e2e/pages/admin.py). The new flaky rerun showed it fails again on rerun, so it was a real bug.
+- Last runs 2026-12-18 (Linux, no Docker): verify-fast PASS, verify PASS (856 backend, 58 Schemathesis, traceability
+  12/12), verify-e2e PASS twice; make mutation FAIL 65.6% (P1-26).
+
+## P1-09 (hooks and CI use the same commands)
+- pre-commit runs `make verify-fast` (ruff and check-todos hooks removed; verify-fast covers both). Not run through
+  pre-commit itself: pre-commit is not installed in venv/ here (make setup installs it into .venv). On this shared
+  checkout set ARGS="--web ~/.cache/adbanao-web-linux/web" in the environment; on Windows the hook needs GNU make.
+- Workflows not run on GitHub (local first). Every job now installs tools and calls make targets only; the targets were
+  run locally: verify (PostgreSQL, first time since P1-02), verify-fast, verify-e2e (compose), image-check (18 checks),
+  lock-check, commit-messages, docs-links, s3-test-server (S3 tests now run locally too), page-shots' API start.
+- verify-e2e on compose is red for reasons outside P1-09: (1) P1-27, Newman and Selenium share the compose database;
+  (2) scripts/e2e_admin.py expects 401 after a suspension, but the uncommitted emergency change in api/v1/admin.py
+  keeps the sessions and answers 403 "suspended" (the old CI job would fail the same way).
+- traceability (make verify) and the security exceptions gate read docs/testing/, which is untracked, so they fail on
+  GitHub until docs/testing reaches CI (owner decision; the exceptions step already had this problem in security.yml).
+- No catalogue case checks "every workflow run step is a make target"; LINT-ALL-024 proposed to the user.
+- lychee.toml now also excludes venv/ (third-party package docs in the Linux environment broke make docs-links).

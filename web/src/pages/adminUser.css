@@ -1,0 +1,181 @@
+/* The admin's page for one user (#user/<id>) and the confirm box. */
+dialog {
+  margin: auto; /* the global reset sets margin: 0, which pinned the box to the top-left corner */
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+
+.upage {
+  display: grid;
+  gap: 14px;
+}
+.upage h3 {
+  font-size: 18px;
+  margin: 0 0 10px;
+}
+.upage .back {
+  justify-self: start;
+  border: 0;
+  background: none;
+  color: var(--leaf);
+  font: inherit;
+  font-weight: 600;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.upage .back:hover {
+  text-decoration: underline;
+}
+.u-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 16px;
+  align-items: center;
+}
+.u-head h2 {
+  font-size: 26px;
+  outline: none;
+}
+.u-head .p-mail {
+  color: var(--fg-soft);
+  margin: 2px 0 8px;
+  overflow-wrap: anywhere;
+}
+.u-head .badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.u-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.u-self {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.u-banner {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: var(--err-bg);
+  color: var(--err-fg);
+  border-radius: var(--r);
+  padding: 12px 16px;
+  font-weight: 600;
+}
+.u-nums {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+}
+.u-nums .card {
+  display: grid;
+  gap: 2px;
+}
+.u-nums b {
+  font-family: var(--ff-serif);
+  font-size: 24px;
+  line-height: 1.2;
+}
+.u-nums span {
+  color: var(--fg-soft);
+  font-size: 13px;
+}
+.u-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.u-made .made > h3 {
+  font-size: 20px;
+}
+
+.saved-grid {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px;
+}
+.saved-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--field);
+  display: flex;
+  flex-direction: column;
+}
+.saved-pic {
+  display: block;
+  aspect-ratio: 1 / 1;
+  background: var(--pane);
+}
+.saved-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.saved-pic.none {
+  display: grid;
+  place-items: center;
+  color: var(--fg-soft);
+  font-size: 13px;
+}
+.saved-body {
+  padding: 10px 12px 12px;
+  display: grid;
+  gap: 4px;
+}
+.saved-body .what {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.saved-body .meta {
+  color: var(--fg-soft);
+  font-size: 12.5px;
+}
+.saved-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.made-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+}
+
+@media (max-width: 1100px) {
+  .u-nums {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .u-head {
+    grid-template-columns: auto 1fr;
+  }
+  .u-actions {
+    grid-column: 1 / -1;
+    justify-content: stretch;
+  }
+  .u-actions .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .u-cols,
+  .made-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .u-nums {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .saved-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}

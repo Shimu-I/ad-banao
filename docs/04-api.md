@@ -45,14 +45,16 @@ Routes that name their own problem keep that name, for example `not_verified` an
 | Group | Endpoints |
 | --- | --- |
 | Health | `GET /health`, `GET /health/db` (503 without connection details when down), `GET /health/providers` (which AI services have a key and which model; nothing is called, no key shown) |
-| Auth | `POST /auth/signup`, `POST /auth/login`, `POST /auth/admin-login`, `POST /auth/logout`, `POST /auth/email/send`, `POST /auth/email/verify` |
-| Me | `GET`/`PATCH /users/me`, `POST`/`GET`/`DELETE /users/me/avatar`, `POST /users/me/password` |
+| Auth | `POST /auth/signup` (201 account made; 202 with email set up: a code was emailed and no account exists yet), `POST /auth/signup/verify` (the code creates the account), `POST /auth/signup/resend`, `POST /auth/login`, `POST /auth/admin-login`, `POST /auth/logout`, `POST /auth/email/send`, `POST /auth/email/verify` |
+| Me | `GET`/`PATCH /users/me`, `POST`/`GET`/`DELETE /users/me/avatar`, `POST /users/me/password`, `GET /users/me/export` (backup ZIP), `POST /users/me/import` (add a backup's work, ads come back as drafts), `POST /users/me/delete` (password required; 409 for the only active admin) |
+| Notifications | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` (own notices only) |
+| Reports | `POST /reports` (a problem report; 10 a day) |
 | Brands | `POST`/`GET /brands`, `GET`/`PATCH /brands/{id}`, `POST /brands/{id}/archive`, `/restore`, `GET`/`POST /brands/{id}/logo` |
 | Products | `POST`/`GET /products`, `GET`/`PATCH /products/{id}`, archive, restore, `POST /products/{id}/image`, `GET /products/{id}/photo`, `GET /products/{id}/readiness`, `POST /products/{id}/generate-copy` |
 | Ads | `POST /products/{id}/ads`, `GET /ads`, `GET`/`PATCH /ads/{id}`, `GET /ads/{id}/image`, `POST /ads/{id}/rewrite` |
 | AI background | `GET /ai/backgrounds` (moods), `POST /ads/{id}/ai-background`, `GET /ads/{id}/background` |
 | Checks and approval | `POST /ads/{id}/verify`, `GET /ads/{id}/verification`, `POST /ads/{id}/approve` (409 `not_verified` unless the latest report is current and verified), `GET /ads/{id}/download` (409 `not_approved` unless the approval matches the current content) |
-| Admin | `GET /admin/overview`, `GET /admin/users`, `GET`/`PATCH /admin/users/{id}`, `POST /admin/users/{id}/sign-out`, `GET /admin/activity`, `GET /admin/export/users.csv`, `GET /admin/export/activity.csv` |
+| Admin | `GET /admin/overview`, `GET /admin/users`, `GET`/`PATCH /admin/users/{id}`, `POST /admin/users/{id}/sign-out`, `GET /admin/activity`, `GET /admin/export/users.csv`, `GET /admin/export/activity.csv`, `POST /admin/notifications` (to one user or all), `GET /admin/notifications/sent`, `GET /admin/reports?status=`, `POST /admin/reports/{id}/resolve` |
 
 All paths above except health are under `/api/v1`. Every query on business data is filtered by the signed-in owner;
 another person's id answers 404.

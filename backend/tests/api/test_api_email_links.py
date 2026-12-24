@@ -1,4 +1,8 @@
-"""Email confirmation by code or link, resend limits and password reset (docs/testing/api.md API-EMAIL-003..011)."""
+"""Email confirmation by code or link, resend limits and password reset (docs/testing/api.md API-EMAIL-003..011).
+
+With email set up, sign-up makes no account until the emailed code is typed (test_api_signup_code.py). The code and
+link tests here cover accounts made before that, which still confirm their address after signing in.
+"""
 
 import re
 from datetime import timedelta
@@ -6,10 +10,12 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import select
 
+from app.core.config import get_settings
 from app.db.models import OneTimeCode, User, UserSession
 from tests.api.conftest import PASSWORD, unique_email
 
 SIGNUP = "/api/v1/auth/signup"
+SIGNUP_VERIFY = "/api/v1/auth/signup/verify"
 SEND = "/api/v1/auth/email/send"
 VERIFY = "/api/v1/auth/email/verify"
 FORGOT = "/api/v1/auth/password/forgot"
@@ -18,10 +24,33 @@ LOGIN = "/api/v1/auth/login"
 NEW_PASSWORD = "green-Field-77"
 
 
-def _sign_up(client, email):
-    response = client.post(SIGNUP, json={"email": email, "password": PASSWORD, "display_name": "Mita"})
-    assert response.status_code == 201, response.text
-    return response
+def _sign_up(client, email, mail_sink):
+    """A full sign-up with email on: the form, then the emailed code. Leaves the client signed in."""
+    started = client.post(SIGNUP, json={"email": email, "password": PASSWORD, "display_name": "Mita"})
+    assert started.status_code == 202, started.text
+    code = _code(_last(mail_sink, email))
+    done = client.post(SIGNUP_VERIFY, json={"signup_token": started.json()["signup_token"], "code": code})
+    assert done.status_code == 201, done.text
+    return done
+
+
+@pytest.fixture
+def old_account(monkeypatch):
+    """Make an account the way sign-up worked before codes came first (made at once, address not confirmed),
+    sign the client in and email it a confirmation code with "Send again", as the "Confirm your email" box does."""
+
+    def make(client, email):
+        sink = get_settings().mail_sink
+        monkeypatch.delenv("MAIL_SINK")
+        get_settings.cache_clear()
+        made = client.post(SIGNUP, json={"email": email, "password": PASSWORD, "display_name": "Mita"})
+        monkeypatch.setenv("MAIL_SINK", sink)
+        get_settings.cache_clear()
+        assert made.status_code == 201, made.text
+        assert client.post(SEND).status_code == 204
+        return made
+
+    return make
 
 
 def _last(mail_sink, email):
@@ -48,9 +77,9 @@ def _user(db_session, email):
 
 
 @pytest.mark.tc("API-EMAIL-003")
-def test_code_and_link_sent_on_sign_up(anonymous, mail_sink, db_session):
+def test_code_and_link_sent_onold_account(anonymous, old_account, mail_sink, db_session):
     email = unique_email("code")
-    _sign_up(anonymous, email)
+    old_account(anonymous, email)
 
     messages = mail_sink.messages(email)
 
@@ -61,8 +90,8 @@ def test_code_and_link_sent_on_sign_up(anonymous, mail_sink, db_session):
 
 
 @pytest.mark.tc("API-EMAIL-004")
-def test_unverified_user_blocked_from_creating(anonymous, mail_sink):
-    _sign_up(anonymous, unique_email("blocked"))
+def test_unverified_user_blocked_from_creating(anonymous, old_account, mail_sink):
+    old_account(anonymous, unique_email("blocked"))
 
     response = anonymous.post("/api/v1/brands", json={"name": "Mita Crafts"})
 
@@ -71,9 +100,9 @@ def test_unverified_user_blocked_from_creating(anonymous, mail_sink):
 
 
 @pytest.mark.tc("API-EMAIL-005")
-def test_verify_with_code_then_reuse_is_refused(anonymous, mail_sink, db_session):
+def test_verify_with_code_then_reuse_is_refused(anonymous, old_account, mail_sink, db_session):
     email = unique_email("verify")
-    _sign_up(anonymous, email)
+    old_account(anonymous, email)
     code = _code(_last(mail_sink, email))
 
     first = anonymous.post(VERIFY, json={"code": code})
@@ -85,9 +114,9 @@ def test_verify_with_code_then_reuse_is_refused(anonymous, mail_sink, db_session
 
 
 @pytest.mark.tc("API-EMAIL-006")
-def test_verify_with_link_redirects_to_the_app(anonymous, new_client, mail_sink, db_session):
+def test_verify_with_link_redirects_to_the_app(anonymous, old_account, new_client, mail_sink, db_session):
     email = unique_email("link")
-    _sign_up(anonymous, email)
+    old_account(anonymous, email)
     path = _link_path(_last(mail_sink, email), "verify-link")
 
     response = new_client().get(path, follow_redirects=False)  # a different browser: the link alone is enough
@@ -101,9 +130,9 @@ def test_verify_with_link_redirects_to_the_app(anonymous, new_client, mail_sink,
 
 
 @pytest.mark.tc("API-EMAIL-007", "SEC-EMAIL-001")
-def test_five_wrong_codes_then_the_right_one_needs_a_new_code(anonymous, mail_sink):
+def test_five_wrong_codes_then_the_right_one_needs_a_new_code(anonymous, old_account, mail_sink):
     email = unique_email("wrong")
-    _sign_up(anonymous, email)
+    old_account(anonymous, email)
     good = _code(_last(mail_sink, email))
     bad = "000000" if good != "000000" else "111111"
 
@@ -116,8 +145,8 @@ def test_five_wrong_codes_then_the_right_one_needs_a_new_code(anonymous, mail_si
 
 
 @pytest.mark.tc("API-EMAIL-008", "SEC-EMAIL-001")
-def test_resend_within_a_minute_is_refused_with_retry_after(anonymous, mail_sink, clock):
-    _sign_up(anonymous, unique_email("resend"))
+def test_resend_within_a_minute_is_refused_with_retry_after(anonymous, old_account, mail_sink, clock):
+    old_account(anonymous, unique_email("resend"))
 
     soon = anonymous.post(SEND)
     clock.shift(timedelta(seconds=61))
@@ -129,8 +158,8 @@ def test_resend_within_a_minute_is_refused_with_retry_after(anonymous, mail_sink
 
 
 @pytest.mark.tc("SEC-EMAIL-001")
-def test_at_most_five_emails_a_day(anonymous, mail_sink, clock):
-    _sign_up(anonymous, unique_email("daily"))  # the first of five
+def test_at_most_five_emails_a_day(anonymous, old_account, mail_sink, clock):
+    old_account(anonymous, unique_email("daily"))  # the first of five
     statuses = []
     for _ in range(5):
         clock.shift(timedelta(seconds=61))
@@ -140,9 +169,9 @@ def test_at_most_five_emails_a_day(anonymous, mail_sink, clock):
 
 
 @pytest.mark.tc("API-EMAIL-009")
-def test_expired_code(anonymous, mail_sink, clock):
+def test_expired_code(anonymous, old_account, mail_sink, clock):
     email = unique_email("expired")
-    _sign_up(anonymous, email)
+    old_account(anonymous, email)
     code = _code(_last(mail_sink, email))
     clock.shift(timedelta(minutes=11))
 
@@ -155,7 +184,7 @@ def test_expired_code(anonymous, mail_sink, clock):
 @pytest.mark.tc("API-EMAIL-010")
 def test_password_reset_request_does_not_leak(anonymous, new_client, mail_sink):
     known = unique_email("known")
-    _sign_up(new_client(), known)
+    _sign_up(new_client(), known, mail_sink)
     unknown = unique_email("nobody")
     before = len(mail_sink.messages(known))
 
@@ -171,7 +200,7 @@ def test_password_reset_request_does_not_leak(anonymous, new_client, mail_sink):
 @pytest.mark.tc("API-EMAIL-011", "SEC-EMAIL-003")
 def test_password_reset_complete_revokes_sessions_and_is_single_use(anonymous, new_client, mail_sink, db_session):
     email = unique_email("reset")
-    _sign_up(anonymous, email)
+    _sign_up(anonymous, email, mail_sink)
     anonymous.post(FORGOT, json={"email": email})
     token = _token(_link_path(_last(mail_sink, email), "reset"))
 
@@ -191,7 +220,7 @@ def test_password_reset_complete_revokes_sessions_and_is_single_use(anonymous, n
 @pytest.mark.tc("SEC-EMAIL-003")
 def test_reset_link_expires_after_thirty_minutes(anonymous, mail_sink, clock, db_session):
     email = unique_email("late")
-    _sign_up(anonymous, email)
+    _sign_up(anonymous, email, mail_sink)
     anonymous.post(FORGOT, json={"email": email})
     token = _token(_link_path(_last(mail_sink, email), "reset"))
     clock.shift(timedelta(minutes=31))

@@ -1,4 +1,4 @@
-() => {
+() => { // NOSONAR: one arrow function, run by page.evaluate in hero_behaviour.py
   const q = (s) => document.querySelector(s);
   const txt = (s) => { const e = q(s); return e ? e.textContent.trim().replace(/\s+/g, ' ') : null; };
   const val = (s) => { const e = q(s); return e ? e.value : null; };

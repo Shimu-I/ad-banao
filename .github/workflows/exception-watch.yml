@@ -1,0 +1,35 @@
+name: exception-watch
+
+# Two security exceptions wait for a fix (docs/testing/security.md): Pillow (needs a release newer than 13.0.0) and
+# wcmatch (Semgrep must allow wcmatch 9 or newer). Every Monday this looks them up on PyPI. If a fix is possible the run
+# turns red, and GitHub emails the owner: that is the signal to upgrade and delete the exception row.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look for a fix
+        shell: python
+        run: |
+          import json, re, sys, urllib.request
+
+          def info(name):
+              with urllib.request.urlopen(f"https://pypi.org/pypi/{name}/json", timeout=30) as r:
+                  return json.load(r)["info"]
+
+          fixes = []
+          if info("pillow")["version"] != "13.0.0":
+              fixes.append("Pillow has a newer release than 13.0.0: check if it fixes CVE-2026-137940, then upgrade and delete its row.")
+          need = [r for r in info("semgrep")["requires_dist"] or [] if r.startswith("wcmatch")]
+          print("semgrep needs:", need)
+          if not any(re.search(r"~=\s*8\.|<\s*9|==\s*8\.", r) for r in need):
+              fixes.append(f"Semgrep no longer pins wcmatch 8.x ({need}): upgrade wcmatch to 9 or newer and delete its row.")
+          print("\n".join(fixes) or "No fix yet: the exceptions stay.")
+          sys.exit(1 if fixes else 0)

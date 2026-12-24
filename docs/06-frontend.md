@@ -7,18 +7,23 @@ The web app: what runs today, the rules every page follows, the design system an
 | App | Where | Served at |
 | --- | --- | --- |
 | React app (`web/`) | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Router | `/next/` by the API (built into the Docker image); `npm run dev` on http://localhost:5174 locally, proxying `/api` to :8000 |
-| Old static pages (`frontend/`) | HTML, CSS and plain JavaScript | `/` locally (`scripts/serve_frontend.py` on :5173 via the start script); in the image, the old addresses redirect to `/next/` |
 
-The React app currently wraps the old pages (`web/src/legacy/`) so that one build serves everything:
+The React app is the whole front end. The old page addresses (`/`, `/index.html`, `/profile.html`, ...) redirect to the pages below:
 
 | Route under `/next` | Page |
 | --- | --- |
 | `/` | Home (sign in and sign up as `#signin` and `#signup`) |
 | `/dashboard` | Brands, products and ads |
 | `/create` | Create and edit an ad: words, layout, template, size, background, checks, approve, download |
-| `/profile` | Name, business, language, photo, password, email verification |
-| `/privacy` | Privacy notice (the first page written as React) |
-| `/admin-login`, `/admin` | Admin sign-in and console |
+| `/profile` | Name, business, language, photo, password, email verification, **Your data and account**: export, import, delete ([features/account-data.md](features/account-data.md)) |
+| `/forgot`, `/reset` | Forgot and reset password ([features/password-reset.md](features/password-reset.md)) |
+| `/terms`, `/privacy` | Terms of use and Privacy notice, in English and Bangla with a language switch |
+| `/admin-login`, `/admin` | Admin sign-in and console, one page per menu item ([features/admin-pages.md](features/admin-pages.md)) |
+
+Every page change is animated by one central view transition, and lists show placeholder cards while loading
+([features/page-transitions.md](features/page-transitions.md)). The bell ([features/notifications.md](features/notifications.md))
+is in the top bar of every signed-in page, and the Create page has a problem-report button
+([features/report-a-problem.md](features/report-a-problem.md)).
 
 Phase P4 rebuilds these as React features (`web/src/features/<name>/`) on a shared design system
 (`web/src/shared/`) and removes `legacy/` (P4-12).

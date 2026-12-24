@@ -9,7 +9,16 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import { ApiError, login, signup } from "@/lib/auth";
+import {
+  ApiError,
+  isPendingSignup,
+  login,
+  signup,
+  signupResend,
+  signupVerify,
+  takeSuspendedNotice,
+  type PendingSignup,
+} from "@/lib/auth";
 import homeHtml from "@/legacy/home.html?raw";
 import { AUTH, type Lang } from "./copy";
 import { SunMoon } from "@/components/SunMoon";
@@ -20,12 +29,24 @@ type Theme = "light" | "dark";
 /** The sign-in card's styles: the old page's frame stylesheet, reused as it is (like home.css for the page). */
 const css = homeHtml.slice(homeHtml.indexOf("<style>") + "<style>".length, homeHtml.indexOf("</style>"));
 
+/**
+ * The code step's two small buttons ("Send again", "Use a different email") are real buttons, so they get the look of
+ * the links beside them on the form (.alt a): same font and colour, underlined, no box.
+ */
+const codeButtonsCss = `
+.alt .lnk{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--outline);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.alt .lnk:hover:not(:disabled){color:var(--fg)}
+.alt .lnk:focus-visible{outline:2px solid var(--brand);outline-offset:3px;border-radius:3px}
+.alt .lnk:disabled{color:var(--soft);text-decoration:none;cursor:default}
+:root[data-theme=dark] .alt .lnk{color:var(--outline)}
+`;
+
 /** The frame starts as this empty page; React then renders the card into its body. */
 const SKELETON = `<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AdBanao – Sign in</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600;700&family=Hind+Siliguri:wght@400;500;600&family=Noto+Serif+Bengali:wght@600;700&display=swap" rel="stylesheet">
-<style>${css}</style></head><body></body></html>`;
+<style>${css}${codeButtonsCss}</style></head><body></body></html>`;
 
 /** Server answers that mean the email address itself was refused, shown under the email field. */
 const EMAIL_CODES = ["disposable_email", "undeliverable_domain", "special_use_domain", "email_typo"];
@@ -121,7 +142,11 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
   const [x2, setX2] = useState<EmailError>({ text: "" });
   const [z2, setZ2] = useState("");
   const [y2Red, setY2Red] = useState(false);
-  const [busy, setBusy] = useState<"in" | "up" | null>(null);
+  const [busy, setBusy] = useState<"in" | "up" | "code" | null>(null);
+  // after "Create account" with email set up: the code step (no account exists until the right code is typed)
+  const [pending, setPending] = useState<PendingSignup | null>(null);
+  const [codeMsg, setCodeMsg] = useState<{ text: string; bad: boolean }>({ text: "", bad: false });
+  const [wait, setWait] = useState(0);
 
   const e1 = useRef<HTMLInputElement>(null);
   const p1 = useRef<HTMLInputElement>(null);
@@ -129,6 +154,7 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
   const p2 = useRef<HTMLInputElement>(null);
   const t2 = useRef<HTMLInputElement>(null);
   const fup = useRef<HTMLFormElement>(null);
+  const codeBox = useRef<HTMLInputElement>(null);
   const keepDomain = useRef(false);
   const onHomeRef = useRef(onHome);
   onHomeRef.current = onHome;
@@ -149,8 +175,10 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
     setFTheme(theme);
     setL(lang);
     setDone(false);
+    setPending(null);
     setMenu(false);
     setFMode(mode);
+    if (mode === "in" && takeSuspendedNotice()) setY1(AUTH[lang].esusp);
     const timer = setTimeout(() => (mode === "up" ? e2 : e1).current?.focus({ preventScroll: true }), 60);
     return () => clearTimeout(timer);
     // only a new opening resets the frame; language and theme changes are followed below
@@ -162,6 +190,13 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
     setL(lang);
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [lang, theme]);
+
+  // the "send again" button counts down the minute the server makes people wait
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
 
   // what the frame's own page shows: its language, theme and title
   useLayoutEffect(() => {
@@ -185,6 +220,7 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
         e.preventDefault();
         const m = h === "#signup" ? "up" : "in";
         setDone(false);
+        setPending(null);
         setMenu(false);
         setFMode(m);
         try {
@@ -220,7 +256,14 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
     setErr("");
     setBusy(form);
     try {
-      await call();
+      const answer = await call();
+      if (isPendingSignup(answer)) {
+        setPending(answer);
+        setCodeMsg({ text: "", bad: false });
+        setWait(answer.resend_after);
+        setTimeout(() => codeBox.current?.focus({ preventScroll: true }), 60);
+        return;
+      }
       setDone(true);
       setMenu(false);
       onAuthed();
@@ -239,6 +282,51 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
       setBusy(null);
     }
   }
+
+  const sayCode = (text: string, bad = false) => setCodeMsg({ text, bad });
+  const submitCode = async (ev: FormEvent) => {
+    ev.preventDefault();
+    if (!pending) return;
+    const code = codeBox.current!.value.trim();
+    if (!/^\d{6}$/.test(code)) return sayCode(t("cdbad"), true);
+    setBusy("code");
+    sayCode("");
+    try {
+      await signupVerify(pending.signup_token, code);
+      setDone(true);
+      setMenu(false);
+      setPending(null);
+      onAuthed();
+    } catch (err) {
+      const e = err instanceof ApiError ? err : new ApiError("", 0);
+      if (e.status === 404) {
+        // the attempt is gone (a day old): back to the form
+        setPending(null);
+        setZ2(e.message);
+      } else sayCode(e.status ? e.message : t("enet"), true);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const resendCode = async () => {
+    if (!pending || wait > 0) return;
+    setBusy("code");
+    try {
+      await signupResend(pending.signup_token);
+      sayCode(t("cdn"));
+      setWait(pending.resend_after);
+    } catch (err) {
+      const e = err instanceof ApiError ? err : new ApiError("", 0);
+      const retry = /(\d+) seconds/.exec(e.message);
+      if (e.status === 429 && retry) setWait(Number(retry[1]));
+      if (e.status === 404) {
+        setPending(null);
+        setZ2(e.message);
+      } else sayCode(e.status ? e.message : t("enet"), true);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const submitIn = (ev: FormEvent) => {
     ev.preventDefault();
@@ -455,7 +543,7 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
                     <a href="#home">{t("skip")}</a>
                   </p>{" "}
                 </form>{" "}
-                <form id="fup" ref={fup} noValidate hidden={fMode !== "up" || done} onSubmit={submitUp}>
+                <form id="fup" ref={fup} noValidate hidden={fMode !== "up" || done || !!pending} onSubmit={submitUp}>
                   {" "}
                   <h1>{t("cy")}</h1>
                   <p className="sub">{t("cys")}</p> <label htmlFor="e2">{t("em")}</label>
@@ -515,6 +603,65 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
                   </p>{" "}
                   <p className="note">{t("note")}</p>{" "}
                 </form>{" "}
+                <form id="fcode" noValidate hidden={!pending || done} onSubmit={(ev) => void submitCode(ev)}>
+                  {" "}
+                  <h1>{t("cdt")}</h1>
+                  <p className="sub" data-testid="signup-code-intro">
+                    {t("cds")
+                      .replace("{e}", pending?.email ?? "")
+                      .replace("{m}", String(pending?.code_minutes ?? 10))}
+                  </p>{" "}
+                  <label htmlFor="c2">{t("cdl")}</label>
+                  <input
+                    ref={codeBox}
+                    className="in"
+                    id="c2"
+                    data-testid="signup-code"
+                    inputMode="numeric"
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    placeholder="000000"
+                    style={{ letterSpacing: ".35em", textAlign: "center", fontSize: "1.4rem" }}
+                    onInput={(ev) => {
+                      ev.currentTarget.value = ev.currentTarget.value.replace(/\D/g, "").slice(0, 6);
+                    }}
+                  />
+                  <div
+                    className="err"
+                    id="c2e"
+                    data-testid="signup-code-error"
+                    role="alert"
+                    style={codeMsg.bad ? undefined : { color: "var(--mut, inherit)" }}
+                  >
+                    {codeMsg.text}
+                  </div>{" "}
+                  <button className="btn" type="submit" data-testid="signup-code-submit" disabled={busy === "code"}>
+                    {t("cdb")}
+                  </button>{" "}
+                  <p className="alt">
+                    <button
+                      type="button"
+                      className="lnk"
+                      data-testid="signup-code-resend"
+                      disabled={busy === "code" || wait > 0}
+                      onClick={() => void resendCode()}
+                    >
+                      {wait > 0 ? t("cdw").replace("{s}", String(wait)) : t("cdr")}
+                    </button>
+                    {" · "}
+                    <button
+                      type="button"
+                      className="lnk"
+                      data-testid="signup-code-back"
+                      onClick={() => {
+                        setPending(null);
+                        setTimeout(() => e2.current?.focus({ preventScroll: true }), 60);
+                      }}
+                    >
+                      {t("cdback")}
+                    </button>
+                  </p>{" "}
+                </form>{" "}
                 <div className="done" id="done" data-testid="signup-done" hidden={!done}>
                   <div className="chk">
                     <svg viewBox="0 0 24 24">
@@ -531,7 +678,7 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
             </div>{" "}
             <div className="right">
               {" "}
-              <img className="ill" src="/assets/img/a267e8ab76.webp" alt="" width="1608" height="978" />{" "}
+              <img className="ill" src="/next/img/a267e8ab76.webp" alt="" width="1608" height="978" />{" "}
               <p className="tag">{t("tag")}</p>{" "}
             </div>{" "}
           </div>{" "}

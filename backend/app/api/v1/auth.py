@@ -4,7 +4,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Cookie, Depends, File, HTTPException, Query, Request, Response, UploadFile
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -15,7 +15,7 @@ from app.core.config import get_settings
 from app.db import activity
 from app.db.models import User, UserSession
 from app.db.session import get_db
-from app.domain import email_policy, events
+from app.domain import email_policy, events, mail_templates
 from app.domain import one_time_codes as otc
 from app.domain.images import CONTENT_TYPES, MIN_SIDE_LOGO, ImageRejected, inspect_image, save_image
 from app.domain.roles import (
@@ -38,12 +38,16 @@ from app.schemas.auth import (
     LoginRequest,
     MessageRead,
     PasswordChange,
+    PendingSignupRead,
     ResetPasswordRequest,
+    SignupCode,
     SignupRequest,
+    SignupToken,
     UserRead,
     UserUpdate,
 )
-from app.services import one_time_links
+from app.services import notifications as notes
+from app.services import one_time_links, pending_signups
 from app.storage import get_storage
 
 router = APIRouter(tags=["auth"])
@@ -150,25 +154,38 @@ def _email_refused(verdict: email_policy.EmailVerdict) -> HTTPException:
     return HTTPException(status_code=422, detail={"code": code, "message": message, "suggestion": verdict.suggestion})
 
 
-@router.post("/auth/signup", response_model=UserRead, status_code=201)
-def signup(
-    body: SignupRequest,
-    request: Request,
-    response: Response,
-    db: Session = Depends(get_db),
-    policy: email_policy.EmailPolicy = Depends(get_email_policy),
-) -> User:
-    """Create an account, sign it in and send the email verification code when mail is set up."""
-    verdict = policy.check(body.email, typo_confirmed=body.confirm_email_domain)
-    if not verdict.accepted:
-        raise _email_refused(verdict)
-    if db.scalar(select(User).where(User.email == body.email)):
-        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+def _wait_refused(db: Session, email: str, now: datetime) -> HTTPException | None:
+    wait = pending_signups.wait_seconds(db, email, now)
+    if not wait:
+        return None
+    message = (
+        "You asked for five codes today. Try again tomorrow."
+        if wait > otc.RESEND_SECONDS
+        else f"Please wait {wait} seconds before asking for another code."
+    )
+    return HTTPException(status_code=429, detail=message, headers={"Retry-After": str(wait)})
+
+
+def _send_signup_code(db: Session, email: str, code: str) -> bool:
+    settings = get_settings()
+    subject, text, html = mail_templates.signup_code_email(code, CODE_MINUTES)
+    try:
+        send_mail(settings, email, subject, text, html)
+    except MailError as exc:
+        log.warning("Could not send the sign-up code: %s", exc)
+        return False
+    activity.record(db, events.EMAIL_CODE_SENT, None, detail="sign-up")
+    return True
+
+
+def _create_account(db: Session, response: Response, details: pending_signups.Details, *, verified: bool) -> User:
+    """Add the account, record the sign-up and sign it in. 409 when the email was taken in the meantime."""
     user = User(
-        email=body.email,
-        password_hash=hash_password(body.password),
-        display_name=body.display_name,
-        business_name=body.business_name,
+        email=details.email,
+        password_hash=details.password_hash,
+        display_name=details.display_name,
+        business_name=details.business_name,
+        email_verified_at=datetime.now(UTC) if verified else None,
     )
     _apply_bootstrap_admin(user)
     db.add(user)
@@ -178,10 +195,102 @@ def signup(
         db.rollback()
         raise HTTPException(status_code=409, detail="An account with this email already exists.") from None
     activity.record(db, events.SIGNUP, user.id)
-    if get_settings().email_enabled:
-        send_email_code(db, user, str(request.base_url))  # if it fails the person can press "Send again"
+    notes.notify_admins(db, "New sign-up", f"{user.display_name} ({user.email}) just joined.", notes.KIND_SIGNUP)
+    if verified:
+        activity.record(db, events.EMAIL_VERIFIED, user.id)
     _start_session(db, user, response)
     return user
+
+
+@router.post(
+    "/auth/signup",
+    response_model=UserRead,
+    status_code=201,
+    responses={202: {"model": PendingSignupRead, "description": "Email is set up: a code was sent, no account yet."}},
+)
+def signup(
+    body: SignupRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+    policy: email_policy.EmailPolicy = Depends(get_email_policy),
+) -> User | JSONResponse:
+    """Start a sign-up.
+
+    With email set up on the server, no account is made yet: a 6-digit code is emailed and the answer is 202 with a
+    signup_token; the account is created and signed in by POST /auth/signup/verify with the right code. Without email
+    set up (local development, most tests) the account is created and signed in at once (201).
+    """
+    verdict = policy.check(body.email, typo_confirmed=body.confirm_email_domain)
+    if not verdict.accepted:
+        raise _email_refused(verdict)
+    if db.scalar(select(User).where(User.email == body.email)):
+        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+    details = pending_signups.Details(body.email, hash_password(body.password), body.display_name, body.business_name)
+    if not get_settings().email_enabled:
+        return _create_account(db, response, details, verified=False)
+    now = datetime.now(UTC)
+    pending_signups.forget_old(db, now)
+    refused = _wait_refused(db, body.email, now)
+    if refused:
+        db.commit()
+        raise refused
+    issued = pending_signups.start(db, details, now)
+    db.commit()
+    if not _send_signup_code(db, body.email, issued.code):
+        db.delete(issued.row)
+        db.commit()
+        raise HTTPException(status_code=502, detail="We could not send the email. Try again in a minute.")
+    db.commit()
+    answer = PendingSignupRead(
+        email=body.email, signup_token=issued.token, code_minutes=CODE_MINUTES, resend_after=otc.RESEND_SECONDS
+    )
+    return JSONResponse(status_code=202, content=answer.model_dump())
+
+
+_SIGNUP_GONE = "This sign-up has expired. Fill in the form again."
+
+
+@router.post("/auth/signup/verify", response_model=UserRead, status_code=201)
+def signup_verify(body: SignupCode, response: Response, db: Session = Depends(get_db)) -> User:
+    """Check the emailed code. The right code creates the account (email already confirmed) and signs it in."""
+    now = datetime.now(UTC)
+    row = pending_signups.find(db, body.signup_token, now)
+    if row is None:
+        raise HTTPException(status_code=404, detail=_SIGNUP_GONE)
+    before = row.attempts
+    result = pending_signups.check(row, body.code, now)
+    if result.status is otc.CodeStatus.EXPIRED:
+        raise HTTPException(status_code=400, detail="This code has expired. Ask for a new one.")
+    if result.status is otc.CodeStatus.LOCKED and before >= otc.MAX_ATTEMPTS:
+        raise HTTPException(status_code=429, detail="Too many wrong tries. Ask for a new code.")
+    if not result.accepted:
+        row.attempts = result.attempts
+        db.commit()
+        raise HTTPException(status_code=400, detail="That code is not right.")
+    details = pending_signups.details(row)
+    pending_signups.finish(db, details.email)
+    db.commit()
+    if db.scalar(select(User).where(User.email == details.email)):
+        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+    return _create_account(db, response, details, verified=True)
+
+
+@router.post("/auth/signup/resend", status_code=204)
+def signup_resend(body: SignupToken, db: Session = Depends(get_db)) -> Response:
+    """Email a new code for a sign-up attempt (one a minute, five a day per address). The old code stops working."""
+    now = datetime.now(UTC)
+    row = pending_signups.find(db, body.signup_token, now)
+    if row is None:
+        raise HTTPException(status_code=404, detail=_SIGNUP_GONE)
+    refused = _wait_refused(db, row.email, now)
+    if refused:
+        raise refused
+    code = pending_signups.new_code(row, now)
+    db.commit()
+    if not _send_signup_code(db, row.email, code):
+        raise HTTPException(status_code=502, detail="We could not send the email. Try again in a minute.")
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.post("/auth/login", response_model=UserRead)
@@ -437,13 +546,8 @@ def forgot_password(body: ForgotPasswordRequest, request: Request, db: Session =
             db.commit()
             link = f"{str(request.base_url).rstrip('/')}/next/reset?token={token}"
             try:
-                send_mail(
-                    get_settings(),
-                    user.email,
-                    "Set a new AdBanao password",
-                    f"Open this link to set a new password (it works once, for {otc.LINK_MINUTES} minutes):\n{link}\n\n"
-                    "If you did not ask for this, ignore this email; your password stays the same.",
-                )
+                subject, text, html = mail_templates.password_reset_email(link, otc.LINK_MINUTES)
+                send_mail(get_settings(), user.email, subject, text, html)
             except MailError as exc:
                 log.warning("Could not send the reset link: %s", exc)
     return MessageRead(detail=FORGOT_MESSAGE)

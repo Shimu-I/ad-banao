@@ -11,7 +11,6 @@ shell history. The password is never printed.
 """
 
 import getpass
-import http.cookiejar
 import json
 import os
 import secrets
@@ -22,6 +21,8 @@ import urllib.request
 from collections.abc import Callable
 from http import HTTPStatus
 
+from csrf_client import csrf_opener
+
 ARGS_WITH_PASSWORD = 4  # script, base url, email, password
 
 Send = Callable[..., tuple[int, object]]
@@ -30,7 +31,7 @@ Send = Callable[..., tuple[int, object]]
 def http_sender(base_url: str, timeout: float = 90.0) -> Send:
     """A send(method, path, body) function that keeps the sign-in cookie. The long timeout covers a sleeping server."""
     base = base_url.rstrip("/")
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    opener = csrf_opener()
 
     def send(method: str, path: str, body: object = None) -> tuple[int, object]:
         data = json.dumps(body).encode() if body is not None else None

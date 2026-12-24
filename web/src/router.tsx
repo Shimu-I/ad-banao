@@ -1,17 +1,7 @@
 import type { ReactElement } from "react";
-import { createRootRoute, createRoute, createRouter, Outlet } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet } from "@tanstack/react-router";
 
-import { LegacyHome } from "@/legacy/LegacyHome";
-import { Admin } from "@/pages/Admin";
-import { AdminLogin } from "@/pages/AdminLogin";
-import { Create } from "@/pages/Create";
-import { Dashboard } from "@/pages/Dashboard";
 import { Home } from "@/pages/Home";
-import { ForgotPassword, ResetPassword } from "@/pages/PasswordReset";
-import { Privacy } from "@/pages/Privacy";
-import { Terms } from "@/pages/Terms";
-import { Profile } from "@/pages/Profile";
-import { LegacyAdmin, LegacyAdminLogin, LegacyCreate, LegacyDashboard, LegacyProfile } from "@/legacy/pages";
 
 function NotFound() {
   return (
@@ -25,32 +15,65 @@ function NotFound() {
   );
 }
 
+// Every page except Home is its own file, fetched when first needed: on hover, on idle (see prefetch.ts) or on click.
+const lazy = (load: () => Promise<Record<string, unknown>>, name: string) =>
+  lazyRouteComponent(load as () => Promise<{ default: never }>, name as "default");
+
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home });
 
-const page = (path: string, component: () => ReactElement) =>
-  createRoute({ getParentRoute: () => rootRoute, path, component });
+const page = (path: string, component: ReturnType<typeof lazy> | (() => ReactElement)) =>
+  createRoute({ getParentRoute: () => rootRoute, path, component: component as () => ReactElement });
+
+// path, the file that holds the page, the page's name in that file.
+const PAGES: Array<[string, () => Promise<Record<string, unknown>>, string]> = [
+  ["/hero-preview", () => import("@/pages/hero-new/HeroNew"), "HeroPreview"], // the new hero on its own
+  ["/privacy", () => import("@/pages/Privacy"), "Privacy"],
+  ["/terms", () => import("@/pages/Terms"), "Terms"],
+  ["/forgot", () => import("@/pages/PasswordReset"), "ForgotPassword"],
+  ["/reset", () => import("@/pages/PasswordReset"), "ResetPassword"],
+  ["/profile", () => import("@/pages/Profile"), "Profile"],
+  ["/dashboard", () => import("@/pages/Dashboard"), "Dashboard"],
+  ["/create", () => import("@/pages/Create"), "Create"],
+  ["/admin-login", () => import("@/pages/AdminLogin"), "AdminLogin"],
+  ["/admin", () => import("@/pages/Admin"), "Admin"],
+];
 
 const routeTree = rootRoute.addChildren([
   homeRoute,
-  page("/legacy/home", LegacyHome),
-  page("/privacy", Privacy),
-  page("/terms", Terms),
-  page("/forgot", ForgotPassword),
-  page("/reset", ResetPassword),
-  page("/profile", Profile),
-  page("/legacy/profile", LegacyProfile),
-  page("/dashboard", Dashboard),
-  page("/legacy/dashboard", LegacyDashboard),
-  page("/create", Create),
-  page("/legacy/create", LegacyCreate),
-  page("/admin-login", AdminLogin),
-  page("/legacy/admin-login", LegacyAdminLogin), // the old copy, kept only so scripts/visual_pages.py can compare it with the React page
-  page("/admin", Admin),
-  page("/legacy/admin", LegacyAdmin),
+  ...PAGES.map(([path, load, name]) => page(path, lazy(load, name))),
 ]);
 
-export const router = createRouter({ routeTree, basepath: "/next" });
+/** How "deep" a page is in the app: the home page is the top, the dashboard is one step in, the working pages two. */
+const DEPTH: Record<string, number> = { "/": 0, "/dashboard": 1, "/create": 2, "/profile": 2, "/admin": 2 };
+const depthOf = (pathname: string) => DEPTH[pathname.replace(/^\/next/, "").replace(/(.)\/$/, "$1") || "/"] ?? 1;
+
+/**
+ * The kind of page change, which styles.css turns into a direction: going deeper slides in from the right, going back
+ * slides in from the left, and a move between pages of the same level rises gently. Same page (a hash or a query) = none.
+ */
+export function transitionTypes(from: string, to: string): string[] {
+  if (from === to) return [];
+  const a = depthOf(from);
+  const b = depthOf(to);
+  return [b > a ? "forward" : b < a ? "back" : "level"];
+}
+
+export const router = createRouter({
+  routeTree,
+  basepath: "/next",
+  scrollRestoration: true,
+  // The old page stays on screen until the next one is ready, so there is no spinner or blank flash in between.
+  defaultPendingMs: 4000,
+  defaultPreload: "intent",
+  defaultPreloadDelay: 30,
+  // One transition for every page change (the look is in styles.css). The browser skips it when the person asked for
+  // less motion, and it never waits for anything: the next page is shown as soon as it is ready.
+  defaultViewTransition: {
+    types: ({ fromLocation, toLocation }) =>
+      fromLocation ? transitionTypes(fromLocation.pathname, toLocation.pathname) : [],
+  },
+});
 
 declare module "@tanstack/react-router" {
   interface Register {

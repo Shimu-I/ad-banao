@@ -1,6 +1,6 @@
 # Documentation
 
-Twelve documents describe AdBanao as it is now and the agreed target. Read them in order if you are new.
+Thirteen documents describe AdBanao as it is now and the agreed target. Read them in order if you are new.
 Decisions and their reasons are in [adr/](adr/README.md); earlier documents are kept, unchanged, in [archive/](archive/README.md).
 
 | File | What it answers |
@@ -15,6 +15,7 @@ Decisions and their reasons are in [adr/](adr/README.md); earlier documents are 
 | [08-testing.md](08-testing.md) | Test suites, how to run them, gates, evidence for evaluators |
 | [09-contributing.md](09-contributing.md) | Roles, task tracking, branches and commits, code standards, dependencies, secrets |
 | [10-security-and-privacy.md](10-security-and-privacy.md) | Security controls, admin access, privacy, legal wording, open items |
+| [11-technologies.md](11-technologies.md) | Every tool, library and outside service, what it is for here, and the decision behind it (including why Pillow stays) |
 | [glossary.md](glossary.md) | Domain words used in code and docs |
 
 Also in this folder:
@@ -23,6 +24,8 @@ Also in this folder:
   [20-test-on-your-pc.md](archive/20-test-on-your-pc.md), [21-faculty-demo.md](archive/21-faculty-demo.md),
   [23-team-roles.md](archive/23-team-roles.md), [31-testing.md](archive/31-testing.md),
   [35-demo-accounts.md](archive/35-demo-accounts.md).
+- [features/](features/README.md): one file per feature with its stack, how it works end to end and its design
+  decisions. Starts with [email verification at sign-up](features/email-verification.md).
 - [team-work-log.md](team-work-log.md): who pushed or merged what and when, what each piece added, what conflicted
   with main, and whether it still works. Add a row for every bigger push or merge.
 - [36-testing-demo-guide.md](36-testing-demo-guide.md): how to run the tests and the demo, locally and on GitHub.

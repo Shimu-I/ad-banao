@@ -11,9 +11,13 @@ import {
 
 import { flushSync } from "react-dom";
 
+import { NotificationBell } from "@/components/NotificationBell";
+import { go } from "@/lib/nav";
 import { apiBase, logout, me, type User } from "@/lib/auth";
 import "@/legacy/home.css";
 import "@/legacy/compat.css";
+import "./home/hero-polish.css";
+import { HeroChips } from "./home/HeroChips";
 import { AdArt, AdLeaves, type Art } from "./home/art";
 import { AuthView, type AuthMode } from "./home/AuthView";
 import { translate, type Lang } from "./home/copy";
@@ -125,6 +129,20 @@ function sliderFor(n: number) {
  * The home page at /next/: the sample ad maker (all in the browser), features, how it works, examples, questions,
  * and the sign-in and sign-up screen (#signin, #signup) shown under the nav bar.
  */
+/** The English headline marks a phrase with <em>…</em> (italic green with a curved underline); it is split here, never injected as HTML. */
+function headline(text: string) {
+  const m = /^(.*?)<em>(.*?)<\/em>(.*)$/.exec(text);
+  return m ? (
+    <>
+      {m[1]}
+      <em>{m[2]}</em>
+      {m[3]}
+    </>
+  ) : (
+    text
+  );
+}
+
 export function Home() {
   const [lang, setLang] = useState<Lang>(() => (stored("adbanao-lang") === "bn" ? "bn" : "en"));
   const [theme, setTheme] = useState<"light" | "dark">("light");
@@ -342,7 +360,7 @@ export function Home() {
   const trySample = () => {
     me()
       .then(() => {
-        location.href = "/next/create";
+        go("/next/create");
       })
       .catch(() => {
         location.hash = "#signin";
@@ -550,7 +568,7 @@ export function Home() {
       .catch(() => {})
       .then(() => {
         setUser(null);
-        location.href = "/next/";
+        go("/next/");
       });
   const A = ACCOUNT[lang];
   const initial = user ? (Array.from((user.display_name || user.email || "?").trim())[0] || "?").toUpperCase() : "?";
@@ -620,6 +638,7 @@ export function Home() {
               >
                 {t("dash")}
               </a>{" "}
+              {signedIn && <NotificationBell lang={lang} />}{" "}
               <div className={"avatar-wrap" + (signedIn ? " on" : "")} id="avatarWrap" ref={avatarWrap}>
                 {" "}
                 <button
@@ -744,7 +763,7 @@ export function Home() {
               <div className="eyebrow upper">
                 <span>{t("eyebrow.create")}</span>
               </div>{" "}
-              <h1 className="display">{t("h1")}</h1> <p className="lede">{t("lede")}</p>{" "}
+              <h1 className="display">{headline(t("h1"))}</h1> <p className="lede">{t("lede")}</p>{" "}
               <div className="hero-note">
                 {" "}
                 <svg aria-hidden="true">
@@ -756,6 +775,9 @@ export function Home() {
                 {" "}
                 <button type="button" id="trySample" className="btn" onClick={trySample}>
                   {" "}
+                  <svg className="i spark" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 2c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7zM19 15c.3 2 1 2.7 3 3-2 .3-2.7 1-3 3-.3-2-1-2.7-3-3 2-.3 2.7-1 3-3z" />
+                  </svg>
                   <span>{t("trySample")}</span>
                   <svg className="i" aria-hidden="true">
                     <use href="#i-arrow" />
@@ -771,7 +793,7 @@ export function Home() {
               </div>{" "}
             </div>{" "}
             <div className="stage" id="stage" ref={stageRef}>
-              {" "}
+              <HeroChips />{" "}
               <svg className="stage-ticks" viewBox="0 0 60 56" aria-hidden="true">
                 {" "}
                 <g fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round">

@@ -27,6 +27,7 @@ Only one pull request came from someone other than the owner: **#149 by CrankyBu
 | 18 Dec 19:05 (19 Dec 01:05 Bangladesh) | CrankyBuddy | Opened PR **#149**. | GitHub |
 | 18 Dec 19:06 | CrankyBuddy | **Merged #149** one minute later as squash commit `e024fdb` ("chore: quality gates, test framework, approval flow and docs overhaul (P0-03, P1-12)"). No checks were waited for. | `step-01-repo-setup` |
 | 19 Dec | "Team Possible" thread | **#150** fix-ups after #149 and **#151** React Create/Home/sign-in, merged in that order. | `step-01-repo-setup` |
+| 21 to 22 Dec | Owner, with a Claude thread | #182 admin pages, #183 notifications, #184 password reset, #185 problem reports, #186 ZAP fix, #187 to #189 backup, delete and import, #188 Bangla Terms and Privacy, #190 UI polish and notification overlay, #191 smoother loading, #192 home-page bell, #193 page transitions, plus this documentation refresh. Merged only when every check was green; each deployed to Render by hand. | `step-01-repo-setup` |
 
 ## 3. Chowdhury Naqib Bin Ershad (CrankyBuddy): PR #149 in detail
 

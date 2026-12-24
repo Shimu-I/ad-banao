@@ -49,6 +49,30 @@ body.legal {
   margin: 0 auto;
   padding: 1.1rem 1.25rem;
 }
+/* The same green gradient line as under the Home nav bar, drawn as the bottom edge of this nav bar so it
+   always sits right under it. It runs the full width of the window, like on Home. */
+.legal-top {
+  position: relative;
+}
+.legal-top::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -1px;
+  width: 100vw;
+  height: 4px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: linear-gradient(90deg, #14402b 0%, #2f7a4f 24%, #8cc9a2 46%, #d6d28c 58%, #2f7a4f 78%, #14402b 100%);
+  box-shadow: 0 8px 18px -6px rgba(20, 64, 43, 0.5);
+}
+:root[data-theme="dark"] .legal-top::after {
+  background: linear-gradient(90deg, #1e5a3a 0%, #3e9a63 26%, #8fe0a8 48%, #d6d28c 60%, #3e9a63 80%, #1e5a3a 100%);
+  box-shadow: 0 8px 18px -6px rgba(0, 0, 0, 0.7);
+}
+body.legal {
+  overflow-x: hidden;
+}
 .legal-brand {
   display: flex;
   align-items: center;
@@ -163,4 +187,26 @@ body.legal {
 .legal-more a {
   color: var(--outline);
   font-weight: 600;
+}
+.legal-lang {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.4rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--fg);
+  font: 600 0.9rem/1 var(--san);
+  cursor: pointer;
+}
+.legal-lang:hover {
+  border-color: var(--outline);
+}
+/* With the language switch there is no room for the "Back" link on a phone; the logo already goes home. */
+@media (max-width: 520px) {
+  .has-lang .legal-actions a {
+    display: none;
+  }
 }

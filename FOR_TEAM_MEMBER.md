@@ -85,9 +85,9 @@ Open these links. Always type **`127.0.0.1`**, never `localhost`:
 
 | What | Link |
 | --- | --- |
-| The app | http://127.0.0.1:5173/ |
+| The app | http://127.0.0.1:8000/ |
 | API test page | http://127.0.0.1:8000/docs |
-| Admin sign in | http://127.0.0.1:5173/admin-login.html (email, password and secret word are in your `.env`) |
+| Admin sign in | http://127.0.0.1:8000/next/admin-login (email, password and secret word are in your `.env`) |
 
 To stop everything if it is stuck: `./stop-adbanao.sh` (Windows: `.\stop-adbanao.ps1`).
 
@@ -197,17 +197,17 @@ Rules:
 
 ## 6. Put it online (deploy)
 
-Everything is free and needs **no credit card and no domain**: Render runs the app, Neon holds the database.
+Everything is free and needs **no credit card and no domain**: Render runs the app, Supabase holds the database.
 
 **After the first time, deploying is automatic.** Merge a pull request into `step-01-repo-setup`, wait about 2 minutes, and the live site updates.
 
 First time only (one person does this, once; it is already done for the team's live site at https://adbanao.onrender.com):
 
-1. **Neon** (https://neon.tech): sign up, create a project in the region **Singapore**, choose PostgreSQL **18 or newer**. Copy the **direct** connection string (it ends with `?sslmode=require`). Keep it secret.
+1. **Supabase** (https://supabase.com): sign up, create a project in the region **Singapore**. Copy the PostgreSQL connection string from the project's database settings. Keep it secret.
 2. **Render** (https://render.com): sign up with GitHub. No card.
 3. Render dashboard: **New** → **Blueprint**. Pick the repository `Shimu-I/ad-banao` and the branch `step-01-repo-setup`. Render reads `render.yaml`.
 4. When it asks for values, fill in:
-   - `DATABASE_URL`: the Neon string.
+   - `DATABASE_URL`: the Supabase string.
    - `FRONTEND_ORIGIN`: `https://adbanao.onrender.com` (use the real address Render gives you).
    - `GEMINI_API_KEY`, `GROQ_API_KEY`: leave empty for now. The site works without them. Only AI text needs them.
 5. Click **Apply**. Wait a few minutes while Render builds the Docker image.
@@ -225,7 +225,7 @@ Details and fixes: `docs/07-operations.md` (Deploy).
 | `Permission denied` on a `.sh` file (Linux) | `chmod +x *.sh` |
 | `Running scripts is disabled` (Windows) | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | `python is not recognized` (Windows) | Install Python again and tick **Add to PATH** |
-| The page does not open | Use `http://127.0.0.1:5173`, not `localhost` |
+| The page does not open | Use `http://127.0.0.1:8000`, not `localhost` |
 | Port already in use | `./stop-adbanao.sh` (Windows: `.\stop-adbanao.ps1`), then start again |
 | The database does not start | Is Docker open and running? Or use the SQLite quick try |
 | You still see an old page | Press `Ctrl+Shift+R` or use a private window |
@@ -261,7 +261,7 @@ More: `docs/07-operations.md` has the guide and more fixes.
 | **Database** | | |
 | PostgreSQL 19 | Real database (users, brands, products, ads) | Stores all data in tables, safely |
 | SQLite | Quick tries without Docker | A tiny database in one file |
-| Neon | Free online PostgreSQL | Hosts our live database |
+| Supabase | Free online PostgreSQL | Hosts our live database |
 | **Ad making and checking** | | |
 | Pillow | Drawing the finished ad image | Python library that opens, edits and saves images |
 | Raqm / HarfBuzz | Bangla letters | Shapes Bangla text correctly so joined letters look right |

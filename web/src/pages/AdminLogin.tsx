@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState, type FormEvent } from "react";
 
+import { go } from "@/lib/nav";
 import { adminLogin, ApiError } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/admin-login.css?raw";
@@ -173,7 +174,7 @@ export function AdminLogin() {
     setBusy(true);
     adminLogin(mail, pw, secret).then(
       () => {
-        window.location.href = "/next/admin";
+        go("/next/admin");
       },
       (err: unknown) => {
         const status = err instanceof ApiError ? err.status : -1;
@@ -321,7 +322,7 @@ export function AdminLogin() {
             </div>
           </main>
           <aside className="right" aria-hidden="true">
-            <img className="ill" src="/assets/img/a267e8ab76.webp" alt="" width={1608} height={978} />
+            <img className="ill" src="/next/img/a267e8ab76.webp" alt="" width={1608} height={978} />
             <p className="tag">{t.tag}</p>
           </aside>
         </div>
