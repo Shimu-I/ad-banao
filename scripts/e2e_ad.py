@@ -11,6 +11,7 @@ Download PNG gives a real picture -> the picture and the saved text match what w
 """
 
 import io
+import secrets
 import sys
 import time
 from pathlib import Path
@@ -61,10 +62,9 @@ with sync_playwright() as p:
         return api.post(url, data=data, multipart=multipart, headers=csrf_headers())
 
     email = f"e2ead{int(time.time())}@example.com"
+    account = {"email": email, "password": f"Ad-{secrets.token_urlsafe(12)}-9", "display_name": "E2E Ads"}
     ok_json(
-        post(
-            f"{WEB}/api/v1/auth/signup", data={"email": email, "password": "blue-River-42", "display_name": "E2E Ads"}
-        ),
+        post(f"{WEB}/api/v1/auth/signup", data=account),
         "sign up",
     )
     check("signed up", True)

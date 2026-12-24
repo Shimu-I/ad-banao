@@ -1030,7 +1030,7 @@ export function Admin() {
                     type="button"
                     id="signOutBtn"
                     onClick={() => {
-                      api("POST", "/auth/logout")
+                      void api("POST", "/auth/logout")
                         .catch(() => {})
                         .then(() => {
                           go("/next/admin-login");
