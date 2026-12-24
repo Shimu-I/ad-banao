@@ -21,7 +21,7 @@ Dependencies point inward. Side effects (DB, network, clock, randomness) are inj
 - Money: `Decimal` only; one formatter `format_price`.
 
 ## 3. Errors and logging
-- Raise `AppError` subclasses from services; routers never raise `HTTPException`.
+- Raise `AppError` subclasses (`app/core/errors.py`, names end in `Error`) from services; routers never raise `HTTPException`.
 - Catch the narrowest exception; when catching broadly at a boundary, log with `exc_info=True` and the request id, then re-raise or
   convert to a typed result. `except Exception: pass` is forbidden.
 - Logs are structured (`logger.info("ad.approved", extra={"ad": public_id})`); never log secrets, tokens, passwords, codes, full prompts with user data.

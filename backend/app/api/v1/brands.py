@@ -1,6 +1,6 @@
 """Brand routes: create, list, read, change, archive, restore, and the brand logo."""
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,7 @@ from app.api.v1.common import (
     screen_photo,
 )
 from app.api.v1.deps import FileStorage, Resources, get_current_user, get_verified_user
+from app.core.errors import ConflictError, NotFoundError
 from app.db import activity
 from app.db.models import Brand, User
 from app.db.session import get_db
@@ -36,7 +37,7 @@ def _get_brand(db: Session, user: User, brand_id: int) -> Brand:
     """Another user's brand looks exactly like a missing one (404), so ids reveal nothing."""
     brand = db.get(Brand, brand_id)
     if brand is None or brand.user_id != user.id:
-        raise HTTPException(status_code=404, detail="Brand not found")
+        raise NotFoundError("Brand not found")
     return brand
 
 
@@ -49,12 +50,12 @@ def _ensure_name_free(db: Session, user: User, name: str, exclude_id: int | None
     if exclude_id is not None:
         stmt = stmt.where(Brand.id != exclude_id)
     if db.scalar(stmt.limit(1)) is not None:
-        raise HTTPException(status_code=409, detail="A brand with this name already exists")
+        raise ConflictError("A brand with this name already exists")
 
 
 def _ensure_editable(brand: Brand) -> None:
     if brand.is_archived:
-        raise HTTPException(status_code=409, detail="Brand is archived; restore it first")
+        raise ConflictError("Brand is archived; restore it first")
 
 
 @router.post("", response_model=BrandRead, status_code=201)
@@ -148,7 +149,7 @@ def get_logo(
     key = brand.logo_path
     data = storage.get(key) if key else None
     if key is None or data is None:
-        raise HTTPException(status_code=404, detail="This brand has no logo")
+        raise NotFoundError("This brand has no logo")
     media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
     return Response(content=data, media_type=media_type, headers={"Cache-Control": "private, no-cache"})
 

@@ -2,11 +2,12 @@
 
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.v1.deps import get_current_user
+from app.core.errors import QuotaExceededError, ValidationFailedError
 from app.db import activity
 from app.db.models import IssueReport, User
 from app.db.session import get_db
@@ -32,12 +33,10 @@ def report_issue(
         .where(IssueReport.user_id == user.id, IssueReport.created_at >= since)
     )
     if (today or 0) >= PER_DAY:
-        raise HTTPException(
-            status_code=429, detail="You have sent many reports today. We will look at them. Try again tomorrow."
-        )
+        raise QuotaExceededError("You have sent many reports today. We will look at them. Try again tomorrow.")
     message = body.message.strip()
     if len(message) < MIN_LENGTH:
-        raise HTTPException(status_code=422, detail="Tell us a little more about the problem.")
+        raise ValidationFailedError("Tell us a little more about the problem.")
     report = IssueReport(user_id=user.id, message=message, page=body.page.strip() or "create")
     db.add(report)
     db.flush()

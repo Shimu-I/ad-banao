@@ -1,13 +1,16 @@
-"""One error format for every failure.
+"""Application errors and the one error format for every failure.
 
     {"detail": <message or details>, "code": "<machine readable>", "request_id": "<id>"}
 
-`detail` is unchanged from before, so existing pages keep working. `code` is new and stable;
+Services and routers raise `AppError` subclasses (`NotFoundError`, `ConflictError`, ...), never an HTTP exception;
+one handler turns them into the body above with the class's status. `detail` is the plain message, or, when the error
+names its own code or carries details, `{"code": ..., "message": ..., **details}`, as the pages read it today.
 `request_id` is the same id as the X-Request-ID response header and the log lines.
 """
 
 import logging
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, ClassVar
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
@@ -34,6 +37,137 @@ _CODES = {
     503: "unavailable",
 }
 INTERNAL_MESSAGE = "Something went wrong on our side. If you ask for help, quote the request id."
+
+
+class AppError(Exception):
+    """A failure the user can be told about: a stable code, a message and the status that goes with the class.
+
+    Args:
+        message: What went wrong, in words for the user.
+        code: The machine-readable code. When given, `detail` becomes `{"code", "message", **details}`;
+            otherwise the code comes from the class (`not_found`, `conflict`, ...) and `detail` is the message.
+        details: Extra fields for the page (for example `issues`); they also make `detail` a dict.
+    """
+
+    status: ClassVar[int] = 500
+    default_code: ClassVar[str] = "internal_error"
+
+    def __init__(self, message: str, *, code: str | None = None, details: Mapping[str, object] | None = None) -> None:
+        """Keep the message, the code (given or the class default) and the details."""
+        super().__init__(message)
+        self.message = message
+        self.code = code or self.default_code
+        self.named = code is not None
+        self.details = dict(details or {})
+
+    @property
+    def detail(self) -> object:
+        """The `detail` field of the error body."""
+        if not (self.named or self.details):
+            return self.message
+        head: dict[str, object] = {"code": self.code} if self.named else {}
+        return {**head, "message": self.message, **self.details}
+
+    def headers(self) -> dict[str, str] | None:
+        """Extra response headers this error needs; none by default."""
+        return None
+
+
+class BadRequestError(AppError):
+    """The request cannot be used as sent (an expired link, a bad file)."""
+
+    status = 400
+    default_code = "bad_request"
+
+
+class UnauthorizedError(AppError):
+    """Not signed in, or the sign-in is no longer valid."""
+
+    status = 401
+    default_code = "not_signed_in"
+
+
+class ForbiddenError(AppError):
+    """Signed in, but not allowed to do this."""
+
+    status = 403
+    default_code = "forbidden"
+
+
+class NotFoundError(AppError):
+    """The thing does not exist, or belongs to someone else."""
+
+    status = 404
+    default_code = "not_found"
+
+
+class ConflictError(AppError):
+    """The request clashes with the current state (a duplicate name, an ad that is not approved)."""
+
+    status = 409
+    default_code = "conflict"
+
+
+class PayloadTooLargeError(AppError):
+    """The upload is bigger than allowed."""
+
+    status = 413
+    default_code = "too_large"
+
+
+class ValidationFailedError(AppError):
+    """The values are well formed but not acceptable (a product that is not ready, inappropriate text)."""
+
+    status = 422
+    default_code = "invalid_request"
+
+
+class RateLimitedError(AppError):
+    """Too many requests in a short time; `retry_after` says how many seconds to wait.
+
+    Args:
+        message: What to tell the user.
+        retry_after: Seconds until the next try may succeed; sent as the Retry-After header when given.
+        code: As for AppError.
+        details: As for AppError.
+    """
+
+    status = 429
+    default_code = "rate_limited"
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        retry_after: int | None = None,
+        code: str | None = None,
+        details: Mapping[str, object] | None = None,
+    ) -> None:
+        """Keep the wait time as well as the message."""
+        super().__init__(message, code=code, details=details)
+        self.retry_after = retry_after
+
+    def headers(self) -> dict[str, str] | None:
+        """Retry-After, when the wait is known."""
+        return None if self.retry_after is None else {"Retry-After": str(self.retry_after)}
+
+
+class QuotaExceededError(RateLimitedError):
+    """A daily allowance is used up (AI backgrounds, reports); it resets the next day."""
+
+
+class UpstreamError(AppError):
+    """An outside service (an AI provider) failed to answer."""
+
+    status = 502
+    default_code = "http_502"
+
+
+class UnavailableError(AppError):
+    """A feature or dependency is not available right now (not set up, database down)."""
+
+    status = 503
+    default_code = "unavailable"
 
 
 class ErrorBody(BaseModel):
@@ -69,6 +203,10 @@ def _code_for(status: int, detail: object) -> str:
 
 def install_error_handlers(app: FastAPI) -> None:
     """Register handlers so every error, including bugs, answers with the one error body."""
+
+    @app.exception_handler(AppError)
+    async def app_error(request: Request, exc: AppError) -> JSONResponse:
+        return JSONResponse(error_body(request, exc.detail, exc.code), status_code=exc.status, headers=exc.headers())
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:

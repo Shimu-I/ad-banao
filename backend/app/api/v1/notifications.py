@@ -2,12 +2,13 @@
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.api.v1.common import PathId
 from app.api.v1.deps import get_current_user
+from app.core.errors import NotFoundError
 from app.db.models import Notification, User
 from app.db.session import get_db
 from app.schemas.notifications import NotificationList, NotificationRead
@@ -57,7 +58,7 @@ def read_one(notification_id: PathId, user: User = Depends(get_current_user), db
     """Mark one notification read. Someone else's is a 404."""
     n = db.get(Notification, notification_id)
     if n is None or n.user_id != user.id:
-        raise HTTPException(status_code=404, detail="Notification not found.")
+        raise NotFoundError("Notification not found.")
     if n.read_at is None:
         n.read_at = datetime.now(UTC)
         db.commit()

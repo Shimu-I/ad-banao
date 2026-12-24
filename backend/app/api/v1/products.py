@@ -3,7 +3,7 @@
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,7 @@ from app.api.v1.common import (
     screen_photo,
 )
 from app.api.v1.deps import AiProviders, FileStorage, RequestSettings, get_current_user, get_verified_user
+from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
 from app.db import activity
 from app.db.models import Brand, Product, User
 from app.db.session import get_db
@@ -49,13 +50,13 @@ def _get_product(db: Session, user: User, product_id: int) -> Product:
     """A product belongs to the user who owns its brand. Others get 404, as if it did not exist."""
     product = db.get(Product, product_id)
     if product is None or product.brand.user_id != user.id:
-        raise HTTPException(status_code=404, detail="Product not found")
+        raise NotFoundError("Product not found")
     return product
 
 
 def _ensure_editable(product: Product) -> None:
     if product.is_archived:
-        raise HTTPException(status_code=409, detail="Product is archived; restore it first")
+        raise ConflictError("Product is archived; restore it first")
 
 
 def _check_words(fields: dict[str, Any]) -> None:
@@ -80,7 +81,7 @@ def _ensure_name_free(db: Session, brand_id: int, name: str, exclude_id: int | N
     if exclude_id is not None:
         stmt = stmt.where(Product.id != exclude_id)
     if db.scalar(stmt.limit(1)) is not None:
-        raise HTTPException(status_code=409, detail="This brand already has a product with this name")
+        raise ConflictError("This brand already has a product with this name")
 
 
 @router.post("", response_model=ProductRead, status_code=201)
@@ -90,9 +91,9 @@ def create_product(
     """Create a product under one of the signed-in user's brands."""
     brand = db.get(Brand, payload.brand_id)
     if brand is None or brand.user_id != user.id:
-        raise HTTPException(status_code=404, detail="Brand not found")
+        raise NotFoundError("Brand not found")
     if brand.is_archived:
-        raise HTTPException(status_code=409, detail="Brand is archived; restore it first")
+        raise ConflictError("Brand is archived; restore it first")
     _ensure_name_free(db, brand.id, payload.name)
     _check_words(payload.model_dump())
     product = Product(**payload.model_dump())
@@ -152,7 +153,7 @@ def update_product(
         changes.get("price", product.price), changes.get("original_price", product.original_price)
     )
     if problem:
-        raise HTTPException(status_code=422, detail=problem)
+        raise ValidationFailedError(problem)
     for field, value in changes.items():
         setattr(product, field, value)
     activity.record(db, events.PRODUCT_UPDATED, user.id, detail=product.name)
@@ -183,7 +184,7 @@ def restore_product(
     product = _get_product(db, user, product_id)
     if product.is_archived:
         if product.brand.is_archived:
-            raise HTTPException(status_code=409, detail="Brand is archived; restore it first")
+            raise ConflictError("Brand is archived; restore it first")
         _ensure_name_free(db, product.brand_id, product.name, exclude_id=product.id)
     product.is_archived = False
     activity.record(db, events.PRODUCT_RESTORED, user.id, detail=product.name)
@@ -249,7 +250,7 @@ def get_product_photo(
     key = product.image_path
     data = storage.get(key) if key else None
     if key is None or data is None:
-        raise HTTPException(status_code=404, detail="This product has no photo")
+        raise NotFoundError("This product has no photo")
     media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
     return Response(content=data, media_type=media_type, headers={"Cache-Control": "private, no-cache"})
 
@@ -284,12 +285,9 @@ def generate_product_copy(
     product = _get_product(db, user, product_id)
     issues = check_product(product, product.brand)
     if blocked_for(issues, "generation"):
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "message": "The product is not ready for text generation.",
-                "issues": [asdict(i) for i in issues if i.blocks == "generation"],
-            },
+        raise ValidationFailedError(
+            "The product is not ready for text generation.",
+            details={"issues": [asdict(i) for i in issues if i.blocks == "generation"]},
         )
     language = (payload or GenerateCopyRequest()).language
     facts = facts_from_product(product, product.brand)

@@ -2,12 +2,13 @@
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Response, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.v1.common import binary_route
 from app.api.v1.deps import SESSION_COOKIE, FileStorage, Resources, get_current_user
+from app.core.errors import BadRequestError, ConflictError
 from app.db import activity
 from app.db.models import User
 from app.db.session import get_db
@@ -49,7 +50,7 @@ def delete_my_account(
 ) -> None:
     """Delete the account and everything in it, after checking the password. This cannot be undone."""
     if not verify_password(body.password, user.password_hash):
-        raise HTTPException(status_code=400, detail="That password is not right.")
+        raise BadRequestError("That password is not right.")
     if user.role == Role.ADMIN:
         others = db.scalar(
             select(func.count())
@@ -57,10 +58,7 @@ def delete_my_account(
             .where(User.role == Role.ADMIN, User.is_active.is_(True), User.id != user.id)
         )
         if not others:
-            raise HTTPException(
-                status_code=409,
-                detail="You are the only admin. Make someone else an admin before deleting this account.",
-            )
+            raise ConflictError("You are the only admin. Make someone else an admin before deleting this account.")
     account_data.delete_account(db, user, resources.storage, events.ACCOUNT_DELETED)
     response.delete_cookie(SESSION_COOKIE, path="/", domain=resources.settings.auth.cookie_domain or None)
 
@@ -78,7 +76,7 @@ def restore_from_backup(
         counts = account_data.restore_backup(db, user, raw, storage)
     except account_data.BackupRejectedError as error:
         db.rollback()
-        raise HTTPException(status_code=400, detail=str(error)) from None
+        raise BadRequestError(str(error)) from None
     detail = f"{counts['brands']} brands, {counts['products']} products, {counts['ads']} ads"
     activity.record(db, events.BACKUP_RESTORED, user.id, detail=detail)
     db.commit()

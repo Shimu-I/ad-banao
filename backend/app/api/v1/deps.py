@@ -8,11 +8,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import Cookie, Depends, HTTPException, Request
+from fastapi import Cookie, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.errors import ForbiddenError, UnauthorizedError
 from app.db.models import User, UserSession
 from app.db.session import get_db
 from app.domain.catalog import Role
@@ -71,19 +72,19 @@ def get_current_session(
 ) -> UserSession:
     """Return the session for the cookie, or raise 401 (missing, unknown, expired) or 403 (suspended)."""
     if not token:
-        raise HTTPException(status_code=401, detail="Not signed in")
+        raise UnauthorizedError("Not signed in")
     row = db.scalar(select(UserSession).where(UserSession.token_hash == hash_token(token)))
     if row is None:
-        raise HTTPException(status_code=401, detail="Not signed in")
+        raise UnauthorizedError("Not signed in")
     expires = row.expires_at
     if expires.tzinfo is None:  # SQLite returns naive datetimes
         expires = expires.replace(tzinfo=UTC)
     if expires <= datetime.now(UTC):
         db.delete(row)
         db.commit()
-        raise HTTPException(status_code=401, detail="Session expired. Sign in again.")
+        raise UnauthorizedError("Session expired. Sign in again.")
     if not row.user.is_active:
-        raise HTTPException(status_code=403, detail="This account has been suspended.")
+        raise ForbiddenError("This account has been suspended.")
     return row
 
 
@@ -103,16 +104,16 @@ def require_admin(session: UserSession = Depends(get_current_session)) -> User:
     """
     user = session.user
     if user.role != Role.ADMIN:
-        raise HTTPException(status_code=403, detail="Admins only.")
+        raise ForbiddenError("Admins only.")
     if not session.admin_verified:
-        raise HTTPException(status_code=403, detail=ADMIN_VERIFY_DETAIL)
+        raise ForbiddenError(ADMIN_VERIFY_DETAIL)
     return user
 
 
 def get_verified_user(user: User = Depends(get_current_user)) -> User:
     """The signed-in user, but only once their email is confirmed (when email is set up on the server)."""
     if user.needs_email_verification:
-        raise HTTPException(status_code=403, detail="Confirm your email first. We sent you a 6-digit code.")
+        raise ForbiddenError("Confirm your email first. We sent you a 6-digit code.")
     return user
 
 

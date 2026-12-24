@@ -7,12 +7,13 @@ session tokens. Days are UTC days. Every control an admin uses is written to the
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Literal, overload
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import ColumnElement, Select, Subquery, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.api.v1.common import PathId, QueryId, binary_route
 from app.api.v1.deps import FileStorage, require_admin
+from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
 from app.db import activity
 from app.db.models import ActivityEvent, Ad, Brand, IssueReport, Product, User, UserSession
 from app.db.session import get_db
@@ -95,7 +96,7 @@ def _range(period: str, start: date | None, end: date | None) -> tuple[date, dat
     try:
         return resolve_range(period, datetime.now(UTC).date(), start, end)
     except RangeError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from None
+        raise ValidationFailedError(str(exc)) from None
 
 
 @overload
@@ -130,7 +131,7 @@ def _active_admins(db: Session) -> int:
 def _get_user(db: Session, user_id: int) -> User:
     user = db.get(User, user_id)
     if user is None:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise NotFoundError("User not found")
     return user
 
 
@@ -521,7 +522,7 @@ def list_users(
 ) -> UserPage:
     """Return one page of users, filtered by search text, role and status."""
     if sort not in _SORTS:
-        raise HTTPException(status_code=422, detail="Unknown sort column.")
+        raise ValidationFailedError("Unknown sort column.")
     stmt, cols = _filtered_users(q, status, role, language)
     total = _count(db, select(func.count()).select_from(stmt.order_by(None).subquery()))
 
@@ -547,7 +548,7 @@ def user_detail(user_id: PathId, db: Session = Depends(get_db)) -> AdminUserDeta
     stmt, _ = _user_rows_query()
     row = db.execute(stmt.where(User.id == user_id)).first()
     if row is None:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise NotFoundError("User not found")
     user = row[0]
     recent = db.scalars(
         select(ActivityEvent)
@@ -586,7 +587,7 @@ CONTENT_LIMIT = 100
 def user_content(user_id: PathId, db: Session = Depends(get_db)) -> AdminUserContent:
     """What this user has made: brands, products and ads, newest first, up to 100 of each."""
     if db.get(User, user_id) is None:
-        raise HTTPException(status_code=404, detail="User not found")
+        raise NotFoundError("User not found")
     brands = db.scalars(
         select(Brand)
         .where(Brand.user_id == user_id)
@@ -659,7 +660,7 @@ def admin_ad_image(ad_id: PathId, storage: FileStorage, db: Session = Depends(ge
     ad = db.get(Ad, ad_id)
     png = storage.get(ad.rendered_image_path) if ad is not None and ad.rendered_image_path else None
     if png is None:
-        raise HTTPException(status_code=404, detail="The picture of this ad is missing")
+        raise NotFoundError("The picture of this ad is missing")
     return Response(content=png, media_type="image/png", headers={"Cache-Control": "private, no-store"})
 
 
@@ -674,7 +675,7 @@ def update_user(
     target = _get_user(db, user_id)
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
     if not changes.keys() - {"reason"}:
-        raise HTTPException(status_code=422, detail="Nothing to change.")
+        raise ValidationFailedError("Nothing to change.")
 
     admins = _active_admins(db)
     if "role" in changes:
@@ -687,7 +688,7 @@ def update_user(
             active_admins=admins,
         )
         if problem:
-            raise HTTPException(status_code=409, detail=problem)
+            raise ConflictError(problem)
     if "is_active" in changes:
         problem = status_change_problem(
             actor_id=admin.id,
@@ -698,7 +699,7 @@ def update_user(
             active_admins=admins,
         )
         if problem:
-            raise HTTPException(status_code=409, detail=problem)
+            raise ConflictError(problem)
 
     if "role" in changes and changes["role"] != target.role:
         activity.record(
@@ -733,7 +734,7 @@ def update_user(
     stmt, _ = _user_rows_query()
     row = db.execute(stmt.where(User.id == target.id)).first()
     if row is None:  # the user was loaded above, so this only happens if it was deleted meanwhile
-        raise HTTPException(status_code=404, detail="User not found")
+        raise NotFoundError("User not found")
     return AdminUserRow(**_row(*row))
 
 
@@ -802,7 +803,7 @@ def resolve_report(
     """Close a report. A reply, if written, reaches the person under their bell."""
     report = db.get(IssueReport, report_id)
     if report is None:
-        raise HTTPException(status_code=404, detail="Report not found.")
+        raise NotFoundError("Report not found.")
     reply = body.reply.strip()
     report.status = "resolved"
     report.reply = reply or None
@@ -842,7 +843,7 @@ def list_activity(
 ) -> EventPage:
     """Return one page of the activity log, newest first, with optional filters."""
     if event_type and event_type not in events.ALL_EVENTS:
-        raise HTTPException(status_code=422, detail="Unknown event type.")
+        raise ValidationFailedError("Unknown event type.")
     d_start = d_end = None
     if period != "all":
         d_start, d_end = _range(period, start, end)

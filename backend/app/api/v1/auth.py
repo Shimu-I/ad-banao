@@ -3,7 +3,7 @@
 import logging
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Cookie, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Cookie, Depends, File, Query, Request, Response, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
@@ -19,6 +19,18 @@ from app.api.v1.deps import (
     get_email_policy,
 )
 from app.core.config import Settings
+from app.core.errors import (
+    AppError,
+    BadRequestError,
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    RateLimitedError,
+    UnauthorizedError,
+    UnavailableError,
+    UpstreamError,
+    ValidationFailedError,
+)
 from app.db import activity
 from app.db.models import User, UserSession
 from app.db.session import get_db
@@ -159,12 +171,12 @@ _EMAIL_REFUSALS = {
 }
 
 
-def _email_refused(verdict: email_policy.EmailVerdict) -> HTTPException:
+def _email_refused(verdict: email_policy.EmailVerdict) -> AppError:
     code, message = _EMAIL_REFUSALS[verdict.reason or email_policy.INVALID_SYNTAX]
-    return HTTPException(status_code=422, detail={"code": code, "message": message, "suggestion": verdict.suggestion})
+    return ValidationFailedError(message, code=code, details={"suggestion": verdict.suggestion})
 
 
-def _wait_refused(db: Session, email: str, now: datetime) -> HTTPException | None:
+def _wait_refused(db: Session, email: str, now: datetime) -> RateLimitedError | None:
     wait = pending_signups.wait_seconds(db, email, now)
     if not wait:
         return None
@@ -173,7 +185,7 @@ def _wait_refused(db: Session, email: str, now: datetime) -> HTTPException | Non
         if wait > otc.RESEND_SECONDS
         else f"Please wait {wait} seconds before asking for another code."
     )
-    return HTTPException(status_code=429, detail=message, headers={"Retry-After": str(wait)})
+    return RateLimitedError(message, retry_after=wait)
 
 
 def _send_signup_code(db: Session, settings: Settings, email: str, code: str) -> bool:
@@ -204,7 +216,7 @@ def _create_account(
         db.commit()
     except IntegrityError:  # two sign-ups with the same email at the same moment
         db.rollback()
-        raise HTTPException(status_code=409, detail="An account with this email already exists.") from None
+        raise ConflictError("An account with this email already exists.") from None
     activity.record(db, events.SIGNUP, user.id)
     notes.notify_admins(db, "New sign-up", f"{user.display_name} ({user.email}) just joined.", notes.KIND_SIGNUP)
     if verified:
@@ -236,7 +248,7 @@ def signup(
     if not verdict.accepted:
         raise _email_refused(verdict)
     if db.scalar(select(User).where(User.email == body.email)):
-        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+        raise ConflictError("An account with this email already exists.")
     details = pending_signups.Details(body.email, hash_password(body.password), body.display_name, body.business_name)
     if not settings.email_enabled:
         return _create_account(db, settings, response, details, verified=False)
@@ -251,7 +263,7 @@ def signup(
     if not _send_signup_code(db, settings, body.email, issued.code):
         db.delete(issued.row)
         db.commit()
-        raise HTTPException(status_code=502, detail="We could not send the email. Try again in a minute.")
+        raise UpstreamError("We could not send the email. Try again in a minute.")
     db.commit()
     answer = PendingSignupRead(
         email=body.email, signup_token=issued.token, code_minutes=CODE_MINUTES, resend_after=otc.RESEND_SECONDS
@@ -270,22 +282,22 @@ def signup_verify(
     now = datetime.now(UTC)
     row = pending_signups.find(db, body.signup_token, now)
     if row is None:
-        raise HTTPException(status_code=404, detail=_SIGNUP_GONE)
+        raise NotFoundError(_SIGNUP_GONE)
     before = row.attempts
     result = pending_signups.check(row, body.code, now)
     if result.status is otc.CodeStatus.EXPIRED:
-        raise HTTPException(status_code=400, detail="This code has expired. Ask for a new one.")
+        raise BadRequestError("This code has expired. Ask for a new one.")
     if result.status is otc.CodeStatus.LOCKED and before >= otc.MAX_ATTEMPTS:
-        raise HTTPException(status_code=429, detail="Too many wrong tries. Ask for a new code.")
+        raise RateLimitedError("Too many wrong tries. Ask for a new code.")
     if not result.accepted:
         row.attempts = result.attempts
         db.commit()
-        raise HTTPException(status_code=400, detail="That code is not right.")
+        raise BadRequestError("That code is not right.")
     details = pending_signups.details(row)
     pending_signups.finish(db, details.email)
     db.commit()
     if db.scalar(select(User).where(User.email == details.email)):
-        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+        raise ConflictError("An account with this email already exists.")
     return _create_account(db, settings, response, details, verified=True)
 
 
@@ -295,14 +307,14 @@ def signup_resend(body: SignupToken, settings: RequestSettings, db: Session = De
     now = datetime.now(UTC)
     row = pending_signups.find(db, body.signup_token, now)
     if row is None:
-        raise HTTPException(status_code=404, detail=_SIGNUP_GONE)
+        raise NotFoundError(_SIGNUP_GONE)
     refused = _wait_refused(db, row.email, now)
     if refused:
         raise refused
     code = pending_signups.new_code(row, now)
     db.commit()
     if not _send_signup_code(db, settings, row.email, code):
-        raise HTTPException(status_code=502, detail="We could not send the email. Try again in a minute.")
+        raise UpstreamError("We could not send the email. Try again in a minute.")
     db.commit()
     return Response(status_code=204)
 
@@ -323,12 +335,12 @@ def login(
         # Logged without the typed email, so the log never stores strangers' addresses.
         activity.record(db, events.LOGIN_FAILED, user.id if user else None)
         db.commit()
-        raise HTTPException(status_code=401, detail="Incorrect email or password.")
+        raise UnauthorizedError("Incorrect email or password.")
     if not user.is_active:
         # Only said after a correct password, so this does not reveal which emails exist.
         activity.record(db, events.LOGIN_BLOCKED, user.id)
         db.commit()
-        raise HTTPException(status_code=403, detail="This account has been suspended. Contact support.")
+        raise ForbiddenError("This account has been suspended. Contact support.")
     _apply_bootstrap_admin(settings, user)
     activity.record(db, events.LOGIN, user.id)
     _set_session_cookie(response, settings, _start_session(db, user, presented=presented))
@@ -358,11 +370,11 @@ def admin_login(
     if not allowed or user is None:
         activity.record(db, events.ADMIN_LOGIN_FAILED, user.id if user else None)
         db.commit()
-        raise HTTPException(status_code=401, detail="Incorrect email, password or secret word.")
+        raise UnauthorizedError("Incorrect email, password or secret word.")
     if not user.is_active:
         activity.record(db, events.LOGIN_BLOCKED, user.id)
         db.commit()
-        raise HTTPException(status_code=403, detail="This account has been suspended. Contact support.")
+        raise ForbiddenError("This account has been suspended. Contact support.")
     activity.record(db, events.ADMIN_LOGIN, user.id)
     token = _start_session(db, user, admin_verified=True, presented=presented)
     _set_session_cookie(response, settings, token)
@@ -437,7 +449,7 @@ def read_avatar(storage: FileStorage, user: User = Depends(get_current_user)) ->
     key = user.avatar_path
     data = storage.get(key) if key else None
     if key is None or data is None:
-        raise HTTPException(status_code=404, detail="No profile photo")
+        raise NotFoundError("No profile photo")
     media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
     return Response(content=data, media_type=media_type, headers={"Cache-Control": "private, no-cache"})
 
@@ -461,7 +473,7 @@ def change_password(
     """Change the password after checking the current one; other sessions are ended."""
     user = session.user
     if not verify_password(body.current_password, user.password_hash):
-        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+        raise BadRequestError("Current password is incorrect.")
     user.password_hash = hash_password(body.new_password)
     # Sign out every other browser; keep this one.
     db.execute(delete(UserSession).where(UserSession.user_id == user.id, UserSession.id != session.id))
@@ -478,9 +490,9 @@ def send_code(
 ) -> Response:
     """Email a new confirmation code and link to the signed-in user (one a minute, five a day)."""
     if not settings.email_enabled:
-        raise HTTPException(status_code=503, detail="Email is not set up on this server yet.")
+        raise UnavailableError("Email is not set up on this server yet.")
     if user.email_verified_at is not None:
-        raise HTTPException(status_code=409, detail="This email is already confirmed.")
+        raise ConflictError("This email is already confirmed.")
     now = datetime.now(UTC)
     sent_today, first_today, _ = one_time_links.sends_in_last_day(db, user.id, otc.EMAIL_VERIFY, now)
     wait = otc.resend_wait_seconds(
@@ -492,9 +504,9 @@ def send_code(
             if sent_today >= otc.DAILY_SENDS
             else f"Please wait {wait} seconds before asking for another code."
         )
-        raise HTTPException(status_code=429, detail=message, headers={"Retry-After": str(wait)})
+        raise RateLimitedError(message, retry_after=wait)
     if not send_email_code(db, settings, user, str(request.base_url)):
-        raise HTTPException(status_code=502, detail="We could not send the email. Try again in a minute.")
+        raise UpstreamError("We could not send the email. Try again in a minute.")
     return Response(status_code=204)
 
 
@@ -502,7 +514,7 @@ def send_code(
 def verify_code(body: EmailCode, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> User:
     """Check the 6-digit code. After 5 wrong tries, or 10 minutes, the code stops working and a new one is needed."""
     if user.email_verified_at is not None:
-        raise HTTPException(status_code=400, detail="This email is already confirmed.")
+        raise BadRequestError("This email is already confirmed.")
     before = user.email_code_tries
     # The stored hash covers "<user id>:<code>", so a code is only valid for the account it was sent to.
     result = otc.check_code(
@@ -510,13 +522,13 @@ def verify_code(body: EmailCode, user: User = Depends(get_current_user), db: Ses
         now=datetime.now(UTC),
     )  # fmt: skip
     if result.status is otc.CodeStatus.EXPIRED:
-        raise HTTPException(status_code=400, detail="This code has expired. Ask for a new one.")
+        raise BadRequestError("This code has expired. Ask for a new one.")
     if result.status is otc.CodeStatus.LOCKED and before >= otc.MAX_ATTEMPTS:
-        raise HTTPException(status_code=429, detail="Too many wrong tries. Ask for a new code.")
+        raise RateLimitedError("Too many wrong tries. Ask for a new code.")
     if not result.accepted:
         user.email_code_tries = result.attempts
         db.commit()
-        raise HTTPException(status_code=400, detail="That code is not right.")
+        raise BadRequestError("That code is not right.")
     _mark_verified(db, user)
     db.commit()
     db.refresh(user)
@@ -588,14 +600,10 @@ def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_db)) ->
         row is None
         or otc.link_status(expires_at=row.expires_at, used_at=row.used_at, now=now) is not otc.CodeStatus.VALID
     ):
-        raise HTTPException(
-            status_code=400, detail="This reset link has expired or was already used. Ask for a new one."
-        )
+        raise BadRequestError("This reset link has expired or was already used. Ask for a new one.")
     user = db.get(User, row.user_id)
     if user is None or not user.is_active:
-        raise HTTPException(
-            status_code=400, detail="This reset link has expired or was already used. Ask for a new one."
-        )
+        raise BadRequestError("This reset link has expired or was already used. Ask for a new one.")
     row.used_at = now
     user.password_hash = hash_password(body.new_password)
     if user.email_verified_at is None:

@@ -8,12 +8,20 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.common import UPLOADED_IMAGE, Offset, PathId, QueryId, binary_route, reject_bad_words
 from app.api.v1.deps import FileStorage, RequestSettings, Resources, get_current_user, get_verified_user
+from app.core.errors import (
+    ConflictError,
+    NotFoundError,
+    QuotaExceededError,
+    UnavailableError,
+    UpstreamError,
+    ValidationFailedError,
+)
 from app.db import activity
 from app.db.models import (
     Ad,
@@ -53,14 +61,14 @@ router = APIRouter(tags=["ads"])
 def _get_product(db: Session, user: User, product_id: int) -> Product:
     product = db.get(Product, product_id)
     if product is None or product.brand.user_id != user.id:
-        raise HTTPException(status_code=404, detail="Product not found")
+        raise NotFoundError("Product not found")
     return product
 
 
 def _get_ad(db: Session, user: User, ad_id: int) -> Ad:
     ad = db.get(Ad, ad_id)
     if ad is None or ad.product.brand.user_id != user.id:
-        raise HTTPException(status_code=404, detail="Ad not found")
+        raise NotFoundError("Ad not found")
     return ad
 
 
@@ -94,7 +102,7 @@ def _draw(ad: Ad, scene: dict[str, Any], storage: Storage) -> None:
     try:
         png = render_scene(scene, storage)
     except SceneError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ValidationFailedError(str(exc)) from exc
     ad.scene = scene
     ad.headline = scene["headline"]
     ad.caption = scene["tagline"]
@@ -118,17 +126,14 @@ def create_ad(
     product = _get_product(db, user, product_id)
     issues = check_product(product, product.brand)
     if blocked_for(issues, "rendering"):
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "message": "The product is not ready for an ad.",
-                "issues": [asdict(i) for i in issues if i.blocks in ("generation", "rendering")],
-            },
+        raise ValidationFailedError(
+            "The product is not ready for an ad.",
+            details={"issues": [asdict(i) for i in issues if i.blocks in ("generation", "rendering")]},
         )
     try:
         check_choices(payload.size, payload.template, payload.background)
     except SceneError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ValidationFailedError(str(exc)) from exc
 
     given = {name: getattr(payload, name) for name in TEXT_FIELDS if getattr(payload, name)}
     reject_bad_words("ad text", *given.values())
@@ -196,7 +201,7 @@ def get_ad_image(
     ad = _get_ad(db, user, ad_id)
     png = storage.get(ad.rendered_image_path) if ad.rendered_image_path else None
     if png is None:
-        raise HTTPException(status_code=404, detail="The picture of this ad is missing")
+        raise NotFoundError("The picture of this ad is missing")
     return Response(
         content=png,
         media_type="image/png",
@@ -215,14 +220,14 @@ def update_ad(
     """Change the words or the choices and draw the ad again. An approved ad goes back to draft."""
     ad = _get_ad(db, user, ad_id)
     if ad.scene is None:
-        raise HTTPException(status_code=409, detail="This ad has no saved design and cannot be edited")
+        raise ConflictError("This ad has no saved design and cannot be edited")
     changes = payload.model_dump(exclude_unset=True)
     for name in TEXT_FIELDS:
         if name in changes and changes[name] is None:
-            raise HTTPException(status_code=422, detail=f"{name} cannot be empty")
+            raise ValidationFailedError(f"{name} cannot be empty")
     for name in ("size", "template", "language"):
         if name in changes and changes[name] is None:
-            raise HTTPException(status_code=422, detail=f"{name} cannot be empty")
+            raise ValidationFailedError(f"{name} cannot be empty")
     if not changes:
         return _read(ad)
     reject_bad_words("ad text", *[changes.get(name) for name in TEXT_FIELDS])
@@ -247,7 +252,7 @@ def update_ad(
     try:
         check_choices(scene["size"], scene["template"], scene.get("background"))
     except SceneError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise ValidationFailedError(str(exc)) from exc
 
     _draw(ad, scene, storage)
     ad.status = AdStatus.DRAFT  # any edit cancels an approval and asks for a new check
@@ -280,21 +285,22 @@ def make_ai_background(
     """Paint a creative background for this ad with an AI and use it. The photo, words and price are not touched."""
     ad = _get_ad(db, user, ad_id)
     if ad.scene is None:
-        raise HTTPException(status_code=409, detail="This ad has no saved design and cannot be edited")
+        raise ConflictError("This ad has no saved design and cannot be edited")
     if not ai_background.available():
-        raise HTTPException(status_code=503, detail="AI backgrounds are not switched on for this site.")
+        raise UnavailableError("AI backgrounds are not switched on for this site.")
     try:
         prompt = ai_background.build_prompt(payload.mood, ad.product.name)
         ai_background.take_turn(user.id)
     except ai_background.AiBackgroundError as exc:
-        raise HTTPException(status_code=429 if "today" in str(exc) else 422, detail=str(exc)) from exc
+        error = QuotaExceededError if "today" in str(exc) else ValidationFailedError
+        raise error(str(exc)) from exc
     try:
         data = ai_background.generate(prompt)
         info = inspect_image(data)
         key = save_image(data, info, storage, "backgrounds")
     except (ai_background.AiBackgroundError, ImageRejected) as exc:
         ai_background.give_back(user.id)
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise UpstreamError(str(exc)) from exc
     scene = {**ad.scene, "background": "ai:" + key}
     _draw(ad, scene, storage)
     ad.status = AdStatus.DRAFT
@@ -317,10 +323,10 @@ def ad_background_image(
     ad = _get_ad(db, user, ad_id)
     key = (ad.scene or {}).get("background") or ""
     if not ai_background.KEY_PATTERN.match(key):
-        raise HTTPException(status_code=404, detail="This ad has no AI background")
+        raise NotFoundError("This ad has no AI background")
     data = storage.get(key[3:])
     if data is None:
-        raise HTTPException(status_code=404, detail="The AI background is missing")
+        raise NotFoundError("The AI background is missing")
     media = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}[key.rsplit(".", 1)[1]]
     return Response(content=data, media_type=media, headers={"Cache-Control": "private, max-age=3600"})
 
@@ -340,19 +346,16 @@ def rewrite_ad_text(
     """
     ad = _get_ad(db, user, ad_id)
     if ad.scene is None:
-        raise HTTPException(status_code=409, detail="This ad has no saved design and cannot be edited")
+        raise ConflictError("This ad has no saved design and cannot be edited")
     copy = generate_copy(
         facts_from_product(ad.product, ad.product.brand),
         resources.providers,
         ad.scene.get("language", Language.EN),
     )
     if copy.source == CopySource.BASIC:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                "The AI could not write new text right now (it may not be set up, or its free limit is used). "
-                "Your text is unchanged."
-            ),
+        raise ConflictError(
+            "The AI could not write new text right now (it may not be set up, or its free limit is used). "
+            "Your text is unchanged."
         )
     before = ad.scene.get("copy_source", CopySource.BASIC)
     scene = {**ad.scene, payload.field: copy.fields()[payload.field]}
@@ -399,7 +402,7 @@ def verify_ad_route(
     """Check the ad against the product's details. Problems mark it "needs_fix"; a clean result marks it "verified"."""
     ad = _get_ad(db, user, ad_id)
     if ad.scene is None:
-        raise HTTPException(status_code=409, detail="This ad has no saved design and cannot be checked")
+        raise ConflictError("This ad has no saved design and cannot be checked")
     product = ad.product
     key = ad.scene.get("photo_key")
     outcomes = verify_ad(ad.scene, product, product.brand, photo_is_stored=bool(key and storage.get(key)))
@@ -435,7 +438,7 @@ def get_verification(
     """The latest check of this ad. "current" is False once the ad has been edited since."""
     ad = _get_ad(db, user, ad_id)
     if not ad.reports:
-        raise HTTPException(status_code=404, detail="This ad has not been checked yet")
+        raise NotFoundError("This ad has not been checked yet")
     return _report_read(ad, ad.reports[-1])
 
 
@@ -446,12 +449,8 @@ def approve_ad(ad_id: PathId, db: Session = Depends(get_db), user: User = Depend
     ad = _get_ad(db, user, ad_id)
     report = ad.reports[-1] if ad.reports else None
     if report is None or report.content_hash != ad.content_hash or report.overall_result != CheckResult.VERIFIED:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "code": "not_verified",
-                "message": "Check the ad first. Only an ad whose latest check passed can be approved.",
-            },
+        raise ConflictError(
+            "Check the ad first. Only an ad whose latest check passed can be approved.", code="not_verified"
         )
     ad.status = AdStatus.APPROVED
     ad.approved_content_hash = ad.content_hash
@@ -469,16 +468,10 @@ def download_ad(
     """The finished picture as a file, only while the approval still matches the ad's content."""
     ad = _get_ad(db, user, ad_id)
     if not ad.approval_is_valid:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "code": "not_approved",
-                "message": "Approve the ad before downloading it. Any edit needs a new approval.",
-            },
-        )
+        raise ConflictError("Approve the ad before downloading it. Any edit needs a new approval.", code="not_approved")
     png = storage.get(ad.rendered_image_path) if ad.rendered_image_path else None
     if png is None:
-        raise HTTPException(status_code=404, detail="The picture of this ad is missing")
+        raise NotFoundError("The picture of this ad is missing")
     activity.record(db, events.AD_DOWNLOADED, user.id, detail=ad.product.name)
     db.commit()
     return Response(

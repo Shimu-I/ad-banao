@@ -1,4 +1,22 @@
-"""Names of the things we record in the activity log. Pure data and tiny helpers."""
+"""Names of the things we record in the activity log, and the domain event a use case collects. Pure data."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class DomainEvent:
+    """Something that happened in a use case; the unit of work publishes it only after its transaction commits.
+
+    Attributes:
+        name: One of the event names below (for example AD_APPROVED).
+        user_id: The account it concerns, when there is one.
+        detail: A short text for the activity log.
+    """
+
+    name: str
+    user_id: int | None = None
+    detail: str = ""
+
 
 SIGNUP = "signup"
 LOGIN = "login"

@@ -2,12 +2,13 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.v1.deps import AiProviders, RequestSettings
+from app.core.errors import UnavailableError
 from app.db.session import get_db
 from app.domain.catalog import CopySource
 
@@ -27,7 +28,7 @@ def health_db(db: Session = Depends(get_db)) -> dict[str, Any]:
         db.execute(text("SELECT 1"))
     except SQLAlchemyError:
         # Do not leak connection details to the client.
-        raise HTTPException(status_code=503, detail="Database unavailable") from None
+        raise UnavailableError("Database unavailable") from None
     return {"status": "ok"}
 
 

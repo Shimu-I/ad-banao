@@ -3,9 +3,10 @@
 app/api/registry.py mounts this router only when APP_ENV=test, so elsewhere these paths answer 404 (SEC-AUTHZ-006).
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 
 from app.api.v1.deps import RequestSettings
+from app.core.errors import NotFoundError
 from app.providers.mail import sink_messages
 
 router = APIRouter(prefix="/test", tags=["test"], include_in_schema=False)
@@ -16,5 +17,5 @@ def latest_mail(to: str, settings: RequestSettings) -> dict[str, str]:
     """Return the newest message the mail sink holds for an address (MAIL_SINK=file); 404 when there is none."""
     messages = sink_messages(settings, to)
     if not messages:
-        raise HTTPException(status_code=404, detail="No message for this address")
+        raise NotFoundError("No message for this address")
     return messages[-1]

@@ -2,9 +2,10 @@
 
 from typing import Annotated, Any
 
-from fastapi import HTTPException, Path, Query, Response, UploadFile
+from fastapi import Path, Query, Response, UploadFile
 
 from app.core.config import Settings
+from app.core.errors import AppError, PayloadTooLargeError, ValidationFailedError
 from app.domain.images import MAX_BYTES, ImageRejected
 from app.domain.moderation import bad_words_message, find_bad_words
 from app.providers import vision
@@ -43,10 +44,10 @@ def read_upload(file: UploadFile) -> bytes:
     return file.file.read(MAX_BYTES + 1)
 
 
-def image_error(exc: ImageRejected) -> HTTPException:
-    """Turn a rejected image into an HTTP error: 413 when too large, 422 otherwise."""
-    status = 413 if exc.code == "too_large" else 422
-    return HTTPException(status_code=status, detail={"code": exc.code, "message": exc.message})
+def image_error(exc: ImageRejected) -> AppError:
+    """Turn a rejected image into an error to raise: too large (413) or not acceptable (422)."""
+    error = PayloadTooLargeError if exc.code == "too_large" else ValidationFailedError
+    return error(exc.message, code=exc.code)
 
 
 def reject_bad_words(where: str, *texts: object) -> None:
@@ -61,23 +62,16 @@ def reject_bad_words(where: str, *texts: object) -> None:
             flat.append(str(item))
     words = find_bad_words(*flat)
     if words:
-        raise HTTPException(
-            status_code=422, detail={"code": "inappropriate_text", "message": bad_words_message(words, where)}
-        )
+        raise ValidationFailedError(bad_words_message(words, where), code="inappropriate_text")
 
 
 def screen_photo(settings: Settings, data: bytes) -> str:
     """Refuse adult or disturbing pictures. Returns "ok", "off" (no Gemini key) or "failed" (could not check)."""
     verdict = vision.judge_photo(settings, data)
     if verdict == vision.BLOCKED:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "code": "inappropriate_image",
-                "message": (
-                    "This photo was not accepted because it looks adult or disturbing. Please choose a different photo."
-                ),
-            },
+        raise ValidationFailedError(
+            "This photo was not accepted because it looks adult or disturbing. Please choose a different photo.",
+            code="inappropriate_image",
         )
     return verdict
 

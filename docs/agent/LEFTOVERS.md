@@ -326,3 +326,12 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - No catalogue case covers settings groups or the enums; the existing suite (UT-GEN-014, IT-MAIL-001, IT-INFRA-005,
   production-settings cases) is the oracle. Proposed rows are in the pull request description.
 
+## P2-03 Unit of work and errors
+- Error classes are named with an `Error` suffix (`NotFoundError`, ...) because lint rule N818 requires it; the AC's names
+  map one to one. Extra classes for statuses already in use: `BadRequestError` 400, `PayloadTooLargeError` 413,
+  `UpstreamError` 502 (ADR 0017).
+- IT-UOW-002 (events after commit) needs AdService.approve: P2-05. Until then only the rollback path is tested.
+- No service uses the UnitOfWork yet; routers still commit through `get_db` (P2-05..07 move them).
+- `Repository[T]` has get/add/delete only; concrete repositories and eager loading are P2-04; tenant scoping P3-03.
+- Error-body shape is unchanged (`detail`/`code`/`request_id`); the `{error: {...}}` envelope is P2-14.
+

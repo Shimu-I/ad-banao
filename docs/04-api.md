@@ -37,6 +37,12 @@ address. Admin routes need a session made on the admin sign-in page.
 Routes that name their own problem keep that name, for example `not_verified` and `not_approved` (409),
 `not_an_image`, `missing_price`, `photo_not_checked`.
 
+In code, services and routers raise the `AppError` classes in `backend/app/core/errors.py` (P2-03), never an HTTP
+exception: `BadRequestError` 400, `UnauthorizedError` 401, `ForbiddenError` 403, `NotFoundError` 404, `ConflictError`
+409, `PayloadTooLargeError` 413, `ValidationFailedError` 422 (`invalid_request`), `RateLimitedError` and
+`QuotaExceededError` 429 (with `retry_after` for the Retry-After header), `UpstreamError` 502, `UnavailableError` 503.
+`ConflictError("...", code="not_approved")` names its own code, and `details={...}` adds fields such as `issues`.
+
 **Validation.** Pydantic models; unknown fields are rejected. Prices are sent and returned as strings with two decimals
 (`"285.00"`).
 
