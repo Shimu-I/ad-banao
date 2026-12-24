@@ -22,6 +22,7 @@ from app.domain.security import hash_token
 from app.repositories import SessionRepository
 from app.services.activity_log import activity_log
 from app.services.ads import AdService
+from app.services.catalogue import CatalogueService
 from app.services.email_policy import build_email_policy
 from app.services.uow import request_units
 from app.storage import Storage
@@ -75,6 +76,15 @@ def get_ad_service(resources: Resources, db: Session = Depends(get_db)) -> AdSer
 
 
 Ads = Annotated[AdService, Depends(get_ad_service)]
+
+
+def get_catalogue_service(resources: Resources, db: Session = Depends(get_db)) -> CatalogueService:
+    """The brand and product use cases on this request's session; events go to the activity log after commit."""
+    units = request_units(db, activity_log(db))
+    return CatalogueService(units, resources.storage, resources.providers, resources.settings)
+
+
+Catalogue = Annotated[CatalogueService, Depends(get_catalogue_service)]
 
 
 def get_current_session(
@@ -131,3 +141,10 @@ def get_verified_user(user: User = Depends(get_current_user)) -> User:
 def get_email_policy(settings: RequestSettings) -> EmailPolicy:
     """The sign-up email rules for this deployment (tests override it to use a fake resolver)."""
     return build_email_policy(settings)
+
+
+SignedIn = Depends(get_current_user)
+"""The signed-in user, as a route parameter default: `user: User = SignedIn`."""
+
+Verified = Depends(get_verified_user)
+"""The signed-in user whose email is confirmed."""

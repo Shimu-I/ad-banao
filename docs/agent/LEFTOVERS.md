@@ -350,3 +350,14 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Setup-only test edits: imports of `render_scene`/`check_choices` (now app/rendering/drawing.py) in three unit test
   files, the monkeypatch target `render_ad`, and REG-007's direct call of `list_ads` (now takes the service). No
   assertion changed.
+
+## P2-06 CatalogueService
+- No catalogue case names P2-06; the brand/product API and integration suites are the oracle. The prepared
+  `IntegrityError` -> 409 path is tested under API-BRAND-002 (tests/integration/test_catalogue_service_conflicts.py) by
+  making the commit fail; the real unique indexes and IT-DB-004 / REG-006 are P3-04.
+- Any `IntegrityError` at a brand or product commit is reported as the name conflict; once P3-04 adds other constraints,
+  tell them apart by constraint name.
+- `image_error`, `screen_photo` and `NOT_CHECKED_MESSAGE` moved from api/v1/common.py to services/uploads.py; the
+  avatar upload in auth.py still runs the checks in the router (P2-07).
+- Uploads: the photo screen and storage write run between two transactions; the brand or product is checked again
+  (owned, not archived) before the key is saved, so an archive in between wins and the stored file is left unused.

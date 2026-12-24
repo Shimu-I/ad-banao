@@ -6,17 +6,14 @@ A draft belongs to the user who owns the product's brand; others get 404, as if 
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Query, Response
 
 from app.api.v1.common import UPLOADED_IMAGE, Offset, PathId, QueryId, binary_route
-from app.api.v1.deps import Ads, get_current_user, get_verified_user
+from app.api.v1.deps import Ads, SignedIn, Verified
 from app.db.models import User
 from app.schemas.ads import AdAiBackground, AdCreate, AdRead, AdRewrite, AdUpdate, VerificationRead
 
 router = APIRouter(tags=["ads"])
-
-SignedIn = Depends(get_current_user)
-Verified = Depends(get_verified_user)
 
 
 @router.post("/products/{product_id}/ads", response_model=AdRead, status_code=201)

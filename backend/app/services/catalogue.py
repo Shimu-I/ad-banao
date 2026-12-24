@@ -1,0 +1,393 @@
+"""CatalogueService: a user's brands and products (create, change, archive, restore, logo and photo uploads).
+
+Built like AdService (ADR 0018): units of work on the request's session, and every call that leaves the process (the
+photo screen, storage, the AI) runs between two short transactions, never inside one. Names are kept unique among a
+user's active brands and a brand's active products in code; when the database rejects a duplicate itself (the unique
+indexes of P3-04, or a race between two requests) the `IntegrityError` becomes the same 409 Conflict.
+"""
+
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from typing import Any
+
+from sqlalchemy.exc import IntegrityError
+
+from app.core.config import Settings
+from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
+from app.db.models import Brand, Product
+from app.domain import events
+from app.domain.events import DomainEvent
+from app.domain.generation import Provider, generate_copy
+from app.domain.grounding import facts_from_product
+from app.domain.images import (
+    CONTENT_TYPES,
+    MIN_SIDE_LOGO,
+    MIN_SIDE_PRODUCT,
+    ImageInfo,
+    ImageRejected,
+    inspect_image,
+    save_image,
+)
+from app.domain.normalize import price_pair_problem
+from app.domain.profile_checks import blocked_for, check_product
+from app.repositories import BrandRepository, ProductRepository
+from app.schemas.profiles import (
+    BrandCreate,
+    BrandLogoResult,
+    BrandRead,
+    BrandUpdate,
+    GeneratedCopyRead,
+    GroundingIssueRead,
+    ImageWarningRead,
+    ProductCreate,
+    ProductImageResult,
+    ProductRead,
+    ProductUpdate,
+    Readiness,
+    ReadinessIssue,
+)
+from app.services.text_checks import reject_bad_words
+from app.services.uow import UnitOfWork
+from app.services.uploads import NOT_CHECKED_MESSAGE, Picture, image_error, screen_photo
+from app.storage import Storage
+
+BRAND_NAME_TAKEN = "A brand with this name already exists"
+PRODUCT_NAME_TAKEN = "This brand already has a product with this name"
+BRAND_ARCHIVED = "Brand is archived; restore it first"
+PRODUCT_ARCHIVED = "Product is archived; restore it first"
+
+
+@dataclass(frozen=True)
+class _Upload:
+    """A checked picture, stored, with the warnings to show."""
+
+    key: str
+    info: ImageInfo
+    warnings: list[ImageWarningRead]
+
+
+class CatalogueService:
+    """The brand and product use cases for one request.
+
+    Args:
+        units: Opens a unit of work (one transaction, events published after commit).
+        storage: Where logos and product photos are kept.
+        providers: The text AI providers, in the order they are tried; empty means basic text only.
+        settings: The app's settings (the photo screen reads its key from them).
+    """
+
+    def __init__(
+        self,
+        units: Callable[[], UnitOfWork],
+        storage: Storage,
+        providers: list[Provider],
+        settings: Settings,
+    ) -> None:
+        """Keep the request's resources."""
+        self._units = units
+        self._storage = storage
+        self._providers = providers
+        self._settings = settings
+
+    # --- brands --------------------------------------------------------------------------------------------------
+
+    def create_brand(self, user_id: int, command: BrandCreate) -> BrandRead:
+        """Create a brand owned by the user."""
+        with self._units() as uow:
+            brands = BrandRepository(uow.session)
+            if brands.name_taken(user_id, command.name):
+                raise ConflictError(BRAND_NAME_TAKEN)
+            reject_bad_words("brand details", command.name, command.tone_notes)
+            brand = brands.add(Brand(user_id=user_id, **command.model_dump()))
+            uow.record(DomainEvent(events.BRAND_CREATED, user_id, brand.name))
+            return _commit_brand(uow, brand)
+
+    def list_brands(self, user_id: int, *, include_archived: bool, limit: int, offset: int) -> list[BrandRead]:
+        """The user's brands in creation order, archived ones only when asked."""
+        with self._units() as uow:
+            brands = BrandRepository(uow.session).list_owned(
+                user_id, include_archived=include_archived, limit=limit, offset=offset
+            )
+            return [BrandRead.model_validate(brand) for brand in brands]
+
+    def get_brand(self, user_id: int, brand_id: int) -> BrandRead:
+        """One of the user's brands."""
+        with self._units() as uow:
+            return BrandRead.model_validate(_owned_brand(uow, user_id, brand_id))
+
+    def update_brand(self, user_id: int, brand_id: int, command: BrandUpdate) -> BrandRead:
+        """Change a brand's name, colours, fonts or tone notes."""
+        with self._units() as uow:
+            brand = _editable_brand(uow, user_id, brand_id)
+            changes = command.model_dump(exclude_unset=True)
+            reject_bad_words("brand details", changes.get("name"), changes.get("tone_notes"))
+            name = _new_name(changes, brand.name)
+            if name and BrandRepository(uow.session).name_taken(user_id, name, exclude_id=brand.id):
+                raise ConflictError(BRAND_NAME_TAKEN)
+            for field, value in changes.items():
+                setattr(brand, field, value)
+            uow.record(DomainEvent(events.BRAND_UPDATED, user_id, brand.name))
+            return _commit_brand(uow, brand)
+
+    def archive_brand(self, user_id: int, brand_id: int) -> BrandRead:
+        """Archive a brand: hidden from lists, kept for the products and ads that point at it."""
+        with self._units() as uow:
+            brand = _owned_brand(uow, user_id, brand_id)
+            brand.is_archived = True
+            uow.record(DomainEvent(events.BRAND_ARCHIVED, user_id, brand.name))
+            return _commit_brand(uow, brand)
+
+    def restore_brand(self, user_id: int, brand_id: int) -> BrandRead:
+        """Bring an archived brand back, unless an active brand took its name meanwhile."""
+        with self._units() as uow:
+            brand = _owned_brand(uow, user_id, brand_id)
+            if brand.is_archived and BrandRepository(uow.session).name_taken(user_id, brand.name, exclude_id=brand.id):
+                raise ConflictError(BRAND_NAME_TAKEN)
+            brand.is_archived = False
+            uow.record(DomainEvent(events.BRAND_RESTORED, user_id, brand.name))
+            return _commit_brand(uow, brand)
+
+    def brand_logo(self, user_id: int, brand_id: int) -> Picture:
+        """The brand's logo as stored."""
+        with self._units() as uow:
+            key = _owned_brand(uow, user_id, brand_id).logo_path
+        return self._stored_picture(key, "This brand has no logo")
+
+    def upload_logo(self, user_id: int, brand_id: int, data: bytes) -> BrandLogoResult:
+        """Check a logo (size, kind, adult content), store it unchanged and put it on the brand."""
+        with self._units() as uow:
+            _editable_brand(uow, user_id, brand_id)
+        upload = self._store_checked(data, "brands", min_side=MIN_SIDE_LOGO, reject_below=MIN_SIDE_LOGO)
+        with self._units() as uow:
+            brand = _editable_brand(uow, user_id, brand_id)
+            brand.logo_path = upload.key
+            uow.record(DomainEvent(events.BRAND_LOGO_UPLOADED, user_id, brand.name))
+            return BrandLogoResult(brand=_commit_brand(uow, brand), warnings=upload.warnings)
+
+    # --- products ------------------------------------------------------------------------------------------------
+
+    def create_product(self, user_id: int, command: ProductCreate) -> ProductRead:
+        """Create a product under one of the user's active brands."""
+        with self._units() as uow:
+            brand = _editable_brand(uow, user_id, command.brand_id)
+            if ProductRepository(uow.session).name_taken(brand.id, command.name):
+                raise ConflictError(PRODUCT_NAME_TAKEN)
+            fields = command.model_dump()
+            _check_product_words(fields)
+            product = ProductRepository(uow.session).add(Product(**fields))
+            uow.record(DomainEvent(events.PRODUCT_CREATED, user_id, command.name))
+            return _commit_product(uow, product)
+
+    def list_products(
+        self, user_id: int, *, brand_id: int | None, include_archived: bool, limit: int, offset: int
+    ) -> list[ProductRead]:
+        """The user's products in creation order, for one brand when brand_id is given."""
+        with self._units() as uow:
+            products = ProductRepository(uow.session).list_owned(
+                user_id, brand_id=brand_id, include_archived=include_archived, limit=limit, offset=offset
+            )
+            return [ProductRead.model_validate(product) for product in products]
+
+    def get_product(self, user_id: int, product_id: int) -> ProductRead:
+        """One of the user's products."""
+        with self._units() as uow:
+            return ProductRead.model_validate(_owned_product(uow, user_id, product_id))
+
+    def update_product(self, user_id: int, product_id: int, command: ProductUpdate) -> ProductRead:
+        """Change a product's facts; prices and units arrive normalised."""
+        with self._units() as uow:
+            product = _editable_product(uow, user_id, product_id)
+            changes = command.model_dump(exclude_unset=True)
+            _check_product_words(changes)
+            name = _new_name(changes, product.name)
+            if name and ProductRepository(uow.session).name_taken(product.brand_id, name, exclude_id=product.id):
+                raise ConflictError(PRODUCT_NAME_TAKEN)
+            problem = price_pair_problem(
+                changes.get("price", product.price), changes.get("original_price", product.original_price)
+            )
+            if problem:
+                raise ValidationFailedError(problem)
+            for field, value in changes.items():
+                setattr(product, field, value)
+            uow.record(DomainEvent(events.PRODUCT_UPDATED, user_id, product.name))
+            return _commit_product(uow, product)
+
+    def archive_product(self, user_id: int, product_id: int) -> ProductRead:
+        """Archive a product: hidden from lists, kept for the ads that point at it."""
+        with self._units() as uow:
+            product = _owned_product(uow, user_id, product_id)
+            product.is_archived = True
+            uow.record(DomainEvent(events.PRODUCT_ARCHIVED, user_id, product.name))
+            return _commit_product(uow, product)
+
+    def restore_product(self, user_id: int, product_id: int) -> ProductRead:
+        """Bring an archived product back, once its brand is active and its name is still free."""
+        with self._units() as uow:
+            product = _owned_product(uow, user_id, product_id)
+            if product.is_archived:
+                if product.brand.is_archived:
+                    raise ConflictError(BRAND_ARCHIVED)
+                products = ProductRepository(uow.session)
+                if products.name_taken(product.brand_id, product.name, exclude_id=product.id):
+                    raise ConflictError(PRODUCT_NAME_TAKEN)
+            product.is_archived = False
+            uow.record(DomainEvent(events.PRODUCT_RESTORED, user_id, product.name))
+            return _commit_product(uow, product)
+
+    def product_photo(self, user_id: int, product_id: int) -> Picture:
+        """The original photo exactly as it was uploaded."""
+        with self._units() as uow:
+            key = _owned_product(uow, user_id, product_id).image_path
+        return self._stored_picture(key, "This product has no photo")
+
+    def upload_product_photo(self, user_id: int, product_id: int, data: bytes) -> ProductImageResult:
+        """Check the photo, store the original bytes untouched and put them on the product.
+
+        The bytes' hash is kept too: the integrity check compares against it, and another active product of the
+        same brand with the same hash gets a "duplicate_image" warning.
+        """
+        with self._units() as uow:
+            _editable_product(uow, user_id, product_id)
+        upload = self._store_checked(data, "products", min_side=MIN_SIDE_PRODUCT)
+        with self._units() as uow:
+            product = _editable_product(uow, user_id, product_id)
+            warnings = list(upload.warnings)
+            duplicate = ProductRepository(uow.session).with_same_photo(
+                product.brand_id, upload.info.sha256, exclude_id=product.id
+            )
+            if duplicate is not None:
+                message = f"The same photo is already used by product #{duplicate.id} ({duplicate.name})."
+                warnings.insert(len(upload.info.warnings), ImageWarningRead(code="duplicate_image", message=message))
+            product.image_path = upload.key
+            product.image_sha256 = upload.info.sha256
+            uow.record(DomainEvent(events.PRODUCT_PHOTO_UPLOADED, user_id, product.name))
+            return ProductImageResult(product=_commit_product(uow, product), warnings=warnings)
+
+    def readiness(self, user_id: int, product_id: int) -> Readiness:
+        """Which facts are missing before an ad can be made."""
+        with self._units() as uow:
+            product = _owned_product(uow, user_id, product_id)
+            issues = check_product(product, product.brand)
+        return Readiness(
+            can_generate=not blocked_for(issues, "generation"),
+            can_render=not blocked_for(issues, "rendering"),
+            issues=[ReadinessIssue(**asdict(issue)) for issue in issues],
+        )
+
+    def generate_copy(self, user_id: int, product_id: int, language: str) -> GeneratedCopyRead:
+        """Write the description, headline, tagline and button text from the product's facts; nothing is saved.
+
+        If AI writing is unavailable or invents facts, plain template text comes back labelled source "basic".
+        """
+        with self._units() as uow:
+            product = _owned_product(uow, user_id, product_id)
+            issues = check_product(product, product.brand)
+            if blocked_for(issues, "generation"):
+                raise ValidationFailedError(
+                    "The product is not ready for text generation.",
+                    details={"issues": [asdict(i) for i in issues if i.blocks == "generation"]},
+                )
+            facts, name = facts_from_product(product, product.brand), product.name
+        copy = generate_copy(facts, self._providers, language)
+        with self._units() as uow:
+            uow.record(DomainEvent(events.COPY_GENERATED, user_id, f"{name} ({copy.source})"))
+            uow.commit()
+        return GeneratedCopyRead(
+            description=copy.description,
+            headline=copy.headline,
+            tagline=copy.tagline,
+            cta=copy.cta,
+            source=copy.source,
+            language=copy.language,
+            warnings=copy.warnings,
+            issues=[GroundingIssueRead(**asdict(i)) for i in copy.issues],
+        )
+
+    # --- helpers -------------------------------------------------------------------------------------------------
+
+    def _store_checked(self, data: bytes, folder: str, *, min_side: int, reject_below: int = 0) -> _Upload:
+        """Inspect, screen and store a picture; runs with no transaction open (the screen and storage are remote)."""
+        try:
+            info = inspect_image(data, min_side=min_side, reject_below=reject_below)
+        except ImageRejected as exc:
+            raise image_error(exc) from exc
+        warnings = [ImageWarningRead(code=w.code, message=w.message) for w in info.warnings]
+        if screen_photo(self._settings, data) == "failed":
+            warnings.append(ImageWarningRead(code="photo_not_checked", message=NOT_CHECKED_MESSAGE))
+        return _Upload(save_image(data, info, self._storage, folder), info, warnings)
+
+    def _stored_picture(self, key: str | None, missing: str) -> Picture:
+        data = self._storage.get(key) if key else None
+        if key is None or data is None:
+            raise NotFoundError(missing)
+        return Picture(data, CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream"))
+
+
+def _owned_brand(uow: UnitOfWork, user_id: int, brand_id: int) -> Brand:
+    """Another user's brand looks exactly like a missing one (404), so ids reveal nothing."""
+    brand = BrandRepository(uow.session).get_owned(user_id, brand_id)
+    if brand is None:
+        raise NotFoundError("Brand not found")
+    return brand
+
+
+def _editable_brand(uow: UnitOfWork, user_id: int, brand_id: int) -> Brand:
+    brand = _owned_brand(uow, user_id, brand_id)
+    if brand.is_archived:
+        raise ConflictError(BRAND_ARCHIVED)
+    return brand
+
+
+def _owned_product(uow: UnitOfWork, user_id: int, product_id: int) -> Product:
+    """A product belongs to the user who owns its brand; others get 404."""
+    product = ProductRepository(uow.session).get_owned(user_id, product_id)
+    if product is None:
+        raise NotFoundError("Product not found")
+    return product
+
+
+def _editable_product(uow: UnitOfWork, user_id: int, product_id: int) -> Product:
+    product = _owned_product(uow, user_id, product_id)
+    if product.is_archived:
+        raise ConflictError(PRODUCT_ARCHIVED)
+    return product
+
+
+def _new_name(changes: dict[str, Any], current: str) -> str | None:
+    """The name the changes give, when it differs from the current one by more than letter case."""
+    name: str | None = changes.get("name")
+    return name if name and name.lower() != current.lower() else None
+
+
+def _check_product_words(fields: dict[str, Any]) -> None:
+    specs = fields.get("specs") or {}
+    reject_bad_words(
+        "product details",
+        fields.get("name"),
+        fields.get("description"),
+        fields.get("unit"),
+        fields.get("key_features") or [],
+        fields.get("allowed_claims") or [],
+        [str(v) for v in specs.values()],
+        list(specs.keys()),
+    )
+
+
+def _commit(uow: UnitOfWork, name_taken: str) -> None:
+    """Commit; a duplicate the database itself refuses is the same Conflict the code check raises."""
+    try:
+        uow.commit()
+    except IntegrityError as exc:
+        raise ConflictError(name_taken) from exc
+
+
+def _commit_brand(uow: UnitOfWork, brand: Brand) -> BrandRead:
+    _commit(uow, BRAND_NAME_TAKEN)
+    uow.session.refresh(brand)  # the id and timestamps the database set
+    return BrandRead.model_validate(brand)
+
+
+def _commit_product(uow: UnitOfWork, product: Product) -> ProductRead:
+    _commit(uow, PRODUCT_NAME_TAKEN)
+    uow.session.refresh(product)
+    return ProductRead.model_validate(product)

@@ -54,6 +54,7 @@ from app.repositories import AdRepository, ProductRepository
 from app.schemas.ads import AdAiBackground, AdCreate, AdRead, AdRewrite, AdUpdate, CheckRead, VerificationRead
 from app.services.text_checks import reject_bad_words
 from app.services.uow import UnitOfWork
+from app.services.uploads import Picture
 from app.storage import Storage
 from app.verification.ads import Outcome, overall, verify_ad
 
@@ -70,16 +71,6 @@ class Drawing:
     scene: dict[str, Any]
     image_key: str
     content_hash: str
-
-
-@dataclass(frozen=True)
-class Picture:
-    """Stored picture bytes with what the response needs to serve them."""
-
-    data: bytes
-    media_type: str
-    etag: str = ""
-    filename: str = ""
 
 
 @dataclass(frozen=True)

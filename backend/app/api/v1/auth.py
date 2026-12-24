@@ -9,7 +9,7 @@ from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.v1.common import UPLOADED_IMAGE, binary_route, image_error, read_upload
+from app.api.v1.common import UPLOADED_IMAGE, binary_route, read_upload
 from app.api.v1.deps import (
     SESSION_COOKIE,
     FileStorage,
@@ -68,6 +68,7 @@ from app.schemas.auth import (
 )
 from app.services import notifications as notes
 from app.services import one_time_links, pending_signups
+from app.services.uploads import image_error
 
 router = APIRouter(tags=["auth"])
 

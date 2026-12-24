@@ -82,8 +82,8 @@ its own approval ([ADR 0011](adr/0011-immutable-ad-versions.md)).
 
 | Folder | What is in it |
 | --- | --- |
-| `backend/app/api/v1/` | Routers: auth, admin, brands, products, ads, health. The ads router is HTTP only (P2-05); the others still hold logic and queries (moved out in P2-06/07) |
-| `backend/app/services/` | Use cases on a unit of work: `ads.py` (AdService), `uow.py`, `activity_log.py` (events after commit), auth helpers |
+| `backend/app/api/v1/` | Routers: auth, admin, brands, products, ads, health. The ads, brands and products routers are HTTP only (P2-05, P2-06); auth and admin still hold logic and queries (P2-07) |
+| `backend/app/services/` | Use cases on a unit of work: `ads.py` (AdService), `catalogue.py` (CatalogueService), `uow.py`, `activity_log.py` (events after commit), `uploads.py`, `text_checks.py`, auth helpers |
 | `backend/app/repositories/` | Owner-scoped queries with eager loading: users, sessions, brands, products, ads |
 | `backend/app/domain/` | Pure logic: normalising, grounding, generation, moderation, images, roles, security, records (Protocols) |
 | `backend/app/providers/` | Network adapters: LLM (Gemini, Groq), mail (Gmail Apps Script, SMTP, Mailjet, Brevo), vision (Gemini) |

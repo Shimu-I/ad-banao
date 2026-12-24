@@ -4,10 +4,7 @@ from typing import Annotated, Any
 
 from fastapi import Path, Query, Response, UploadFile
 
-from app.core.config import Settings
-from app.core.errors import AppError, PayloadTooLargeError, ValidationFailedError
-from app.domain.images import MAX_BYTES, ImageRejected
-from app.providers import vision
+from app.domain.images import MAX_BYTES
 from app.schemas.types import MAX_ID
 
 PathId = Annotated[int, Path(ge=1, le=MAX_ID)]
@@ -41,25 +38,3 @@ UPLOADED_IMAGE = ("image/jpeg", "image/png", "image/webp")
 def read_upload(file: UploadFile) -> bytes:
     """Read an upload without loading more than the size limit (plus one byte to detect overflow)."""
     return file.file.read(MAX_BYTES + 1)
-
-
-def image_error(exc: ImageRejected) -> AppError:
-    """Turn a rejected image into an error to raise: too large (413) or not acceptable (422)."""
-    error = PayloadTooLargeError if exc.code == "too_large" else ValidationFailedError
-    return error(exc.message, code=exc.code)
-
-
-def screen_photo(settings: Settings, data: bytes) -> str:
-    """Refuse adult or disturbing pictures. Returns "ok", "off" (no Gemini key) or "failed" (could not check)."""
-    verdict = vision.judge_photo(settings, data)
-    if verdict == vision.BLOCKED:
-        raise ValidationFailedError(
-            "This photo was not accepted because it looks adult or disturbing. Please choose a different photo.",
-            code="inappropriate_image",
-        )
-    return verdict
-
-
-NOT_CHECKED_MESSAGE = (
-    "The photo could not be checked for inappropriate content right now. It was saved; please make sure it is suitable."
-)

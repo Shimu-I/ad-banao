@@ -36,3 +36,5 @@ that opened its own sessions from the app's sessionmaker would escape that rollb
 - Two concurrent edits of one ad: the second gets 409 instead of silently overwriting the first.
 - An activity line can be missing if its write fails after a commit; the failure is in the log.
 - Tests that imported `render_scene`/`check_choices` from `app.domain.ads` import them from `app.rendering.drawing`.
+- CatalogueService (P2-06) follows the same pattern for brands and products; its uploads screen and store the picture
+  between two transactions, and an `IntegrityError` at commit becomes the name Conflict.

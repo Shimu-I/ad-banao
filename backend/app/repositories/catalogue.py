@@ -5,7 +5,7 @@ relationships the response needs (`ad.product`, `product.brand`) from the same r
 row (REG-007, IT-REPO-001). Tenant scoping by workspace replaces the owner check in P3-03.
 """
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, contains_eager
 
 from app.db.models import Ad, Brand, Product
@@ -29,6 +29,15 @@ class BrandRepository(Repository[Brand]):
         if not include_archived:
             stmt = stmt.where(Brand.is_archived.is_(False))
         return list(self.session.scalars(stmt))
+
+    def name_taken(self, user_id: int, name: str, *, exclude_id: int | None = None) -> bool:
+        """Whether another active brand of this user already has this name, ignoring case."""
+        stmt = select(Brand.id).where(
+            Brand.user_id == user_id, func.lower(Brand.name) == name.lower(), Brand.is_archived.is_(False)
+        )
+        if exclude_id is not None:
+            stmt = stmt.where(Brand.id != exclude_id)
+        return self.session.scalar(stmt.limit(1)) is not None
 
 
 class ProductRepository(Repository[Product]):
@@ -58,6 +67,28 @@ class ProductRepository(Repository[Product]):
         if not include_archived:
             stmt = stmt.where(Product.is_archived.is_(False))
         return list(self.session.scalars(stmt))
+
+    def name_taken(self, brand_id: int, name: str, *, exclude_id: int | None = None) -> bool:
+        """Whether another active product of this brand already has this name, ignoring case."""
+        stmt = select(Product.id).where(
+            Product.brand_id == brand_id, func.lower(Product.name) == name.lower(), Product.is_archived.is_(False)
+        )
+        if exclude_id is not None:
+            stmt = stmt.where(Product.id != exclude_id)
+        return self.session.scalar(stmt.limit(1)) is not None
+
+    def with_same_photo(self, brand_id: int, image_sha256: str, *, exclude_id: int) -> Product | None:
+        """Another active product of this brand whose photo has this hash, if any."""
+        return self.session.scalar(
+            select(Product)
+            .where(
+                Product.brand_id == brand_id,
+                Product.image_sha256 == image_sha256,
+                Product.id != exclude_id,
+                Product.is_archived.is_(False),
+            )
+            .limit(1)
+        )
 
 
 class AdRepository(Repository[Ad]):
