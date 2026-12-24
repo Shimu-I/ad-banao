@@ -8,7 +8,8 @@ import json
 from http import HTTPStatus
 from typing import Any
 
-from app.core.config import Settings
+from app.core.config import AiSettings, Settings
+from app.domain.catalog import CopySource
 from app.domain.generation import Provider, ProviderError
 
 
@@ -37,7 +38,7 @@ def _post_json(url: str, *, headers: dict[str, str], body: dict[str, Any], timeo
 class GeminiProvider:
     """Google Gemini, called through its REST API with JSON output."""
 
-    name = "gemini"
+    name: str = CopySource.GEMINI
 
     def __init__(self, api_key: str, model: str) -> None:
         """Keep the key and the model name."""
@@ -63,7 +64,7 @@ class GeminiProvider:
 class GroqProvider:
     """Groq's OpenAI-compatible chat API, in JSON mode."""
 
-    name = "groq"
+    name: str = CopySource.GROQ
 
     def __init__(self, api_key: str, model: str) -> None:
         """Keep the key and the model name."""
@@ -95,7 +96,7 @@ class FakeProvider:
     can be shown or tested without keys. No network.
     """
 
-    name = "fake"
+    name: str = CopySource.FAKE
 
     def complete(self, prompt: str) -> str:
         """Return a grounded JSON reply built from the prompt's facts, without any network call."""
@@ -117,13 +118,18 @@ class FakeProvider:
         )
 
 
-def providers_from_settings(settings: Settings) -> list[Provider]:
-    """Providers that have a key, in the order they are tried. AI_FAKE replaces them all, so a test never calls out."""
-    if getattr(settings, "ai_fake", False):
+def providers_from_settings(settings: Settings | AiSettings) -> list[Provider]:
+    """Providers that have a key, in the order they are tried. AI_FAKE replaces them all, so a test never calls out.
+
+    Args:
+        settings: The app's settings, or only their `ai` group.
+    """
+    ai = settings.ai if isinstance(settings, Settings) else settings
+    if getattr(ai, "fake", False):  # an object with only the key and model fields counts as not fake
         return [FakeProvider()]
     found: list[Provider] = []
-    if settings.gemini_api_key:
-        found.append(GeminiProvider(settings.gemini_api_key, settings.gemini_model))
-    if settings.groq_api_key:
-        found.append(GroqProvider(settings.groq_api_key, settings.groq_model))
+    if ai.gemini_api_key:
+        found.append(GeminiProvider(ai.gemini_api_key, ai.gemini_model))
+    if ai.groq_api_key:
+        found.append(GroqProvider(ai.groq_api_key, ai.groq_model))
     return found

@@ -24,9 +24,9 @@ from app.db.models import User, UserSession
 from app.db.session import get_db
 from app.domain import email_policy, events, mail_templates
 from app.domain import one_time_codes as otc
+from app.domain.catalog import Role
 from app.domain.images import CONTENT_TYPES, MIN_SIDE_LOGO, ImageRejected, inspect_image, save_image
 from app.domain.roles import (
-    ROLE_ADMIN,
     bootstrap_secret_word,
     is_bootstrap_admin,
 )
@@ -103,10 +103,10 @@ def send_email_code(db: Session, settings: Settings, user: User, base_url: str) 
 
 def _apply_bootstrap_admin(settings: Settings, user: User) -> None:
     """Development and test only: emails in ADMIN_EMAILS become admins."""
-    if user.role != ROLE_ADMIN and is_bootstrap_admin(user.email, settings.admin_emails, settings.app_env):
-        user.role = ROLE_ADMIN
-    word = bootstrap_secret_word(user.email, settings.admin_emails, settings.app_env)
-    if word and user.role == ROLE_ADMIN and not user.admin_secret_hash:
+    if user.role != Role.ADMIN and is_bootstrap_admin(user.email, settings.auth.admin_emails, settings.app.env):
+        user.role = Role.ADMIN
+    word = bootstrap_secret_word(user.email, settings.auth.admin_emails, settings.app.env)
+    if word and user.role == Role.ADMIN and not user.admin_secret_hash:
         user.admin_secret_hash = hash_password(word)
 
 
@@ -138,8 +138,8 @@ def _set_session_cookie(response: Response, settings: Settings, token: str) -> N
         max_age=SESSION_DAYS * 86400,
         httponly=True,
         samesite="lax",
-        secure=settings.app_env == "production",
-        domain=settings.cookie_domain or None,
+        secure=settings.app.env == "production",
+        domain=settings.auth.cookie_domain or None,
         path="/",
     )
 
@@ -354,7 +354,7 @@ def admin_login(
         _apply_bootstrap_admin(settings, user)  # development and test only
     secret_hash = user.admin_secret_hash if user and user.admin_secret_hash else None
     secret_ok = verify_password(body.secret_word.strip(), secret_hash or DUMMY_HASH)
-    allowed = bool(user and password_ok and secret_ok and secret_hash and user.role == ROLE_ADMIN)
+    allowed = bool(user and password_ok and secret_ok and secret_hash and user.role == Role.ADMIN)
     if not allowed or user is None:
         activity.record(db, events.ADMIN_LOGIN_FAILED, user.id if user else None)
         db.commit()
@@ -380,7 +380,7 @@ def logout(
     activity.record(db, events.LOGOUT, session.user_id)
     db.delete(session)
     db.commit()
-    response.delete_cookie(SESSION_COOKIE, path="/", domain=settings.cookie_domain or None)
+    response.delete_cookie(SESSION_COOKIE, path="/", domain=settings.auth.cookie_domain or None)
 
 
 @router.get("/users/me", response_model=UserRead)

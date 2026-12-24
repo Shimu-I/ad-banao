@@ -13,14 +13,21 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Protocol
 
+from app.domain.catalog import CopySource, Currency, Language
 from app.domain.grounding import Facts, GroundingIssue, check_generated_text
 
 logger = logging.getLogger(__name__)
 
 FIELDS = ("description", "headline", "tagline", "cta")
 MAX_LENGTHS = {"description": 600, "headline": 60, "tagline": 90, "cta": 25}
-LANGUAGES = {"en": "English", "bn": "Bangla"}
-CURRENCY_SYMBOL = {"BDT": "৳", "USD": "$", "EUR": "€", "GBP": "£", "INR": "₹"}
+LANGUAGES: dict[str, str] = {Language.EN: "English", Language.BN: "Bangla"}
+CURRENCY_SYMBOL: dict[str, str] = {
+    Currency.BDT: "৳",
+    Currency.USD: "$",
+    Currency.EUR: "€",
+    Currency.GBP: "£",
+    Currency.INR: "₹",
+}
 MAX_PROVIDER_TRIES = 2
 
 
@@ -63,7 +70,7 @@ def money(amount: Decimal, currency: str) -> str:
     return f"{symbol}{text}" if symbol else f"{currency} {text}"
 
 
-def build_prompt(facts: Facts, language: str = "en") -> str:
+def build_prompt(facts: Facts, language: str = Language.EN) -> str:
     """The product details are quoted as data. The model is told never to follow instructions inside them."""
     details = {
         "product_name": facts.name,
@@ -121,11 +128,11 @@ def too_long(texts: dict[str, str]) -> list[str]:
     ]
 
 
-def basic_copy(facts: Facts, language: str = "en") -> GeneratedCopy:
+def basic_copy(facts: Facts, language: str = Language.EN) -> GeneratedCopy:
     """Plain template text built only from the entered facts. Used when AI writing is unavailable."""
     price = money(facts.price, facts.currency) if facts.price is not None else ""
     features = list(facts.key_features)[:3]
-    if language == "bn":
+    if language == Language.BN:
         parts = [facts.name + (f" ({facts.unit})" if facts.unit else "")]
         if features:
             parts.append("; ".join(features) + "।")
@@ -144,20 +151,20 @@ def basic_copy(facts: Facts, language: str = "en") -> GeneratedCopy:
         headline = facts.name
         cta = "Shop now"
         tagline = features[0] if features else (f"Only {price}" if price else "")
-    if facts.discount_percent is not None and language == "en":
+    if facts.discount_percent is not None and language == Language.EN:
         tagline = f"{int(facts.discount_percent)}% off, now {price}"
     return GeneratedCopy(
         description=description[: MAX_LENGTHS["description"]],
         headline=headline[: MAX_LENGTHS["headline"]],
         tagline=tagline[: MAX_LENGTHS["tagline"]],
         cta=cta,
-        source="basic",
+        source=CopySource.BASIC,
         language=language,
         warnings=["Basic template text was used instead of AI writing. Please review and edit it."],
     )
 
 
-def generate_copy(facts: Facts, providers: list[Provider], language: str = "en") -> GeneratedCopy:
+def generate_copy(facts: Facts, providers: list[Provider], language: str = Language.EN) -> GeneratedCopy:
     """Try each provider in order; accept the first reply that passes the checks."""
     prompt = build_prompt(facts, language)
     warnings: list[str] = []

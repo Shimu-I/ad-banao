@@ -57,7 +57,7 @@ def shared_engine() -> Engine:
         from app.core.config import get_settings
         from app.db.session import make_engine
 
-        _ENGINE.append(make_engine(get_settings().database_url))
+        _ENGINE.append(make_engine(get_settings().database.url))
     return _ENGINE[0]
 
 

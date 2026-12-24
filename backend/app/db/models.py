@@ -33,6 +33,7 @@ from sqlalchemy import true as sa_true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
+from app.domain.catalog import Currency, Language, Role
 
 
 def utcnow() -> datetime:
@@ -97,8 +98,8 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(100))
     business_name: Mapped[str | None] = mapped_column(String(200))
     phone: Mapped[str | None] = mapped_column(String(30))
-    language: Mapped[str] = mapped_column(String(5), default="en")  # "en" or "bn"
-    role: Mapped[str] = mapped_column(String(10), default="user", server_default="user")
+    language: Mapped[str] = mapped_column(String(5), default=Language.EN)
+    role: Mapped[str] = mapped_column(String(10), default=Role.USER, server_default=Role.USER.value)
     is_active: Mapped[bool] = mapped_column(default=True, server_default=sa_true())
     # Set by an admin's suspension, cleared on reactivation. The note is only shown to admins.
     suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -251,7 +252,7 @@ class Product(Base):
     # Price is nullable so an incomplete profile can be saved; generation is blocked later.
     price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     original_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    currency: Mapped[str] = mapped_column(String(3), default="BDT")
+    currency: Mapped[str] = mapped_column(String(3), default=Currency.BDT)
     unit: Mapped[str | None] = mapped_column(String(50))  # e.g. "500g", "1L"
     specs: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     allowed_claims: Mapped[list[str]] = mapped_column(JSON, default=list)
@@ -276,7 +277,7 @@ class Ad(Base):
     headline: Mapped[str | None] = mapped_column(String(300))
     caption: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
-    language: Mapped[str] = mapped_column(String(10), default="en")
+    language: Mapped[str] = mapped_column(String(10), default=Language.EN)
     template_name: Mapped[str | None] = mapped_column(String(100))
     rendered_image_path: Mapped[str | None] = mapped_column(String(500))
     # Everything needed to draw the ad again: words, size, colour set, background, price text, photo key.

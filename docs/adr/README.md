@@ -20,6 +20,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0013](0013-local-first-single-go-live.md) | Build and verify locally first, go live once at the end | Accepted; amended by 0014 (merged PRs deploy app code) |
 | [0014](0014-supabase-gmail-and-deploy-on-merge.md) | Supabase and Gmail replace Neon and Brevo; merged pull requests deploy | Accepted |
 | [0015](0015-app-factory-and-per-app-resources.md) | One app factory; each app owns its engine, storage and AI providers | Proposed (P2-01) |
+| [0016](0016-settings-groups-and-catalogue-enums.md) | Settings in groups with the old names kept; catalogue values as StrEnums | Proposed (P2-02) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

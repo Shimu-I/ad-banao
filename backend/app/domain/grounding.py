@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from app.domain.catalog import Currency
 from app.domain.moderation import find_bad_words
 from app.domain.normalize import _BANGLA_DIGITS, NormalizationError, parse_unit
 from app.domain.records import BrandRecord, ProductRecord
@@ -18,11 +19,11 @@ _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _URL = re.compile(r"(?:https?://|www\.)\S+|\b[\w.-]+@[\w-]+\.\w+\b", re.I)
 _PHONE = re.compile(r"(?<!\d)\+?\d[\d\s-]{8,}\d(?!\d)")
 _CURRENCY_MARKS = {
-    "BDT": ("৳", "bdt", "tk", "taka"),
-    "USD": ("$", "usd"),
-    "EUR": ("€", "eur"),
-    "GBP": ("£", "gbp"),
-    "INR": ("₹", "inr"),
+    Currency.BDT: ("৳", "bdt", "tk", "taka"),
+    Currency.USD: ("$", "usd"),
+    Currency.EUR: ("€", "eur"),
+    Currency.GBP: ("£", "gbp"),
+    Currency.INR: ("₹", "inr"),
 }
 
 # Phrases that need support from the user's own text. Matched case-insensitively.
@@ -99,7 +100,7 @@ def facts_from_product(product: ProductRecord, brand: BrandRecord | None = None)
         name=(product.name or "").strip(),
         price=product.price,
         original_price=product.original_price,
-        currency=product.currency or "BDT",
+        currency=product.currency or Currency.BDT,
         unit=product.unit,
         key_features=tuple(getattr(product, "key_features", None) or ()),
         allowed_claims=tuple(product.allowed_claims or ()),

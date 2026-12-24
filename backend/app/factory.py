@@ -51,18 +51,18 @@ def _prepare_database(resources: AppResources) -> None:
     """Start-up work: tables outside production, demo data and the bootstrap admin when configured."""
     settings = resources.settings
     # Development and tests build tables directly. Production uses `alembic upgrade head`.
-    if settings.app_env != "production":
+    if settings.app.env != "production":
         Base.metadata.create_all(bind=resources.engine)
-    if settings.seed_demo:
+    if settings.app.seed_demo:
         with resources.sessionmaker() as db:
             seed_demo(db)
-    if settings.admin_bootstrap_email:
+    if settings.auth.admin_bootstrap_email:
         with resources.sessionmaker() as db:
             ensure_admin(
                 db,
-                settings.admin_bootstrap_email,
-                settings.admin_bootstrap_password,
-                settings.admin_bootstrap_secret_word,
+                settings.auth.admin_bootstrap_email,
+                settings.auth.admin_bootstrap_password,
+                settings.auth.admin_bootstrap_secret_word,
             )
 
 
@@ -149,25 +149,25 @@ def create_app(settings: Settings, resources: AppResources | None = None) -> Fas
         The app, with middleware, error handlers, routers and, when the React app is built, the pages.
     """
     check_production_settings(settings)
-    configure_logging(settings.log_level, settings.log_json)
+    configure_logging(settings.app.log_level, settings.app.log_json)
     app = FastAPI(title="AdBanao", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     if resources is not None:
         attach_resources(app, resources)
     # Added first, so it sits inside RequestIdMiddleware and its 413 answers carry the request id.
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=MAX_REQUEST_BYTES)
-    web = Path(settings.web_dir) if settings.web_dir else ENV_FILE.parent / "web" / "dist"
-    production = settings.app_env == "production"
+    web = Path(settings.app.web_dir) if settings.app.web_dir else ENV_FILE.parent / "web" / "dist"
+    production = settings.app.env == "production"
     dev_origins = None if production else r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
     # Inside the security headers, so a 403 from the CSRF check carries them too (P2-12).
     app.add_middleware(
         CsrfMiddleware,
         config=CsrfConfig(
             session_cookie=SESSION_COOKIE,
-            allowed_origins=(settings.frontend_origin,),
+            allowed_origins=(settings.app.frontend_origin,),
             origin_regex=dev_origins,
             secure=production,
-            domain=settings.cookie_domain,
+            domain=settings.auth.cookie_domain,
             protected_prefix=API_PREFIX,
         ),
     )
@@ -183,7 +183,7 @@ def create_app(settings: Settings, resources: AppResources | None = None) -> Fas
     # headers the page needs to read it. Preflight answers come from CORS itself and so carry no request id.
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[settings.frontend_origin],
+        allow_origins=[settings.app.frontend_origin],
         # Dev convenience: the page may be opened as localhost or 127.0.0.1 on any port.
         allow_origin_regex=dev_origins,
         allow_credentials=True,  # the sign-in cookie

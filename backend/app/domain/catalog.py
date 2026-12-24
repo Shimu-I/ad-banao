@@ -1,0 +1,61 @@
+"""The fixed lists the product is built from: ad sizes, colour templates, roles, languages, currencies and copy sources.
+
+Each is a `StrEnum`, so a member equals its stored string (`Role.ADMIN == "admin"`): database rows, JSON and API
+values keep their plain strings, and code names the member instead of repeating the string.
+"""
+
+from enum import StrEnum
+
+
+class AdSize(StrEnum):
+    """Where the ad will be posted; each size has its own picture dimensions and layout (app/rendering/scene.py)."""
+
+    FB = "fb"
+    IG = "ig"
+    STORY = "story"
+    BANNER = "banner"
+
+
+class Template(StrEnum):
+    """The colour template of an ad (background, text and accent colours in app/rendering/scene.py)."""
+
+    FOREST = "forest"
+    CREAM = "cream"
+    SUNRISE = "sunrise"
+    MIDNIGHT = "midnight"
+    SAGE = "sage"
+
+
+class Role(StrEnum):
+    """What an account may do: a seller (user) or an admin."""
+
+    USER = "user"
+    ADMIN = "admin"
+
+
+class Language(StrEnum):
+    """The language of the interface and of an ad's words."""
+
+    EN = "en"
+    BN = "bn"
+
+
+class Currency(StrEnum):
+    """The currencies a price may be given in; BDT is the default for sellers in Bangladesh."""
+
+    BDT = "BDT"
+    USD = "USD"
+    EUR = "EUR"
+    GBP = "GBP"
+    INR = "INR"
+
+
+class CopySource(StrEnum):
+    """Who wrote an ad's words: the user, the built-in template, an AI provider, or a mix after edits."""
+
+    YOU = "you"
+    BASIC = "basic"
+    MIXED = "mixed"
+    GEMINI = "gemini"
+    GROQ = "groq"
+    FAKE = "fake"

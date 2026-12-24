@@ -38,6 +38,7 @@ from app.domain.ads import (
     render_scene,
     store_png,
 )
+from app.domain.catalog import AdSize, CopySource, Language, Template
 from app.domain.generation import generate_copy
 from app.domain.grounding import facts_from_product
 from app.domain.images import ImageRejected, inspect_image, save_image
@@ -75,12 +76,12 @@ def _read(ad: Ad) -> AdRead:
         cta=scene.get("cta"),
         description=ad.description,
         language=ad.language,
-        size=scene.get("size", "fb"),
-        template=ad.template_name or scene.get("template", "forest"),
+        size=scene.get("size", AdSize.FB),
+        template=ad.template_name or scene.get("template", Template.FOREST),
         background=scene.get("background"),
         layout=scene.get("layout"),
         post=scene.get("post"),
-        copy_source=scene.get("copy_source", "basic"),
+        copy_source=scene.get("copy_source", CopySource.BASIC),
         image_url=f"/api/v1/ads/{ad.id}/image",
         approved=ad.approval_is_valid,
         created_at=ad.created_at,
@@ -131,7 +132,8 @@ def create_ad(
 
     given = {name: getattr(payload, name) for name in TEXT_FIELDS if getattr(payload, name)}
     reject_bad_words("ad text", *given.values())
-    texts, source = dict(given), "you"
+    texts = dict(given)
+    source: str = CopySource.YOU
     if len(given) < len(TEXT_FIELDS):
         copy = generate_copy(facts_from_product(product, product.brand), resources.providers, payload.language)
         for name, value in copy.fields().items():
@@ -239,7 +241,9 @@ def update_ad(
     elif "size" in changes and changes["size"] != ad.scene.get("size"):
         scene.pop("layout", None)  # positions are percentages of one size; another size starts from its own default
     if any(name in changes and changes[name] != ad.scene.get(name) for name in TEXT_FIELDS):
-        scene["copy_source"] = "you"  # the user changed the words, so they are no longer purely AI or basic text
+        scene["copy_source"] = (
+            CopySource.YOU
+        )  # the user changed the words, so they are no longer purely AI or basic text
     try:
         check_choices(scene["size"], scene["template"], scene.get("background"))
     except SceneError as exc:
@@ -260,7 +264,7 @@ def ai_background_options(settings: RequestSettings, user: User = Depends(get_cu
     """Whether AI backgrounds are switched on for this site, and the moods to choose from."""
     return {
         "available": ai_background.available(),
-        "daily_limit": settings.ai_background_daily_limit,
+        "daily_limit": settings.ai.background_daily_limit,
         "moods": [{"key": k, "label": v[0]} for k, v in ai_background.MOODS.items()],
     }
 
@@ -340,9 +344,9 @@ def rewrite_ad_text(
     copy = generate_copy(
         facts_from_product(ad.product, ad.product.brand),
         resources.providers,
-        ad.scene.get("language", "en"),
+        ad.scene.get("language", Language.EN),
     )
-    if copy.source == "basic":
+    if copy.source == CopySource.BASIC:
         raise HTTPException(
             status_code=409,
             detail=(
@@ -350,10 +354,10 @@ def rewrite_ad_text(
                 "Your text is unchanged."
             ),
         )
-    before = ad.scene.get("copy_source", "basic")
+    before = ad.scene.get("copy_source", CopySource.BASIC)
     scene = {**ad.scene, payload.field: copy.fields()[payload.field]}
     # the label stays "AI" only if the whole ad was already written by this AI; otherwise it is a mix
-    scene["copy_source"] = copy.source if before == copy.source else "mixed"
+    scene["copy_source"] = copy.source if before == copy.source else CopySource.MIXED
     _draw(ad, scene, resources.storage)
     ad.status = AdStatus.DRAFT
     ad.approved_content_hash = None

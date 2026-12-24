@@ -1,8 +1,6 @@
 """Roles and the safeguards for changing them. Pure functions, no web or database imports."""
 
-ROLE_USER = "user"
-ROLE_ADMIN = "admin"
-ROLES = (ROLE_USER, ROLE_ADMIN)
+from app.domain.catalog import Role
 
 # Sign-up and sign-in only honor the ADMIN_EMAILS list in these environments.
 # In production an admin is made on purpose with the command line (see docs/07-operations.md, Admin console).
@@ -75,13 +73,13 @@ def role_change_problem(
     active_admins: int,
 ) -> str | None:
     """Reason an admin may not change this role, or None when it is allowed."""
-    if new_role not in ROLES:
+    if new_role not in Role:
         return "Unknown role."
     if new_role == target_role:
         return None
     if actor_id == target_id:
         return "You cannot change your own role. Ask another admin."
-    if target_role == ROLE_ADMIN and target_active and active_admins <= 1:
+    if target_role == Role.ADMIN and target_active and active_admins <= 1:
         return "This is the last active admin. Make another admin first."
     return None
 
@@ -101,6 +99,6 @@ def status_change_problem(
     if not new_active:
         if actor_id == target_id:
             return "You cannot suspend your own account."
-        if target_role == ROLE_ADMIN and active_admins <= 1:
+        if target_role == Role.ADMIN and active_admins <= 1:
             return "This is the last active admin. Make another admin first."
     return None

@@ -37,14 +37,14 @@ class Storage(Protocol):
 
 def build_storage(settings: Settings, session_factory: Callable[[], Session]) -> Storage:
     """Return the storage chosen by STORAGE_BACKEND; the database backend opens its sessions from session_factory."""
-    if settings.storage_backend == "s3":
+    if settings.storage.backend == "s3":
         return S3Storage(
-            bucket=settings.s3_bucket,
-            endpoint_url=settings.s3_endpoint_url or None,
-            access_key=settings.s3_access_key_id,
-            secret_key=settings.s3_secret_access_key,
-            region=settings.s3_region,
+            bucket=settings.storage.s3_bucket,
+            endpoint_url=settings.storage.s3_endpoint_url or None,
+            access_key=settings.storage.s3_access_key_id,
+            secret_key=settings.storage.s3_secret_access_key,
+            region=settings.storage.s3_region,
         )
-    if settings.storage_backend == "database":
+    if settings.storage.backend == "database":
         return DatabaseStorage(session_factory)
-    return LocalStorage(settings.upload_dir)
+    return LocalStorage(settings.storage.upload_dir)

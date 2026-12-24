@@ -29,7 +29,7 @@ class AppResources:
 
 def build_resources(settings: Settings, engine: Engine | None = None) -> AppResources:
     """Build the resources for settings; pass engine to share one database between several apps (tests)."""
-    engine = engine if engine is not None else make_engine(settings.database_url)
+    engine = engine if engine is not None else make_engine(settings.database.url)
     session_factory = make_sessionmaker(engine)
     return AppResources(
         settings=settings,

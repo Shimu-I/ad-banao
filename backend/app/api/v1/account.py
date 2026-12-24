@@ -12,7 +12,7 @@ from app.db import activity
 from app.db.models import User
 from app.db.session import get_db
 from app.domain import events
-from app.domain.roles import ROLE_ADMIN
+from app.domain.catalog import Role
 from app.domain.security import verify_password
 from app.schemas.auth import AccountDelete
 from app.services import account_data
@@ -50,11 +50,11 @@ def delete_my_account(
     """Delete the account and everything in it, after checking the password. This cannot be undone."""
     if not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=400, detail="That password is not right.")
-    if user.role == ROLE_ADMIN:
+    if user.role == Role.ADMIN:
         others = db.scalar(
             select(func.count())
             .select_from(User)
-            .where(User.role == ROLE_ADMIN, User.is_active.is_(True), User.id != user.id)
+            .where(User.role == Role.ADMIN, User.is_active.is_(True), User.id != user.id)
         )
         if not others:
             raise HTTPException(
@@ -62,7 +62,7 @@ def delete_my_account(
                 detail="You are the only admin. Make someone else an admin before deleting this account.",
             )
     account_data.delete_account(db, user, resources.storage, events.ACCOUNT_DELETED)
-    response.delete_cookie(SESSION_COOKIE, path="/", domain=resources.settings.cookie_domain or None)
+    response.delete_cookie(SESSION_COOKIE, path="/", domain=resources.settings.auth.cookie_domain or None)
 
 
 @router.post("/import")

@@ -50,7 +50,7 @@ class AiBackgroundError(Exception):
 def available() -> bool:
     """True when a Cloudflare account id and API token are configured."""
     s = get_settings()
-    return bool(s.cloudflare_account_id and s.cloudflare_api_token)
+    return bool(s.ai.cloudflare_account_id and s.ai.cloudflare_api_token)
 
 
 def build_prompt(mood: str, product_name: str = "") -> str:
@@ -65,7 +65,7 @@ def build_prompt(mood: str, product_name: str = "") -> str:
 
 def take_turn(user_id: int) -> None:
     """Count one generation for this person today, or refuse if they used all of today's."""
-    limit = get_settings().ai_background_daily_limit
+    limit = get_settings().ai.background_daily_limit
     today = date.today().isoformat()
     for k in [k for k in _used if k[1] != today]:
         del _used[k]
@@ -89,11 +89,11 @@ def generate(prompt: str) -> bytes:
     except ImportError as exc:
         raise AiBackgroundError("AI backgrounds are not available on this server.") from exc
     s = get_settings()
-    url = f"https://api.cloudflare.com/client/v4/accounts/{s.cloudflare_account_id}/ai/run/{s.cloudflare_image_model}"
+    url = f"https://api.cloudflare.com/client/v4/accounts/{s.ai.cloudflare_account_id}/ai/run/{s.ai.cloudflare_image_model}"
     try:
         r = httpx.post(
             url,
-            headers={"Authorization": f"Bearer {s.cloudflare_api_token}"},
+            headers={"Authorization": f"Bearer {s.ai.cloudflare_api_token}"},
             json={"prompt": prompt, "steps": 6},
             timeout=60,
         )

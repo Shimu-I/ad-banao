@@ -18,10 +18,9 @@ from app.db.models import ActivityEvent, Ad, Brand, IssueReport, Product, User, 
 from app.db.session import get_db
 from app.domain import events
 from app.domain.admin_stats import RangeError, fill_days, pct_change, previous_range, resolve_range
+from app.domain.catalog import Language, Role
 from app.domain.csv_export import to_csv
 from app.domain.roles import (
-    ROLE_ADMIN,
-    ROLE_USER,
     is_demo_email,
     role_change_problem,
     status_change_problem,
@@ -124,7 +123,7 @@ def _count(db: Session, stmt: Select[Any]) -> int:
 def _active_admins(db: Session) -> int:
     return _count(
         db,
-        select(func.count(User.id)).where(User.role == ROLE_ADMIN, User.is_active.is_(True)),
+        select(func.count(User.id)).where(User.role == Role.ADMIN, User.is_active.is_(True)),
     )
 
 
@@ -247,9 +246,9 @@ def _filtered_users(
         stmt = stmt.where(User.is_active.is_(True))
     elif status == "suspended":
         stmt = stmt.where(User.is_active.is_(False))
-    if role in (ROLE_USER, ROLE_ADMIN):
+    if role in (Role.USER, Role.ADMIN):
         stmt = stmt.where(User.role == role)
-    if language in ("en", "bn"):
+    if language in Language:
         stmt = stmt.where(User.language == language)
     return stmt, cols
 
@@ -394,7 +393,7 @@ def analytics(
 
     total_users = _count(db, select(func.count(User.id)))
     suspended = _count(db, select(func.count(User.id)).where(User.is_active.is_(False)))
-    admins = _count(db, select(func.count(User.id)).where(User.role == ROLE_ADMIN))
+    admins = _count(db, select(func.count(User.id)).where(User.role == Role.ADMIN))
     total_ads = _count(db, select(func.count(Ad.id)))
     ads_in_period = _count(db, select(func.count(Ad.id)).where(Ad.created_at >= lo, Ad.created_at < hi))
     ad_owners = _ads_sq()
@@ -710,7 +709,7 @@ def update_user(
             detail=f"{target.role} -> {changes['role']}",
         )
         target.role = changes["role"]
-        if target.role != ROLE_ADMIN:  # no longer an admin: forget the secret word
+        if target.role != Role.ADMIN:  # no longer an admin: forget the secret word
             target.admin_secret_hash = None
             db.execute(update(UserSession).where(UserSession.user_id == target.id).values(admin_verified=False))
     if "is_active" in changes and changes["is_active"] != target.is_active:

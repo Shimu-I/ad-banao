@@ -92,6 +92,10 @@ Settings online (secret values are typed into Render, never committed):
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Known issue: `httpx` is missing from `backend/requirements.txt`, so these cannot run in the image yet (P1-22) |
 | `LOG_JSON`, `LOG_LEVEL`, `PORT`, `WEB_CONCURRENCY`, `RUN_MIGRATIONS` | Logging and process settings |
 
+Settings are grouped by concern in `backend/app/core/config.py` (P2-02): `APP_*`, `DATABASE_*`, `STORAGE_*`, `AI_*`,
+`MAIL_*` and `AUTH_*`. The names in this table still work. Each also has a prefixed name (`STORAGE_UPLOAD_DIR`,
+`AI_GEMINI_API_KEY`, `AUTH_COOKIE_DOMAIN`, ...), and when both are set the prefixed one wins.
+
 With `APP_ENV=production` the API refuses to start, and says why, if `FRONTEND_ORIGIN` is not `https://`,
 `DATABASE_URL` is not PostgreSQL or still has the development password, storage is `local` (or `s3` without its
 settings), or `ADMIN_EMAILS` is set. The container runs `alembic upgrade head` before serving; set

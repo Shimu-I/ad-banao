@@ -15,9 +15,9 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.db.models import User, UserSession
 from app.db.session import get_db
+from app.domain.catalog import Role
 from app.domain.email_policy import EmailPolicy
 from app.domain.generation import Provider
-from app.domain.roles import ROLE_ADMIN
 from app.domain.security import hash_token
 from app.services.email_policy import build_email_policy
 from app.storage import Storage
@@ -102,7 +102,7 @@ def require_admin(session: UserSession = Depends(get_current_session)) -> User:
     page: 403 "Admin sign-in required." so the page can send them to the admin sign-in.
     """
     user = session.user
-    if user.role != ROLE_ADMIN:
+    if user.role != Role.ADMIN:
         raise HTTPException(status_code=403, detail="Admins only.")
     if not session.admin_verified:
         raise HTTPException(status_code=403, detail=ADMIN_VERIFY_DETAIL)

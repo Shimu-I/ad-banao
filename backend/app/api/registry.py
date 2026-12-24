@@ -28,5 +28,5 @@ def include_routers(app: FastAPI, settings: Settings) -> None:
         app.include_router(router, responses=ERROR_RESPONSES)
     for router in VERSIONED_ROUTERS:
         app.include_router(router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
-    if settings.app_env == "test":
+    if settings.app.env == "test":
         app.include_router(testing.router)

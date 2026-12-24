@@ -311,7 +311,18 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Two readers of the process-wide settings remain: `User.needs_email_verification` (app/db/models.py, TODO(P2-07)) and
   app/domain/ai_background.py (TODO(P2-11)).
 - Test apps (tests.support.plugin.make_app) override `get_app_settings` with the live `get_settings`, so env-changing
-  fixtures keep working; drop it when fixtures build Settings explicitly (P2-02).
+  fixtures keep working; drop it when fixtures build Settings explicitly (not done in P2-02; with P1-25's test move).
 - No catalogue case covers the wiring itself (no import-time engine, dependencies read app.state); the existing suite is the
   oracle. Proposed rows are in the P2-01 pull request description for the team to accept or reject.
+
+## P2-02 Settings and catalogues
+- Request and response schemas still use `Literal[...]` for language, role, size and the like; they switch to the
+  catalogue enums together with the OpenAPI snapshot in P2-14 (the change alters the OpenAPI document and the web client).
+- `Settings` still accepts and returns the old flat names (`Settings(ai_fake=True).groq_model`) for tests and scripts;
+  drop the fallback when they use the groups (P1-25 test move). Old environment names stay (host settings use them).
+- tests/unit/test_mail.py: the `_settings` stand-in now has the nested shape (`email_enabled` plus a `mail` group);
+  setup only, no assertion changed.
+- The web app keeps its own TypeScript copies of the catalogue lists until the generated client follows P2-14.
+- No catalogue case covers settings groups or the enums; the existing suite (UT-GEN-014, IT-MAIL-001, IT-INFRA-005,
+  production-settings cases) is the oracle. Proposed rows are in the pull request description.
 

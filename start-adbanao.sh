@@ -7,7 +7,7 @@ ROOT="$PWD"; PY="$ROOT/.venv/bin/python"; HOST=127.0.0.1
 mkdir -p .run-logs
 
 free_port() { "$PY" scripts/free_port.py "$@"; local rc=$?; sleep 1; return $rc; }
-db_ok() { (cd backend && "$PY" -c "from app.core.config import get_settings; from app.db.session import make_engine; make_engine(get_settings().database_url).connect().close()" >/dev/null 2>&1); }
+db_ok() { (cd backend && "$PY" -c "from app.core.config import get_settings; from app.db.session import make_engine; make_engine(get_settings().database.url).connect().close()" >/dev/null 2>&1); }
 
 free_port 8000 || exit 1
 

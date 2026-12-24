@@ -23,13 +23,14 @@ from app.db import activity
 from app.db.models import User
 from app.db.session import make_engine, make_sessionmaker
 from app.domain import events
-from app.domain.roles import ROLE_ADMIN, ROLE_USER, secret_word_problem
+from app.domain.catalog import Role
+from app.domain.roles import secret_word_problem
 from app.domain.security import hash_password, normalize_email
 
 
 def _open_session() -> Session:
     """A session on the configured database; the command line has no app whose engine it could borrow."""
-    return make_sessionmaker(make_engine(get_settings().database_url))()
+    return make_sessionmaker(make_engine(get_settings().database.url))()
 
 
 def _ask_secret() -> str | None:
@@ -58,9 +59,9 @@ def _make_admin(email: str, word: str | None) -> int:
             return 1
         if (word is not None or not user.admin_secret_hash) and not _set_secret(user, word):
             return 1
-        if user.role != ROLE_ADMIN:
+        if user.role != Role.ADMIN:
             activity.record(db, events.ADMIN_ROLE_CHANGED, user.id, detail="user -> admin (command line)")
-            user.role = ROLE_ADMIN
+            user.role = Role.ADMIN
         db.commit()
         print(f"{user.email} is an admin and can sign in on the admin page.")
         return 0
@@ -72,7 +73,7 @@ def _set_secret_cmd(email: str, word: str | None) -> int:
         if user is None:
             print(f"No user with email {email}.", file=sys.stderr)
             return 1
-        if user.role != ROLE_ADMIN:
+        if user.role != Role.ADMIN:
             print("That user is not an admin. Use make-admin first.", file=sys.stderr)
             return 1
         if not _set_secret(user, word):
@@ -91,17 +92,17 @@ def _remove_admin(email: str) -> int:
         if user is None:
             print(f"No user with email {email}.", file=sys.stderr)
             return 1
-        if user.role == ROLE_USER:
+        if user.role == Role.USER:
             print(f"{user.email} is already a normal user.")
             return 0
         others = db.scalar(
-            select(User.id).where(User.role == ROLE_ADMIN, User.is_active.is_(True), User.id != user.id).limit(1)
+            select(User.id).where(User.role == Role.ADMIN, User.is_active.is_(True), User.id != user.id).limit(1)
         )
         if others is None:
             print("Refusing: this is the last active admin.", file=sys.stderr)
             return 1
         activity.record(db, events.ADMIN_ROLE_CHANGED, user.id, detail="admin -> user (command line)")
-        user.role = ROLE_USER
+        user.role = Role.USER
         user.admin_secret_hash = None
         for s in user.sessions:
             s.admin_verified = False
@@ -129,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "remove-admin":
         return _remove_admin(args.email)
     with _open_session() as db:
-        for u in db.scalars(select(User).where(User.role == ROLE_ADMIN).order_by(User.id)):
+        for u in db.scalars(select(User).where(User.role == Role.ADMIN).order_by(User.id)):
             state = "active" if u.is_active else "suspended"
             print(f"{u.email}\t{state}\t{'secret word set' if u.admin_secret_hash else 'NO secret word'}")
     return 0

@@ -14,7 +14,7 @@ from http import HTTPStatus
 
 from PIL import Image
 
-from app.core.config import Settings
+from app.core.config import AiSettings, Settings
 
 logger = logging.getLogger(__name__)
 
@@ -55,9 +55,10 @@ def parse_verdict(raw: str) -> str:
     return BLOCKED if any(data.get(k) is True for k in ("adult", "violent_or_disturbing", "hateful_symbols")) else OK
 
 
-def judge_photo(settings: Settings, data: bytes) -> str:
-    """OK, BLOCKED, FAILED (could not check) or OFF (no Gemini key)."""
-    if not settings.gemini_api_key:
+def judge_photo(settings: Settings | AiSettings, data: bytes) -> str:
+    """OK, BLOCKED, FAILED (could not check) or OFF (no Gemini key); settings may be the app's or their ai group."""
+    ai = settings.ai if isinstance(settings, Settings) else settings
+    if not ai.gemini_api_key:
         return OFF
     try:
         import httpx
@@ -75,8 +76,8 @@ def judge_photo(settings: Settings, data: bytes) -> str:
             "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
         }
         response = httpx.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent",
-            headers={"x-goog-api-key": settings.gemini_api_key},
+            f"https://generativelanguage.googleapis.com/v1beta/models/{ai.gemini_model}:generateContent",
+            headers={"x-goog-api-key": ai.gemini_api_key},
             json=body,
             timeout=20.0,
         )

@@ -9,6 +9,8 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
+from app.domain.catalog import Currency
+
 
 class NormalizationError(ValueError):
     """The input cannot be understood without guessing."""
@@ -41,11 +43,11 @@ _THOUSAND = 1000  # g per kg, ml per l, mg per g
 
 # Patterns run on lower-cased text. Alphabetic codes must not sit inside a longer word.
 _CURRENCY_PATTERNS = (
-    ("BDT", re.compile(r"৳|টাকা|(?<![a-z])(?:bdt|tk|taka)(?![a-z])\.?")),
-    ("USD", re.compile(r"us\s*\$|\$|(?<![a-z])usd(?![a-z])")),
-    ("EUR", re.compile(r"€|(?<![a-z])eur(?![a-z])")),
-    ("GBP", re.compile(r"£|(?<![a-z])gbp(?![a-z])")),
-    ("INR", re.compile(r"₹|(?<![a-z])inr(?![a-z])")),
+    (Currency.BDT, re.compile(r"৳|টাকা|(?<![a-z])(?:bdt|tk|taka)(?![a-z])\.?")),
+    (Currency.USD, re.compile(r"us\s*\$|\$|(?<![a-z])usd(?![a-z])")),
+    (Currency.EUR, re.compile(r"€|(?<![a-z])eur(?![a-z])")),
+    (Currency.GBP, re.compile(r"£|(?<![a-z])gbp(?![a-z])")),
+    (Currency.INR, re.compile(r"₹|(?<![a-z])inr(?![a-z])")),
 )
 
 _PREFIX_QUALIFIERS = (

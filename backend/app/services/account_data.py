@@ -33,6 +33,7 @@ from app.db.models import (
     VerificationCheck,
     VerificationReport,
 )
+from app.domain.catalog import Currency, Language
 from app.domain.images import CONTENT_TYPES, ImageRejected, inspect_image
 from app.storage import Storage
 
@@ -347,7 +348,7 @@ def restore_backup(db: Session, user: User, raw: bytes, storage: Storage) -> dic
             description=_text(item.get("description"), 5000),
             price=_money(item.get("price")),
             original_price=_money(item.get("original_price")),
-            currency=(_text(item.get("currency"), 3) or "BDT"),
+            currency=(_text(item.get("currency"), 3) or Currency.BDT),
             unit=_text(item.get("unit"), 50),
             specs=specs if isinstance(specs, dict) else {},
             allowed_claims=_strings(item.get("allowed_claims")),
@@ -381,7 +382,7 @@ def restore_backup(db: Session, user: User, raw: bytes, storage: Storage) -> dic
                 headline=_text(item.get("headline"), 300),
                 caption=_text(item.get("caption"), 5000),
                 description=_text(item.get("description"), 5000),
-                language=(_text(item.get("language"), 10) or "en"),
+                language=(_text(item.get("language"), 10) or Language.EN),
                 template_name=_text(item.get("template_name"), 100),
                 rendered_image_path=key(item.get("rendered_image_key")),
                 scene=scene,

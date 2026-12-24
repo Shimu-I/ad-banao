@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import ActivityEvent, Brand, Product, User, utcnow
 from app.domain import events
-from app.domain.roles import ROLE_ADMIN
+from app.domain.catalog import Language, Role
 from app.domain.security import hash_password
 
 DEMO_PASSWORD = "Demo-pass-123"
@@ -42,7 +42,7 @@ _USERS: list[DemoUser] = [
         "Rina Akter",
         "Rina's Pickles",
         "01711000001",
-        "bn",
+        Language.BN,
         "Rina's Pickles",
         [
             ("Mango Pickle 500g", "350", "500g", ["Homemade", "No preservatives"]),
@@ -55,7 +55,7 @@ _USERS: list[DemoUser] = [
         "Karim Hossain",
         "Karim Fashion House",
         "01711000002",
-        "en",
+        Language.EN,
         "Karim Fashion House",
         [
             ("Classic Panjabi", "1299", None, ["Premium cotton", "Regular fit"]),
@@ -68,7 +68,7 @@ _USERS: list[DemoUser] = [
         "Nusrat Jahan",
         "Nusrat Beauty Corner",
         "01711000003",
-        "en",
+        Language.EN,
         "Nusrat Beauty Corner",
         [("Rose Face Lotion", "650", "200ml", ["Light on skin", "Rose scent"])],
         "newcomer",
@@ -78,7 +78,7 @@ _USERS: list[DemoUser] = [
         "Sabbir Ahmed",
         "Sabbir Gadgets",
         "01711000004",
-        "en",
+        Language.EN,
         "Sabbir Gadgets",
         [("Wireless Earbuds", "1450", None, ["20 hour battery"])],
         "suspended",
@@ -173,8 +173,8 @@ def seed_demo(db: Session) -> int:
 
     # An earlier version made a public demo admin. Switch that account off if it is still there.
     old = db.scalar(select(User).where(User.email == "admin@demo.adbanao.test"))
-    if old is not None and (old.role == ROLE_ADMIN or old.is_active):
-        old.role, old.is_active, old.admin_secret_hash = "user", False, None
+    if old is not None and (old.role == Role.ADMIN or old.is_active):
+        old.role, old.is_active, old.admin_secret_hash = Role.USER, False, None
         old.password_hash = hash_password(secrets.token_urlsafe(24))
 
     db.commit()
