@@ -29,7 +29,7 @@ One block per finished task. Remove a line when it is done; name the task that w
 - Local start on Windows (2026-12-16): docker-compose.yml db port is now `${DB_PORT:-5432}`; this machine uses DB_PORT=5433
   (its Windows PostgreSQL 18 holds 5432). psycopg on Windows hangs ~4.5 min connecting to a stopped database unless
   `connect_timeout` is set; worked around in `.env` (`?connect_timeout=5`). A code default (connect_args in
-  app/db/session.py) belongs in P2-01/P2-13. Run guide: docs/archive/36-run-locally-and-check-the-database.md.
+  app/db/session.py `make_engine`) belongs in P2-13 (not done in P2-01). Run guide: docs/archive/36-run-locally-and-check-the-database.md.
 
 ## P0-01 Default Groq model
 - Real AI calls made locally on 2026-12-16 (both providers OK via providers_from_settings; Gemini id confirmed in
@@ -179,8 +179,8 @@ One block per finished task. Remove a line when it is done; name the task that w
   step comes with P1-15 (compose.test.yml with MAIL_SINK=file, DNS_FAKE, OAUTH_FAKE_IDP).
 - DNS_FAKE and OAUTH_FAKE_IDP env flags are not wired into the app: there is no real DNS check or OAuth sign-in yet
   (P3). The fakes keep the interface P3 should implement (resolver `mx`/`a`; standard OIDC endpoints).
-- Legacy integration tests still create/drop all tables per test and use the module SessionLocal; moving them onto
-  db_session/model_factories is part of P1-25 or the P2 refactors, not done here.
+- Legacy integration tests still create/drop all tables per test (now on tests.support.plugin.shared_engine since P2-01);
+  moving them onto db_session/model_factories is part of P1-25 or the P2 refactors, not done here.
 
 ## P1-14 (API suite and Schemathesis)
 - API-AUTH-009 also expects "other sessions revoked (P3-02)"; the test checks only the old password failing. Add the
@@ -306,3 +306,12 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - P7-09 wip: privacy and terms pages in en and bn (#155, #188), backup download, restore and self-delete on Profile
   (#187, #189, #199). No workspaces yet, so no workspace erasure (P3-03).
 - Docs say Supabase and Gmail where the phase files say Neon and Brevo (#178, #169): plan drift for the user to settle.
+
+## P2-01 App factory wiring
+- Two readers of the process-wide settings remain: `User.needs_email_verification` (app/db/models.py, TODO(P2-07)) and
+  app/domain/ai_background.py (TODO(P2-11)).
+- Test apps (tests.support.plugin.make_app) override `get_app_settings` with the live `get_settings`, so env-changing
+  fixtures keep working; drop it when fixtures build Settings explicitly (P2-02).
+- No catalogue case covers the wiring itself (no import-time engine, dependencies read app.state); the existing suite is the
+  oracle. Proposed rows are in the P2-01 pull request description for the team to accept or reject.
+

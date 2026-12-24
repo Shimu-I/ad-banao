@@ -19,8 +19,7 @@ from app.api.v1.common import (
     reject_bad_words,
     screen_photo,
 )
-from app.api.v1.deps import get_current_user, get_verified_user
-from app.core.config import get_settings
+from app.api.v1.deps import AiProviders, FileStorage, RequestSettings, get_current_user, get_verified_user
 from app.db import activity
 from app.db.models import Brand, Product, User
 from app.db.session import get_db
@@ -30,7 +29,6 @@ from app.domain.grounding import facts_from_product
 from app.domain.images import CONTENT_TYPES, MIN_SIDE_PRODUCT, ImageRejected, inspect_image, save_image
 from app.domain.normalize import price_pair_problem
 from app.domain.profile_checks import blocked_for, check_product
-from app.providers.llm import providers_from_settings
 from app.schemas.profiles import (
     GenerateCopyRequest,
     GeneratedCopyRead,
@@ -43,7 +41,6 @@ from app.schemas.profiles import (
     Readiness,
     ReadinessIssue,
 )
-from app.storage import get_storage
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -198,6 +195,8 @@ def restore_product(
 @router.post("/{product_id}/image", response_model=ProductImageResult)
 def upload_product_image(
     product_id: PathId,
+    storage: FileStorage,
+    settings: RequestSettings,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -230,10 +229,10 @@ def upload_product_image(
             )
         )
 
-    if screen_photo(data) == "failed":
+    if screen_photo(settings, data) == "failed":
         warnings.append(ImageWarningRead(code="photo_not_checked", message=NOT_CHECKED_MESSAGE))
     # The original bytes are stored untouched; their hash is what integrity checks compare against.
-    product.image_path = save_image(data, info, get_storage(), "products")
+    product.image_path = save_image(data, info, storage, "products")
     product.image_sha256 = info.sha256
     activity.record(db, events.PRODUCT_PHOTO_UPLOADED, user.id, detail=product.name)
     db.commit()
@@ -243,12 +242,12 @@ def upload_product_image(
 
 @router.get("/{product_id}/photo", **binary_route(*UPLOADED_IMAGE, description="The original photo."))
 def get_product_photo(
-    product_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+    product_id: PathId, storage: FileStorage, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> Response:
     """The original photo exactly as it was uploaded (the create page shows it when a saved draft is reopened)."""
     product = _get_product(db, user, product_id)
     key = product.image_path
-    data = get_storage().get(key) if key else None
+    data = storage.get(key) if key else None
     if key is None or data is None:
         raise HTTPException(status_code=404, detail="This product has no photo")
     media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
@@ -272,6 +271,7 @@ def product_readiness(
 @router.post("/{product_id}/generate-copy", response_model=GeneratedCopyRead)
 def generate_product_copy(
     product_id: PathId,
+    providers: AiProviders,
     payload: GenerateCopyRequest | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -293,7 +293,7 @@ def generate_product_copy(
         )
     language = (payload or GenerateCopyRequest()).language
     facts = facts_from_product(product, product.brand)
-    copy = generate_copy(facts, providers_from_settings(get_settings()), language)
+    copy = generate_copy(facts, providers, language)
     activity.record(db, events.COPY_GENERATED, user.id, detail=f"{product.name} ({copy.source})")
     db.commit()
     return GeneratedCopyRead(

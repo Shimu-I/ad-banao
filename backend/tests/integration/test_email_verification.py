@@ -12,9 +12,13 @@ from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
 from app.db.models import User
-from app.db.session import Base, SessionLocal, engine
-from app.main import app
+from app.db.session import Base, make_sessionmaker
 from app.providers.mail import MailError
+from tests.support.plugin import make_app, shared_engine
+
+app = make_app()
+engine = shared_engine()
+SessionLocal = make_sessionmaker(engine)
 
 PASSWORD = "blue-River-42"
 

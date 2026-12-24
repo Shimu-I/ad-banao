@@ -10,8 +10,11 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient
 
-from app.db.session import Base, engine
-from app.main import app
+from app.db.session import Base
+from tests.support.plugin import make_app, shared_engine, use_ai_providers
+
+app = make_app()
+engine = shared_engine()
 
 ROOT = Path(__file__).resolve().parents[3]
 spec = importlib.util.spec_from_file_location("big_photo_check", ROOT / "scripts" / "big_photo_check.py")
@@ -21,7 +24,7 @@ spec.loader.exec_module(big_photo_check)
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [])  # basic text, no AI calls
+    use_ai_providers(app, monkeypatch, [])  # basic text, no AI calls
     Base.metadata.create_all(bind=engine)
     with TestClient(app) as c:
         r = c.post(

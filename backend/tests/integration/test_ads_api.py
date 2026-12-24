@@ -16,8 +16,12 @@ except ImportError:
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app.db.session import Base, engine
-from app.main import app
+from app.db.session import Base, make_sessionmaker
+from tests.support.plugin import make_app, shared_engine, use_ai_providers
+
+app = make_app()
+engine = shared_engine()
+SessionLocal = make_sessionmaker(engine)
 
 
 def _sign_up(name):
@@ -32,7 +36,7 @@ def _sign_up(name):
 
 @pytest.fixture
 def people(monkeypatch):
-    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [])  # basic text, no AI calls
+    use_ai_providers(app, monkeypatch, [])  # basic text, no AI calls
     Base.metadata.create_all(bind=engine)
     with TestClient(app):
         rina, karim = _sign_up("rina"), _sign_up("karim")
@@ -220,7 +224,6 @@ def test_the_post_text_is_saved_with_the_ad(people):
 def test_an_edit_cancels_an_approval(people):
     rina, _ = people
     from app.db.models import Ad, AdStatus
-    from app.db.session import SessionLocal
 
     product = _product(rina)
     ad = rina.post(f"/api/v1/products/{product['id']}/ads", json={}).json()
@@ -297,7 +300,7 @@ def test_rewrite_says_so_when_no_ai_is_available_and_changes_nothing(people):
 def test_rewrite_replaces_one_text_labels_it_and_cancels_approval(people, monkeypatch):
     rina, karim = people
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
-    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [_FakeAI()])
+    use_ai_providers(app, monkeypatch, [_FakeAI()])
     r = rina.post(f"/api/v1/ads/{ad['id']}/rewrite", json={"field": "headline"})
     assert r.status_code == 200, r.text
     new = r.json()
@@ -512,7 +515,6 @@ def test_approve_needs_a_current_verified_check(people):
     assert body["status"] == "approved"
 
     from app.db import models
-    from app.db.session import SessionLocal
 
     with SessionLocal() as db:
         row = db.get(models.Ad, ad["id"])
@@ -567,7 +569,6 @@ def test_download_is_allowed_only_after_approval(people):
 @pytest.mark.tc("API-APPR-002")
 def test_a_download_is_written_to_the_activity_log(people):
     from app.db import models
-    from app.db.session import SessionLocal
 
     rina, _ = people
     ad = _new_ad(rina)

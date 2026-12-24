@@ -16,8 +16,11 @@ except ImportError:
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app.db.session import Base, engine
-from app.main import app
+from app.db.session import Base
+from tests.support.plugin import make_app, shared_engine
+
+app = make_app()
+engine = shared_engine()
 
 
 def _user(name):

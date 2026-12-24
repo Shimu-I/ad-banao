@@ -10,8 +10,8 @@ from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
 from app.core.security_policy import app_csp, inline_script_hashes
-from app.main import create_app
 from tests.api.conftest import PASSWORD, sign_up, unique_email
+from tests.support.plugin import make_app
 
 ME = "/api/v1/users/me"
 LOGOUT = "/api/v1/auth/logout"
@@ -70,8 +70,8 @@ def test_headers_hsts_is_sent_in_production_only(monkeypatch, api_app):
     monkeypatch.setenv("COOKIE_DOMAIN", "")
     get_settings.cache_clear()
     try:
-        monkeypatch.setattr("app.main.check_production_settings", lambda settings: None)
-        production = create_app()
+        monkeypatch.setattr("app.factory.check_production_settings", lambda settings: None)
+        production = make_app()
         header = TestClient(production).get("/health").headers["strict-transport-security"]
     finally:
         get_settings.cache_clear()  # nothing from this test may leak into the next one

@@ -22,6 +22,8 @@ from PIL import Image
 from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
 
+from tests.support.plugin import use_ai_providers
+
 PHOTO_WIDTH, PHOTO_HEIGHT = 4928, 3264  # 16.1 MP, the REG-003 photo (as scripts/big_photo_check.py)
 EDITS = 5
 MEMORY_BUDGET = 150 * 1024 * 1024  # REG-003: RSS may grow at most 150 MB over the whole run
@@ -67,9 +69,9 @@ def _product(client, photo: bytes, content_type: str = "image/png", brand_name: 
 
 
 @pytest.fixture
-def no_ai(monkeypatch: pytest.MonkeyPatch) -> None:
+def no_ai(app_client, monkeypatch: pytest.MonkeyPatch) -> None:
     """Basic text only: no AI provider is called."""
-    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [])
+    use_ai_providers(app_client.app, monkeypatch, [])
 
 
 def _rss() -> int | None:

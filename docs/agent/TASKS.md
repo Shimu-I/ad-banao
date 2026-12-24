@@ -54,7 +54,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P1-29 | todo | - | UT-IMG-006: a product photo under 600 px is accepted with a low_resolution warning; the case says rejected (logos already are, REG-013). Needs the user decision first (it changes what sellers can upload and two legacy tests) | UT-IMG-006 product half passes, or the case is changed by the team |
 | P1-30 | done | - | Pillow deprecation: rendering/render.py uses Image.getdata (removed in Pillow 14, 2027-10); switch to get_flattened_data | no DeprecationWarning in the render tests |
 | P1-31 | todo | P1-28 | Restore backend/tests/goldens/render/ and drop the false 2026-12-19 "x" row in APPROVALS.md (written by the REG-026 test bug from stale Dec 17 candidates): run the golden test, review reports/goldens/review.html, `make goldens-approve REASON="restore after REG-026"`. Needs a person (approval is human) | UT-RND-004 golden test green |
-| P2-01 | todo | P1 | App factory wiring; remove module-level engine/storage/settings singletons | tests override deps |
+| P2-01 | done | P1 | App factory wiring; remove module-level engine/storage/settings singletons | tests override deps |
 | P2-02 | todo | P2-01 | Nested settings groups; catalogue enums (size, template, role, language) | mypy, unit tests |
 | P2-03 | todo | P2-01 | Unit of work, repository base, domain error hierarchy + central mapping | error contract tests |
 | P2-04 | todo | P2-03 | Repositories (user, brand, product, ad) with scoped queries, eager loads | query-count tests (no N+1) |

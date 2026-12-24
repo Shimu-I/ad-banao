@@ -9,7 +9,10 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient
 
-from app.main import app
+from tests.support.plugin import make_app, use_ai_providers
+
+app = make_app()
+
 
 PW = "blue-River-42"
 ADMIN_EMAIL = "boss@example.com"
@@ -65,7 +68,7 @@ def _make_ad(member, monkeypatch):
 
     from PIL import Image
 
-    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [])
+    use_ai_providers(app, monkeypatch, [])
     product = member.get("/api/v1/products").json()[0]
     member.patch(f"/api/v1/products/{product['id']}", json={"key_features": ["Fresh"], "unit": "1 pc"})
     buf = io.BytesIO()
@@ -599,8 +602,6 @@ def test_deleting_your_account_removes_everything_but_keeps_pictures_others_stil
 
     from PIL import Image
 
-    from app.storage import get_storage
-
     uid = member.user["id"]
     _make_ad(member, monkeypatch)
     other = _new_member()
@@ -632,7 +633,7 @@ def test_deleting_your_account_removes_everything_but_keeps_pictures_others_stil
     assert admin.get(f"/api/v1/admin/users/{uid}").status_code == 404
     with _client() as c:
         assert c.post("/api/v1/auth/login", json={"email": member.user["email"], "password": PW}).status_code == 401
-    storage = get_storage()
+    storage = app.state.resources.storage
     assert not any(storage.exists(k) for k in only_mine)
     assert all(storage.exists(k) for k in shared)
     assert _backup_keys(other) == theirs  # the other person lost nothing

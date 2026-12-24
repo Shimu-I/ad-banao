@@ -4,10 +4,12 @@ The database stores only a *key* such as ``products/<sha256>.jpg``. The same key
 so moving from disk to a bucket changes no database rows.
 """
 
-from functools import lru_cache
+from collections.abc import Callable
 from typing import Protocol
 
-from app.core.config import Settings, get_settings
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
 from app.storage.database import DatabaseStorage
 from app.storage.local import LocalStorage
 from app.storage.s3 import S3Storage
@@ -33,8 +35,8 @@ class Storage(Protocol):
         ...
 
 
-def build_storage(settings: Settings) -> Storage:
-    """Return the storage chosen by STORAGE_BACKEND."""
+def build_storage(settings: Settings, session_factory: Callable[[], Session]) -> Storage:
+    """Return the storage chosen by STORAGE_BACKEND; the database backend opens its sessions from session_factory."""
     if settings.storage_backend == "s3":
         return S3Storage(
             bucket=settings.s3_bucket,
@@ -44,13 +46,5 @@ def build_storage(settings: Settings) -> Storage:
             region=settings.s3_region,
         )
     if settings.storage_backend == "database":
-        from app.db.session import SessionLocal
-
-        return DatabaseStorage(SessionLocal)
+        return DatabaseStorage(session_factory)
     return LocalStorage(settings.upload_dir)
-
-
-@lru_cache
-def get_storage() -> Storage:
-    """Return the app's storage, built once from the settings."""
-    return build_storage(get_settings())

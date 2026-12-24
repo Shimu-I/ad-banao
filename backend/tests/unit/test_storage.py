@@ -94,10 +94,14 @@ def test_putting_the_same_key_again_replaces_the_bytes(storage):
 
 
 def test_settings_choose_the_backend(tmp_path):
-    assert isinstance(build_storage(Settings(_env_file=None, upload_dir=str(tmp_path))), LocalStorage)
+    from sqlalchemy.orm import sessionmaker
+
     from app.storage import DatabaseStorage
 
-    assert isinstance(build_storage(Settings(_env_file=None, storage_backend="database")), DatabaseStorage)
+    local = Settings(_env_file=None, upload_dir=str(tmp_path))
+    assert isinstance(build_storage(local, sessionmaker()), LocalStorage)
+    database = Settings(_env_file=None, storage_backend="database")
+    assert isinstance(build_storage(database, sessionmaker()), DatabaseStorage)
 
 
 @pytest.mark.tc("SEC-CFG-001")

@@ -8,6 +8,7 @@ import pytest
 from PIL import Image
 
 from app.db.models import Ad, Product
+from tests.support.plugin import use_ai_providers
 
 PRODUCTS = "/api/v1/products"
 ADS = "/api/v1/ads"
@@ -90,7 +91,7 @@ def test_a_layout_edit_is_kept_and_changes_the_picture(user_a):
 
 
 @pytest.mark.tc("API-AD-007")
-def test_rewrite_with_ai_replaces_the_field(user_a, monkeypatch, scripted_ai):
+def test_rewrite_with_ai_replaces_the_field(user_a, monkeypatch, scripted_ai, api_app):
     ad = _ad(user_a)
     reply = {
         "headline": "Cook with Mustard Oil",
@@ -99,7 +100,7 @@ def test_rewrite_with_ai_replaces_the_field(user_a, monkeypatch, scripted_ai):
         "cta": "Shop now",
     }
     ai = scripted_ai(json.dumps(reply))
-    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [ai])
+    use_ai_providers(api_app, monkeypatch, [ai])
 
     response = user_a.client.post(f"{ADS}/{ad['id']}/rewrite", json={"field": "headline"})
 

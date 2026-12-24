@@ -10,8 +10,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.v1.common import UPLOADED_IMAGE, binary_route, image_error, read_upload
-from app.api.v1.deps import SESSION_COOKIE, get_current_session, get_current_user, get_email_policy
-from app.core.config import get_settings
+from app.api.v1.deps import (
+    SESSION_COOKIE,
+    FileStorage,
+    RequestSettings,
+    get_current_session,
+    get_current_user,
+    get_email_policy,
+)
+from app.core.config import Settings
 from app.db import activity
 from app.db.models import User, UserSession
 from app.db.session import get_db
@@ -48,7 +55,6 @@ from app.schemas.auth import (
 )
 from app.services import notifications as notes
 from app.services import one_time_links, pending_signups
-from app.storage import get_storage
 
 router = APIRouter(tags=["auth"])
 
@@ -67,9 +73,8 @@ def _code_hash(user: User, code: str) -> str:
     return hash_token(f"{user.id}:{code}")
 
 
-def send_email_code(db: Session, user: User, base_url: str) -> bool:
+def send_email_code(db: Session, settings: Settings, user: User, base_url: str) -> bool:
     """Email a new 6-digit code and a one-time link; keep only their hashes. False if the email could not be sent."""
-    settings = get_settings()
     now = datetime.now(UTC)
     code = otc.new_code()
     user.email_code_hash = _code_hash(user, code)
@@ -96,9 +101,8 @@ def send_email_code(db: Session, user: User, base_url: str) -> bool:
     return True
 
 
-def _apply_bootstrap_admin(user: User) -> None:
+def _apply_bootstrap_admin(settings: Settings, user: User) -> None:
     """Development and test only: emails in ADMIN_EMAILS become admins."""
-    settings = get_settings()
     if user.role != ROLE_ADMIN and is_bootstrap_admin(user.email, settings.admin_emails, settings.app_env):
         user.role = ROLE_ADMIN
     word = bootstrap_secret_word(user.email, settings.admin_emails, settings.app_env)
@@ -106,10 +110,11 @@ def _apply_bootstrap_admin(user: User) -> None:
         user.admin_secret_hash = hash_password(word)
 
 
-def _start_session(
-    db: Session, user: User, response: Response, admin_verified: bool = False, presented: str | None = None
-) -> None:
-    """Issue a fresh session token and end the one the browser presented, so a planted cookie never becomes valid."""
+def _start_session(db: Session, user: User, *, admin_verified: bool = False, presented: str | None = None) -> str:
+    """Issue a fresh session token and end the one the browser presented, so a planted cookie never becomes valid.
+
+    Returns the new token, for _set_session_cookie.
+    """
     if presented:
         db.execute(delete(UserSession).where(UserSession.token_hash == hash_token(presented)))
     token = new_session_token()
@@ -122,14 +127,19 @@ def _start_session(
         )
     )
     db.commit()
+    return token
+
+
+def _set_session_cookie(response: Response, settings: Settings, token: str) -> None:
+    """Hand the session token to the browser as an httpOnly cookie."""
     response.set_cookie(
         SESSION_COOKIE,
         token,
         max_age=SESSION_DAYS * 86400,
         httponly=True,
         samesite="lax",
-        secure=get_settings().app_env == "production",
-        domain=get_settings().cookie_domain or None,
+        secure=settings.app_env == "production",
+        domain=settings.cookie_domain or None,
         path="/",
     )
 
@@ -166,8 +176,7 @@ def _wait_refused(db: Session, email: str, now: datetime) -> HTTPException | Non
     return HTTPException(status_code=429, detail=message, headers={"Retry-After": str(wait)})
 
 
-def _send_signup_code(db: Session, email: str, code: str) -> bool:
-    settings = get_settings()
+def _send_signup_code(db: Session, settings: Settings, email: str, code: str) -> bool:
     subject, text, html = mail_templates.signup_code_email(code, CODE_MINUTES)
     try:
         send_mail(settings, email, subject, text, html)
@@ -178,7 +187,9 @@ def _send_signup_code(db: Session, email: str, code: str) -> bool:
     return True
 
 
-def _create_account(db: Session, response: Response, details: pending_signups.Details, *, verified: bool) -> User:
+def _create_account(
+    db: Session, settings: Settings, response: Response, details: pending_signups.Details, *, verified: bool
+) -> User:
     """Add the account, record the sign-up and sign it in. 409 when the email was taken in the meantime."""
     user = User(
         email=details.email,
@@ -187,7 +198,7 @@ def _create_account(db: Session, response: Response, details: pending_signups.De
         business_name=details.business_name,
         email_verified_at=datetime.now(UTC) if verified else None,
     )
-    _apply_bootstrap_admin(user)
+    _apply_bootstrap_admin(settings, user)
     db.add(user)
     try:
         db.commit()
@@ -198,7 +209,7 @@ def _create_account(db: Session, response: Response, details: pending_signups.De
     notes.notify_admins(db, "New sign-up", f"{user.display_name} ({user.email}) just joined.", notes.KIND_SIGNUP)
     if verified:
         activity.record(db, events.EMAIL_VERIFIED, user.id)
-    _start_session(db, user, response)
+    _set_session_cookie(response, settings, _start_session(db, user))
     return user
 
 
@@ -211,6 +222,7 @@ def _create_account(db: Session, response: Response, details: pending_signups.De
 def signup(
     body: SignupRequest,
     response: Response,
+    settings: RequestSettings,
     db: Session = Depends(get_db),
     policy: email_policy.EmailPolicy = Depends(get_email_policy),
 ) -> User | JSONResponse:
@@ -226,8 +238,8 @@ def signup(
     if db.scalar(select(User).where(User.email == body.email)):
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
     details = pending_signups.Details(body.email, hash_password(body.password), body.display_name, body.business_name)
-    if not get_settings().email_enabled:
-        return _create_account(db, response, details, verified=False)
+    if not settings.email_enabled:
+        return _create_account(db, settings, response, details, verified=False)
     now = datetime.now(UTC)
     pending_signups.forget_old(db, now)
     refused = _wait_refused(db, body.email, now)
@@ -236,7 +248,7 @@ def signup(
         raise refused
     issued = pending_signups.start(db, details, now)
     db.commit()
-    if not _send_signup_code(db, body.email, issued.code):
+    if not _send_signup_code(db, settings, body.email, issued.code):
         db.delete(issued.row)
         db.commit()
         raise HTTPException(status_code=502, detail="We could not send the email. Try again in a minute.")
@@ -251,7 +263,9 @@ _SIGNUP_GONE = "This sign-up has expired. Fill in the form again."
 
 
 @router.post("/auth/signup/verify", response_model=UserRead, status_code=201)
-def signup_verify(body: SignupCode, response: Response, db: Session = Depends(get_db)) -> User:
+def signup_verify(
+    body: SignupCode, response: Response, settings: RequestSettings, db: Session = Depends(get_db)
+) -> User:
     """Check the emailed code. The right code creates the account (email already confirmed) and signs it in."""
     now = datetime.now(UTC)
     row = pending_signups.find(db, body.signup_token, now)
@@ -272,11 +286,11 @@ def signup_verify(body: SignupCode, response: Response, db: Session = Depends(ge
     db.commit()
     if db.scalar(select(User).where(User.email == details.email)):
         raise HTTPException(status_code=409, detail="An account with this email already exists.")
-    return _create_account(db, response, details, verified=True)
+    return _create_account(db, settings, response, details, verified=True)
 
 
 @router.post("/auth/signup/resend", status_code=204)
-def signup_resend(body: SignupToken, db: Session = Depends(get_db)) -> Response:
+def signup_resend(body: SignupToken, settings: RequestSettings, db: Session = Depends(get_db)) -> Response:
     """Email a new code for a sign-up attempt (one a minute, five a day per address). The old code stops working."""
     now = datetime.now(UTC)
     row = pending_signups.find(db, body.signup_token, now)
@@ -287,7 +301,7 @@ def signup_resend(body: SignupToken, db: Session = Depends(get_db)) -> Response:
         raise refused
     code = pending_signups.new_code(row, now)
     db.commit()
-    if not _send_signup_code(db, row.email, code):
+    if not _send_signup_code(db, settings, row.email, code):
         raise HTTPException(status_code=502, detail="We could not send the email. Try again in a minute.")
     db.commit()
     return Response(status_code=204)
@@ -297,6 +311,7 @@ def signup_resend(body: SignupToken, db: Session = Depends(get_db)) -> Response:
 def login(
     body: LoginRequest,
     response: Response,
+    settings: RequestSettings,
     db: Session = Depends(get_db),
     presented: str | None = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> User:
@@ -314,9 +329,9 @@ def login(
         activity.record(db, events.LOGIN_BLOCKED, user.id)
         db.commit()
         raise HTTPException(status_code=403, detail="This account has been suspended. Contact support.")
-    _apply_bootstrap_admin(user)
+    _apply_bootstrap_admin(settings, user)
     activity.record(db, events.LOGIN, user.id)
-    _start_session(db, user, response, presented=presented)
+    _set_session_cookie(response, settings, _start_session(db, user, presented=presented))
     return user
 
 
@@ -324,6 +339,7 @@ def login(
 def admin_login(
     body: AdminLoginRequest,
     response: Response,
+    settings: RequestSettings,
     db: Session = Depends(get_db),
     presented: str | None = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> User:
@@ -335,7 +351,7 @@ def admin_login(
     user = db.scalar(select(User).where(User.email == body.email))
     password_ok = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
     if user is not None and password_ok:
-        _apply_bootstrap_admin(user)  # development and test only
+        _apply_bootstrap_admin(settings, user)  # development and test only
     secret_hash = user.admin_secret_hash if user and user.admin_secret_hash else None
     secret_ok = verify_password(body.secret_word.strip(), secret_hash or DUMMY_HASH)
     allowed = bool(user and password_ok and secret_ok and secret_hash and user.role == ROLE_ADMIN)
@@ -348,13 +364,15 @@ def admin_login(
         db.commit()
         raise HTTPException(status_code=403, detail="This account has been suspended. Contact support.")
     activity.record(db, events.ADMIN_LOGIN, user.id)
-    _start_session(db, user, response, admin_verified=True, presented=presented)
+    token = _start_session(db, user, admin_verified=True, presented=presented)
+    _set_session_cookie(response, settings, token)
     return user
 
 
 @router.post("/auth/logout", status_code=204)
 def logout(
     response: Response,
+    settings: RequestSettings,
     session: UserSession = Depends(get_current_session),
     db: Session = Depends(get_db),
 ) -> None:
@@ -362,7 +380,7 @@ def logout(
     activity.record(db, events.LOGOUT, session.user_id)
     db.delete(session)
     db.commit()
-    response.delete_cookie(SESSION_COOKIE, path="/", domain=get_settings().cookie_domain or None)
+    response.delete_cookie(SESSION_COOKIE, path="/", domain=settings.cookie_domain or None)
 
 
 @router.get("/users/me", response_model=UserRead)
@@ -396,6 +414,7 @@ AVATAR_MAX_BYTES = 3 * 1024 * 1024  # the page sends a small cropped square, so 
 
 @router.post("/users/me/avatar", response_model=UserRead)
 def upload_avatar(
+    storage: FileStorage,
     file: UploadFile = File(...),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -406,17 +425,17 @@ def upload_avatar(
         info = inspect_image(data, min_side=MIN_SIDE_LOGO, max_bytes=AVATAR_MAX_BYTES)
     except ImageRejected as exc:
         raise image_error(exc) from exc
-    user.avatar_path = save_image(data, info, get_storage(), "avatars")
+    user.avatar_path = save_image(data, info, storage, "avatars")
     activity.record(db, events.PROFILE_UPDATED, user.id, detail="photo")
     db.commit()
     return user
 
 
 @router.get("/users/me/avatar", **binary_route(*UPLOADED_IMAGE, description="The profile photo."))
-def read_avatar(user: User = Depends(get_current_user)) -> Response:
+def read_avatar(storage: FileStorage, user: User = Depends(get_current_user)) -> Response:
     """Return the signed-in user's profile photo."""
     key = user.avatar_path
-    data = get_storage().get(key) if key else None
+    data = storage.get(key) if key else None
     if key is None or data is None:
         raise HTTPException(status_code=404, detail="No profile photo")
     media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
@@ -451,9 +470,14 @@ def change_password(
 
 
 @router.post("/auth/email/send", status_code=204)
-def send_code(request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+def send_code(
+    request: Request,
+    settings: RequestSettings,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
     """Email a new confirmation code and link to the signed-in user (one a minute, five a day)."""
-    if not get_settings().email_enabled:
+    if not settings.email_enabled:
         raise HTTPException(status_code=503, detail="Email is not set up on this server yet.")
     if user.email_verified_at is not None:
         raise HTTPException(status_code=409, detail="This email is already confirmed.")
@@ -469,7 +493,7 @@ def send_code(request: Request, user: User = Depends(get_current_user), db: Sess
             else f"Please wait {wait} seconds before asking for another code."
         )
         raise HTTPException(status_code=429, detail=message, headers={"Retry-After": str(wait)})
-    if not send_email_code(db, user, str(request.base_url)):
+    if not send_email_code(db, settings, user, str(request.base_url)):
         raise HTTPException(status_code=502, detail="We could not send the email. Try again in a minute.")
     return Response(status_code=204)
 
@@ -530,10 +554,12 @@ def verify_link(token: str = Query(max_length=200), db: Session = Depends(get_db
 
 
 @router.post("/auth/password/forgot", response_model=MessageRead, status_code=202)
-def forgot_password(body: ForgotPasswordRequest, request: Request, db: Session = Depends(get_db)) -> MessageRead:
+def forgot_password(
+    body: ForgotPasswordRequest, request: Request, settings: RequestSettings, db: Session = Depends(get_db)
+) -> MessageRead:
     """Email a reset link when the address has an account. The answer is the same either way, so it leaks nothing."""
     user = db.scalar(select(User).where(User.email == body.email))
-    if user is not None and user.is_active and get_settings().email_enabled:
+    if user is not None and user.is_active and settings.email_enabled:
         now = datetime.now(UTC)
         sent_today, first_today, last = one_time_links.sends_in_last_day(db, user.id, otc.RESET_LINK, now)
         wait = otc.resend_wait_seconds(
@@ -547,7 +573,7 @@ def forgot_password(body: ForgotPasswordRequest, request: Request, db: Session =
             link = f"{str(request.base_url).rstrip('/')}/next/reset?token={token}"
             try:
                 subject, text, html = mail_templates.password_reset_email(link, otc.LINK_MINUTES)
-                send_mail(get_settings(), user.email, subject, text, html)
+                send_mail(settings, user.email, subject, text, html)
             except MailError as exc:
                 log.warning("Could not send the reset link: %s", exc)
     return MessageRead(detail=FORGOT_MESSAGE)

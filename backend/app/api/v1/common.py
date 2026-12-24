@@ -4,7 +4,7 @@ from typing import Annotated, Any
 
 from fastapi import HTTPException, Path, Query, Response, UploadFile
 
-from app.core.config import get_settings
+from app.core.config import Settings
 from app.domain.images import MAX_BYTES, ImageRejected
 from app.domain.moderation import bad_words_message, find_bad_words
 from app.providers import vision
@@ -66,9 +66,9 @@ def reject_bad_words(where: str, *texts: object) -> None:
         )
 
 
-def screen_photo(data: bytes) -> str:
+def screen_photo(settings: Settings, data: bytes) -> str:
     """Refuse adult or disturbing pictures. Returns "ok", "off" (no Gemini key) or "failed" (could not check)."""
-    verdict = vision.judge_photo(get_settings(), data)
+    verdict = vision.judge_photo(settings, data)
     if verdict == vision.BLOCKED:
         raise HTTPException(
             status_code=422,

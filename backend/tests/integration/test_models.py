@@ -20,7 +20,11 @@ from app.db.models import (
     VerificationCheck,
     VerificationReport,
 )
-from app.db.session import Base, SessionLocal, engine
+from app.db.session import Base, make_sessionmaker
+from tests.support.plugin import shared_engine
+
+engine = shared_engine()
+SessionLocal = make_sessionmaker(engine)
 
 
 @pytest.fixture

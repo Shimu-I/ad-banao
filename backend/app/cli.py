@@ -16,13 +16,20 @@ import getpass
 import sys
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.db import activity
 from app.db.models import User
-from app.db.session import SessionLocal
+from app.db.session import make_engine, make_sessionmaker
 from app.domain import events
 from app.domain.roles import ROLE_ADMIN, ROLE_USER, secret_word_problem
 from app.domain.security import hash_password, normalize_email
+
+
+def _open_session() -> Session:
+    """A session on the configured database; the command line has no app whose engine it could borrow."""
+    return make_sessionmaker(make_engine(get_settings().database_url))()
 
 
 def _ask_secret() -> str | None:
@@ -44,7 +51,7 @@ def _set_secret(user: User, word: str | None) -> bool:
 
 
 def _make_admin(email: str, word: str | None) -> int:
-    with SessionLocal() as db:
+    with _open_session() as db:
         user = db.scalar(select(User).where(User.email == normalize_email(email)))
         if user is None:
             print(f"No user with email {email}. They must sign up first.", file=sys.stderr)
@@ -60,7 +67,7 @@ def _make_admin(email: str, word: str | None) -> int:
 
 
 def _set_secret_cmd(email: str, word: str | None) -> int:
-    with SessionLocal() as db:
+    with _open_session() as db:
         user = db.scalar(select(User).where(User.email == normalize_email(email)))
         if user is None:
             print(f"No user with email {email}.", file=sys.stderr)
@@ -79,7 +86,7 @@ def _set_secret_cmd(email: str, word: str | None) -> int:
 
 
 def _remove_admin(email: str) -> int:
-    with SessionLocal() as db:
+    with _open_session() as db:
         user = db.scalar(select(User).where(User.email == normalize_email(email)))
         if user is None:
             print(f"No user with email {email}.", file=sys.stderr)
@@ -121,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
         return _set_secret_cmd(args.email, args.secret_word)
     if args.cmd == "remove-admin":
         return _remove_admin(args.email)
-    with SessionLocal() as db:
+    with _open_session() as db:
         for u in db.scalars(select(User).where(User.role == ROLE_ADMIN).order_by(User.id)):
             state = "active" if u.is_active else "suspended"
             print(f"{u.email}\t{state}\t{'secret word set' if u.admin_secret_hash else 'NO secret word'}")

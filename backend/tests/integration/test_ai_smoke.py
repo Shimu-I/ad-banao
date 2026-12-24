@@ -12,8 +12,11 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient
 
-from app.db.session import Base, engine
-from app.main import app
+from app.db.session import Base
+from tests.support.plugin import make_app, shared_engine, use_ai_providers
+
+app = make_app()
+engine = shared_engine()
 
 ROOT = Path(__file__).resolve().parents[3]
 spec = importlib.util.spec_from_file_location("ai_smoke", ROOT / "scripts" / "ai_smoke.py")
@@ -62,7 +65,7 @@ def _send(client):
 
 @pytest.mark.tc("REG-001")
 def test_ai_text_passes_and_tidies_up(client, monkeypatch, capsys):
-    monkeypatch.setattr("app.api.v1.products.providers_from_settings", lambda settings: [FakeAi()])
+    use_ai_providers(app, monkeypatch, [FakeAi()])
     assert ai_smoke.run(_send(client), "smoke@example.com", "blue-River-42") == 0
     out = capsys.readouterr().out
     assert "source: fake" in out
@@ -84,13 +87,13 @@ class BrandQuotingAi:
 
 @pytest.mark.tc("REG-001")
 def test_ai_text_that_names_the_brand_passes(client, monkeypatch, capsys):
-    monkeypatch.setattr("app.api.v1.products.providers_from_settings", lambda settings: [BrandQuotingAi()])
+    use_ai_providers(app, monkeypatch, [BrandQuotingAi()])
     assert ai_smoke.run(_send(client), "smoke@example.com", "blue-River-42") == 0, capsys.readouterr().out
 
 
 @pytest.mark.tc("REG-001")
 def test_basic_text_fails(client, monkeypatch, capsys):
-    monkeypatch.setattr("app.api.v1.products.providers_from_settings", lambda settings: [])
+    use_ai_providers(app, monkeypatch, [])
     assert ai_smoke.run(_send(client), "smoke@example.com", "blue-River-42") == 1
     out = capsys.readouterr().out
     assert "source: basic" in out

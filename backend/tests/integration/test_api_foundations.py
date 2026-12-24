@@ -14,8 +14,10 @@ from fastapi.testclient import TestClient
 
 from app.core.logging import JsonFormatter, RequestIdFilter
 from app.core.request_context import clean_request_id, request_id_var
-from app.main import app, create_app
 from app.providers.llm import GeminiProvider, GroqProvider, providers_from_settings
+from tests.support.plugin import make_app, use_ai_providers
+
+app = make_app()
 
 
 @pytest.fixture
@@ -71,7 +73,7 @@ def test_validation_errors_are_listed_with_a_code(client):
 
 
 def _app_with_test_routes():
-    test_app = create_app()
+    test_app = make_app()
 
     @test_app.get("/_named")
     def named():
@@ -139,7 +141,7 @@ def test_model_names_come_from_settings():
 
 @pytest.mark.tc("API-HEALTH-002")
 def test_provider_health_lists_models_but_never_keys(client, monkeypatch):
-    monkeypatch.setattr("app.api.v1.health.get_settings", lambda: _Settings("SECRET-GEMINI-KEY"))
+    use_ai_providers(app, monkeypatch, providers_from_settings(_Settings("SECRET-GEMINI-KEY")))
     r = client.get("/health/providers")
     assert r.status_code == 200
     assert r.json()["configured"] == [{"name": "gemini", "model": "gemini-test-model"}]

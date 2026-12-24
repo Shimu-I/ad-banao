@@ -13,8 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.common import UPLOADED_IMAGE, Offset, PathId, QueryId, binary_route, reject_bad_words
-from app.api.v1.deps import get_current_user, get_verified_user
-from app.core.config import get_settings
+from app.api.v1.deps import FileStorage, RequestSettings, Resources, get_current_user, get_verified_user
 from app.db import activity
 from app.db.models import (
     Ad,
@@ -43,9 +42,8 @@ from app.domain.generation import generate_copy
 from app.domain.grounding import facts_from_product
 from app.domain.images import ImageRejected, inspect_image, save_image
 from app.domain.profile_checks import blocked_for, check_product
-from app.providers.llm import providers_from_settings
 from app.schemas.ads import AdAiBackground, AdCreate, AdRead, AdRewrite, AdUpdate, CheckRead, VerificationRead
-from app.storage import get_storage
+from app.storage import Storage
 from app.verification.ads import overall, verify_ad
 
 router = APIRouter(tags=["ads"])
@@ -90,9 +88,8 @@ def _read(ad: Ad) -> AdRead:
     )
 
 
-def _draw(ad: Ad, scene: dict[str, Any]) -> None:
+def _draw(ad: Ad, scene: dict[str, Any], storage: Storage) -> None:
     """Draw the scene, keep the picture, and copy the scene's values onto the ad. The caller commits."""
-    storage = get_storage()
     try:
         png = render_scene(scene, storage)
     except SceneError as exc:
@@ -110,6 +107,7 @@ def _draw(ad: Ad, scene: dict[str, Any]) -> None:
 @router.post("/products/{product_id}/ads", response_model=AdRead, status_code=201)
 def create_ad(
     product_id: PathId,
+    resources: Resources,
     payload: AdCreate | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_verified_user),
@@ -135,9 +133,7 @@ def create_ad(
     reject_bad_words("ad text", *given.values())
     texts, source = dict(given), "you"
     if len(given) < len(TEXT_FIELDS):
-        copy = generate_copy(
-            facts_from_product(product, product.brand), providers_from_settings(get_settings()), payload.language
-        )
+        copy = generate_copy(facts_from_product(product, product.brand), resources.providers, payload.language)
         for name, value in copy.fields().items():
             texts.setdefault(name, value)
         source = copy.source
@@ -153,7 +149,7 @@ def create_ad(
         copy_source=source,
     )
     ad = Ad(product_id=product.id, status=AdStatus.DRAFT)
-    _draw(ad, scene)
+    _draw(ad, scene, resources.storage)
     db.add(ad)
     activity.record(db, events.AD_CREATED, user.id, detail=product.name)
     db.commit()
@@ -191,10 +187,12 @@ def get_ad(ad_id: PathId, db: Session = Depends(get_db), user: User = Depends(ge
 
 
 @router.get("/ads/{ad_id}/image", **binary_route("image/png", description="The rendered ad."))
-def get_ad_image(ad_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Response:
+def get_ad_image(
+    ad_id: PathId, storage: FileStorage, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+) -> Response:
     """Return the ad's rendered PNG."""
     ad = _get_ad(db, user, ad_id)
-    png = get_storage().get(ad.rendered_image_path) if ad.rendered_image_path else None
+    png = storage.get(ad.rendered_image_path) if ad.rendered_image_path else None
     if png is None:
         raise HTTPException(status_code=404, detail="The picture of this ad is missing")
     return Response(
@@ -208,6 +206,7 @@ def get_ad_image(ad_id: PathId, db: Session = Depends(get_db), user: User = Depe
 def update_ad(
     ad_id: PathId,
     payload: AdUpdate,
+    storage: FileStorage,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> AdRead:
@@ -246,7 +245,7 @@ def update_ad(
     except SceneError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    _draw(ad, scene)
+    _draw(ad, scene, storage)
     ad.status = AdStatus.DRAFT  # any edit cancels an approval and asks for a new check
     ad.approved_content_hash = None
     ad.approved_at = None
@@ -257,11 +256,11 @@ def update_ad(
 
 
 @router.get("/ai/backgrounds", response_model=None)  # a plain dict, as before; no response model
-def ai_background_options(user: User = Depends(get_current_user)) -> dict[str, Any]:
+def ai_background_options(settings: RequestSettings, user: User = Depends(get_current_user)) -> dict[str, Any]:
     """Whether AI backgrounds are switched on for this site, and the moods to choose from."""
     return {
         "available": ai_background.available(),
-        "daily_limit": get_settings().ai_background_daily_limit,
+        "daily_limit": settings.ai_background_daily_limit,
         "moods": [{"key": k, "label": v[0]} for k, v in ai_background.MOODS.items()],
     }
 
@@ -270,6 +269,7 @@ def ai_background_options(user: User = Depends(get_current_user)) -> dict[str, A
 def make_ai_background(
     ad_id: PathId,
     payload: AdAiBackground,
+    storage: FileStorage,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> AdRead:
@@ -287,12 +287,12 @@ def make_ai_background(
     try:
         data = ai_background.generate(prompt)
         info = inspect_image(data)
-        key = save_image(data, info, get_storage(), "backgrounds")
+        key = save_image(data, info, storage, "backgrounds")
     except (ai_background.AiBackgroundError, ImageRejected) as exc:
         ai_background.give_back(user.id)
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     scene = {**ad.scene, "background": "ai:" + key}
-    _draw(ad, scene)
+    _draw(ad, scene, storage)
     ad.status = AdStatus.DRAFT
     ad.approved_content_hash = None
     ad.approved_at = None
@@ -305,6 +305,7 @@ def make_ai_background(
 @router.get("/ads/{ad_id}/background", **binary_route(*UPLOADED_IMAGE, description="The AI background."))
 def ad_background_image(
     ad_id: PathId,
+    storage: FileStorage,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
@@ -313,7 +314,7 @@ def ad_background_image(
     key = (ad.scene or {}).get("background") or ""
     if not ai_background.KEY_PATTERN.match(key):
         raise HTTPException(status_code=404, detail="This ad has no AI background")
-    data = get_storage().get(key[3:])
+    data = storage.get(key[3:])
     if data is None:
         raise HTTPException(status_code=404, detail="The AI background is missing")
     media = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}[key.rsplit(".", 1)[1]]
@@ -324,6 +325,7 @@ def ad_background_image(
 def rewrite_ad_text(
     ad_id: PathId,
     payload: AdRewrite,
+    resources: Resources,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> AdRead:
@@ -337,7 +339,7 @@ def rewrite_ad_text(
         raise HTTPException(status_code=409, detail="This ad has no saved design and cannot be edited")
     copy = generate_copy(
         facts_from_product(ad.product, ad.product.brand),
-        providers_from_settings(get_settings()),
+        resources.providers,
         ad.scene.get("language", "en"),
     )
     if copy.source == "basic":
@@ -352,7 +354,7 @@ def rewrite_ad_text(
     scene = {**ad.scene, payload.field: copy.fields()[payload.field]}
     # the label stays "AI" only if the whole ad was already written by this AI; otherwise it is a mix
     scene["copy_source"] = copy.source if before == copy.source else "mixed"
-    _draw(ad, scene)
+    _draw(ad, scene, resources.storage)
     ad.status = AdStatus.DRAFT
     ad.approved_content_hash = None
     ad.approved_at = None
@@ -388,7 +390,7 @@ def _report_read(ad: Ad, report: VerificationReport) -> VerificationRead:
 
 @router.post("/ads/{ad_id}/verify", response_model=VerificationRead)
 def verify_ad_route(
-    ad_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+    ad_id: PathId, storage: FileStorage, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> VerificationRead:
     """Check the ad against the product's details. Problems mark it "needs_fix"; a clean result marks it "verified"."""
     ad = _get_ad(db, user, ad_id)
@@ -396,7 +398,7 @@ def verify_ad_route(
         raise HTTPException(status_code=409, detail="This ad has no saved design and cannot be checked")
     product = ad.product
     key = ad.scene.get("photo_key")
-    outcomes = verify_ad(ad.scene, product, product.brand, photo_is_stored=bool(key and get_storage().get(key)))
+    outcomes = verify_ad(ad.scene, product, product.brand, photo_is_stored=bool(key and storage.get(key)))
     report = VerificationReport(ad_id=ad.id, content_hash=ad.content_hash)
     report.checks = [
         VerificationCheck(
@@ -457,7 +459,9 @@ def approve_ad(ad_id: PathId, db: Session = Depends(get_db), user: User = Depend
 
 
 @router.get("/ads/{ad_id}/download", **binary_route("image/png", description="The approved ad as a file."))
-def download_ad(ad_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Response:
+def download_ad(
+    ad_id: PathId, storage: FileStorage, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+) -> Response:
     """The finished picture as a file, only while the approval still matches the ad's content."""
     ad = _get_ad(db, user, ad_id)
     if not ad.approval_is_valid:
@@ -468,7 +472,7 @@ def download_ad(ad_id: PathId, db: Session = Depends(get_db), user: User = Depen
                 "message": "Approve the ad before downloading it. Any edit needs a new approval.",
             },
         )
-    png = get_storage().get(ad.rendered_image_path) if ad.rendered_image_path else None
+    png = storage.get(ad.rendered_image_path) if ad.rendered_image_path else None
     if png is None:
         raise HTTPException(status_code=404, detail="The picture of this ad is missing")
     activity.record(db, events.AD_DOWNLOADED, user.id, detail=ad.product.name)

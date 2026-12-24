@@ -15,7 +15,7 @@ from app.api.v1.common import (
     reject_bad_words,
     screen_photo,
 )
-from app.api.v1.deps import get_current_user, get_verified_user
+from app.api.v1.deps import FileStorage, Resources, get_current_user, get_verified_user
 from app.db import activity
 from app.db.models import Brand, User
 from app.db.session import get_db
@@ -28,7 +28,6 @@ from app.schemas.profiles import (
     BrandUpdate,
     ImageWarningRead,
 )
-from app.storage import get_storage
 
 router = APIRouter(prefix="/brands", tags=["brands"])
 
@@ -141,11 +140,13 @@ def restore_brand(brand_id: PathId, db: Session = Depends(get_db), user: User = 
 
 
 @router.get("/{brand_id}/logo", **binary_route(*UPLOADED_IMAGE, description="The brand logo."))
-def get_logo(brand_id: PathId, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Response:
+def get_logo(
+    brand_id: PathId, storage: FileStorage, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+) -> Response:
     """Return the brand's logo image."""
     brand = _get_brand(db, user, brand_id)
     key = brand.logo_path
-    data = get_storage().get(key) if key else None
+    data = storage.get(key) if key else None
     if key is None or data is None:
         raise HTTPException(status_code=404, detail="This brand has no logo")
     media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
@@ -155,6 +156,7 @@ def get_logo(brand_id: PathId, db: Session = Depends(get_db), user: User = Depen
 @router.post("/{brand_id}/logo", response_model=BrandLogoResult)
 def upload_logo(
     brand_id: PathId,
+    resources: Resources,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -167,8 +169,8 @@ def upload_logo(
         info = inspect_image(data, min_side=MIN_SIDE_LOGO, reject_below=MIN_SIDE_LOGO)
     except ImageRejected as exc:
         raise image_error(exc) from exc
-    checked = screen_photo(data)
-    brand.logo_path = save_image(data, info, get_storage(), "brands")
+    checked = screen_photo(resources.settings, data)
+    brand.logo_path = save_image(data, info, resources.storage, "brands")
     activity.record(db, events.BRAND_LOGO_UPLOADED, user.id, detail=brand.name)
     db.commit()
     db.refresh(brand)

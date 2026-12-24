@@ -122,6 +122,7 @@ class User(Base):
         """True only when email is set up on the server and this address has not been confirmed."""
         from app.core.config import get_settings
 
+        # TODO(P2-07): AuthService passes the app's settings; a model should not read the process-wide settings.
         return get_settings().email_enabled and self.email_verified_at is None
 
     @property

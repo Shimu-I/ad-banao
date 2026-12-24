@@ -12,7 +12,7 @@ from sqlalchemy import ColumnElement, Select, Subquery, delete, func, or_, selec
 from sqlalchemy.orm import Session
 
 from app.api.v1.common import PathId, QueryId, binary_route
-from app.api.v1.deps import require_admin
+from app.api.v1.deps import FileStorage, require_admin
 from app.db import activity
 from app.db.models import ActivityEvent, Ad, Brand, IssueReport, Product, User, UserSession
 from app.db.session import get_db
@@ -51,7 +51,6 @@ from app.schemas.admin import (
 from app.schemas.notifications import NotificationSend, NotificationSent, SentNotification
 from app.schemas.reports import AdminReport, AdminReportList, ReportResolve
 from app.services import notifications as notes
-from app.storage import get_storage
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -656,10 +655,10 @@ def user_content(user_id: PathId, db: Session = Depends(get_db)) -> AdminUserCon
 
 
 @router.get("/ads/{ad_id}/image", **binary_route("image/png", description="One user's ad picture, for an admin."))
-def admin_ad_image(ad_id: PathId, db: Session = Depends(get_db)) -> Response:
+def admin_ad_image(ad_id: PathId, storage: FileStorage, db: Session = Depends(get_db)) -> Response:
     """The rendered picture of any user's ad. Reading it is not a download and is not logged as one."""
     ad = db.get(Ad, ad_id)
-    png = get_storage().get(ad.rendered_image_path) if ad is not None and ad.rendered_image_path else None
+    png = storage.get(ad.rendered_image_path) if ad is not None and ad.rendered_image_path else None
     if png is None:
         raise HTTPException(status_code=404, detail="The picture of this ad is missing")
     return Response(content=png, media_type="image/png", headers={"Cache-Control": "private, no-store"})

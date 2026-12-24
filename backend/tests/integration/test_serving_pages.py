@@ -3,7 +3,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from tests.support.plugin import make_app
+
+app = make_app()
 
 
 @pytest.fixture

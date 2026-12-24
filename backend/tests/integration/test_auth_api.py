@@ -7,7 +7,10 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient
 
-from app.main import app
+from tests.support.plugin import make_app
+
+app = make_app()
+
 
 GOOD = {"email": "Rina@Example.com", "password": "blue-River-42", "display_name": "Rina"}
 

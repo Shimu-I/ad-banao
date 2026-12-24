@@ -2,8 +2,8 @@ import os
 import tempfile
 
 # Use a throwaway in-memory database and upload folder for every test run. This must
-# be set before the app modules are imported, because settings and the database
-# engine are created at import time.
+# be set before settings are first read (get_settings caches them); apps build their
+# engine from settings, and tests share one engine (tests.support.plugin.shared_engine).
 # Set TEST_DATABASE_URL (a PostgreSQL URL) to run the whole suite on PostgreSQL. CI runs both.
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "").strip()
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL or "sqlite://"
@@ -37,7 +37,10 @@ def _clean_test_database():
         from sqlalchemy import text
 
         from app.db import models  # noqa: F401
-        from app.db.session import Base, engine
+        from app.db.session import Base
+        from tests.support.plugin import shared_engine
+
+        engine = shared_engine()
 
         Base.metadata.drop_all(bind=engine)
         with engine.begin() as conn:
