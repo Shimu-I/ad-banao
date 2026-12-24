@@ -22,6 +22,7 @@ from app.db.models import Brand, User
 from app.db.session import get_db
 from app.domain import events
 from app.domain.images import CONTENT_TYPES, MIN_SIDE_LOGO, ImageRejected, inspect_image, save_image
+from app.repositories import BrandRepository
 from app.schemas.profiles import (
     BrandCreate,
     BrandLogoResult,
@@ -35,8 +36,8 @@ router = APIRouter(prefix="/brands", tags=["brands"])
 
 def _get_brand(db: Session, user: User, brand_id: int) -> Brand:
     """Another user's brand looks exactly like a missing one (404), so ids reveal nothing."""
-    brand = db.get(Brand, brand_id)
-    if brand is None or brand.user_id != user.id:
+    brand = BrandRepository(db).get_owned(user.id, brand_id)
+    if brand is None:
         raise NotFoundError("Brand not found")
     return brand
 
@@ -81,10 +82,7 @@ def list_brands(
     user: User = Depends(get_current_user),
 ) -> list[Brand]:
     """List the signed-in user's brands, optionally including archived ones."""
-    stmt = select(Brand).where(Brand.user_id == user.id).order_by(Brand.id).limit(limit).offset(offset)
-    if not include_archived:
-        stmt = stmt.where(Brand.is_archived.is_(False))
-    return list(db.scalars(stmt))
+    return BrandRepository(db).list_owned(user.id, include_archived=include_archived, limit=limit, offset=offset)
 
 
 @router.get("/{brand_id}", response_model=BrandRead)

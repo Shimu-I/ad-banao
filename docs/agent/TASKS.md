@@ -57,7 +57,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P2-01 | done | P1 | App factory wiring; remove module-level engine/storage/settings singletons | tests override deps |
 | P2-02 | done | P2-01 | Nested settings groups; catalogue enums (size, template, role, language) | mypy, unit tests |
 | P2-03 | done | P2-01 | Unit of work, repository base, domain error hierarchy + central mapping | error contract tests |
-| P2-04 | todo | P2-03 | Repositories (user, brand, product, ad) with scoped queries, eager loads | query-count tests (no N+1) |
+| P2-04 | done | P2-03 | Repositories (user, brand, product, ad) with scoped queries, eager loads | query-count tests (no N+1) |
 | P2-05 | todo | P2-04 | AdService: create, edit, rewrite, background, verify, approve | routers <= 15 lines; tests |
 | P2-06 | todo | P2-04 | CatalogueService for brands/products | tests; routers thin |
 | P2-07 | todo | P2-04 | AuthService, AdminService; admin stats read model | admin tests green |

@@ -335,3 +335,8 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - `Repository[T]` has get/add/delete only; concrete repositories and eager loading are P2-04; tenant scoping P3-03.
 - Error-body shape is unchanged (`detail`/`code`/`request_id`); the `{error: {...}}` envelope is P2-14.
 
+## P2-04 Repositories
+- The AC's five repositories sit in two modules: `repositories/users.py` (User, UserSession) and
+  `repositories/catalogue.py` (Brand, Product, Ad). Queries are scoped by owner `user_id`; `workspace_id` scoping is P3-03.
+- Routers call the repositories directly until the services exist (P2-05..07); other SQL in routers (auth flows, brand
+  name checks, admin `db.get(User, ...)` and aggregate stats) moves with those services.

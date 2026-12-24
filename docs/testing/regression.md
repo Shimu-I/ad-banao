@@ -11,7 +11,7 @@ REG id and the original case id. Rows are never deleted.
 | REG-004 | 2026-12-16 | Price "৳1000" in post text vs "৳1,000" on the ad | UT-FMT-004 | one formatter | open |
 | REG-005 | 2026-12-16 | AI background quota in process memory resets on restart | API-QUOTA-001 | quota persists | open |
 | REG-006 | 2026-12-16 | Brand/product name uniqueness checked only in Python (race) | IT-DB-004 | DB rejects duplicate | open |
-| REG-007 | 2026-12-16 | `ads` list loads product and brand per row (N+1) | IT-REPO-001 | <= 3 queries | open |
+| REG-007 | 2026-12-16 | `ads` list loads product and brand per row (N+1) | IT-REPO-001 | <= 3 queries | fixed |
 | REG-008 | 2026-12-16 | `scripts/smoke_test.py` crashes with UnicodeEncodeError on "৳" when Windows output is piped or redirected (cp1252) | REG-008 (unit) | all PASS/FAIL lines print; exit code reflects the checks | fixed |
 | REG-009 | 2026-12-17 | On SQLite, API responses send `created_at` and other times without a time zone ("2026-12-16T18:57:57"), which breaks the OpenAPI `date-time` format | REG-009 (unit) + every API case (OpenAPI validation) | every response time carries a UTC offset | open |
 | REG-010 | 2026-12-17 | Test isolation lost on in-memory SQLite: `app_client` (and the API suite's schema loader) start the app's lifespan, whose `create_all` borrows the one shared connection and, on return to the pool, rolls back `db_session`'s outer transaction; later commits persist into the next test | REG-010 (integration) + IT-INFRA-002 | the outer transaction is still open after the client starts and serves a request | fixed |

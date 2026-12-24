@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Cookie, Depends, Request
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -20,6 +19,7 @@ from app.domain.catalog import Role
 from app.domain.email_policy import EmailPolicy
 from app.domain.generation import Provider
 from app.domain.security import hash_token
+from app.repositories import SessionRepository
 from app.services.email_policy import build_email_policy
 from app.storage import Storage
 
@@ -73,7 +73,7 @@ def get_current_session(
     """Return the session for the cookie, or raise 401 (missing, unknown, expired) or 403 (suspended)."""
     if not token:
         raise UnauthorizedError("Not signed in")
-    row = db.scalar(select(UserSession).where(UserSession.token_hash == hash_token(token)))
+    row = SessionRepository(db).by_token_hash(hash_token(token))
     if row is None:
         raise UnauthorizedError("Not signed in")
     expires = row.expires_at

@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Cookie, Depends, File, Query, Request, Response, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -50,6 +50,7 @@ from app.domain.security import (
     verify_password,
 )
 from app.providers.mail import MailError, send_mail
+from app.repositories import UserRepository
 from app.schemas.auth import (
     AdminLoginRequest,
     EmailCode,
@@ -247,7 +248,7 @@ def signup(
     verdict = policy.check(body.email, typo_confirmed=body.confirm_email_domain)
     if not verdict.accepted:
         raise _email_refused(verdict)
-    if db.scalar(select(User).where(User.email == body.email)):
+    if UserRepository(db).by_email(body.email):
         raise ConflictError("An account with this email already exists.")
     details = pending_signups.Details(body.email, hash_password(body.password), body.display_name, body.business_name)
     if not settings.email_enabled:
@@ -296,7 +297,7 @@ def signup_verify(
     details = pending_signups.details(row)
     pending_signups.finish(db, details.email)
     db.commit()
-    if db.scalar(select(User).where(User.email == details.email)):
+    if UserRepository(db).by_email(details.email):
         raise ConflictError("An account with this email already exists.")
     return _create_account(db, settings, response, details, verified=True)
 
@@ -328,7 +329,7 @@ def login(
     presented: str | None = Cookie(default=None, alias=SESSION_COOKIE),
 ) -> User:
     """Sign in with email and password and set the session cookie."""
-    user = db.scalar(select(User).where(User.email == body.email))
+    user = UserRepository(db).by_email(body.email)
     # Always run one password check so timing does not reveal which emails exist.
     ok = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
     if user is None or not ok:
@@ -360,7 +361,7 @@ def admin_login(
     The three are checked together and one message covers every failure, so nothing reveals which part was wrong
     or whether the email belongs to an admin.
     """
-    user = db.scalar(select(User).where(User.email == body.email))
+    user = UserRepository(db).by_email(body.email)
     password_ok = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
     if user is not None and password_ok:
         _apply_bootstrap_admin(settings, user)  # development and test only
@@ -557,7 +558,7 @@ def verify_link(token: str = Query(max_length=200), db: Session = Depends(get_db
         or otc.link_status(expires_at=row.expires_at, used_at=row.used_at, now=now) is not otc.CodeStatus.VALID
     ):
         return RedirectResponse("/next/?email_link=invalid", status_code=303)
-    user = db.get(User, row.user_id)
+    user = UserRepository(db).get(row.user_id)
     row.used_at = now
     if user is not None and user.email_verified_at is None:
         _mark_verified(db, user)
@@ -570,7 +571,7 @@ def forgot_password(
     body: ForgotPasswordRequest, request: Request, settings: RequestSettings, db: Session = Depends(get_db)
 ) -> MessageRead:
     """Email a reset link when the address has an account. The answer is the same either way, so it leaks nothing."""
-    user = db.scalar(select(User).where(User.email == body.email))
+    user = UserRepository(db).by_email(body.email)
     if user is not None and user.is_active and settings.email_enabled:
         now = datetime.now(UTC)
         sent_today, first_today, last = one_time_links.sends_in_last_day(db, user.id, otc.RESET_LINK, now)
@@ -601,7 +602,7 @@ def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_db)) ->
         or otc.link_status(expires_at=row.expires_at, used_at=row.used_at, now=now) is not otc.CodeStatus.VALID
     ):
         raise BadRequestError("This reset link has expired or was already used. Ask for a new one.")
-    user = db.get(User, row.user_id)
+    user = UserRepository(db).get(row.user_id)
     if user is None or not user.is_active:
         raise BadRequestError("This reset link has expired or was already used. Ask for a new one.")
     row.used_at = now

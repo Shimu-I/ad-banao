@@ -194,7 +194,6 @@ def test_the_database_refuses_a_second_brand_with_the_same_name(db_session, mode
 
 
 @pytest.mark.tc("REG-007", "IT-REPO-001")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="P2-04")
 def test_the_ad_list_needs_at_most_three_statements(db_session, model_factories):
     from app.api.v1.ads import list_ads
 

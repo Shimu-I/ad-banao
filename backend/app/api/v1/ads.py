@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Response
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.common import UPLOADED_IMAGE, Offset, PathId, QueryId, binary_route, reject_bad_words
@@ -26,7 +25,6 @@ from app.db import activity
 from app.db.models import (
     Ad,
     AdStatus,
-    Brand,
     CheckModule,
     CheckResult,
     Product,
@@ -51,6 +49,7 @@ from app.domain.generation import generate_copy
 from app.domain.grounding import facts_from_product
 from app.domain.images import ImageRejected, inspect_image, save_image
 from app.domain.profile_checks import blocked_for, check_product
+from app.repositories import AdRepository, ProductRepository
 from app.schemas.ads import AdAiBackground, AdCreate, AdRead, AdRewrite, AdUpdate, CheckRead, VerificationRead
 from app.storage import Storage
 from app.verification.ads import overall, verify_ad
@@ -59,15 +58,15 @@ router = APIRouter(tags=["ads"])
 
 
 def _get_product(db: Session, user: User, product_id: int) -> Product:
-    product = db.get(Product, product_id)
-    if product is None or product.brand.user_id != user.id:
+    product = ProductRepository(db).get_owned(user.id, product_id)
+    if product is None:
         raise NotFoundError("Product not found")
     return product
 
 
 def _get_ad(db: Session, user: User, ad_id: int) -> Ad:
-    ad = db.get(Ad, ad_id)
-    if ad is None or ad.product.brand.user_id != user.id:
+    ad = AdRepository(db).get_owned(user.id, ad_id)
+    if ad is None:
         raise NotFoundError("Ad not found")
     return ad
 
@@ -173,18 +172,8 @@ def list_ads(
     user: User = Depends(get_current_user),
 ) -> list[AdRead]:
     """The signed-in user's ads, newest first."""
-    stmt = (
-        select(Ad)
-        .join(Product, Ad.product_id == Product.id)
-        .join(Brand, Product.brand_id == Brand.id)
-        .where(Brand.user_id == user.id)
-        .order_by(Ad.id.desc())
-        .limit(limit)
-        .offset(offset)
-    )
-    if product_id is not None:
-        stmt = stmt.where(Ad.product_id == product_id)
-    return [_read(ad) for ad in db.scalars(stmt)]
+    ads = AdRepository(db).list_owned(user.id, product_id=product_id, limit=limit, offset=offset)
+    return [_read(ad) for ad in ads]
 
 
 @router.get("/ads/{ad_id}", response_model=AdRead)

@@ -30,6 +30,7 @@ from app.domain.grounding import facts_from_product
 from app.domain.images import CONTENT_TYPES, MIN_SIDE_PRODUCT, ImageRejected, inspect_image, save_image
 from app.domain.normalize import price_pair_problem
 from app.domain.profile_checks import blocked_for, check_product
+from app.repositories import ProductRepository
 from app.schemas.profiles import (
     GenerateCopyRequest,
     GeneratedCopyRead,
@@ -48,8 +49,8 @@ router = APIRouter(prefix="/products", tags=["products"])
 
 def _get_product(db: Session, user: User, product_id: int) -> Product:
     """A product belongs to the user who owns its brand. Others get 404, as if it did not exist."""
-    product = db.get(Product, product_id)
-    if product is None or product.brand.user_id != user.id:
+    product = ProductRepository(db).get_owned(user.id, product_id)
+    if product is None:
         raise NotFoundError("Product not found")
     return product
 
@@ -114,19 +115,9 @@ def list_products(
     user: User = Depends(get_current_user),
 ) -> list[Product]:
     """List the signed-in user's products, optionally for one brand or including archived ones."""
-    stmt = (
-        select(Product)
-        .join(Brand, Product.brand_id == Brand.id)
-        .where(Brand.user_id == user.id)
-        .order_by(Product.id)
-        .limit(limit)
-        .offset(offset)
+    return ProductRepository(db).list_owned(
+        user.id, brand_id=brand_id, include_archived=include_archived, limit=limit, offset=offset
     )
-    if brand_id is not None:
-        stmt = stmt.where(Product.brand_id == brand_id)
-    if not include_archived:
-        stmt = stmt.where(Product.is_archived.is_(False))
-    return list(db.scalars(stmt))
 
 
 @router.get("/{product_id}", response_model=ProductRead)
