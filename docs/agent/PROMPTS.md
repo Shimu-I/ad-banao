@@ -8,8 +8,8 @@ Paste one prompt to start a phase. Use "Resume" for every later session in the s
 Resume AdBanao work. Follow CLAUDE.md's work protocol exactly: read docs/agent/STATE.md, take the active task (or the next
 todo whose deps are done), read only that task's section in docs/agent/phases/. Implement it to its acceptance criteria,
 follow docs/agent/TESTING.md (catalogue cases first, `make verify-fast` while working, `make verify` before commit, e2e/security
-when required, read only reports/summary.md), update TASKS.md and STATE.md in the same commit, and open a PR. Stop and ask before anything listed in
-CLAUDE.md step 8. When the task is done, report: task id, PR link, what changed, how verified, next task.
+when required, read only reports/summary.md), update TASKS.md and STATE.md in the same commit, and push to `agent/work` (its one draft PR; never a new branch or PR). Stop and ask before anything listed in
+CLAUDE.md step 8. When the task is done, report: task id, commits and the draft PR link, what changed, how verified, next task.
 ```
 
 ## P0 — Demo stabilisation

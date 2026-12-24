@@ -4,7 +4,7 @@ phase: P2 (started 2026-12-24 at the user's request; P1 people items still open:
 active: P2-01..03 done on agent/work (draft PR #203); next P2-04 repositories
 branch: agent/work -> draft PR into step-01-repo-setup (CLAUDE.md HARD RULE); the user merges
 last_green: 2026-12-19 verify-e2e PASS on compose (newman 219, selenium 13+11); make verify: see reports/summary.md (golden test red until P1-31)
-plan: local first (ADR 0013): P0-P7 on the local stack, go live once in P8; no direct pushes to step-01-repo-setup; open a PR instead (Render deploys it after CI passes)
+plan: local first (ADR 0013): P0-P7 on the local stack, go live once in P8; only agent/work is pushed; the user merges its draft PR (Render deploys after CI passes)
 next: P2-04 (repositories, IT-REPO-001), then P2-05 AdService; P1 exit gate (verify-security, evidence site) still owed
 
 ## notes (current task only)

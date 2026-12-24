@@ -91,7 +91,8 @@ TSDoc on every exported symbol (`/** ... @param ... @returns ... */`). React com
 - All user text through i18n keys (en, bn).
 
 ## 10. Git and review
-- Branch `<type>/<task-id>-<slug>`; Conventional Commits with task id; PR <= ~400 changed lines; squash merge.
+- One work branch, `agent/work`, with one standing draft PR to `step-01-repo-setup` (CLAUDE.md HARD RULE); no branch or PR
+  per task. Conventional Commits with task id. The agent never merges, approves or marks the PR ready; the user merges.
 - PR template sections: What, Why (task id), How tested, Screenshots, Migration, Rollback, Checklist (DoD).
 - Review labels: blocking / suggestion / nit. Reviewer checks layering, tests, errors, security, naming, docs.
 
