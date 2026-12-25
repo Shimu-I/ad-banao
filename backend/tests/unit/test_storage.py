@@ -5,6 +5,7 @@ The S3 case runs only when S3_TEST_* is set (CI starts a moto S3 server).
 
 import os
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -142,3 +143,32 @@ def test_a_storage_that_cannot_be_used_says_so(tmp_path):
     for broken in (LocalStorage(in_the_way), no_table, nobody_listens):
         with pytest.raises(StorageUnavailableError):
             broken.check()
+
+
+@pytest.mark.tc("IT-STOR-002")
+def test_a_folder_lists_its_objects_with_age_and_size(storage):
+    folder = f"t{uuid.uuid4().hex}"
+    start = datetime.now(UTC) - timedelta(seconds=2)  # S3 keeps whole seconds
+    assert list(storage.objects(folder)) == []
+    for name in ("a.jpg", "b.jpg"):
+        storage.put(f"{folder}/{name}", b"12345", "image/jpeg")
+    storage.put(f"{folder}x/c.jpg", b"1", "image/jpeg")  # a folder whose name starts the same
+
+    found = sorted(storage.objects(folder), key=lambda one: one.key)
+
+    assert [(one.key, one.size_bytes) for one in found] == [(f"{folder}/a.jpg", 5), (f"{folder}/b.jpg", 5)]
+    assert all(start <= one.stored_at <= datetime.now(UTC) + timedelta(seconds=2) for one in found)
+    assert storage.stored_at(f"{folder}/a.jpg") == found[0].stored_at
+    assert storage.stored_at(f"{folder}/missing.jpg") is None
+
+
+@pytest.mark.tc("IT-STOR-002")
+def test_only_an_object_older_than_the_moment_is_deleted(storage):
+    k = key()
+    storage.put(k, b"x", "image/jpeg")
+
+    assert storage.delete_older(k, datetime.now(UTC) - timedelta(hours=1)) is False
+    assert storage.exists(k)
+    assert storage.delete_older(k, datetime.now(UTC) + timedelta(hours=1)) is True
+    assert not storage.exists(k)
+    assert storage.delete_older(k, datetime.now(UTC) + timedelta(hours=1)) is False

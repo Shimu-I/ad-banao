@@ -89,6 +89,7 @@ Settings online (secret values are typed into Render, never committed):
 | `DATABASE_URL` | The Supabase connection string |
 | `FRONTEND_ORIGIN` | The service's own `https://` address |
 | `STORAGE_BACKEND` | `database` (photos in PostgreSQL) or `s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL`, `S3_REGION`; never `local` online |
+| `STORAGE_GC_DELETE` | `true` lets the daily clean-up delete unused pictures; default `false`, it only logs them ([below](#unused-pictures)) |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Known issue: `httpx` is missing from `backend/requirements.txt`, so these cannot run in the image yet (P1-22) |
 | `APP_CLIENT_IP_HEADER` | The header in which the host's proxy writes the visitor's address, used by the rate limits. Check at go-live that a made-up value is overwritten (Render sits behind Cloudflare, whose header is `CF-Connecting-IP`); empty = the first `X-Forwarded-For` entry |
 | `SENTRY_DSN` | Optional: where error reports go (a free Sentry project). Empty = none. What is sent: [10-security-and-privacy.md](10-security-and-privacy.md#privacy) |
@@ -111,6 +112,19 @@ and the image details are in the archive: [30-first-deployment.md](archive/30-fi
 
 - **Each person** can download a backup of their own brands, products, ads and pictures and import it again (Profile → Your data and account, [features/account-data.md](features/account-data.md)).
 - **The whole database** is not backed up by us yet; the free Supabase plan keeps no downloadable daily backups. Planned with go-live: a daily database backup to free object storage with one restore tried (P8).
+
+## Unused pictures
+
+Once a day the server looks for pictures that nothing uses: bytes older than a day without a row in `files`, and files marked as deleted
+more than 7 days ago ([ADR 0029](adr/0029-file-clean-up.md)). It logs one line, for example
+`file clean-up: deleted=False rows=0 objects=3 bytes=812345 objects_seen=240`, and deletes nothing until `STORAGE_GC_DELETE=true`.
+
+1. Read the numbers for a few days. `objects` should be a small part of `objects_seen`. If it is nearly all of them, the server is connected to
+   the wrong database or folder: do not switch deleting on.
+2. Set `STORAGE_GC_DELETE=true` and restart. Deleted pictures cannot be brought back.
+
+By hand, from `backend/`: `python -m app.cli clean-files` counts, `python -m app.cli clean-files --delete` deletes. Never delete where several databases share
+one upload folder or bucket: each knows only its own pictures. With `s3` the key needs permission to list the bucket.
 
 ## Keeping the free server awake
 

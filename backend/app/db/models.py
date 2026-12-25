@@ -915,6 +915,7 @@ class RateLimitBucket(Base):
 class Job(Base):
     """Long work waiting for, held by, or finished by the job worker (ADR 0012, migration 0014).
 
+    `user_id` is the person who asked, or empty for the app's own daily work (migration 0041).
     `payload` is what the work needs, `result` what it made, `error` the refusal as the API would have answered it.
     While it runs, `locked_by` names the claim and `heartbeat_at` says that the worker is still alive.
     """
@@ -923,10 +924,18 @@ class Job(Base):
     __table_args__ = (
         CheckConstraint("status in ('queued', 'running', 'succeeded', 'failed')", name="status"),
         Index("ix_jobs_status_run_after", "status", "run_after"),
+        # Two servers may both find that a daily job is due; only one of them can queue it.
+        Index(
+            "ix_jobs_kind_waiting",
+            "kind",
+            unique=True,
+            postgresql_where=sa_text("user_id IS NULL AND finished_at IS NULL"),
+            sqlite_where=sa_text("user_id IS NULL AND finished_at IS NULL"),
+        ),
     )
 
     id: Mapped[PrimaryKey]
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(40))
     payload: Mapped[dict[str, Any]] = mapped_column(JSON_DOCUMENT)
     status: Mapped[str] = mapped_column(String(20), default=JobStatus.QUEUED, server_default=JobStatus.QUEUED.value)

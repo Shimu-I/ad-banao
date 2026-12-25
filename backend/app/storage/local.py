@@ -2,10 +2,13 @@
 
 import os
 import tempfile
+from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.storage.errors import StorageUnavailableError
 from app.storage.keys import check_key
+from app.storage.objects import StoredObject
 
 
 class LocalStorage:
@@ -43,6 +46,33 @@ class LocalStorage:
     def delete(self, key: str) -> None:
         """Remove the key's file, if present."""
         self._path(key).unlink(missing_ok=True)
+
+    def objects(self, folder: str) -> Iterator[StoredObject]:
+        """Every file in the folder, half-written ones of a crashed upload included."""
+        parent = self.root / folder
+        for path in parent.iterdir() if parent.is_dir() else ():
+            key = f"{folder}/{path.name}"
+            try:
+                found = path.stat()
+            except FileNotFoundError:  # deleted since the folder was read
+                continue
+            if path.is_file():
+                yield StoredObject(key, datetime.fromtimestamp(found.st_mtime, UTC), found.st_size)
+
+    def stored_at(self, key: str) -> datetime | None:
+        """When the file was last written, or None."""
+        try:
+            return datetime.fromtimestamp(self._path(key).stat().st_mtime, UTC)
+        except FileNotFoundError:
+            return None
+
+    def delete_older(self, key: str, before: datetime) -> bool:
+        """Remove the file if it was written before the moment."""
+        stored_at = self.stored_at(key)
+        if stored_at is None or stored_at >= before:
+            return False
+        self.delete(key)
+        return True
 
     def check(self) -> None:
         """Raise StorageUnavailableError unless files can be written to the folder."""

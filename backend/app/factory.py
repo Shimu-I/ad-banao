@@ -42,10 +42,13 @@ from app.db import models  # noqa: F401  (importing registers the tables on Base
 from app.db.session import Base
 from app.demo import seed_demo
 from app.domain.images import MAX_BYTES
+from app.domain.jobs import SystemJobKind
 from app.jobs.worker import JobWorker
 from app.rendering.render import shapes_complex_text
 from app.resources import AppResources, build_resources
 from app.services.ad_jobs import ad_job_handler
+from app.services.file_cleanup import FileCleanup, with_file_cleanup
+from app.services.uow import UnitOfWork
 
 log = logging.getLogger(__name__)
 
@@ -87,8 +90,10 @@ def _start_job_worker(resources: AppResources) -> JobWorker | None:
     """Start the thread that runs queued jobs; None on SQLite or when switched off, where jobs run in the request."""
     if resources.engine.dialect.name != "postgresql" or not resources.settings.app.job_worker:
         return None
-    handler = ad_job_handler(resources.sessionmaker, resources.storage, resources.providers, resources.settings)
-    worker = JobWorker(resources.sessionmaker, handler)
+    ads = ad_job_handler(resources.sessionmaker, resources.storage, resources.providers, resources.settings)
+    cleanup = FileCleanup(lambda: UnitOfWork(resources.sessionmaker), resources.storage)
+    handler = with_file_cleanup(cleanup, ads, delete=resources.settings.storage.gc_delete)
+    worker = JobWorker(resources.sessionmaker, handler, daily=[SystemJobKind.FILES_GC])
     worker.start()
     return worker
 

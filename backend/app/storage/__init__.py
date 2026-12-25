@@ -4,7 +4,8 @@ The database stores only a *key* such as ``products/<sha256>.jpg``. The same key
 so moving from disk to a bucket changes no database rows.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from datetime import datetime
 from typing import Protocol
 
 from sqlalchemy.orm import Session
@@ -13,6 +14,7 @@ from app.core.config import Settings
 from app.storage.database import DatabaseStorage
 from app.storage.errors import StorageUnavailableError as StorageUnavailableError
 from app.storage.local import LocalStorage
+from app.storage.objects import StoredObject as StoredObject
 from app.storage.s3 import S3Storage
 
 
@@ -33,6 +35,18 @@ class Storage(Protocol):
 
     def delete(self, key: str) -> None:
         """Remove what is stored under the key, if anything."""
+        ...
+
+    def objects(self, folder: str) -> Iterable[StoredObject]:
+        """Everything whose key is directly in this folder, in no particular order."""
+        ...
+
+    def stored_at(self, key: str) -> datetime | None:
+        """When the bytes under the key were last written (UTC), or None when there are none."""
+        ...
+
+    def delete_older(self, key: str, before: datetime) -> bool:
+        """Remove the key unless its bytes were written at or after this moment; True when it was removed."""
         ...
 
     def check(self) -> None:

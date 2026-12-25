@@ -13,7 +13,7 @@ erDiagram
     users ||--o{ notifications : "receives (cascade)"
     users ||--o{ issue_reports : "files (set null)"
     users ||--o{ one_time_codes : "is emailed links (cascade)"
-    users ||--o{ jobs : "asked for (cascade)"
+    users |o--o{ jobs : "asked for (cascade)"
     users ||--o{ workspace_members : "belongs to (cascade)"
     workspaces ||--o{ workspace_members : "has (cascade)"
     workspaces ||--o{ brands : "owns (restrict)"
@@ -64,12 +64,12 @@ erDiagram
 | `pending_signups` | A sign-up waiting for its emailed code (no account yet) | `email`, `password_hash`, `code_hash`, `attempts`, `expires_at` |
 | `notifications` | Notices under the bell | `user_id` (cascade), `title` (160), `body` (text, 5000 used), `kind` (`message`, `signup`, `report`), `read_at`; row-level security on PostgreSQL |
 | `issue_reports` | A problem reported from the ad maker | `user_id` (set null), `message`, `page`, `status` (`open`, `resolved`), `reply`, `resolved_at` |
-| `jobs` | Long work for the job worker ([ADR 0012](adr/0012-postgres-job-queue.md), [ADR 0019](adr/0019-jobs-on-request-and-final-refusals.md)) | `user_id` (cascade), `kind` (`ad.generate_copy`, `ad.ai_background`, `ad.render`), `payload`, `status` (`queued`, `running`, `succeeded`, `failed`, CHECK), `attempts`, `max_attempts`, `run_after`, `locked_by` (the claim), `heartbeat_at`, `result`, `error`, `finished_at` (deleted 7 days later, when the person queues again); row-level security on PostgreSQL |
+| `jobs` | Long work for the job worker ([ADR 0012](adr/0012-postgres-job-queue.md), [ADR 0019](adr/0019-jobs-on-request-and-final-refusals.md)) | `user_id` (cascade; empty for the app's own jobs), `kind` (`ad.generate_copy`, `ad.ai_background`, `ad.render`, `files.gc`), `payload`, `status` (`queued`, `running`, `succeeded`, `failed`, CHECK), `attempts`, `max_attempts`, `run_after`, `locked_by` (the claim), `heartbeat_at`, `result`, `error`, `finished_at` (deleted 7 days later, when the person queues again); row-level security on PostgreSQL |
 | `rate_limit_buckets` | Counters of the rate limits ([ADR 0020](adr/0020-rate-limits-in-postgres.md)) | `bucket` (group, kind and a digest, never the address or email), `window_start` (together the key), `count`; deleted after about a day; row-level security on PostgreSQL |
 | `stored_files` | Uploaded bytes when `STORAGE_BACKEND=database` | `key`, `content_type`, `data`, `size_bytes` |
 
 Migrations so far: `0001` initial schema, `0002` brand owner, `0003` admin roles and activity, `0004` admin secret
-word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger, `0024` citext email, `0025` credentials and admin factors, `0026` account role, status and canonical email, `0027` session details, `0028` one-time code columns, `0029` identity backfill, `0030` workspaces, `0031`-`0033` `workspace_id` (add, fill, require), `0034` catalogue tables, `0035` catalogue columns, `0036` catalogue backfill, `0037` catalogue rules, `0038` files and product images, `0039` links to files, `0040` files backfill. Production is on `0013` (checked in Supabase on 2026-12-22).
+word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger, `0024` citext email, `0025` credentials and admin factors, `0026` account role, status and canonical email, `0027` session details, `0028` one-time code columns, `0029` identity backfill, `0030` workspaces, `0031`-`0033` `workspace_id` (add, fill, require), `0034` catalogue tables, `0035` catalogue columns, `0036` catalogue backfill, `0037` catalogue rules, `0038` files and product images, `0039` links to files, `0040` files backfill, `0041` jobs without a person. Production is on `0013` (checked in Supabase on 2026-12-22).
 
 Columns that are still in the database but no longer used, until P3-11 drops them: `users.password_hash`, `admin_secret_hash`, `avatar_path`,
 `role`, `is_active` and `email_code_*`, `user_sessions.admin_verified`, `one_time_codes.used_at` and `created_at`,
@@ -98,6 +98,7 @@ events (P3-10).
 | Constraints have predictable names | `pk_`, `fk_`, `uq_`, `ck_` and `ix_` plus table and columns, from the naming convention in `app/db/conventions.py` |
 | Ids do not run out | `bigint` on PostgreSQL |
 | A file in use stays | Links to `files` use RESTRICT, and carry the workspace, so a file from another one is refused ([ADR 0028](adr/0028-files-catalogue.md)) |
+| Unused pictures go, used ones never | The daily job `files.gc` looks at rows, ads and the age of the bytes; it only reports unless `STORAGE_GC_DELETE=true` ([ADR 0029](adr/0029-file-clean-up.md)) |
 | The original photo is provable | Its SHA-256 is stored in `files` ([ADR 0002](adr/0002-photo-never-regenerated.md)) |
 
 ## The ad scene

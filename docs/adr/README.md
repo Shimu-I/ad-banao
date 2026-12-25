@@ -33,6 +33,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0026](0026-workspace-roles-and-triggers.md) | Workspace roles, the X-Workspace header and triggers for the previous code | Proposed (P3-03) |
 | [0027](0027-catalogue-tables.md) | Details of brands and products in tables, and names the database keeps unique | Proposed (P3-04) |
 | [0028](0028-files-catalogue.md) | One row per stored picture and workspace | Proposed (P3-05) |
+| [0029](0029-file-clean-up.md) | A daily clean-up that only reports until it is switched on | Proposed (P3-06) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

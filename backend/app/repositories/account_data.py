@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import String, cast, delete, func, or_, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -29,6 +29,7 @@ from app.db.models import (
 from app.domain.catalog import WorkspaceRole
 from app.repositories.catalogue import brand_details, product_details
 from app.repositories.files import FileRepository
+from app.repositories.unused_files import ads_naming
 
 
 @dataclass(frozen=True)
@@ -95,6 +96,4 @@ class AccountDataRepository:
     def picture_in_use(self, key: str) -> bool:
         """Whether any row still points at this stored file (the same picture is shared by its hash)."""
         uses = select(File.id).where(File.storage_key == key)
-        # TODO(P3-07): ads name their pictures by key, and code before P3-05 made them without a row in files.
-        ads = select(Ad.id).where(or_(Ad.rendered_image_path == key, cast(Ad.scene, String).like(f"%{key}%")))
-        return self.session.scalar(uses.union_all(ads).limit(1)) is not None
+        return self.session.scalar(uses.union_all(ads_naming(key)).limit(1)) is not None

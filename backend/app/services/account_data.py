@@ -26,7 +26,7 @@ from app.db.models import Ad, AdStatus, Brand, File, Product, User
 from app.domain import events
 from app.domain.catalog import Currency, Language, Role
 from app.domain.events import DomainEvent
-from app.domain.images import CONTENT_TYPES, ImageRejected, inspect_image
+from app.domain.images import ImageRejected, inspect_image
 from app.domain.naming import numbered_name
 from app.domain.normalize import price_pair_problem
 from app.domain.security import DUMMY_HASH, verify_password
@@ -40,7 +40,7 @@ from app.repositories import (
     WorkspaceRepository,
 )
 from app.schemas.profiles import normalize_hex_color
-from app.services.files import StoredImage, register, stored_image
+from app.services.files import KIND_OF_FOLDER, StorageService, StoredImage, register
 from app.services.uow import UnitOfWork
 from app.services.uploads import Picture
 from app.services.workspaces import scope
@@ -269,6 +269,7 @@ def _read_zip(raw: bytes) -> tuple[dict[str, Any], dict[str, bytes]]:
 
 def _good_pictures(files: dict[str, bytes], storage: Storage) -> dict[str, StoredImage]:
     """Store each picture that really is the image its name says (SHA-256); return them by key."""
+    pictures = StorageService(storage)
     good: dict[str, StoredImage] = {}
     for key, data in files.items():
         stem, _, ext = key.rpartition("/")[2].partition(".")
@@ -280,9 +281,7 @@ def _good_pictures(files: dict[str, bytes], storage: Storage) -> dict[str, Store
             continue
         if info.extension != "." + ext:
             continue
-        if not storage.exists(key):
-            storage.put(key, data, CONTENT_TYPES[info.extension])
-        good[key] = stored_image(key, info)
+        good[key] = pictures.save(data, info, KIND_OF_FOLDER[key.partition("/")[0]])
     return good
 
 

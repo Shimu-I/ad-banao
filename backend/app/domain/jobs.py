@@ -10,6 +10,9 @@ STALE_AFTER = timedelta(minutes=5)
 KEEP_FINISHED = timedelta(days=7)
 """Finished jobs older than this are deleted: they hold the words a person typed and nobody polls them any more."""
 
+DAILY = timedelta(days=1)
+"""How long after one daily job was queued the next one of its kind may be."""
+
 _FIRST_WAIT_SECONDS = 30
 _WAIT_GROWTH = 4
 
@@ -20,6 +23,12 @@ class JobKind(StrEnum):
     AD_GENERATE_COPY = "ad.generate_copy"
     AD_AI_BACKGROUND = "ad.ai_background"
     AD_RENDER = "ad.render"
+
+
+class SystemJobKind(StrEnum):
+    """What a job does that no person asked for; it is never shown through the API."""
+
+    FILES_GC = "files.gc"
 
 
 class JobStatus(StrEnum):

@@ -91,6 +91,9 @@ class StorageSettings(BaseSettings):
         default="", validation_alias=_env("storage_s3_secret_access_key", "s3_secret_access_key")
     )
     s3_region: str = Field(default="auto", validation_alias=_env("storage_s3_region", "s3_region"))
+    # STORAGE_GC_DELETE=true: the daily clean-up deletes pictures that nothing uses. Otherwise it only logs what it
+    # would delete. Leave it off where several databases share one folder or bucket: each sees only its own pictures.
+    gc_delete: bool = False
 
 
 class AiSettings(BaseSettings):

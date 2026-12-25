@@ -11,6 +11,7 @@ from app.repositories.health import HealthRepository
 from app.repositories.notifications import NotificationRepository
 from app.repositories.rate_limits import RateLimitRepository
 from app.repositories.reports import ReportRepository
+from app.repositories.unused_files import UnusedFileRepository
 from app.repositories.users import SessionRepository, UserRepository
 from app.repositories.workspaces import WorkspaceRepository
 
@@ -31,6 +32,7 @@ __all__ = [
     "RateLimitRepository",
     "ReportRepository",
     "SessionRepository",
+    "UnusedFileRepository",
     "UserRepository",
     "WorkspaceRepository",
 ]

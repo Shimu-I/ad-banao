@@ -4,12 +4,15 @@
     python -m app.cli set-secret   someone@example.com [--secret-word WORD]
     python -m app.cli remove-admin someone@example.com
     python -m app.cli list-admins
+    python -m app.cli clean-files [--delete]
     python -m app.cli openapi [--write]
 
 This is the way to create the first admin in production, where the ADMIN_EMAILS list is ignored.
 The person must already have signed up. An admin signs in on the admin page with email,
 password and a secret word; the word is stored only as a hash. Without --secret-word the
 command asks for it (typing is hidden), which keeps it out of your shell history.
+
+`clean-files` counts the stored pictures that nothing uses; with --delete it deletes them (docs/07-operations.md).
 
 `openapi` prints the API's OpenAPI document as JSON; with --write (`make openapi`) it updates the reviewed copy.
 """
@@ -32,6 +35,9 @@ from app.domain.catalog import AccountStatus, Role
 from app.domain.roles import secret_word_problem
 from app.domain.security import hash_password, normalize_email
 from app.factory import create_app
+from app.resources import build_resources
+from app.services.file_cleanup import FileCleanup
+from app.services.uow import UnitOfWork
 
 CONTRACT_FILE = ENV_FILE.parent / "tests" / "contract" / "openapi.json"
 """The reviewed OpenAPI document (LINT-API-014)."""
@@ -122,6 +128,19 @@ def _remove_admin(email: str) -> int:
         return 0
 
 
+def _clean_files(*, delete: bool) -> int:
+    resources = build_resources(get_settings())
+    try:
+        found = FileCleanup(lambda: UnitOfWork(resources.sessionmaker), resources.storage).run(delete=delete)
+    finally:
+        resources.engine.dispose()
+    done = "Deleted" if delete else "Would delete"
+    print(
+        f"{done} {found.rows} rows and {found.objects} of {found.objects_seen} stored pictures ({found.bytes} bytes)."
+    )
+    return 0
+
+
 def openapi_document() -> dict[str, Any]:
     """The API's OpenAPI document, the same on every machine: it does not read .env and opens no database."""
     return create_app(Settings(_env_file=None, app_env="development", sentry_dsn="")).openapi()
@@ -146,11 +165,14 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--secret-word", default=None)
     sub.add_parser("remove-admin").add_argument("email")
     sub.add_parser("list-admins")
+    sub.add_parser("clean-files").add_argument("--delete", action="store_true")
     sub.add_parser("openapi").add_argument("--write", action="store_true")
     args = parser.parse_args(argv)
 
     if args.cmd == "openapi":
         return _export_openapi(write=args.write)
+    if args.cmd == "clean-files":
+        return _clean_files(delete=args.delete)
     if args.cmd == "make-admin":
         return _make_admin(args.email, args.secret_word)
     if args.cmd == "set-secret":

@@ -6,7 +6,8 @@ slow job is told apart from a dead worker.
 
 import logging
 import threading
-from collections.abc import Callable, Iterator
+import time
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from typing import Any
 
@@ -15,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.core.request_context import request_id_var
+from app.domain.jobs import SystemJobKind
 from app.jobs.queue import ClaimedJob, JobQueue
 
 Sessions = Callable[[], AbstractContextManager[Session]]
@@ -25,6 +27,7 @@ Handler = Callable[[ClaimedJob], dict[str, Any]]
 
 HEARTBEAT_SECONDS = 30.0
 IDLE_SECONDS = 15.0  # new jobs wake the worker at once; this is for retries and jobs another instance left behind
+DAILY_CHECK_SECONDS = 3600.0  # how often to ask whether a daily job is due; also at every start
 STOP_SECONDS = 20.0  # hosts give a stopping container about 30 s
 
 log = logging.getLogger(__name__)
@@ -36,12 +39,14 @@ class JobWorker:
     Args:
         sessions: Opens the worker's own short transactions.
         handle: Does the work of one job.
+        daily: The app's own jobs that the thread queues once a day.
     """
 
-    def __init__(self, sessions: Sessions, handle: Handler) -> None:
+    def __init__(self, sessions: Sessions, handle: Handler, daily: Sequence[SystemJobKind] = ()) -> None:
         """Keep the session source and the handler; nothing runs until start or run_next."""
         self._sessions = sessions
         self._handle = handle
+        self._daily = daily
         self._wake = threading.Event()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -68,6 +73,13 @@ class JobWorker:
             self._thread.join(STOP_SECONDS)
             if self._thread.is_alive():
                 log.warning("job worker: still busy at shutdown; the job will be reclaimed")
+
+    def queue_daily(self) -> None:
+        """Queue the daily jobs that are due; another server may have done it already."""
+        with self._sessions() as session:
+            for kind in self._daily:
+                JobQueue(session).enqueue_daily(kind)
+            session.commit()
 
     def run_next(self, job_id: int | None = None) -> bool:
         """Run one due job (or only the named one) to its end; False when there was none."""
@@ -122,9 +134,13 @@ class JobWorker:
 
     def _loop(self) -> None:
         request_id_var.set("job-worker")
+        next_daily = time.monotonic()
         while not self._stop.is_set():
             self._wake.clear()  # before looking, so a job queued during the look wakes us again
             try:
+                if time.monotonic() >= next_daily:
+                    self.queue_daily()
+                    next_daily = time.monotonic() + DAILY_CHECK_SECONDS
                 worked = self.run_next()
             except SQLAlchemyError:
                 log.exception("job worker: the database did not answer")

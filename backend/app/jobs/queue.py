@@ -10,10 +10,20 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import and_, delete, or_, select, update
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
 from app.db.models import Job
-from app.domain.jobs import KEEP_FINISHED, MAX_ATTEMPTS, STALE_AFTER, JobKind, JobStatus, retry_wait
+from app.domain.jobs import (
+    DAILY,
+    KEEP_FINISHED,
+    MAX_ATTEMPTS,
+    STALE_AFTER,
+    JobKind,
+    JobStatus,
+    SystemJobKind,
+    retry_wait,
+)
 from app.repositories.base import Repository
 
 INTERNAL_ERROR: dict[str, Any] = {
@@ -30,8 +40,8 @@ class ClaimedJob:
     """A job this worker holds, as plain values that outlive the transaction."""
 
     id: int
-    user_id: int
-    kind: str  # a JobKind, or one that only a newer version of the app knows
+    user_id: int | None  # None for the app's own work
+    kind: str  # a JobKind or SystemJobKind, or one that only a newer version of the app knows
     payload: dict[str, Any]
     attempts: int
     token: str
@@ -53,6 +63,17 @@ class JobQueue(Repository[Job]):
         job = Job(user_id=user_id, kind=kind, payload=payload, max_attempts=max_attempts, run_after=now)
         job.status = JobStatus.QUEUED
         return self.add(job)
+
+    def enqueue_daily(self, kind: SystemJobKind) -> bool:
+        """Add the app's own daily job unless one waits, runs, or was queued within a day; True when it was added."""
+        now = datetime.now(UTC)
+        own = and_(Job.user_id.is_(None), Job.kind == kind)
+        self.session.execute(delete(Job).where(own, Job.finished_at < now - KEEP_FINISHED))
+        if self.session.scalar(select(Job.id).where(own, Job.created_at > now - DAILY).limit(1)) is not None:
+            return False
+        dialect = postgresql if self.session.get_bind().dialect.name == "postgresql" else sqlite
+        new = dialect.insert(Job).values(kind=kind, payload={}, run_after=now)
+        return self.session.scalar(new.on_conflict_do_nothing().returning(Job.id)) is not None
 
     def get_owned(self, user_id: int, job_id: int) -> Job | None:
         """The job if this person asked for it, else None."""

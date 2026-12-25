@@ -500,7 +500,13 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   each one in the pull request. No expected result changed.
 - Nothing sets `files.deleted_at` yet: a replaced photo or logo may still be shown by an ad. P3-07 links ads to files; then unused rows
   can be marked, and P3-06 deletes them.
-- P3-06 has two traps, noted in docs/agent/phases/P3.md: shared keys, and an upload that finds the bytes already there.
 - `width`, `height` and mostly `byte_size` are empty for files from before P3-05. The blob copy of P7-01 reads every file and can fill them.
 - Pictures uploaded to the old server during the deploy are stored but not linked; the old columns still name them until P3-11.
 - Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
+
+## P3-06 File clean-up
+- It only reports until `STORAGE_GC_DELETE=true` is set online. P8 (go-live): read the numbers first, then the user decides (docs/07-operations.md).
+- Nothing sets `files.deleted_at` yet (see P3-05). P3-07 should mark pictures that no product, brand or ad version uses.
+- P3-07 replaces `ads_naming` and P3-11 drops `OLD_NAMES`, both in `app/repositories/unused_files.py`.
+- With S3 an upload in the milliseconds between the age check and the delete could lose its bytes (ADR 0029).
+- Proposed catalogue rows are in the pull request; their tests carry IT-STOR-002 for now.
