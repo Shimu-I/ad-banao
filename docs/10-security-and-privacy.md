@@ -19,7 +19,7 @@ what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md)
 | Text | Rude-word filter on names, descriptions and ad text; user text is quoted as data in AI prompts and prompt-injection phrases are flagged |
 | Injection | Parameterised queries only (SQLAlchemy) |
 | CSV export | Spreadsheet formulas neutralised |
-| Errors and logs | Generic message and a request id to the client; stack traces only in the log; no query strings, secrets or personal data in logs |
+| Errors and logs | Generic message and a request id to the client; stack traces only in the log; no query strings, secrets or personal data in logs; database errors are logged without the values of the statement. PostgreSQL can still name the clashing value of a duplicate key in the log |
 | Production start | The API refuses to start with unsafe settings (non-https origin, development database password, local storage, `ADMIN_EMAILS` set) |
 | Container | Runs as a normal user, never root; hash-checked packages only |
 | Secrets | Environment variables only; `.env` ignored by git; secret scanning on GitHub |
@@ -47,6 +47,10 @@ what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md)
   ([features/account-data.md](features/account-data.md)).
 - Sign-in, sign-up, codes, password reset and AI routes are limited per network address and per account (429, [ADR 0020](adr/0020-rate-limits-in-postgres.md)).
   Addresses and emails are kept there only as digests, for about a day.
+
+- Error reports to Sentry are off unless `SENTRY_DSN` is set. A report holds the error's type, the stack with our source
+  lines, our own log text before its values are filled in, and the request id. Exception messages, variables, requests and
+  user details are never sent ([ADR 0022](adr/0022-readiness-and-error-reports.md)).
 
 ## Legal wording
 

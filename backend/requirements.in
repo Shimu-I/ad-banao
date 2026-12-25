@@ -9,4 +9,5 @@ python-multipart>=0.0.9
 Pillow>=10.0
 boto3>=1.35
 httpx>=0.27  # AI providers, Cloudflare images, Gemini photo check, mail (P1-22)
+sentry-sdk>=3.1  # error reports, only when SENTRY_DSN is set (P2-13)
 email-validator>=2.2  # sign-up address syntax and MX check, brings dnspython (P3-13)

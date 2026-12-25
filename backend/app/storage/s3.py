@@ -1,5 +1,6 @@
 """Storage in an S3-compatible bucket (Cloudflare R2, AWS S3, moto in tests)."""
 
+from app.storage.errors import StorageUnavailableError
 from app.storage.keys import check_key
 
 
@@ -19,14 +20,17 @@ class S3Storage:
         from botocore.config import Config
 
         self.bucket = bucket
-        self._client = boto3.client(
-            "s3",
-            endpoint_url=endpoint_url,
-            aws_access_key_id=access_key,
-            aws_secret_access_key=secret_key,
-            region_name=region,
-            config=Config(signature_version="s3v4", retries={"max_attempts": 3}, connect_timeout=5, read_timeout=15),
-        )
+        account = {
+            "endpoint_url": endpoint_url,
+            "aws_access_key_id": access_key,
+            "aws_secret_access_key": secret_key,
+            "region_name": region,
+        }
+        patient = Config(signature_version="s3v4", retries={"max_attempts": 3}, connect_timeout=5, read_timeout=15)
+        self._client = boto3.client("s3", **account, config=patient)
+        # The readiness check must answer within seconds, also when the bucket does not.
+        quick = Config(signature_version="s3v4", retries={"total_max_attempts": 1}, connect_timeout=3, read_timeout=5)
+        self._probe = boto3.client("s3", **account, config=quick)
 
     def put(self, key: str, data: bytes, content_type: str = "application/octet-stream") -> None:
         """Upload the bytes under the key."""
@@ -59,3 +63,12 @@ class S3Storage:
     def delete(self, key: str) -> None:
         """Delete the key from the bucket."""
         self._client.delete_object(Bucket=self.bucket, Key=check_key(key))
+
+    def check(self) -> None:
+        """Raise StorageUnavailableError unless the bucket exists and lets this app in."""
+        from botocore.exceptions import BotoCoreError, ClientError
+
+        try:
+            self._probe.head_bucket(Bucket=self.bucket)
+        except (BotoCoreError, ClientError) as exc:
+            raise StorageUnavailableError("the bucket does not answer or refuses access") from exc

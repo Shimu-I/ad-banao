@@ -4,6 +4,7 @@ import os
 import tempfile
 from pathlib import Path
 
+from app.storage.errors import StorageUnavailableError
 from app.storage.keys import check_key
 
 
@@ -42,3 +43,12 @@ class LocalStorage:
     def delete(self, key: str) -> None:
         """Remove the key's file, if present."""
         self._path(key).unlink(missing_ok=True)
+
+    def check(self) -> None:
+        """Raise StorageUnavailableError unless files can be written to the folder."""
+        try:
+            self.root.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise StorageUnavailableError("the upload folder cannot be made") from exc
+        if not os.access(self.root, os.W_OK):
+            raise StorageUnavailableError("the upload folder cannot be written to")

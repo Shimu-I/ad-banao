@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P2-13)
+- `GET /health/ready` says whether the database and the file storage answer (503 names the part that is down).
+- The access log line shows duration and user id, and with `LOG_JSON=true` also the route.
+- Optional error reports to Sentry (`SENTRY_DSN`), without personal data.
+
+### Fixed (P2-13)
+- The log line of an unexpected error carries the request id; database errors no longer log the values of the statement; the container no longer logs query strings, which could hold a password-reset token.
+
 ### Added (December 2026, P4-12)
 - **Notifications:** a bell with unread count in every signed-in top bar (also on the home page), an icon per notice, a two-line preview and a full-message overlay. Admins can send an announcement (up to 5000 characters) to one user or everyone. New table `notifications` (migration `0012`), routes `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all`, `POST /admin/notifications`, `GET /admin/notifications/sent`. See `docs/features/notifications.md`.
 - **Report a problem:** a green flag button at the bottom right of the ad maker; admins read and answer in a new Reports page and the answer reaches the person's bell. New table `issue_reports` (migration `0013`), `POST /reports`, `GET /admin/reports`, `POST /admin/reports/{id}/resolve`. See `docs/features/report-a-problem.md`.

@@ -91,6 +91,7 @@ Settings online (secret values are typed into Render, never committed):
 | `STORAGE_BACKEND` | `database` (photos in PostgreSQL) or `s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL`, `S3_REGION`; never `local` online |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Known issue: `httpx` is missing from `backend/requirements.txt`, so these cannot run in the image yet (P1-22) |
 | `APP_CLIENT_IP_HEADER` | The header in which the host's proxy writes the visitor's address, used by the rate limits. Check at go-live that a made-up value is overwritten (Render sits behind Cloudflare, whose header is `CF-Connecting-IP`); empty = the first `X-Forwarded-For` entry |
+| `SENTRY_DSN` | Optional: where error reports go (a free Sentry project). Empty = none. What is sent: [10-security-and-privacy.md](10-security-and-privacy.md#privacy) |
 | `LOG_JSON`, `LOG_LEVEL`, `PORT`, `WEB_CONCURRENCY`, `RUN_MIGRATIONS` | Logging and process settings |
 
 Settings are grouped by concern in `backend/app/core/config.py` (P2-02): `APP_*`, `DATABASE_*`, `STORAGE_*`, `AI_*`,
@@ -116,6 +117,22 @@ and the image details are in the archive: [30-first-deployment.md](archive/30-fi
 Render's free service sleeps after about 15 minutes idle. The GitHub workflow `keep-warm.yml` asks `/health` and `/health/db` every 10 minutes, so the first visit does not wait about a minute and the free Supabase database (which pauses after a week without use) keeps being used. Neither is a guarantee: a platform change can bring the sleep back.
 
 The workflow `exception-watch.yml` runs every Monday and looks on PyPI for a fix for the two open security exceptions (Pillow, and wcmatch through Semgrep). It turns red, and GitHub emails the owner, when a fix is possible; then upgrade and delete the row in `docs/testing/security.md`.
+
+## Health checks and logs
+
+| Address | Says |
+| --- | --- |
+| `/health` | The process is up. Asks nothing else; Render's health check and the container use it |
+| `/health/ready` | 200 when the database and the file storage answer, else 503 with the state of each part. For an uptime monitor. `text_shaping: missing` (no Raqm) is only reported until Bangla ads are drawn (P5-05) |
+| `/health/db` | Only the database |
+
+Do not point Render's health check at `/health/ready`: a short database outage would then restart a healthy server.
+With `STORAGE_BACKEND=s3` the check asks for the bucket itself (HeadBucket), so the key needs permission to list the bucket.
+Connecting to the database gives up after 10 seconds; `?connect_timeout=5` in `DATABASE_URL` sets another limit.
+
+Each request writes one line: method, path (never the query string), status, duration and user id. With `LOG_JSON=true` the
+line also has them as fields, plus `route` (`/api/v1/ads/{ad_id}`) for grouping. When someone quotes a request id, search
+the log for it: the access line and any traceback carry it, and so does the `request_id` tag of a Sentry report.
 
 ## Costs
 

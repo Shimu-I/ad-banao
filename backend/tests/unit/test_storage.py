@@ -120,3 +120,25 @@ def test_production_requires_a_bucket():
         _env_file=None, storage_backend="s3", s3_bucket="b", s3_access_key_id="k", s3_secret_access_key="s", **base
     )
     assert full.production_problems() == []
+
+
+@pytest.mark.tc("API-HEALTH-001")
+def test_a_reachable_storage_passes_its_check(storage):
+    storage.check()
+
+
+@pytest.mark.tc("API-HEALTH-001")
+def test_a_storage_that_cannot_be_used_says_so(tmp_path):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app.storage import DatabaseStorage, StorageUnavailableError
+
+    in_the_way = tmp_path / "a-file"
+    in_the_way.write_text("not a folder")
+    no_table = DatabaseStorage(sessionmaker(bind=create_engine("sqlite://")))
+    nobody_listens = S3Storage("b", "http://127.0.0.1:9", "k", "s", region="us-east-1")
+
+    for broken in (LocalStorage(in_the_way), no_table, nobody_listens):
+        with pytest.raises(StorageUnavailableError):
+            broken.check()

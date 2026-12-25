@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.core.request_context import REQUEST_ID_HEADER
+from app.core.request_context import REQUEST_ID_HEADER, request_id_var
 
 log = logging.getLogger("app.errors")
 
@@ -222,7 +222,12 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
-        log.exception("unhandled error on %s %s", request.method, request.url.path)
+        # This runs outside RequestIdMiddleware, which has already let go of the id.
+        token = request_id_var.set(_rid(request))
+        try:
+            log.exception("unhandled error on %s %s", request.method, request.url.path)
+        finally:
+            request_id_var.reset(token)
         return JSONResponse(
             error_body(request, INTERNAL_MESSAGE, "internal_error"),
             status_code=500,

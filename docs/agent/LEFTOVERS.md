@@ -28,8 +28,7 @@ One block per finished task. Remove a line when it is done; name the task that w
 - 4 S3 storage tests skip without S3_TEST_ENDPOINT (not P0; P1-13 test infrastructure).
 - Local start on Windows (2026-12-16): docker-compose.yml db port is now `${DB_PORT:-5432}`; this machine uses DB_PORT=5433
   (its Windows PostgreSQL 18 holds 5432). psycopg on Windows hangs ~4.5 min connecting to a stopped database unless
-  `connect_timeout` is set; worked around in `.env` (`?connect_timeout=5`). A code default (connect_args in
-  app/db/session.py `make_engine`) belongs in P2-13 (not done in P2-01). Run guide: docs/archive/36-run-locally-and-check-the-database.md.
+  `connect_timeout` is set; worked around in `.env` (`?connect_timeout=5`). Since P2-13 the default is 10 seconds. Run guide: docs/archive/36-run-locally-and-check-the-database.md.
 
 ## P0-01 Default Groq model
 - Real AI calls made locally on 2026-12-16 (both providers OK via providers_from_settings; Gemini id confirmed in
@@ -407,3 +406,12 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Owner: accept Meta's licence for the Cloudflare vision model once (docs/05-ai-engine.md); until then Gemini checks photos.
 - Budgets and health are per process until P3-09. The Gemini budget (500) is a guess; set it from AI Studio.
 - Backgrounds have their own limit per person and are not counted in the router's Cloudflare budget.
+
+## P2-13 Health and observability
+- The access line logs the numeric user id; the public id comes with P3-01 (TODO in api/v1/deps.py).
+- Raqm missing does not make `/health/ready` fail until P5-05 (TODO in services/readiness.py).
+- No Sentry project exists yet: checked against a local receiver only. Account, DSN, alerts and the uptime monitor on
+  `/health/ready`: P8-04, P8-11.
+- PostgreSQL's duplicate-key text can still put the clashing value (an email) into our own log; it is never sent to Sentry.
+- The S3 readiness check ran only against an address that does not answer (no Docker here); CI's moto job runs the good case.
+- Proposed catalogue rows are in the pull request; their tests carry API-HEALTH-001 or SEC-LOG-001 for now.

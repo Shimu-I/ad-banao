@@ -3,8 +3,11 @@
 from collections.abc import Callable
 from datetime import UTC, datetime
 
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.storage.errors import StorageUnavailableError
 from app.storage.keys import check_key
 
 
@@ -57,3 +60,13 @@ class DatabaseStorage:
             if row is not None:
                 db.delete(row)
                 db.commit()
+
+    def check(self) -> None:
+        """Raise StorageUnavailableError unless the table of files can be read."""
+        from app.db.models import StoredFile
+
+        try:
+            with self._session() as db:
+                db.execute(select(StoredFile.key).limit(1))
+        except SQLAlchemyError as exc:
+            raise StorageUnavailableError("the table of files cannot be read") from exc

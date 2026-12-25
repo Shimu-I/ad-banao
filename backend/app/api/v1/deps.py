@@ -36,6 +36,7 @@ from app.services.catalogue import CatalogueService
 from app.services.email_policy import build_email_policy
 from app.services.jobs import JobService
 from app.services.profile import ProfileService
+from app.services.readiness import ReadinessService
 from app.services.uow import request_units
 from app.storage import Storage
 
@@ -160,7 +161,16 @@ def get_admin_stats_service(db: Session = Depends(get_db)) -> AdminStatsService:
 AdminStats = Annotated[AdminStatsService, Depends(get_admin_stats_service)]
 
 
+def get_readiness_service(storage: FileStorage, db: Session = Depends(get_db)) -> ReadinessService:
+    """The checks behind /health/ready and /health/db on this request's session."""
+    return ReadinessService(request_units(db), storage)
+
+
+Readiness = Annotated[ReadinessService, Depends(get_readiness_service)]
+
+
 def get_current_session(
+    request: Request,
     token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
     db: Session = Depends(get_db),
 ) -> UserSession:
@@ -177,6 +187,8 @@ def get_current_session(
         db.delete(row)
         db.commit()
         raise UnauthorizedError("Session expired. Sign in again.")
+    # TODO(P3-01): the public id, once users have one; the access log reads this (RequestIdMiddleware)
+    request.state.user_id = row.user_id
     if not row.user.is_active:
         raise ForbiddenError("This account has been suspended.")
     return row

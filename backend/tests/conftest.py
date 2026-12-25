@@ -25,6 +25,7 @@ for _name in (
     "MAILJET_API_KEY",
     "MAILJET_SECRET_KEY",
     "BREVO_API_KEY",
+    "SENTRY_DSN",
 ):
     os.environ[_name] = ""
 

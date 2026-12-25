@@ -51,6 +51,8 @@ class AppSettings(BaseSettings):
     log_level: str = Field(default="INFO", validation_alias=_env("app_log_level", "log_level"))
     # LOG_JSON=true online, so a log service can read the lines.
     log_json: bool = Field(default=False, validation_alias=_env("app_log_json", "log_json"))
+    # Where error reports go (app/core/error_reporting.py). Empty = no reports; nothing else changes.
+    sentry_dsn: str = Field(default="", validation_alias=_env("app_sentry_dsn", "sentry_dsn"))
     # APP_JOB_WORKER=false: no worker thread, long work runs inside the request. Always so on SQLite (ADR 0012).
     job_worker: bool = True
     # APP_RATE_LIMITS=false: no 429 for many tries (test stacks, where every user shares one address). Never online:

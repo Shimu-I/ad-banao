@@ -26,6 +26,7 @@ from app.api.registry import API_PREFIX, include_routers
 from app.api.v1.deps import SESSION_COOKIE
 from app.bootstrap_admin import ensure_admin
 from app.core.config import ENV_FILE, Settings, check_production_settings
+from app.core.error_reporting import start_error_reporting
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import (
@@ -183,6 +184,7 @@ def create_app(settings: Settings, resources: AppResources | None = None) -> Fas
     """
     check_production_settings(settings)
     configure_logging(settings.app.log_level, settings.app.log_json)
+    start_error_reporting(settings)
     app = FastAPI(title="AdBanao", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.job_worker = None  # the lifespan starts it

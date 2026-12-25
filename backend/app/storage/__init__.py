@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.storage.database import DatabaseStorage
+from app.storage.errors import StorageUnavailableError as StorageUnavailableError
 from app.storage.local import LocalStorage
 from app.storage.s3 import S3Storage
 
@@ -32,6 +33,10 @@ class Storage(Protocol):
 
     def delete(self, key: str) -> None:
         """Remove what is stored under the key, if anything."""
+        ...
+
+    def check(self) -> None:
+        """Raise StorageUnavailableError when the storage cannot be used right now."""
         ...
 
 

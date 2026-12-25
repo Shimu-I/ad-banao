@@ -9,11 +9,14 @@ from typing import Any
 
 from fastapi import Request
 from sqlalchemy import create_engine
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db.url import is_in_memory_sqlite, is_sqlite, normalize_database_url
+
+CONNECT_TIMEOUT_SECONDS = 10
+"""How long to wait for the database to accept a connection, unless DATABASE_URL says (`?connect_timeout=5`)."""
 
 
 class Base(DeclarativeBase):
@@ -23,16 +26,22 @@ class Base(DeclarativeBase):
 
 
 def make_engine(url: str) -> Engine:
-    """Create the engine for a database URL, with the settings each database needs."""
+    """Create the engine for a database URL, with the settings each database needs.
+
+    Errors never quote the values of a statement (hide_parameters): they end up in logs, and values can be emails or
+    password hashes.
+    """
     url = normalize_database_url(url)
     if is_sqlite(url):
         kwargs: dict[str, Any] = {"connect_args": {"check_same_thread": False}}
         if is_in_memory_sqlite(url):
             # One shared connection, otherwise each new connection sees an empty database.
             kwargs["poolclass"] = StaticPool
-        return create_engine(url, **kwargs)
+        return create_engine(url, hide_parameters=True, **kwargs)
+    # Values in connect_args would win over the URL's, so a limit written in DATABASE_URL is left alone.
+    limits = {} if "connect_timeout" in make_url(url).query else {"connect_timeout": CONNECT_TIMEOUT_SECONDS}
     # pool_pre_ping recovers from connections that free-tier hosts close while idle.
-    return create_engine(url, pool_pre_ping=True)
+    return create_engine(url, pool_pre_ping=True, hide_parameters=True, connect_args=limits)
 
 
 def make_sessionmaker(engine: Engine) -> sessionmaker[Session]:

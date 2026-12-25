@@ -237,6 +237,8 @@ def check_basics(report: Report, stack: Stack, base: str) -> None:
     report.check("a signed-out profile page redirects", profile == HTTPStatus.TEMPORARY_REDIRECT, profile)
     health = client.request("GET", "/health")
     report.check("health says production", health.json().get("environment") == "production", health.text)
+    ready = client.request("GET", "/health/ready")
+    report.check("the API is ready", ready.status == HTTPStatus.OK, ready.text)
     report.check("the database answers", client.request("GET", "/health/db").status == HTTPStatus.OK)
     me = client.request("GET", "/api/v1/users/me")
     headers = {name.lower() for name in me.headers}

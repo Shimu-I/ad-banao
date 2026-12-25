@@ -50,7 +50,7 @@ exception: `BadRequestError` 400, `UnauthorizedError` 401, `ForbiddenError` 403,
 
 | Group | Endpoints |
 | --- | --- |
-| Health | `GET /health`, `GET /health/db` (503 without connection details when down), `GET /health/providers` (which AI services have a key and which model; nothing is called, no key shown) |
+| Health | `GET /health`, `GET /health/ready` (database, file storage and text shaping, each `ok`, `down` or `missing`; 503 `not_ready` when the database or the storage is down), `GET /health/db` (503 without connection details when down), `GET /health/providers` (which AI services have a key and which model; nothing is called, no key shown) |
 | Auth | `POST /auth/signup` (201 account made; 202 with email set up: a code was emailed and no account exists yet), `POST /auth/signup/verify` (the code creates the account), `POST /auth/signup/resend`, `POST /auth/login`, `POST /auth/admin-login`, `POST /auth/logout`, `POST /auth/email/send`, `POST /auth/email/verify` |
 | Me | `GET`/`PATCH /users/me`, `POST`/`GET`/`DELETE /users/me/avatar`, `POST /users/me/password`, `GET /users/me/export` (backup ZIP), `POST /users/me/import` (add a backup's work, ads come back as drafts), `POST /users/me/delete` (password required; 409 for the only active admin) |
 | Notifications | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` (own notices only) |

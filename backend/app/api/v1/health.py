@@ -1,35 +1,33 @@
-"""Health checks probed by the host and monitors: the API, the database and the configured AI providers."""
+"""Health checks probed by the host and monitors: the process, what it needs to work, and the AI providers."""
 
 from typing import Any
 
-from fastapi import APIRouter, Depends
-from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from fastapi import APIRouter
 
-from app.api.v1.deps import AiProviders, RequestSettings
-from app.core.errors import UnavailableError
-from app.db.session import get_db
+from app.api.v1.deps import AiProviders, Readiness, RequestSettings
 from app.domain.catalog import CopySource
+from app.schemas.health import ServiceReadiness
 
 router = APIRouter(tags=["health"])
 
 
 @router.get("/health")
 def health(settings: RequestSettings) -> dict[str, Any]:
-    """Report that the API is up and which environment it runs in."""
+    """Report that the process is up and which environment it runs in; asks nothing else, so it is always quick."""
     return {"status": "ok", "environment": settings.app.env}
 
 
 @router.get("/health/db")
-def health_db(db: Session = Depends(get_db)) -> dict[str, Any]:
+def health_db(readiness: Readiness) -> dict[str, Any]:
     """Report whether the database answers; 503 without connection details when it does not."""
-    try:
-        db.execute(text("SELECT 1"))
-    except SQLAlchemyError:
-        # Do not leak connection details to the client.
-        raise UnavailableError("Database unavailable") from None
+    readiness.require_database()
     return {"status": "ok"}
+
+
+@router.get("/health/ready")
+def health_ready(readiness: Readiness) -> ServiceReadiness:
+    """Report whether the app can serve requests: database, file storage, text shaping; 503 names the part down."""
+    return ServiceReadiness(checks=readiness.require_ready())
 
 
 @router.get("/health/providers")

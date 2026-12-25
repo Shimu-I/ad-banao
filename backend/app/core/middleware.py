@@ -21,6 +21,19 @@ PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=
 HSTS = "max-age=31536000; includeSubDomains"  # one year; no preload, which is hard to undo
 
 
+def _route_template(scope: Scope) -> str | None:
+    """The matched API route with its parameters unfilled (/api/v1/ads/{ad_id}), so lines can be grouped by route.
+
+    FastAPI puts the route without the prefix of its router in the scope, so the prefix is taken from the path.
+    None when no API route matched (a page, a file, an unknown address).
+    """
+    template: str | None = getattr(scope.get("route"), "path", None)
+    if template is None:
+        return None
+    prefix = scope["path"].split("/")[: -template.count("/")]
+    return "/".join(prefix) + template
+
+
 class RequestIdMiddleware:
     """Gives every request an id, puts it on the response and logs one access line per request."""
 
@@ -49,17 +62,23 @@ class RequestIdMiddleware:
         try:
             await self.app(scope, receive, send_with_id)
         finally:
+            duration_ms = round((time.perf_counter() - started) * 1000, 1)
+            user_id = scope["state"].get("user_id")  # set by get_current_session
             # The path only: a query string can carry things that must not reach the logs.
             access_log.info(
-                "%s %s -> %s",
+                "%s %s -> %s in %s ms, user %s",
                 scope["method"],
                 scope["path"],
                 status,
+                duration_ms,
+                "-" if user_id is None else user_id,
                 extra={
                     "method": scope["method"],
                     "path": scope["path"],
+                    "route": _route_template(scope),
                     "status": status,
-                    "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+                    "duration_ms": duration_ms,
+                    "user_id": user_id,
                 },
             )
             request_id_var.reset(token)

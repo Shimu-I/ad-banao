@@ -70,6 +70,7 @@ prices or claims: the words are checked against the product facts ([ADR 0003](ad
 | PostgreSQL 19 (local, CI) / Supabase (live, Singapore) | The database | Moved from Neon to Supabase in December 2026; free, no card. Row-level security is on for the new tables |
 | SQLite | Quick local runs and tests | Same migrations run on both |
 | Render (free, Docker, Singapore) | Runs the API and the React app from one image | One address, so the sign-in cookie needs no CORS ([ADR 0008](adr/0008-production-base-and-early-deployment.md)). The service sleeps when idle; a scheduled GitHub job (`keep-warm.yml`) pings `/health` and `/health/db` every 10 minutes |
+| Sentry SDK (optional) | Error reports without personal data, only when `SENTRY_DSN` is set | Off by default; free plan ([ADR 0022](adr/0022-readiness-and-error-reports.md)) |
 | Docker, Docker Compose | The image and the local database | Same image locally and online |
 | GitHub Actions | All checks, the nightly security scan, the keep-warm ping | Free for a public repository |
 
