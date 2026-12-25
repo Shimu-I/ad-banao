@@ -8,7 +8,7 @@ there is none, and how the code before P3-03 keeps working while `workspace_id` 
 code serves, and the old code writes brands without a workspace.
 
 ## Decision
-- **Roles:**
+- **Roles** (editors approving, and viewers downloading ads and backups, confirmed by the owner on 2026-12-25):
 
 | | owner | editor | viewer |
 | --- | --- | --- | --- |

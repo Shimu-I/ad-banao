@@ -236,10 +236,12 @@ def price_pair_problem(price: Decimal | None, original: Decimal | None) -> str |
         original: The price before the discount, if known.
 
     Returns:
-        The reason from check_discount, or None when either price is missing or the pair is consistent.
+        The reason from check_discount, or None when either price is missing or the original is the higher one.
     """
     if price is None or original is None:
         return None
+    if price == original:
+        return "the original price must be higher than the sale price"
     check = check_discount(original, price)
     return None if check.consistent else check.reason
 

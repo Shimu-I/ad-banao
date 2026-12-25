@@ -226,3 +226,56 @@ def test_marking_notifications_read_touches_only_ones_own(app, rows):
     assert rina.post("/api/v1/notifications/read-all").status_code == 204
     assert rina.get("/api/v1/notifications").json()["unread"] == 0
     assert karim.get("/api/v1/notifications").json()["unread"] == 1
+
+
+@pytest.mark.tc("REG-032", "REG-006")
+def test_restoring_twice_numbers_the_names_that_are_in_use(app):
+    client = person(app, "rina@example.com")
+    document = {
+        "format": "adbanao-backup",
+        "version": 1,
+        "brands": [
+            {"id": 1, "name": "Shonar"},
+            {"id": 2, "name": "SHONAR"},
+            {"id": 3, "name": "Old", "is_archived": 1},
+        ],
+        "products": [{"id": n, "brand_id": 1, "name": "Oil"} for n in (1, 2)],
+    }
+
+    for _ in range(2):
+        assert restore(client, zip_of(document)).json() == {"brands": 3, "products": 2, "ads": 0}
+
+    brands = client.get("/api/v1/brands?include_archived=true").json()["items"]
+    products = client.get("/api/v1/products").json()["items"]
+    assert [b["name"] for b in brands] == ["Shonar", "SHONAR (2)", "Old", "Shonar (3)", "SHONAR (4)", "Old"]
+    assert [p["name"] for p in products] == ["Oil", "Oil (2)"] * 2
+
+
+@pytest.mark.tc("REG-032", "IT-DB-005")
+def test_a_backup_changed_by_hand_cannot_bring_in_what_the_database_refuses(app):
+    client = person(app, "rina@example.com")
+    good = {"price": "100", "currency": "USD"}
+    wanted = [
+        ({"price": "100", "original_price": "100.001"}, ("100.00", None, "BDT")),
+        ({**good, "original_price": "90"}, ("100.00", None, "USD")),
+        ({**good, "original_price": "120"}, ("100.00", "120.00", "USD")),
+        ({"price": "100", "currency": "XYZ"}, (None, None, "BDT")),
+        ({"price": "-1"}, (None, None, "BDT")),
+        ({"price": "9999999999.999"}, ("9999999999.99", None, "BDT")),
+    ]
+    document = {
+        "format": "adbanao-backup",
+        "version": 1,
+        "brands": [{"id": 1, "name": "Shonar", "primary_colors": ["red", "#abc", "#AABBCC"]}],
+        "products": [
+            {"id": n, "brand_id": 1, "name": f"P{n}", "specs": {"k" * 101: "x", "weight": "1 kg"}, **values}
+            for n, (values, _) in enumerate(wanted)
+        ],
+    }
+
+    assert restore(client, zip_of(document)).json() == {"brands": 1, "products": len(wanted), "ads": 0}
+
+    assert client.get("/api/v1/brands").json()["items"][0]["primary_colors"] == ["#AABBCC"]
+    products = client.get("/api/v1/products").json()["items"]
+    assert [(p["price"], p["original_price"], p["currency"]) for p in products] == [kept for _, kept in wanted]
+    assert all(p["specs"] == {"weight": "1 kg"} for p in products)

@@ -27,15 +27,18 @@ from sqlalchemy import (
     Integer,
     LargeBinary,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
     func,
 )
 from sqlalchemy import false as sa_false
+from sqlalchemy import text as sa_text
 from sqlalchemy import true as sa_true
-from sqlalchemy.orm import Mapped, mapped_column, relationship, synonym
+from sqlalchemy.orm import Mapped, attributes, mapped_column, relationship, synonym
 
+from app.db.catalogue_values import CLAIM_LENGTH, HEX_COLOR, SPEC_NAME_LENGTH, kept_claims
 from app.db.conventions import (
     BIG_ID,
     EMAIL_ADDRESS,
@@ -50,7 +53,7 @@ from app.db.conventions import (
 )
 from app.db.session import Base
 from app.db.workspace_triggers import WorkspaceFromTrigger
-from app.domain.catalog import AccountStatus, Currency, FactorKind, Language, Role
+from app.domain.catalog import AccountStatus, BrandTrait, ColorRole, Currency, FactorKind, Language, Role, WordRule
 from app.domain.jobs import MAX_ATTEMPTS, JobStatus
 from app.domain.sessions import USER_AGENT_LENGTH
 
@@ -360,11 +363,46 @@ class WorkspaceMember(Base):
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
 
 
-class Brand(PublicIdMixin, TimestampMixin, Base):
+def _one_of(column: str, values: type[enum.Enum]) -> CheckConstraint:
+    allowed = ", ".join(f"'{one.value}'" for one in values)
+    return CheckConstraint(f"{column} in ({allowed})", name=column)
+
+
+def _touch(row: "Brand | Product") -> None:
+    """A change of a list is a change of its brand or product, although it is stored in another table."""
+    if attributes.instance_state(row).persistent:
+        row.updated_at = utcnow()
+
+
+class _Archivable(ArchiveMixin):
+    """`is_archived` as the app and the API know it; what is stored is when it happened."""
+
+    @property
+    def is_archived(self) -> bool:
+        """Whether the row is hidden and closed for changes."""
+        return self.archived_at is not None
+
+    @is_archived.setter
+    def is_archived(self, archived: bool) -> None:
+        if archived != self.is_archived:
+            self.archived_at = utcnow() if archived else None
+
+
+class Brand(PublicIdMixin, TimestampMixin, _Archivable, Base):
     """A seller's brand: name, colours, fonts, logo and tone notes."""
 
     __tablename__ = "brands"
-    __table_args__ = (UniqueConstraint("workspace_id", "id"),)
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id"),
+        Index(
+            "ix_brands_workspace_id_lower_name",
+            "workspace_id",
+            sa_text("lower(name)"),
+            unique=True,
+            postgresql_where=sa_text("archived_at IS NULL"),
+            sqlite_where=sa_text("archived_at IS NULL"),
+        ),
+    )
     __mapper_args__ = _READ_WORKSPACE_BACK
 
     id: Mapped[PrimaryKey]
@@ -374,26 +412,108 @@ class Brand(PublicIdMixin, TimestampMixin, Base):
     # Who made it. It decides nothing any more; the admin console counts by it until P3-11 drops it.
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     name: Mapped[str] = mapped_column(String(200), index=True)
-    primary_colors: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)  # hex codes
-    secondary_colors: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
     fonts: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
     logo_path: Mapped[str | None] = mapped_column(String(500))
     tone_notes: Mapped[str | None] = mapped_column(Text)
-    is_archived: Mapped[bool] = mapped_column(default=False)
 
     owner: Mapped["User"] = relationship()
     products: Mapped[list["Product"]] = relationship(
         back_populates="brand", primaryjoin="Brand.id == foreign(Product.brand_id)"
     )
+    colors: Mapped[list["BrandColor"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="BrandColor.position"
+    )
+
+    @property
+    def primary_colors(self) -> list[str]:
+        """The main colours as #RRGGBB, in the order given."""
+        return self._colors_of(ColorRole.PRIMARY)
+
+    @primary_colors.setter
+    def primary_colors(self, values: list[str]) -> None:
+        self._set_colors(ColorRole.PRIMARY, values)
+
+    @property
+    def secondary_colors(self) -> list[str]:
+        """The supporting colours as #RRGGBB, in the order given."""
+        return self._colors_of(ColorRole.SECONDARY)
+
+    @secondary_colors.setter
+    def secondary_colors(self, values: list[str]) -> None:
+        self._set_colors(ColorRole.SECONDARY, values)
+
+    def _colors_of(self, role: ColorRole) -> list[str]:
+        return [color.hex.upper() for color in self.colors if color.role == role]
+
+    def _set_colors(self, role: ColorRole, values: list[str]) -> None:
+        if [value.upper() for value in values] == self._colors_of(role):
+            return
+        others = [color for color in self.colors if color.role != role]
+        new = [BrandColor(role=role, position=place, hex=value.lower()) for place, value in enumerate(values)]
+        self.colors = others + new
+        _touch(self)
 
 
-class Product(PublicIdMixin, TimestampMixin, Base):
+class BrandColor(Base):
+    """One colour of a brand."""
+
+    __tablename__ = "brand_colors"
+    __table_args__ = (_one_of("role", ColorRole), CheckConstraint(HEX_COLOR, name="hex"))
+
+    brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id", ondelete="CASCADE"), primary_key=True)
+    role: Mapped[str] = mapped_column(String(10), primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)  # from 0, within its role
+    hex: Mapped[str] = mapped_column(String(7))  # lower case
+
+
+class BrandTraitRow(Base):
+    """One word for the brand's character. Written by P5-01."""
+
+    __tablename__ = "brand_traits"
+    __table_args__ = (_one_of("trait", BrandTrait),)
+
+    brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id", ondelete="CASCADE"), primary_key=True)
+    trait: Mapped[str] = mapped_column(String(20), primary_key=True)
+
+
+class BrandWordRule(Base):
+    """A phrase the brand's ads always or never use. Written by P5-01."""
+
+    __tablename__ = "brand_word_rules"
+    __table_args__ = (_one_of("kind", WordRule),)
+
+    brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10), primary_key=True)
+    phrase: Mapped[str] = mapped_column(String(100), primary_key=True)
+
+
+class KnownCurrency(Base):
+    """A currency a price may be in. The rows come with the schema (app/db/catalogue_values.py)."""
+
+    __tablename__ = "currencies"
+
+    code: Mapped[str] = mapped_column(String(3), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(5))
+    minor_units: Mapped[int] = mapped_column(SmallInteger)  # decimals of an amount
+
+
+class Product(PublicIdMixin, TimestampMixin, _Archivable, Base):
     """One product's facts and its original photo."""
 
     __tablename__ = "products"
     __table_args__ = (
         ForeignKeyConstraint(["workspace_id", "brand_id"], ["brands.workspace_id", "brands.id"], ondelete="RESTRICT"),
         UniqueConstraint("workspace_id", "id"),
+        CheckConstraint("price >= 0", name="price"),
+        CheckConstraint("compare_at_price IS NULL OR compare_at_price > price", name="compare_at_price"),
+        Index(
+            "ix_products_brand_id_lower_name",
+            "brand_id",
+            sa_text("lower(name)"),
+            unique=True,
+            postgresql_where=sa_text("archived_at IS NULL"),
+            sqlite_where=sa_text("archived_at IS NULL"),
+        ),
     )
     __mapper_args__ = _READ_WORKSPACE_BACK
 
@@ -404,19 +524,117 @@ class Product(PublicIdMixin, TimestampMixin, Base):
     description: Mapped[str | None] = mapped_column(Text)
     # Price is nullable so an incomplete profile can be saved; generation is blocked later.
     price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    original_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    currency: Mapped[str] = mapped_column(String(3), default=Currency.BDT)
+    compare_at_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))  # shown struck through
+    currency: Mapped[str] = mapped_column(
+        String(3), ForeignKey("currencies.code", ondelete="RESTRICT"), default=Currency.BDT
+    )
     unit: Mapped[str | None] = mapped_column(String(50))  # e.g. "500g", "1L"
-    specs: Mapped[dict[str, Any]] = mapped_column(JSON_DOCUMENT, default=dict)
-    allowed_claims: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
-    key_features: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)  # selling points typed by the user
     image_path: Mapped[str | None] = mapped_column(String(500))
     image_sha256: Mapped[str | None] = mapped_column(String(64))  # original photo fingerprint
-    is_archived: Mapped[bool] = mapped_column(default=False)
+
+    original_price: Mapped[Decimal | None] = synonym("compare_at_price")  # its name in the API
 
     # Joined by id alone: the workspace is never copied from a parent, the composite key checks that it is the same.
     brand: Mapped[Brand] = relationship(back_populates="products", primaryjoin="Brand.id == foreign(Product.brand_id)")
     ads: Mapped[list["Ad"]] = relationship(back_populates="product", primaryjoin="Product.id == foreign(Ad.product_id)")
+    features: Mapped[list["ProductFeature"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="ProductFeature.position"
+    )
+    claims: Mapped[list["ProductClaim"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="ProductClaim.id"
+    )
+    spec_rows: Mapped[list["ProductSpec"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="ProductSpec.key"
+    )
+
+    @property
+    def key_features(self) -> list[str]:
+        """Selling points typed by the user, in the order given."""
+        return [feature.text for feature in self.features]
+
+    @key_features.setter
+    def key_features(self, values: list[str]) -> None:
+        if values != self.key_features:
+            self.features = [ProductFeature(position=place, text=value) for place, value in enumerate(values)]
+            _touch(self)
+
+    @property
+    def allowed_claims(self) -> list[str]:
+        """What ads may say about the product, in the order given."""
+        return [claim.text for claim in self.claims]
+
+    @allowed_claims.setter
+    def allowed_claims(self, values: list[str]) -> None:
+        self.allow_claims(values, None)
+
+    def allow_claims(self, values: list[str], user_id: int | None) -> None:
+        """Replace the claims; one that stays keeps who allowed it and when, a new one gets this person."""
+        if values == self.allowed_claims:
+            return
+        kept = kept_claims(self.allowed_claims, values)
+        new = [ProductClaim(text=value, created_by=user_id) for value in values[len(kept) :]]
+        self.claims = [self.claims[place] for place in kept] + new
+        _touch(self)
+
+    @property
+    def specs(self) -> dict[str, Any]:
+        """Facts by name; a value is a text, a number or a boolean."""
+        return {row.key: row.value for row in self.spec_rows}
+
+    @specs.setter
+    def specs(self, values: dict[str, Any]) -> None:
+        if repr(sorted(values.items())) != repr(sorted(self.specs.items())):  # repr: 1, 1.0 and True are equal
+            self.spec_rows = [ProductSpec(key=key, value=value) for key, value in values.items()]
+            _touch(self)
+
+
+class ProductFeature(Base):
+    """One selling point."""
+
+    __tablename__ = "product_features"
+
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)  # from 0
+    text: Mapped[str] = mapped_column(String(CLAIM_LENGTH))
+
+
+class ProductClaim(Base):
+    """One claim the seller vouches for. They are listed by id, so the order is the order of the ids."""
+
+    __tablename__ = "product_claims"
+
+    id: Mapped[PrimaryKey]
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(String(CLAIM_LENGTH))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
+class ProductSpec(Base):
+    """One fact by name, such as "weight": "500 g"."""
+
+    __tablename__ = "product_specs"
+
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), primary_key=True)
+    key: Mapped[str] = mapped_column(String(SPEC_NAME_LENGTH), primary_key=True)
+    value: Mapped[str | float | bool] = mapped_column(JSON_DOCUMENT)  # JSON keeps 5, "5" and true apart
+
+
+# Until P3-11: the code before P3-04 writes these, nothing reads them (ADR 0027).
+keep_unmapped(
+    Brand,
+    Column("primary_colors", JSON_DOCUMENT, nullable=False, server_default="[]"),
+    Column("secondary_colors", JSON_DOCUMENT, nullable=False, server_default="[]"),
+    Column("is_archived", Boolean, nullable=False, server_default=sa_false()),
+)
+keep_unmapped(
+    Product,
+    Column("original_price", Numeric(12, 2)),
+    Column("specs", JSON_DOCUMENT, nullable=False, server_default="{}"),
+    Column("allowed_claims", JSON_DOCUMENT, nullable=False, server_default="[]"),
+    Column("key_features", JSON_DOCUMENT, nullable=False, server_default="[]"),
+    Column("is_archived", Boolean, nullable=False, server_default=sa_false()),
+)
 
 
 class Ad(PublicIdMixin, TimestampMixin, Base):

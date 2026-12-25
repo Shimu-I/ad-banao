@@ -11,20 +11,34 @@ import json
 import re
 import zipfile
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_DOWN, Decimal, InvalidOperation
+from functools import partial
 from typing import Any
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import BadRequestError, ConflictError, NotFoundError
+from app.db.catalogue_values import SPEC_NAME_LENGTH
 from app.db.models import Ad, AdStatus, Brand, Product, User
 from app.domain import events
 from app.domain.catalog import Currency, Language, Role
 from app.domain.events import DomainEvent
 from app.domain.images import CONTENT_TYPES, ImageRejected, inspect_image
+from app.domain.naming import numbered_name
+from app.domain.normalize import price_pair_problem
 from app.domain.security import DUMMY_HASH, verify_password
-from app.repositories import AccountDataRepository, OwnedRows, UserRepository, WorkspaceRepository
+from app.repositories import (
+    AccountDataRepository,
+    BrandRepository,
+    OwnedRows,
+    ProductRepository,
+    UserRepository,
+    WorkspaceRepository,
+)
+from app.schemas.profiles import normalize_hex_color
 from app.services.uow import UnitOfWork
 from app.services.uploads import Picture
 from app.services.workspaces import scope
@@ -149,6 +163,8 @@ MAX_ENTRIES = 1000
 MAX_ENTRY_BYTES = 15 * 1024 * 1024
 MAX_TOTAL_BYTES = 150 * 1024 * 1024
 MAX_JSON_BYTES = 5 * 1024 * 1024
+MAX_AMOUNT = Decimal("1e10")
+NAME_TAKEN_MEANWHILE = "Your brands were changed while the backup was being added. Nothing was added; try again."
 
 
 def _text(value: object, limit: int) -> str | None:
@@ -166,7 +182,53 @@ def _money(value: object) -> Decimal | None:
         amount = Decimal(str(value))
     except InvalidOperation:
         return None
-    return amount if amount.is_finite() and 0 <= amount < Decimal("1e10") else None
+    if not amount.is_finite() or not 0 <= amount < MAX_AMOUNT:
+        return None
+    return amount.quantize(Decimal("0.01"), ROUND_DOWN)  # rounded here, so that prices are compared as they are stored
+
+
+def _colors(value: object) -> list[str]:
+    """The colours that are colours, each once, as the database wants them."""
+    found: list[str] = []
+    for item in _strings(value):
+        with suppress(ValueError):
+            found.append(normalize_hex_color(item))
+    return list(dict.fromkeys(found))
+
+
+def _specs(value: object) -> dict[str, Any]:
+    """The facts whose name fits; two names that differ only beyond the limit cannot both stay."""
+    return {k: v for k, v in value.items() if len(k) <= SPEC_NAME_LENGTH} if isinstance(value, dict) else {}
+
+
+def _prices(item: dict[str, Any]) -> dict[str, Any]:
+    """Price, original price and currency as the database accepts them.
+
+    An amount in a currency we do not know is left out: under another currency's sign it would be a wrong price.
+    """
+    currency = _text(item.get("currency"), 3) or Currency.BDT
+    if currency not in set(Currency):
+        return {"price": None, "original_price": None, "currency": Currency.BDT}
+    price, original = _money(item.get("price")), _money(item.get("original_price"))
+    if price_pair_problem(price, original):
+        original = None  # no discount to show
+    return {"price": price, "original_price": original, "currency": currency}
+
+
+class _FreeNames:
+    """Gives a restored row the name it had, or "Name (2)" when an active row already has that one."""
+
+    def __init__(self, limit: int, taken: Callable[[str], bool]) -> None:
+        self._limit = limit
+        self._taken = taken
+        self._next: dict[str, int] = {}  # so that a backup with one name many times does not count from 2 each time
+
+    def __call__(self, name: str) -> str:
+        number = self._next.get(name.lower(), 1)
+        while self._taken(free := numbered_name(name, number, self._limit)):
+            number += 1
+        self._next[name.lower()] = number + 1
+        return free
 
 
 def _read_zip(raw: bytes) -> tuple[dict[str, Any], dict[str, bytes]]:
@@ -230,21 +292,25 @@ def _add_contents(
     def key(value: object) -> str | None:
         return value if isinstance(value, str) and value in good else None
 
+    brands, products = BrandRepository(session), ProductRepository(session)
+    brand_name = _FreeNames(200, partial(brands.name_taken, workspace_id))
+    product_names: dict[int, _FreeNames] = {}
     brand_map: dict[Any, int] = {}
     for item in [i for i in doc.get("brands", []) if isinstance(i, dict)]:
         name = _text(item.get("name"), 200)
         if not name:
             continue
+        archived = bool(item.get("is_archived"))
         brand = Brand(
             workspace_id=workspace_id,
             user_id=user_id,
-            name=name,
-            primary_colors=_strings(item.get("primary_colors")),
-            secondary_colors=_strings(item.get("secondary_colors")),
+            name=name if archived else brand_name(name),
+            primary_colors=_colors(item.get("primary_colors")),
+            secondary_colors=_colors(item.get("secondary_colors")),
             fonts=_strings(item.get("fonts")),
             logo_path=key(item.get("logo_key")),
             tone_notes=_text(item.get("tone_notes"), 5000),
-            is_archived=bool(item.get("is_archived")),
+            is_archived=archived,
         )
         session.add(brand)
         session.flush()
@@ -255,23 +321,24 @@ def _add_contents(
         name = _text(item.get("name"), 300)
         if not name or item.get("brand_id") not in brand_map:
             continue
-        specs = item.get("specs")
+        brand_id, archived = brand_map[item["brand_id"]], bool(item.get("is_archived"))
+        free_name = product_names.setdefault(
+            brand_id, _FreeNames(300, partial(products.name_taken, workspace_id, brand_id))
+        )
         product = Product(
             workspace_id=workspace_id,
-            brand_id=brand_map[item["brand_id"]],
-            name=name,
+            brand_id=brand_id,
+            name=name if archived else free_name(name),
             description=_text(item.get("description"), 5000),
-            price=_money(item.get("price")),
-            original_price=_money(item.get("original_price")),
-            currency=(_text(item.get("currency"), 3) or Currency.BDT),
+            **_prices(item),
             unit=_text(item.get("unit"), 50),
-            specs=specs if isinstance(specs, dict) else {},
-            allowed_claims=_strings(item.get("allowed_claims")),
+            specs=_specs(item.get("specs")),
             key_features=_strings(item.get("key_features")),
             image_path=key(item.get("image_key")),
             image_sha256=_text(item.get("image_sha256"), 64),
-            is_archived=bool(item.get("is_archived")),
+            is_archived=archived,
         )
+        product.allow_claims(_strings(item.get("allowed_claims")), user_id)
         session.add(product)
         session.flush()
         product_map[item.get("id")] = product.id
@@ -336,6 +403,7 @@ class AccountDataService:
     def restore(self, user_id: int, raw: bytes) -> dict[str, int]:
         """Add the brands, products and ads from a backup to the workspace. Nothing existing is changed or removed.
 
+        A brand or product whose name is in use comes back as "Name (2)".
         Ads come back as drafts (they have to be checked again). Pictures missing from the ZIP are simply left out.
 
         Returns:
@@ -343,11 +411,15 @@ class AccountDataService:
 
         Raises:
             BadRequestError: The file is not a backup this app can read.
+            ConflictError: Somebody took one of the names while the backup was being added.
         """
         doc, files = _read_zip(raw)
         good = _good_pictures(files, self._storage)
         with self._units() as uow:
-            counts = _add_contents(uow.session, scope(uow, user_id), user_id, doc, good)
+            try:
+                counts = _add_contents(uow.session, scope(uow, user_id), user_id, doc, good)
+            except IntegrityError as exc:
+                raise ConflictError(NAME_TAKEN_MEANWHILE) from exc
             detail = f"{counts['brands']} brands, {counts['products']} products, {counts['ads']} ads"
             uow.record(DomainEvent(events.BACKUP_RESTORED, user_id, detail))
             uow.commit()

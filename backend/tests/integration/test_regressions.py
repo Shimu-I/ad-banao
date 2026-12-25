@@ -181,7 +181,6 @@ def test_the_ai_background_quota_survives_a_restart(app_client, no_ai, monkeypat
 
 
 @pytest.mark.tc("REG-006", "IT-DB-004")
-@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception, reason="P3-04")
 def test_the_database_refuses_a_second_brand_with_the_same_name(db_session, model_factories):
     owner = model_factories.UserFactory.create_sync()
     model_factories.BrandFactory.create_sync(owner=owner, name="Rongdhonu")

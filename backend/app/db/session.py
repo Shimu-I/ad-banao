@@ -14,6 +14,7 @@ from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import ConnectionPoolEntry, StaticPool
 
+from app.db.catalogue_values import add_currencies
 from app.db.conventions import NAMING_CONVENTION, add_citext, add_updated_at_triggers
 from app.db.url import is_in_memory_sqlite, is_sqlite, normalize_database_url
 from app.db.workspace_triggers import add_workspace_triggers
@@ -31,6 +32,7 @@ class Base(DeclarativeBase):
 event.listen(Base.metadata, "before_create", add_citext)
 event.listen(Base.metadata, "after_create", add_updated_at_triggers)
 event.listen(Base.metadata, "after_create", add_workspace_triggers)
+event.listen(Base.metadata, "after_create", add_currencies)
 
 
 def _enforce_foreign_keys(connection: DBAPIConnection, record: ConnectionPoolEntry) -> None:

@@ -2,8 +2,8 @@
 
 Built like AdService (ADR 0018): units of work on the request's session, and every call that leaves the process (the
 photo screen, storage, the AI) runs between two short transactions, never inside one. Names are kept unique among a
-workspace's active brands and a brand's active products in code; when the database rejects a duplicate itself (the
-unique indexes of P3-04, or a race between two requests) the `IntegrityError` becomes the same 409 Conflict.
+workspace's active brands and a brand's active products by unique indexes. The code asks first, for a clear answer; when
+two requests race, the index refuses the second and its `IntegrityError` becomes the same 409 Conflict.
 """
 
 from collections.abc import Callable
@@ -131,7 +131,7 @@ class CatalogueService:
     def update_brand(self, user_id: int, brand_id: int, command: BrandUpdate) -> BrandRead:
         """Change a brand's name, colours, fonts or tone notes."""
         with self._units() as uow:
-            brand = _editable_brand(uow, scope(uow, user_id), brand_id)
+            brand = _editable_brand(uow, scope(uow, user_id), brand_id, lock=True)
             changes = command.model_dump(exclude_unset=True)
             reject_bad_words("brand details", changes.get("name"), changes.get("tone_notes"))
             name = _new_name(changes, brand.name)
@@ -188,7 +188,9 @@ class CatalogueService:
                 raise ConflictError(PRODUCT_NAME_TAKEN)
             fields = command.model_dump()
             _check_product_words(fields)
+            claims = fields.pop("allowed_claims")
             product = ProductRepository(uow.session).add(brand.workspace_id, Product(**fields))
+            product.allow_claims(claims, user_id)
             uow.record(DomainEvent(events.PRODUCT_CREATED, user_id, command.name))
             return _commit_product(uow, product)
 
@@ -213,7 +215,7 @@ class CatalogueService:
     def update_product(self, user_id: int, product_id: int, command: ProductUpdate) -> ProductRead:
         """Change a product's facts; prices and units arrive normalised."""
         with self._units() as uow:
-            product = _editable_product(uow, scope(uow, user_id), product_id)
+            product = _editable_product(uow, scope(uow, user_id), product_id, lock=True)
             changes = command.model_dump(exclude_unset=True)
             _check_product_words(changes)
             name = _new_name(changes, product.name)
@@ -225,6 +227,8 @@ class CatalogueService:
             )
             if problem:
                 raise ValidationFailedError(problem)
+            if "allowed_claims" in changes:
+                product.allow_claims(changes.pop("allowed_claims"), user_id)
             for field, value in changes.items():
                 setattr(product, field, value)
             uow.record(DomainEvent(events.PRODUCT_UPDATED, user_id, product.name))
@@ -335,31 +339,31 @@ class CatalogueService:
         return _Upload(save_image(data, info, self._storage, folder), info, warnings)
 
 
-def _owned_brand(uow: UnitOfWork, workspace_id: int, brand_id: int) -> Brand:
+def _owned_brand(uow: UnitOfWork, workspace_id: int, brand_id: int, *, lock: bool = False) -> Brand:
     """Another workspace's brand looks exactly like a missing one (404), so ids reveal nothing."""
-    brand = BrandRepository(uow.session).get(workspace_id, brand_id)
+    brand = BrandRepository(uow.session).get(workspace_id, brand_id, lock=lock)
     if brand is None:
         raise NotFoundError("Brand not found")
     return brand
 
 
-def _editable_brand(uow: UnitOfWork, workspace_id: int, brand_id: int) -> Brand:
-    brand = _owned_brand(uow, workspace_id, brand_id)
+def _editable_brand(uow: UnitOfWork, workspace_id: int, brand_id: int, *, lock: bool = False) -> Brand:
+    brand = _owned_brand(uow, workspace_id, brand_id, lock=lock)
     if brand.is_archived:
         raise ConflictError(BRAND_ARCHIVED)
     return brand
 
 
-def _owned_product(uow: UnitOfWork, workspace_id: int, product_id: int) -> Product:
+def _owned_product(uow: UnitOfWork, workspace_id: int, product_id: int, *, lock: bool = False) -> Product:
     """A product belongs to a workspace; from any other it is a 404."""
-    product = ProductRepository(uow.session).get(workspace_id, product_id)
+    product = ProductRepository(uow.session).get(workspace_id, product_id, lock=lock)
     if product is None:
         raise NotFoundError("Product not found")
     return product
 
 
-def _editable_product(uow: UnitOfWork, workspace_id: int, product_id: int) -> Product:
-    product = _owned_product(uow, workspace_id, product_id)
+def _editable_product(uow: UnitOfWork, workspace_id: int, product_id: int, *, lock: bool = False) -> Product:
+    product = _owned_product(uow, workspace_id, product_id, lock=lock)
     if product.is_archived:
         raise ConflictError(PRODUCT_ARCHIVED)
     return product
@@ -386,10 +390,15 @@ def _check_product_words(fields: dict[str, Any]) -> None:
 
 
 def _commit(uow: UnitOfWork, name_taken: str) -> None:
-    """Commit; a duplicate the database itself refuses is the same Conflict the code check raises."""
+    """Commit; a duplicate the database itself refuses is the same Conflict the code check raises.
+
+    The name is the only value a person chooses that must be unique. Any other broken rule is a bug and stays an error.
+    """
     try:
         uow.commit()
     except IntegrityError as exc:
+        if "unique constraint" not in str(exc.orig).lower():
+            raise
         raise ConflictError(name_taken) from exc
 
 

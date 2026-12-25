@@ -71,6 +71,33 @@ class Currency(StrEnum):
     INR = "INR"
 
 
+class ColorRole(StrEnum):
+    """Which of a brand's two colour lists a colour belongs to."""
+
+    PRIMARY = "primary"
+    SECONDARY = "secondary"
+
+
+class BrandTrait(StrEnum):
+    """A word for a brand's character; the ad's words and look follow it (P5-01)."""
+
+    FRIENDLY = "friendly"
+    PREMIUM = "premium"
+    PLAYFUL = "playful"
+    TRUSTWORTHY = "trustworthy"
+    TRADITIONAL = "traditional"
+    MODERN = "modern"
+    BOLD = "bold"
+    CALM = "calm"
+
+
+class WordRule(StrEnum):
+    """Whether a phrase must be in a brand's ads or must stay out of them (P5-01)."""
+
+    ALWAYS = "always"
+    NEVER = "never"
+
+
 class CopySource(StrEnum):
     """Who wrote an ad's words: the user, the built-in template, an AI provider, or a mix after edits."""
 

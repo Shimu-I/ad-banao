@@ -347,8 +347,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - No catalogue case names P2-06; the brand/product API and integration suites are the oracle. The prepared
   `IntegrityError` -> 409 path is tested under API-BRAND-002 (tests/integration/test_catalogue_service_conflicts.py) by
   making the commit fail; the real unique indexes and IT-DB-004 / REG-006 are P3-04.
-- Any `IntegrityError` at a brand or product commit is reported as the name conflict; once P3-04 adds other constraints,
-  tell them apart by constraint name.
+- Done in P3-04: only a broken unique rule at a brand or product commit is reported as the name conflict.
 - `image_error`, `screen_photo` and `NOT_CHECKED_MESSAGE` moved from api/v1/common.py to services/uploads.py.
 - Uploads: the photo screen and storage write run between two transactions; the brand or product is checked again
   (owned, not archived) before the key is saved, so an archive in between wins and the stored file is left unused.
@@ -458,7 +457,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 ## P3-01 Conventions
 - The access line has `user_public_id` beside the numeric `user_id`; the SEC-LOG-001 test expects the number. Dropping it needs the
   user's approval.
-- `archived_at` is not on brands and products yet (ADR 0024): P3-04 adds it, with `is_archived` kept in step until P3-11.
+- Done in P3-04: `archived_at` is on brands and products; the old `is_archived` columns are no longer written (ADR 0027).
 - API paths and answers still use numeric ids. No P3 task names the switch to public ids (STANDARDS section 5).
 - Revision 0018 stops on stored JSON that holds `\u0000`: look for it in the P8-05 rehearsal.
 - Row-level security is set by migrations only, so a database made by `create_all` has none (as before).
@@ -478,9 +477,18 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Nobody can be added to a workspace yet: no task covers inviting, removing or listing members. Until then `X-Workspace` is read but
   not in the OpenAPI document, and the web app does not send it.
 - `files`, `audiences` and `briefs` do not exist yet; their tasks (P3-05 and later) add `workspace_id` from the start.
-- P3-04 rebuilds `brands` and `products` on SQLite: it must drop and recreate the workspace triggers (docs/03-data-model.md).
 - P3-11 drops `brands.user_id` and the triggers together; the admin console still counts by `brands.user_id`.
 - A queued job keeps running if its sender is removed from the workspace, or made a viewer, before it starts.
 - IT-DB-002 (a dump of schema 0008 up to head) also asks for ad version 1, so it waits for P3-07.
-- The role table of SEC-AUTHZ-002 is in ADR 0026, for the owner to confirm.
+- The role table of SEC-AUTHZ-002 (ADR 0026) is confirmed by the user (2026-12-25).
 - An account deleted by the old server while the new one starts leaves its empty workspace row behind (no brands, no members).
+
+## P3-04 Catalogue normalisation
+- Two edits of existing tests, approved by the user (2026-12-25): the link to `currencies.code` is exempt from the 64-bit rule, and
+  the REG-006 test lost its expected-failure mark. No expected result changed.
+- User decisions (2026-12-25): the newer of two rows with one name becomes "Name (2)"; an equal original price is refused.
+- What the old server writes to colours, claims, features and specs during the deploy stays in the old columns, unseen. P3-11 can
+  look for rows whose old list is filled and whose table is empty before it drops them.
+- `fonts` stays JSON: P5-01 replaces it with a font pair. P5-01 also confirms the eight brand traits.
+- Brands and products are locked while they are changed; uploads, archiving and restoring change one column and are not.
+- Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.

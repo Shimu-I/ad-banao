@@ -191,20 +191,32 @@ class ActivityEventFactory(ModelFactory[ActivityEvent]):
         return cls.moment()
 
 
+def _with_archived_at(kwargs: dict[str, Any]) -> dict[str, Any]:
+    """`is_archived=True` as the tests write it; the column holds when it happened."""
+    if kwargs.pop("is_archived", False):
+        kwargs["archived_at"] = kwargs["archived_at"] or EARLIEST
+    return kwargs
+
+
 class BrandFactory(ModelFactory[Brand]):
     """A brand with one primary colour."""
 
     __model__ = Brand
-    secondary_colors: ClassVar[list[str]] = []
     fonts: ClassVar[list[str]] = []
     logo_path = None
     tone_notes = None
-    is_archived = False
+    archived_at = None
 
     @classmethod
     def parents(cls) -> dict[str, type[ModelFactory[Any]]]:
         """Built when not given: `owner`."""
         return {"owner": UserFactory}
+
+    @classmethod
+    def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
+        """Give the brand its colours; they are kept in their own table, which polyfactory does not fill."""
+        kwargs.setdefault("primary_colors", cls.primary_colors())
+        return _with_archived_at(super().process_kwargs(**kwargs))
 
     @classmethod
     def name(cls) -> str:
@@ -232,19 +244,25 @@ class ProductFactory(ModelFactory[Product]):
     """A product with a price in taka (2 decimals) and two features."""
 
     __model__ = Product
-    original_price = None
-    currency = "BDT"
+    compare_at_price = None
     unit = None
-    specs: ClassVar[dict[str, Any]] = {}
-    allowed_claims: ClassVar[list[str]] = []
     image_path = None
     image_sha256 = None
-    is_archived = False
+    archived_at = None
 
     @classmethod
     def parents(cls) -> dict[str, type[ModelFactory[Any]]]:
         """Built when not given: `brand`."""
         return {"brand": BrandFactory}
+
+    @classmethod
+    def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
+        """Give the product its features and currency, which polyfactory leaves to other tables."""
+        kwargs.setdefault("currency", "BDT")
+        kwargs.setdefault("key_features", cls.key_features())
+        if "original_price" in kwargs:
+            kwargs["compare_at_price"] = kwargs.pop("original_price")
+        return _with_archived_at(super().process_kwargs(**kwargs))
 
     @classmethod
     def name(cls) -> str:

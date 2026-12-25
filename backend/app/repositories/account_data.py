@@ -26,6 +26,7 @@ from app.db.models import (
     WorkspaceMember,
 )
 from app.domain.catalog import WorkspaceRole
+from app.repositories.catalogue import brand_details, product_details
 
 
 @dataclass(frozen=True)
@@ -46,10 +47,15 @@ class AccountDataRepository:
         self.session = session
 
     def owned_by(self, user: User, workspace_ids: Sequence[int]) -> OwnedRows:
-        """The person, with everything in these workspaces, in three statements."""
-        brands = self.session.scalars(select(Brand).where(Brand.workspace_id.in_(workspace_ids)).order_by(Brand.id))
+        """The person, with everything in these workspaces, in one statement for each table."""
+        brands = self.session.scalars(
+            select(Brand).options(*brand_details()).where(Brand.workspace_id.in_(workspace_ids)).order_by(Brand.id)
+        )
         products = self.session.scalars(
-            select(Product).where(Product.workspace_id.in_(workspace_ids)).order_by(Product.id)
+            select(Product)
+            .options(*product_details())
+            .where(Product.workspace_id.in_(workspace_ids))
+            .order_by(Product.id)
         )
         ads = self.session.scalars(select(Ad).where(Ad.workspace_id.in_(workspace_ids)).order_by(Ad.id))
         return OwnedRows(user, list(brands), list(products), list(ads))
