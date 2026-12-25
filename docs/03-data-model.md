@@ -14,7 +14,10 @@ erDiagram
     users ||--o{ issue_reports : "files (set null)"
     users ||--o{ one_time_codes : "is emailed links (cascade)"
     users ||--o{ jobs : "asked for (cascade)"
-    users ||--o{ brands : "owns (restrict)"
+    users ||--o{ workspace_members : "belongs to (cascade)"
+    workspaces ||--o{ workspace_members : "has (cascade)"
+    workspaces ||--o{ brands : "owns (restrict)"
+    users ||--o{ brands : "made (restrict)"
     users ||--o{ activity_events : "is the subject or actor (set null)"
     brands ||--o{ products : "has (restrict)"
     products ||--o{ ads : "has (restrict)"
@@ -30,9 +33,11 @@ erDiagram
 | `user_sessions` | Sign-in sessions | `token_hash` (SHA-256 of the cookie token), `expires_at` (14 days), `last_seen_at` (written at most once an hour; 7 idle days end the session), `user_agent`, `ip_hash` (needs the session token, so an address cannot be looked up), `admin_verified_at` (made on the admin sign-in page) |
 | `one_time_codes` | One email that confirms an address or resets a password | `user_id`, `purpose` (`email_verify` or `password_reset`, CHECK), `token_hash` (the link, SHA-256, unique), `code_hash` (the typed code, SHA-256), `attempts`, `sent_at`, `expires_at` (link 30 min; the code works 10 min after `sent_at`), `consumed_at` (single use) |
 | `activity_events` | Who did what | `user_id`, `actor_id`, `event_type`, `detail` (cleaned), `created_at` |
-| `brands` | A seller's brand | `user_id`, `name`, `primary_colors`, `secondary_colors`, `fonts` (JSON), `logo_path`, `tone_notes`, `is_archived` |
-| `products` | One product's facts | `brand_id`, `name`, `description`, `price`, `original_price` (`Numeric(12,2)`), `currency` (BDT), `unit`, `specs`, `allowed_claims`, `key_features` (JSON), `image_path`, `image_sha256`, `is_archived` |
-| `ads` | One ad | `product_id`, `headline`, `caption`, `description`, `language`, `template_name`, `scene` (JSON), `status`, `content_hash`, `approved_content_hash`, `approved_at` |
+| `workspaces` | The tenant: it owns brands, products and ads | `public_id`, `name`, `slug` (unique, random for now), `phone`, `default_locale`, `created_by` (set null), `archived_at`; row-level security on PostgreSQL |
+| `workspace_members` | Who may work in a workspace | `workspace_id`, `user_id` (together the key), `role` (`owner`, `editor`, `viewer`, CHECK), `joined_at`; row-level security on PostgreSQL |
+| `brands` | A seller's brand | `workspace_id`, `user_id` (who made it, until P3-11), `name`, `primary_colors`, `secondary_colors`, `fonts` (JSON), `logo_path`, `tone_notes`, `is_archived` |
+| `products` | One product's facts | `workspace_id`, `brand_id`, `name`, `description`, `price`, `original_price` (`Numeric(12,2)`), `currency` (BDT), `unit`, `specs`, `allowed_claims`, `key_features` (JSON), `image_path`, `image_sha256`, `is_archived` |
+| `ads` | One ad | `workspace_id`, `product_id`, `headline`, `caption`, `description`, `language`, `template_name`, `scene` (JSON), `status`, `content_hash`, `approved_content_hash`, `approved_at` |
 | `verification_reports` | One check run | `ad_id`, `content_hash` (what was checked) |
 | `verification_checks` | One result | `module` (`price`, `ocr`, `claims`, `brand`, `integrity`, `quality`), `result` (`verified`, `issue_found`, `cannot_verify`), `severity` (`critical`, `warning`, `suggestion`), `message`, `suggestion`, `evidence` (JSON) |
 | `pending_signups` | A sign-up waiting for its emailed code (no account yet) | `email`, `password_hash`, `code_hash`, `attempts`, `expires_at` |
@@ -43,13 +48,12 @@ erDiagram
 | `stored_files` | Uploaded bytes when `STORAGE_BACKEND=database` | `key`, `content_type`, `data`, `size_bytes` |
 
 Migrations so far: `0001` initial schema, `0002` brand owner, `0003` admin roles and activity, `0004` admin secret
-word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger, `0024` citext email, `0025` credentials and admin factors, `0026` account role, status and canonical email, `0027` session details, `0028` one-time code columns, `0029` identity backfill. Production is on `0013` (checked in Supabase on 2026-12-22).
+word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger, `0024` citext email, `0025` credentials and admin factors, `0026` account role, status and canonical email, `0027` session details, `0028` one-time code columns, `0029` identity backfill, `0030` workspaces, `0031`-`0033` `workspace_id` (add, fill, require). Production is on `0013` (checked in Supabase on 2026-12-22).
 
 Columns that are still in the database but no longer used, until P3-11 drops them: `users.password_hash`, `admin_secret_hash`,
 `role`, `is_active` and `email_code_*`, `user_sessions.admin_verified`, `one_time_codes.used_at` and `created_at`.
 
-Planned (task ledger): workspaces with `workspace_id` on every business table (P3-03, [ADR 0010](adr/0010-workspace-tenancy.md)),
-ad versions, renders, post texts and approvals per version (P3-07, [ADR 0011](adr/0011-immutable-ad-versions.md)), audit and ad
+Planned (task ledger): ad versions, renders, post texts and approvals per version (P3-07, [ADR 0011](adr/0011-immutable-ad-versions.md)), audit and ad
 events (P3-10).
 
 ## Rules behind the schema
@@ -57,6 +61,7 @@ events (P3-10).
 | Rule | How |
 | --- | --- |
 | Never lose data by accident | Brands and products are archived (`is_archived`), not deleted; foreign keys to them use RESTRICT ([ADR 0006](adr/0006-archive-not-delete.md)) |
+| A workspace never reaches another | `workspace_id` is required on `brands`, `products` and `ads`; composite foreign keys (`workspace_id`, `brand_id`) and (`workspace_id`, `product_id`) refuse a parent from elsewhere; every repository method takes the workspace ([ADR 0010](adr/0010-workspace-tenancy.md), [ADR 0026](adr/0026-workspace-roles-and-triggers.md)) |
 | Children go with their parent | Sessions, reports and checks use CASCADE |
 | Money is exact | `Numeric(12,2)`, never float |
 | Enums are portable | Stored as short text, so SQLite and PostgreSQL behave the same and a new value needs no `ALTER TYPE` |
@@ -104,6 +109,8 @@ accepts `postgres://` and `postgresql://` as Supabase gives them. Never run `doc
    last part only (`name="status"`). A new table with `updated_at` needs `create_updated_at_trigger` in its migration.
 2. From `backend/`: `alembic revision --autogenerate -m "short description"`.
 3. Read the generated file and fix what autogenerate misses (renames look like a drop and an add).
+   On SQLite, a revision that rebuilds `brands`, `products` or `ads` (`batch_alter_table`) calls `drop_workspace_triggers` first
+   and `create_workspace_triggers` last (`app/db/workspace_triggers.py`).
 4. `make migrate`, then test the way back with `alembic downgrade -1`, then `make test`. The migration test builds a
    fresh database from the migrations and fails if it differs from the models.
 5. Model and migration go in the same pull request. Never edit a merged migration; add a new one.

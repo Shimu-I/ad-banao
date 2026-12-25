@@ -93,8 +93,13 @@ names its `operation_id` (snake_case, unique); the generated web client uses the
 | Checks and approval | `POST /ads/{id}/verify`, `GET /ads/{id}/verification`, `POST /ads/{id}/approve` (409 `not_verified` unless the latest report is current and verified), `GET /ads/{id}/download` (409 `not_approved` unless the approval matches the current content) |
 | Admin | `GET /admin/overview`, `GET /admin/users`, `GET`/`PATCH /admin/users/{id}`, `POST /admin/users/{id}/sign-out`, `GET /admin/activity`, `GET /admin/export/users.csv`, `GET /admin/export/activity.csv`, `POST /admin/notifications` (to one user or all), `GET /admin/notifications/sent`, `GET /admin/reports?status=`, `POST /admin/reports/{id}/resolve` |
 
-All paths above except health are under `/api/v1`. Every query on business data is filtered by the signed-in owner;
-another person's id answers 404.
+All paths above except health are under `/api/v1`. Every query on business data is filtered by the workspace of the request;
+an id from another workspace answers 404.
+
+**Workspace:** the header `X-Workspace` names it by public id. Without it the person's only workspace is used; who belongs to
+several gets 400 `workspace_required`. A workspace the person does not belong to is a 404. Owners and editors may change things;
+a viewer gets 403 on everything but `GET` ([ADR 0026](adr/0026-workspace-roles-and-triggers.md)). The header is not in the OpenAPI
+document yet, because nobody can join a second workspace yet.
 
 ## Rules for new routes
 

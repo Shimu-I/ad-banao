@@ -34,7 +34,9 @@ def ad_job_handler(
 
     def handle(job: ClaimedJob) -> dict[str, Any]:
         with sessions() as session:
-            ads = AdService(request_units(session, activity_log(session)), storage, providers, settings, drawing_turn)
+            # Jobs queued before P3-03 name no workspace: they belong to the one the person owns.
+            units = request_units(session, activity_log(session), job.payload.get("workspace_id"))
+            ads = AdService(units, storage, providers, settings, drawing_turn)
             ad = _run(ads, job)
             return JobResult(ad_id=ad.id, content_hash=ads.content_hash(job.user_id, ad.id)).model_dump()
 

@@ -1,7 +1,7 @@
 """JobService: queue long ad work for the worker, and let the person who asked follow it.
 
-Only who owns the product or ad is checked before queueing; every other rule is checked by the use case itself when the
-job runs, and a refusal is kept on the job exactly as the request would have answered it.
+Only that the product or ad is in the workspace is checked before queueing; every other rule is checked by the use case
+itself when the job runs, and a refusal is kept on the job exactly as the request would have answered it.
 """
 
 from collections.abc import Callable
@@ -17,6 +17,7 @@ from app.repositories import AdRepository, ProductRepository
 from app.schemas.ads import AdAiBackground, AdCreate, AdRewrite, AdUpdate
 from app.schemas.jobs import JobAccepted, JobRead
 from app.services.uow import UnitOfWork
+from app.services.workspaces import scope
 
 
 class JobService:
@@ -37,7 +38,7 @@ class JobService:
     def create_draft(self, user_id: int, product_id: int, command: AdCreate) -> JobAccepted:
         """Queue the making of a draft ad."""
         with self._units() as uow:
-            if ProductRepository(uow.session).get_owned(user_id, product_id) is None:
+            if ProductRepository(uow.session).get(scope(uow, user_id), product_id) is None:
                 raise NotFoundError("Product not found")
         return self._enqueue(user_id, JobKind.AD_GENERATE_COPY, {"product_id": product_id}, command)
 
@@ -63,14 +64,15 @@ class JobService:
 
     def _change(self, user_id: int, kind: JobKind, ad_id: int, command: BaseModel) -> JobAccepted:
         with self._units() as uow:
-            if AdRepository(uow.session).get_owned(user_id, ad_id) is None:
+            if AdRepository(uow.session).get(scope(uow, user_id), ad_id) is None:
                 raise NotFoundError("Ad not found")
         return self._enqueue(user_id, kind, {"ad_id": ad_id}, command)
 
     def _enqueue(self, user_id: int, kind: JobKind, target: dict[str, Any], command: BaseModel) -> JobAccepted:
         # Only what was sent: for an edit, a field left out and a field set to null mean different things.
-        payload = {**target, "command": command.model_dump(mode="json", exclude_unset=True)}
+        sent = command.model_dump(mode="json", exclude_unset=True)
         with self._units() as uow:
+            payload = {**target, "workspace_id": scope(uow, user_id), "command": sent}  # the job outlives the request
             # Without a worker nobody would come back for a second attempt.
             attempts = MAX_ATTEMPTS if self._worker is not None else 1
             job = JobQueue(uow.session).enqueue(user_id, kind, payload, max_attempts=attempts)

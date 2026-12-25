@@ -88,6 +88,7 @@ def test_each_revision_goes_up_down_and_up_and_keeps_the_rows(db_url):  # noqa: 
         command.upgrade(config, revision)
         assert _rows(engine) == before, revision
 
+    command.upgrade(config, "head")  # the models know the newest schema only
     with make_sessionmaker(make_engine(db_url))() as session:
         assert session.get(Brand, 1).primary_colors == ["#112233"]
         assert session.get(Brand, 1).products[0].ads[0].scene == SCENE

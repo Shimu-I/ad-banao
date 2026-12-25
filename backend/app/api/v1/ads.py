@@ -1,7 +1,7 @@
 """Ads: create a draft from a product, read it, change it, check, approve and fetch its picture.
 
 HTTP only: each route reads the request, calls one AdService method (app/services/ads.py) and maps the result.
-A draft belongs to the user who owns the product's brand; others get 404, as if it did not exist.
+An ad belongs to the workspace of its product; from any other it is a 404, as if it did not exist.
 """
 
 from typing import Annotated, Any

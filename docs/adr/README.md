@@ -30,6 +30,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0023](0023-api-conventions-envelope-cursors-snapshot.md) | One error envelope, cursor pages (admin Users and Activity keep numbered pages) and a reviewed OpenAPI snapshot | Proposed |
 | [0024](0024-schema-conventions.md) | Schema conventions: constraint names, public ids, 64-bit ids, JSONB, an updated_at trigger | Proposed (P3-01) |
 | [0025](0025-identity-split.md) | Passwords, admin factors and codes leave the users table; idle sessions end; one account per mailbox | Proposed (P3-02) |
+| [0026](0026-workspace-roles-and-triggers.md) | Workspace roles, the X-Workspace header and triggers for the previous code | Proposed (P3-03) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

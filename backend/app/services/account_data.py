@@ -24,9 +24,10 @@ from app.domain.catalog import Currency, Language, Role
 from app.domain.events import DomainEvent
 from app.domain.images import CONTENT_TYPES, ImageRejected, inspect_image
 from app.domain.security import DUMMY_HASH, verify_password
-from app.repositories import AccountDataRepository, OwnedRows, UserRepository
+from app.repositories import AccountDataRepository, OwnedRows, UserRepository, WorkspaceRepository
 from app.services.uow import UnitOfWork
 from app.services.uploads import Picture
+from app.services.workspaces import scope
 from app.storage import Storage
 
 FORMAT = "adbanao-backup"
@@ -221,8 +222,10 @@ def _good_pictures(files: dict[str, bytes], storage: Storage) -> set[str]:
     return good
 
 
-def _add_contents(session: Session, user_id: int, doc: dict[str, Any], good: set[str]) -> dict[str, int]:
-    """Add the document's brands, products and ads to this account; only picture keys in good are kept."""
+def _add_contents(
+    session: Session, workspace_id: int, user_id: int, doc: dict[str, Any], good: set[str]
+) -> dict[str, int]:
+    """Add the document's brands, products and ads to this workspace; only picture keys in good are kept."""
 
     def key(value: object) -> str | None:
         return value if isinstance(value, str) and value in good else None
@@ -233,6 +236,7 @@ def _add_contents(session: Session, user_id: int, doc: dict[str, Any], good: set
         if not name:
             continue
         brand = Brand(
+            workspace_id=workspace_id,
             user_id=user_id,
             name=name,
             primary_colors=_strings(item.get("primary_colors")),
@@ -253,6 +257,7 @@ def _add_contents(session: Session, user_id: int, doc: dict[str, Any], good: set
             continue
         specs = item.get("specs")
         product = Product(
+            workspace_id=workspace_id,
             brand_id=brand_map[item["brand_id"]],
             name=name,
             description=_text(item.get("description"), 5000),
@@ -288,6 +293,7 @@ def _add_contents(session: Session, user_id: int, doc: dict[str, Any], good: set
                 scene.pop("product_id", None)
         session.add(
             Ad(
+                workspace_id=workspace_id,
                 product_id=product_map[item["product_id"]],
                 headline=_text(item.get("headline"), 300),
                 caption=_text(item.get("caption"), 5000),
@@ -317,9 +323,9 @@ class AccountDataService:
         self._storage = storage
 
     def backup(self, user_id: int) -> Picture:
-        """Everything the person made, as a ZIP they can keep and restore later. The password is never in it."""
+        """Everything in the workspace, as a ZIP they can keep and restore later. The password is never in it."""
         with self._units() as uow:
-            owned = AccountDataRepository(uow.session).owned_by(_account(uow, user_id))
+            owned = AccountDataRepository(uow.session).owned_by(_account(uow, user_id), [scope(uow, user_id)])
             document, keys = backup_document(owned), file_keys(owned)
         data = _backup_zip(document, keys, self._storage)
         with self._units() as uow:
@@ -328,7 +334,7 @@ class AccountDataService:
         return Picture(data, "application/zip", filename=f"adbanao-backup-{datetime.now(UTC):%Y-%m-%d}.zip")
 
     def restore(self, user_id: int, raw: bytes) -> dict[str, int]:
-        """Add the brands, products and ads from a backup to this account. Nothing existing is changed or removed.
+        """Add the brands, products and ads from a backup to the workspace. Nothing existing is changed or removed.
 
         Ads come back as drafts (they have to be checked again). Pictures missing from the ZIP are simply left out.
 
@@ -341,21 +347,21 @@ class AccountDataService:
         doc, files = _read_zip(raw)
         good = _good_pictures(files, self._storage)
         with self._units() as uow:
-            counts = _add_contents(uow.session, user_id, doc, good)
+            counts = _add_contents(uow.session, scope(uow, user_id), user_id, doc, good)
             detail = f"{counts['brands']} brands, {counts['products']} products, {counts['ads']} ads"
             uow.record(DomainEvent(events.BACKUP_RESTORED, user_id, detail))
             uow.commit()
         return counts
 
     def delete(self, user_id: int, password: str) -> None:
-        """Remove the person and everything they made. This cannot be undone.
+        """Remove the person and every workspace they own. This cannot be undone.
 
         The activity log keeps its lines but loses the link to the person; one line, with no name or email, records
         that an account was deleted. Pictures go last, and only those no other account still uses.
 
         Raises:
             BadRequestError: The password is wrong.
-            ConflictError: The person is the only active admin.
+            ConflictError: The person is the only active admin, or owns a workspace that others work in.
         """
         with self._units() as uow:
             user = _account(uow, user_id)
@@ -363,10 +369,13 @@ class AccountDataService:
                 raise BadRequestError("That password is not right.")
             if user.role == Role.ADMIN and UserRepository(uow.session).count_active_admins() <= 1:
                 raise ConflictError("You are the only admin. Make someone else an admin before deleting this account.")
+            workspaces = WorkspaceRepository(uow.session)
+            owned_ids = workspaces.owned_ids(user_id)
+            if workspaces.any_shared(owned_ids):
+                raise ConflictError("Other people work in your workspace. Remove them before deleting this account.")
             accounts = AccountDataRepository(uow.session)
-            owned = accounts.owned_by(user)
-            keys = file_keys(owned)
-            accounts.erase(owned)
+            keys = file_keys(accounts.owned_by(user, owned_ids))
+            accounts.erase(user, owned_ids)
             uow.record(DomainEvent(events.ACCOUNT_DELETED, None, "an account was deleted"))
             uow.commit()
         for key in keys:

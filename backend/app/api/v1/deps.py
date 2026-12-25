@@ -21,6 +21,7 @@ from app.domain.catalog import Role
 from app.domain.email_policy import EmailPolicy
 from app.domain.generation import Provider
 from app.domain.sessions import Browser
+from app.domain.workspaces import WorkspaceContext
 from app.jobs.worker import JobWorker
 from app.resources import AppResources
 from app.services.account_data import AccountDataService
@@ -39,6 +40,7 @@ from app.services.profile import ProfileService
 from app.services.readiness import ReadinessService
 from app.services.reports import ReportService
 from app.services.uow import request_units
+from app.services.workspaces import WorkspaceService
 from app.storage import Storage
 
 SESSION_COOKIE = "adbanao_session"
@@ -89,45 +91,6 @@ def get_route_resources(
 Resources = Annotated[RouteResources, Depends(get_route_resources)]
 
 
-def get_ad_service(resources: Resources, db: Session = Depends(get_db)) -> AdService:
-    """The ad use cases on this request's session; their events go to the activity log after each commit."""
-    units = request_units(db, activity_log(db))
-    return AdService(units, resources.storage, resources.providers, resources.settings, resources.drawing_turn)
-
-
-Ads = Annotated[AdService, Depends(get_ad_service)]
-
-
-def get_job_service(request: Request, resources: Resources, db: Session = Depends(get_db)) -> JobService:
-    """Queue work and read its state; without a running worker (SQLite) a job is run before the request answers."""
-    handler = ad_job_handler(
-        lambda: nullcontext(db), resources.storage, resources.providers, resources.settings, resources.drawing_turn
-    )
-    inline = JobWorker(lambda: nullcontext(db), handler)
-    return JobService(request_units(db), request.app.state.job_worker, inline)
-
-
-Jobs = Annotated[JobService, Depends(get_job_service)]
-
-
-def get_background(jobs: Jobs, prefer: Annotated[str | None, Header()] = None) -> JobService | None:
-    """The job service when the client asked for it with `Prefer: respond-async` (RFC 7240), else None."""
-    asked = {part.split(";")[0].strip().lower() for part in (prefer or "").split(",")}
-    return jobs if "respond-async" in asked else None
-
-
-Background = Annotated[JobService | None, Depends(get_background)]
-
-
-def get_catalogue_service(resources: Resources, db: Session = Depends(get_db)) -> CatalogueService:
-    """The brand and product use cases on this request's session; events go to the activity log after commit."""
-    units = request_units(db, activity_log(db))
-    return CatalogueService(units, resources.storage, resources.providers, resources.settings, resources.ai_router)
-
-
-Catalogue = Annotated[CatalogueService, Depends(get_catalogue_service)]
-
-
 def client_address(request: Request, settings: RequestSettings) -> str:
     """The caller's network address: the header the host's proxy writes when one is set, else the connection's."""
     header = settings.app.client_ip_header
@@ -152,6 +115,87 @@ def get_auth_service(
 
 
 Auth = Annotated[AuthService, Depends(get_auth_service)]
+
+
+def get_current_session(
+    request: Request, auth: Auth, token: str | None = Cookie(default=None, alias=SESSION_COOKIE)
+) -> UserSession:
+    """Return the session for the cookie, or raise 401 (missing, unknown, expired) or 403 (suspended)."""
+    if not token:
+        raise UnauthorizedError("Not signed in")
+    session = auth.current_session(token)
+    # The access line names the person by both ids (RequestIdMiddleware).
+    request.state.user_id = session.user_id
+    request.state.user_public_id = str(session.user.public_id)
+    if not session.user.is_active:
+        raise ForbiddenError("This account has been suspended.")
+    return session
+
+
+def get_current_user(session: UserSession = Depends(get_current_session)) -> User:
+    """Return the signed-in user."""
+    return session.user
+
+
+READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+WORKSPACE_HEADER = "X-Workspace"
+
+
+def get_workspace(
+    request: Request, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> WorkspaceContext:
+    """The workspace this request works in: the one X-Workspace names (its public id), or the person's only one.
+
+    Every request that is not a plain read needs a role that may change things, so a new route is safe by default.
+    """
+    change = request.method not in READ_METHODS
+    return WorkspaceService(request_units(db)).enter(user.id, request.headers.get(WORKSPACE_HEADER), change=change)
+
+
+Workspace = Annotated[WorkspaceContext, Depends(get_workspace)]
+
+
+def get_ad_service(resources: Resources, workspace: Workspace, db: Session = Depends(get_db)) -> AdService:
+    """The ad use cases on this request's session; their events go to the activity log after each commit."""
+    units = request_units(db, activity_log(db), workspace.workspace_id)
+    return AdService(units, resources.storage, resources.providers, resources.settings, resources.drawing_turn)
+
+
+Ads = Annotated[AdService, Depends(get_ad_service)]
+
+
+def get_job_service(
+    request: Request, resources: Resources, workspace: Workspace, db: Session = Depends(get_db)
+) -> JobService:
+    """Queue work and read its state; without a running worker (SQLite) a job is run before the request answers."""
+    handler = ad_job_handler(
+        lambda: nullcontext(db), resources.storage, resources.providers, resources.settings, resources.drawing_turn
+    )
+    inline = JobWorker(lambda: nullcontext(db), handler)
+    return JobService(request_units(db, None, workspace.workspace_id), request.app.state.job_worker, inline)
+
+
+Jobs = Annotated[JobService, Depends(get_job_service)]
+
+
+def get_background(jobs: Jobs, prefer: Annotated[str | None, Header()] = None) -> JobService | None:
+    """The job service when the client asked for it with `Prefer: respond-async` (RFC 7240), else None."""
+    asked = {part.split(";")[0].strip().lower() for part in (prefer or "").split(",")}
+    return jobs if "respond-async" in asked else None
+
+
+Background = Annotated[JobService | None, Depends(get_background)]
+
+
+def get_catalogue_service(
+    resources: Resources, workspace: Workspace, db: Session = Depends(get_db)
+) -> CatalogueService:
+    """The brand and product use cases on this request's session; events go to the activity log after commit."""
+    units = request_units(db, activity_log(db), workspace.workspace_id)
+    return CatalogueService(units, resources.storage, resources.providers, resources.settings, resources.ai_router)
+
+
+Catalogue = Annotated[CatalogueService, Depends(get_catalogue_service)]
 
 
 def get_profile_service(
@@ -189,11 +233,19 @@ Readiness = Annotated[ReadinessService, Depends(get_readiness_service)]
 
 
 def get_account_data_service(storage: FileStorage, db: Session = Depends(get_db)) -> AccountDataService:
-    """Backup, restore and account deletion on this request's session."""
+    """Account deletion on this request's session. It needs no workspace: anybody may leave."""
     return AccountDataService(request_units(db, activity_log(db)), storage)
 
 
 AccountData = Annotated[AccountDataService, Depends(get_account_data_service)]
+
+
+def get_backup_service(storage: FileStorage, workspace: Workspace, db: Session = Depends(get_db)) -> AccountDataService:
+    """Backup and restore of the request's workspace on this request's session."""
+    return AccountDataService(request_units(db, activity_log(db), workspace.workspace_id), storage)
+
+
+Backups = Annotated[AccountDataService, Depends(get_backup_service)]
 
 
 def get_notification_service(db: Session = Depends(get_db)) -> NotificationService:
@@ -210,26 +262,6 @@ def get_report_service(db: Session = Depends(get_db)) -> ReportService:
 
 
 Reports = Annotated[ReportService, Depends(get_report_service)]
-
-
-def get_current_session(
-    request: Request, auth: Auth, token: str | None = Cookie(default=None, alias=SESSION_COOKIE)
-) -> UserSession:
-    """Return the session for the cookie, or raise 401 (missing, unknown, expired) or 403 (suspended)."""
-    if not token:
-        raise UnauthorizedError("Not signed in")
-    session = auth.current_session(token)
-    # The access line names the person by both ids (RequestIdMiddleware).
-    request.state.user_id = session.user_id
-    request.state.user_public_id = str(session.user.public_id)
-    if not session.user.is_active:
-        raise ForbiddenError("This account has been suspended.")
-    return session
-
-
-def get_current_user(session: UserSession = Depends(get_current_session)) -> User:
-    """Return the signed-in user."""
-    return session.user
 
 
 ADMIN_VERIFY_DETAIL = "Admin sign-in required."

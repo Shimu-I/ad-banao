@@ -48,7 +48,8 @@ abbreviations except id, url, api, ai, db).
 | Secret word | A second password only admins have, set on the server |
 | Session | One sign-in, held in the `adbanao_session` cookie |
 | Activity event | A logged action: who did what to whom, when |
-| Workspace | (Planned, P3-03) the tenant that owns business data; every query is scoped by `workspace_id` |
+| Workspace | The tenant that owns brands, products and ads; every query on them is scoped by `workspace_id`. Everybody has their own |
+| Member | A person in a workspace, as `owner` or `editor` (may change its content) or `viewer` (may only look) |
 
 ## Engineering
 

@@ -1,7 +1,7 @@
 """Brand routes: create, list, read, change, archive, restore, and the brand logo.
 
 HTTP only: each route reads the request, calls one CatalogueService method (app/services/catalogue.py) and maps the
-result. Another user's brand looks exactly like a missing one (404).
+result. Another workspace's brand looks exactly like a missing one (404).
 """
 
 from typing import Annotated

@@ -36,7 +36,7 @@ from app.domain.roles import bootstrap_secret_word, is_bootstrap_admin
 from app.domain.security import DUMMY_HASH, hash_password, hash_token, new_session_token, verify_password
 from app.domain.sessions import LIFETIME, Browser, has_ended, should_mark_seen
 from app.providers.mail import MailError, send_mail
-from app.repositories import SessionRepository, UserRepository
+from app.repositories import SessionRepository, UserRepository, WorkspaceRepository
 from app.schemas.auth import (
     AdminLoginRequest,
     LoginRequest,
@@ -380,6 +380,7 @@ class AuthService:
             uow.session.flush()
         except IntegrityError:  # two sign-ups with the same email at the same moment
             raise ConflictError(EMAIL_TAKEN) from None
+        WorkspaceRepository(uow.session).open(user)
         joined = f"{user.display_name} ({user.email}) just joined."
         notes.notify_admins(uow.session, "New sign-up", joined, notes.KIND_SIGNUP)
         uow.record(DomainEvent(events.SIGNUP, user.id))

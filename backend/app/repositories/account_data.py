@@ -1,8 +1,9 @@
-"""Everything one person owns, read or erased as a whole (their backup, and deleting the account)."""
+"""A person and their workspaces, read or erased as a whole (their backup, and deleting the account)."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import String, cast, delete, or_, select, update
+from sqlalchemy import String, cast, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -21,12 +22,15 @@ from app.db.models import (
     UserSession,
     VerificationCheck,
     VerificationReport,
+    Workspace,
+    WorkspaceMember,
 )
+from app.domain.catalog import WorkspaceRole
 
 
 @dataclass(frozen=True)
 class OwnedRows:
-    """One person's account with all their brands, products and ads, archived ones included, in creation order."""
+    """One person's account with all the brands, products and ads, archived ones included, in creation order."""
 
     user: User
     brands: list[Brand]
@@ -41,27 +45,36 @@ class AccountDataRepository:
         """Bind to the unit of work's session."""
         self.session = session
 
-    def owned_by(self, user: User) -> OwnedRows:
-        """What this person has made, in three statements."""
-        brands = self.session.scalars(select(Brand).where(Brand.user_id == user.id).order_by(Brand.id))
+    def owned_by(self, user: User, workspace_ids: Sequence[int]) -> OwnedRows:
+        """The person, with everything in these workspaces, in three statements."""
+        brands = self.session.scalars(select(Brand).where(Brand.workspace_id.in_(workspace_ids)).order_by(Brand.id))
         products = self.session.scalars(
-            select(Product).join(Product.brand).where(Brand.user_id == user.id).order_by(Product.id)
+            select(Product).where(Product.workspace_id.in_(workspace_ids)).order_by(Product.id)
         )
-        ads = self.session.scalars(
-            select(Ad).join(Ad.product).join(Product.brand).where(Brand.user_id == user.id).order_by(Ad.id)
-        )
+        ads = self.session.scalars(select(Ad).where(Ad.workspace_id.in_(workspace_ids)).order_by(Ad.id))
         return OwnedRows(user, list(brands), list(products), list(ads))
 
-    def erase(self, owned: OwnedRows) -> None:
-        """Delete the account and everything in it; activity lines stay but no longer point at the person."""
-        session, user_id, email = self.session, owned.user.id, owned.user.email
-        ad_ids = [ad.id for ad in owned.ads]
+    def erase(self, user: User, workspace_ids: Sequence[int]) -> None:
+        """Delete the account and these workspaces; activity lines stay but no longer point at the person."""
+        session, user_id, email = self.session, user.id, user.email
+        ad_ids = select(Ad.id).where(Ad.workspace_id.in_(workspace_ids))
         report_ids = select(VerificationReport.id).where(VerificationReport.ad_id.in_(ad_ids))
         session.execute(delete(VerificationCheck).where(VerificationCheck.report_id.in_(report_ids)))
         session.execute(delete(VerificationReport).where(VerificationReport.ad_id.in_(ad_ids)))
-        session.execute(delete(Ad).where(Ad.id.in_(ad_ids)))
-        session.execute(delete(Product).where(Product.id.in_([product.id for product in owned.products])))
-        session.execute(delete(Brand).where(Brand.id.in_([brand.id for brand in owned.brands])))
+        for model in (Ad, Product, Brand):
+            session.execute(delete(model).where(model.workspace_id.in_(workspace_ids)))
+        session.execute(delete(Workspace).where(Workspace.id.in_(workspace_ids)))
+        # What they made in other people's workspaces stays there, under an owner of that workspace.
+        owner = (
+            select(func.min(WorkspaceMember.user_id))
+            .where(
+                WorkspaceMember.workspace_id == Brand.workspace_id,
+                WorkspaceMember.role == WorkspaceRole.OWNER,
+                WorkspaceMember.user_id != user_id,
+            )
+            .scalar_subquery()
+        )
+        session.execute(update(Brand).where(Brand.user_id == user_id).values(user_id=owner))
         for table in (Notification, IssueReport, Job, OneTimeCode, UserSession, AdminFactor, UserCredential):
             session.execute(delete(table).where(table.user_id == user_id))
         session.execute(delete(PendingSignup).where(PendingSignup.email == email))

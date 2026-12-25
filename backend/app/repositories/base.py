@@ -1,12 +1,17 @@
-"""The generic repository every concrete repository builds on: get, add and delete for one model."""
+"""The generic repositories the concrete ones build on: get, add and delete for one model.
+
+TenantRepository is the kind for business data, where every read names its workspace.
+"""
 
 from typing import Generic, TypeVar
 
 from sqlalchemy.orm import Session
 
+from app.db.models import Ad, Brand, Product
 from app.db.session import Base
 
 T = TypeVar("T", bound=Base)
+OwnedT = TypeVar("OwnedT", Brand, Product, Ad)
 
 
 class Repository(Generic[T]):
@@ -34,3 +39,21 @@ class Repository(Generic[T]):
     def delete(self, row: T) -> None:
         """Stage the row's removal."""
         self.session.delete(row)
+
+
+class TenantRepository(Generic[OwnedT]):
+    """Rows that belong to a workspace. There is no way to read one without saying which workspace (ADR 0010).
+
+    Args:
+        session: The session of the unit of work this repository belongs to.
+    """
+
+    def __init__(self, session: Session) -> None:
+        """Bind the repository to a session."""
+        self.session = session
+
+    def add(self, workspace_id: int, row: OwnedT) -> OwnedT:
+        """Stage a new row in this workspace; the database refuses a parent from another one."""
+        row.workspace_id = workspace_id
+        self.session.add(row)
+        return row

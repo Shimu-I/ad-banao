@@ -71,7 +71,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P2-15 | done | P2-07,P2-14 | Exit gate fixes: account, reports and notifications behind services; no storage call in an open transaction; finished-task Ruff exceptions | routes <= 15 lines; transaction test on Postgres |
 | P3-01 | done | P2 | Naming convention, base mixins (public_id UUIDv7, timestamps, archived_at), updated_at trigger | migration up/down/up |
 | P3-02 | done | P3-01 | Identity split: credentials, admin_factors, one_time_codes, sessions; citext email | auth tests unchanged green |
-| P3-03 | todo | P3-01 | Workspaces + members; backfill; WorkspaceContext; scope all repos | cross-tenant tests 404 |
+| P3-03 | done | P3-01 | Workspaces + members; backfill; WorkspaceContext; scope all repos | cross-tenant tests 404 |
 | P3-04 | todo | P3-03 | Catalogue normalisation + CHECKs + partial unique indexes + currencies | race test; constraint tests |
 | P3-05 | todo | P3-03 | Files catalogue; product_images; logo/avatar FKs; backfill | file FK tests |
 | P3-06 | todo | P3-05 | File garbage-collection job | GC test leaves referenced files |

@@ -16,6 +16,7 @@ from sqlalchemy.pool import ConnectionPoolEntry, StaticPool
 
 from app.db.conventions import NAMING_CONVENTION, add_citext, add_updated_at_triggers
 from app.db.url import is_in_memory_sqlite, is_sqlite, normalize_database_url
+from app.db.workspace_triggers import add_workspace_triggers
 
 CONNECT_TIMEOUT_SECONDS = 10
 """How long to wait for the database to accept a connection, unless DATABASE_URL says (`?connect_timeout=5`)."""
@@ -29,6 +30,7 @@ class Base(DeclarativeBase):
 
 event.listen(Base.metadata, "before_create", add_citext)
 event.listen(Base.metadata, "after_create", add_updated_at_triggers)
+event.listen(Base.metadata, "after_create", add_workspace_triggers)
 
 
 def _enforce_foreign_keys(connection: DBAPIConnection, record: ConnectionPoolEntry) -> None:

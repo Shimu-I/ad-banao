@@ -33,6 +33,14 @@ class Role(StrEnum):
     ADMIN = "admin"
 
 
+class WorkspaceRole(StrEnum):
+    """What a member may do in a workspace: owners and editors change its content, viewers only read it."""
+
+    OWNER = "owner"
+    EDITOR = "editor"
+    VIEWER = "viewer"
+
+
 class AccountStatus(StrEnum):
     """Whether an account may be used; an admin suspends and reactivates it."""
 

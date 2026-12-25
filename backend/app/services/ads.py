@@ -69,6 +69,7 @@ from app.schemas.ads import (
 from app.services.text_checks import reject_bad_words
 from app.services.uow import UnitOfWork
 from app.services.uploads import Picture
+from app.services.workspaces import scope
 from app.storage import Storage
 from app.verification.ads import Outcome, overall, verify_ad
 
@@ -127,35 +128,35 @@ class AdService:
     # --- reads ---------------------------------------------------------------------------------------------------
 
     def list_owned(self, user_id: int, query: AdListQuery) -> AdPage:
-        """One page of the user's ads, newest first."""
+        """One page of the workspace's ads, newest first."""
         with self._units() as uow:
-            found = AdRepository(uow.session).list_owned(
-                user_id, product_id=query.product_id, before=query.cursor, limit=query.limit + 1
+            found = AdRepository(uow.session).list_page(
+                scope(uow, user_id), product_id=query.product_id, before=query.cursor, limit=query.limit + 1
             )
             ads, next_cursor = cut_page(found, query.limit, lambda ad: ad.id)
             return AdPage(items=[ad_read(ad) for ad in ads], next_cursor=next_cursor)
 
     def get(self, user_id: int, ad_id: int) -> AdRead:
-        """One of the user's ads."""
+        """One of the workspace's ads."""
         with self._units() as uow:
-            return ad_read(_owned_ad(uow, user_id, ad_id))
+            return ad_read(_owned_ad(uow, scope(uow, user_id), ad_id))
 
     def content_hash(self, user_id: int, ad_id: int) -> str | None:
         """Which content the ad has now; an approval and a finished job name it."""
         with self._units() as uow:
-            return _owned_ad(uow, user_id, ad_id).content_hash
+            return _owned_ad(uow, scope(uow, user_id), ad_id).content_hash
 
     def image(self, user_id: int, ad_id: int) -> Picture:
         """The ad's rendered PNG, tagged with its content hash."""
         with self._units() as uow:
-            ad = _owned_ad(uow, user_id, ad_id)
+            ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             key, etag = ad.rendered_image_path, ad.content_hash or ""
         return Picture(self._stored_png(key), "image/png", etag=etag)
 
     def background_image(self, user_id: int, ad_id: int) -> Picture:
         """The AI background of the ad."""
         with self._units() as uow:
-            key = (_owned_ad(uow, user_id, ad_id).scene or {}).get("background") or ""
+            key = (_owned_ad(uow, scope(uow, user_id), ad_id).scene or {}).get("background") or ""
         if not ai_background.KEY_PATTERN.match(key):
             raise NotFoundError("This ad has no AI background")
         data = self._storage.get(key[3:])
@@ -174,7 +175,7 @@ class AdService:
     def latest_verification(self, user_id: int, ad_id: int) -> VerificationRead:
         """The latest check of the ad; "current" is False once the ad has been edited since."""
         with self._units() as uow:
-            ad = _owned_ad(uow, user_id, ad_id)
+            ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             if not ad.reports:
                 raise NotFoundError("This ad has not been checked yet")
             return verification_read(ad, ad.reports[-1])
@@ -185,7 +186,7 @@ class AdService:
         """Write the ad text from the product's facts (unless the user gave it), draw the ad and save it as a draft."""
         given = {name: getattr(command, name) for name in TEXT_FIELDS if getattr(command, name)}
         with self._units() as uow:
-            product = _owned_product(uow, user_id, product_id)
+            product = _owned_product(uow, scope(uow, user_id), product_id)
             issues = check_product(product, product.brand)
             if blocked_for(issues, "rendering"):
                 raise ValidationFailedError(
@@ -215,7 +216,7 @@ class AdService:
         with self._units() as uow:
             ad = Ad(product_id=product_id, status=AdStatus.DRAFT)
             _apply(ad, drawing)
-            AdRepository(uow.session).add(ad)
+            AdRepository(uow.session).add(scope(uow, user_id), ad)
             uow.record(DomainEvent(events.AD_CREATED, user_id, product_name))
             return _commit_and_read(uow, ad)
 
@@ -225,7 +226,7 @@ class AdService:
         if "layout" in changes:
             changes["layout"] = command.layout.model_dump(exclude_none=True) if command.layout is not None else None
         with self._units() as uow:
-            ad = _owned_ad(uow, user_id, ad_id)
+            ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             snapshot = _snapshot(ad)
             for name in (*TEXT_FIELDS, "size", "template", "language"):
                 if name in changes and changes[name] is None:
@@ -246,7 +247,7 @@ class AdService:
         is told so: the basic template text is never passed off as a rewrite.
         """
         with self._units() as uow:
-            ad = _owned_ad(uow, user_id, ad_id)
+            ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             snapshot = _snapshot(ad)
             facts = facts_from_product(ad.product, ad.product.brand)
         copy = generate_copy(facts, self._providers, snapshot.scene.get("language", Language.EN))
@@ -262,7 +263,7 @@ class AdService:
     def set_ai_background(self, user_id: int, ad_id: int, command: AdAiBackground) -> AdRead:
         """Paint a background with an AI and use it. The photo, the words and the price are not touched."""
         with self._units() as uow:
-            snapshot = _snapshot(_owned_ad(uow, user_id, ad_id))
+            snapshot = _snapshot(_owned_ad(uow, scope(uow, user_id), ad_id))
         if not backgrounds.available(self._settings):
             raise UnavailableError("AI backgrounds are not switched on for this site.")
         try:
@@ -283,7 +284,7 @@ class AdService:
     def verify(self, user_id: int, ad_id: int) -> VerificationRead:
         """Check the ad against the product's details: problems mark it "needs_fix", a clean result "verified"."""
         with self._units() as uow:
-            ad = _owned_ad(uow, user_id, ad_id)
+            ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             if ad.scene is None:
                 raise ConflictError("This ad has no saved design and cannot be checked")
             expected, photo_key = ad.content_hash, ad.scene.get("photo_key")
@@ -291,7 +292,7 @@ class AdService:
         with self._drawing_turn:  # decoding a photo takes as much memory as drawing it
             readable = photo is not None and can_read_photo(photo)
         with self._units() as uow:
-            ad = _owned_ad(uow, user_id, ad_id)
+            ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             if ad.content_hash != expected or ad.scene is None:
                 raise ConflictError(CHANGED_MEANWHILE)
             product = ad.product
@@ -316,7 +317,7 @@ class AdService:
     def approve(self, user_id: int, ad_id: int) -> AdRead:
         """Approve the ad as it is now; only when the latest check covers this exact content and found nothing."""
         with self._units() as uow:
-            ad = _owned_ad(uow, user_id, ad_id)
+            ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             report = ad.reports[-1] if ad.reports else None
             if (
                 report is None
@@ -335,7 +336,7 @@ class AdService:
     def download(self, user_id: int, ad_id: int) -> Picture:
         """The finished picture as a file, only while the approval still matches the ad's content."""
         with self._units() as uow:
-            ad = _owned_ad(uow, user_id, ad_id)
+            ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             if not ad.approval_is_valid:
                 raise ConflictError(
                     "Approve the ad before downloading it. Any edit needs a new approval.", code="not_approved"
@@ -360,7 +361,7 @@ class AdService:
 
     def _save_edit(self, user_id: int, snapshot: _Snapshot, drawing: Drawing, event: str, detail: str) -> AdRead:
         with self._units() as uow:
-            ad = _owned_ad(uow, user_id, snapshot.ad_id)
+            ad = _owned_ad(uow, scope(uow, user_id), snapshot.ad_id)
             if ad.content_hash != snapshot.content_hash:
                 raise ConflictError(CHANGED_MEANWHILE)
             _record_edit(ad, drawing)
@@ -374,15 +375,15 @@ class AdService:
         return png
 
 
-def _owned_product(uow: UnitOfWork, user_id: int, product_id: int) -> Product:
-    product = ProductRepository(uow.session).get_owned(user_id, product_id)
+def _owned_product(uow: UnitOfWork, workspace_id: int, product_id: int) -> Product:
+    product = ProductRepository(uow.session).get(workspace_id, product_id)
     if product is None:
         raise NotFoundError("Product not found")
     return product
 
 
-def _owned_ad(uow: UnitOfWork, user_id: int, ad_id: int) -> Ad:
-    ad = AdRepository(uow.session).get_owned(user_id, ad_id)
+def _owned_ad(uow: UnitOfWork, workspace_id: int, ad_id: int) -> Ad:
+    ad = AdRepository(uow.session).get(workspace_id, ad_id)
     if ad is None:
         raise NotFoundError("Ad not found")
     return ad

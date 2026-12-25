@@ -329,7 +329,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 
 ## P2-04 Repositories
 - The AC's five repositories sit in two modules: `repositories/users.py` (User, UserSession) and
-  `repositories/catalogue.py` (Brand, Product, Ad). Queries are scoped by owner `user_id`; `workspace_id` scoping is P3-03.
+  `repositories/catalogue.py` (Brand, Product, Ad). Queries are scoped by owner `user_id`; `workspace_id` scoping came with P3-03.
 - Routers call the repositories directly until the services exist (P2-05..07); other SQL in routers (auth flows, brand
   name checks, admin `db.get(User, ...)` and aggregate stats) moves with those services.
 
@@ -471,3 +471,16 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The privacy page does not mention the user agent and address digest of a session yet; the wording is the owner's.
 - SEC-AUTHN-004 (common passwords) is due with P3 and has no task or test yet.
 - Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
+
+## P3-03 Workspaces
+- One line added to an existing test, approved by the user (2026-12-25): the 0016-0023 test upgrades to head before it reads rows
+  with the models. No expected result changed.
+- Nobody can be added to a workspace yet: no task covers inviting, removing or listing members. Until then `X-Workspace` is read but
+  not in the OpenAPI document, and the web app does not send it.
+- `files`, `audiences` and `briefs` do not exist yet; their tasks (P3-05 and later) add `workspace_id` from the start.
+- P3-04 rebuilds `brands` and `products` on SQLite: it must drop and recreate the workspace triggers (docs/03-data-model.md).
+- P3-11 drops `brands.user_id` and the triggers together; the admin console still counts by `brands.user_id`.
+- A queued job keeps running if its sender is removed from the workspace, or made a viewer, before it starts.
+- IT-DB-002 (a dump of schema 0008 up to head) also asks for ad version 1, so it waits for P3-07.
+- The role table of SEC-AUTHZ-002 is in ADR 0026, for the owner to confirm.
+- An account deleted by the old server while the new one starts leaves its empty workspace row behind (no brands, no members).

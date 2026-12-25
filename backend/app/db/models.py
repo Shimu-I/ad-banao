@@ -22,12 +22,14 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     LargeBinary,
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy import false as sa_false
@@ -35,9 +37,11 @@ from sqlalchemy import true as sa_true
 from sqlalchemy.orm import Mapped, mapped_column, relationship, synonym
 
 from app.db.conventions import (
+    BIG_ID,
     EMAIL_ADDRESS,
     JSON_DOCUMENT,
     NULLABLE_JSON_DOCUMENT,
+    ArchiveMixin,
     PrimaryKey,
     PublicIdMixin,
     TimestampMixin,
@@ -45,6 +49,7 @@ from app.db.conventions import (
     utcnow,
 )
 from app.db.session import Base
+from app.db.workspace_triggers import WorkspaceFromTrigger
 from app.domain.catalog import AccountStatus, Currency, FactorKind, Language, Role
 from app.domain.jobs import MAX_ATTEMPTS, JobStatus
 from app.domain.sessions import USER_AGENT_LENGTH
@@ -94,6 +99,10 @@ def _enum(enum_cls: type[enum.Enum]) -> Enum:
         length=20,
         values_callable=lambda members: [m.value for m in members],
     )
+
+
+# When the triggers chose the workspace, it is read again on first use: SQLite's RETURNING gives the value before them.
+_READ_WORKSPACE_BACK = {"eager_defaults": False}
 
 
 class User(PublicIdMixin, TimestampMixin, Base):
@@ -326,13 +335,43 @@ class ActivityEvent(Base):
     actor: Mapped["User | None"] = relationship(foreign_keys=[actor_id])
 
 
+class Workspace(PublicIdMixin, TimestampMixin, ArchiveMixin, Base):
+    """The tenant: it owns brands, products and ads (ADR 0010). Everybody has their own; others can be members."""
+
+    __tablename__ = "workspaces"
+
+    id: Mapped[PrimaryKey]
+    name: Mapped[str] = mapped_column(String(200))
+    slug: Mapped[str] = mapped_column(String(60), unique=True)  # for web addresses; random until somebody chooses one
+    phone: Mapped[str | None] = mapped_column(String(30))
+    default_locale: Mapped[str] = mapped_column(String(5), default=Language.EN, server_default=Language.EN.value)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+
+
+class WorkspaceMember(Base):
+    """One person's role in one workspace."""
+
+    __tablename__ = "workspace_members"
+    __table_args__ = (CheckConstraint("role in ('owner', 'editor', 'viewer')", name="role"),)
+
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    role: Mapped[str] = mapped_column(String(10))
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
 class Brand(PublicIdMixin, TimestampMixin, Base):
     """A seller's brand: name, colours, fonts, logo and tone notes."""
 
     __tablename__ = "brands"
+    __table_args__ = (UniqueConstraint("workspace_id", "id"),)
+    __mapper_args__ = _READ_WORKSPACE_BACK
 
     id: Mapped[PrimaryKey]
-    # The owner. Products and ads belong to a user through their brand.
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="RESTRICT"), server_default=WorkspaceFromTrigger()
+    )
+    # Who made it. It decides nothing any more; the admin console counts by it until P3-11 drops it.
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     name: Mapped[str] = mapped_column(String(200), index=True)
     primary_colors: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)  # hex codes
@@ -343,16 +382,24 @@ class Brand(PublicIdMixin, TimestampMixin, Base):
     is_archived: Mapped[bool] = mapped_column(default=False)
 
     owner: Mapped["User"] = relationship()
-    products: Mapped[list["Product"]] = relationship(back_populates="brand")
+    products: Mapped[list["Product"]] = relationship(
+        back_populates="brand", primaryjoin="Brand.id == foreign(Product.brand_id)"
+    )
 
 
 class Product(PublicIdMixin, TimestampMixin, Base):
     """One product's facts and its original photo."""
 
     __tablename__ = "products"
+    __table_args__ = (
+        ForeignKeyConstraint(["workspace_id", "brand_id"], ["brands.workspace_id", "brands.id"], ondelete="RESTRICT"),
+        UniqueConstraint("workspace_id", "id"),
+    )
+    __mapper_args__ = _READ_WORKSPACE_BACK
 
     id: Mapped[PrimaryKey]
-    brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id", ondelete="RESTRICT"), index=True)
+    workspace_id: Mapped[int] = mapped_column(BIG_ID, server_default=WorkspaceFromTrigger())
+    brand_id: Mapped[int] = mapped_column(BIG_ID, index=True)
     name: Mapped[str] = mapped_column(String(300))
     description: Mapped[str | None] = mapped_column(Text)
     # Price is nullable so an incomplete profile can be saved; generation is blocked later.
@@ -367,17 +414,26 @@ class Product(PublicIdMixin, TimestampMixin, Base):
     image_sha256: Mapped[str | None] = mapped_column(String(64))  # original photo fingerprint
     is_archived: Mapped[bool] = mapped_column(default=False)
 
-    brand: Mapped[Brand] = relationship(back_populates="products")
-    ads: Mapped[list["Ad"]] = relationship(back_populates="product")
+    # Joined by id alone: the workspace is never copied from a parent, the composite key checks that it is the same.
+    brand: Mapped[Brand] = relationship(back_populates="products", primaryjoin="Brand.id == foreign(Product.brand_id)")
+    ads: Mapped[list["Ad"]] = relationship(back_populates="product", primaryjoin="Product.id == foreign(Ad.product_id)")
 
 
 class Ad(PublicIdMixin, TimestampMixin, Base):
     """One ad: its words, scene, status, content hash and approval."""
 
     __tablename__ = "ads"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "product_id"], ["products.workspace_id", "products.id"], ondelete="RESTRICT"
+        ),
+        UniqueConstraint("workspace_id", "id"),
+    )
+    __mapper_args__ = _READ_WORKSPACE_BACK
 
     id: Mapped[PrimaryKey]
-    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), index=True)
+    workspace_id: Mapped[int] = mapped_column(BIG_ID, server_default=WorkspaceFromTrigger())
+    product_id: Mapped[int] = mapped_column(BIG_ID, index=True)
     headline: Mapped[str | None] = mapped_column(String(300))
     caption: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
@@ -392,7 +448,7 @@ class Ad(PublicIdMixin, TimestampMixin, Base):
     approved_content_hash: Mapped[str | None] = mapped_column(String(64))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    product: Mapped[Product] = relationship(back_populates="ads")
+    product: Mapped[Product] = relationship(back_populates="ads", primaryjoin="Product.id == foreign(Ad.product_id)")
     reports: Mapped[list["VerificationReport"]] = relationship(
         back_populates="ad",
         cascade="all, delete-orphan",

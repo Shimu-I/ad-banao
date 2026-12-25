@@ -34,6 +34,7 @@ class UnitOfWork:
         publish: Called with the recorded events after a successful commit; None publishes nothing.
         owns_session: False when the session belongs to someone else (the request's session): leaving the block
             still rolls back what was not committed, but leaves the session open for its owner to close.
+        workspace_id: The workspace the request was let into, if any (see `app.services.workspaces.scope`).
     """
 
     def __init__(
@@ -42,11 +43,13 @@ class UnitOfWork:
         publish: Publisher | None = None,
         *,
         owns_session: bool = True,
+        workspace_id: int | None = None,
     ) -> None:
         """Keep the factory and the publisher; the session opens when the block starts."""
         self._session_factory = session_factory
         self._publish = publish
         self._owns_session = owns_session
+        self.workspace_id = workspace_id
         self._events: list[DomainEvent] = []
         self._session: Session | None = None
 
@@ -92,6 +95,8 @@ class UnitOfWork:
             self._publish(published)
 
 
-def request_units(session: Session, publish: Publisher | None = None) -> Callable[[], "UnitOfWork"]:
+def request_units(
+    session: Session, publish: Publisher | None = None, workspace_id: int | None = None
+) -> Callable[[], "UnitOfWork"]:
     """Units of work on a request's session, which the request (not the unit of work) closes at its end."""
-    return lambda: UnitOfWork(lambda: session, publish, owns_session=False)
+    return lambda: UnitOfWork(lambda: session, publish, owns_session=False, workspace_id=workspace_id)

@@ -1,7 +1,7 @@
 """Product routes: create, list, read, change, archive, restore, photo upload, readiness and generated copy.
 
 HTTP only: each route reads the request, calls one CatalogueService method (app/services/catalogue.py) and maps the
-result. A product belongs to the user who owns its brand; others get 404.
+result. A product of another workspace looks exactly like a missing one (404).
 """
 
 from typing import Annotated

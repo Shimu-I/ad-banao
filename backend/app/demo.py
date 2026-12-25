@@ -18,6 +18,7 @@ from app.db.models import ActivityEvent, Brand, Product, User
 from app.domain import events
 from app.domain.catalog import Language, Role
 from app.domain.security import hash_password
+from app.repositories import WorkspaceRepository
 
 DEMO_PASSWORD = "Demo-pass-123"
 
@@ -128,13 +129,20 @@ def seed_demo(db: Session) -> int:
         user = _make_user(db, account, days)
         created += 1
 
-        brand = Brand(user_id=user.id, name=brand_name, created_at=utcnow() - timedelta(days=days - 0.1))
+        workspace_id = WorkspaceRepository(db).open(user).workspace_id
+        brand = Brand(
+            workspace_id=workspace_id,
+            user_id=user.id,
+            name=brand_name,
+            created_at=utcnow() - timedelta(days=days - 0.1),
+        )
         db.add(brand)
         db.flush()
         _ev(db, events.BRAND_CREATED, user, days - 0.1, brand_name)
         made = []
         for i, (pname, price, unit, features) in enumerate(products):
             product = Product(
+                workspace_id=workspace_id,
                 brand_id=brand.id,
                 name=pname,
                 price=Decimal(price),

@@ -11,6 +11,7 @@ from app.repositories.notifications import NotificationRepository
 from app.repositories.rate_limits import RateLimitRepository
 from app.repositories.reports import ReportRepository
 from app.repositories.users import SessionRepository, UserRepository
+from app.repositories.workspaces import WorkspaceRepository
 
 __all__ = [
     "AccountDataRepository",
@@ -29,4 +30,5 @@ __all__ = [
     "ReportRepository",
     "SessionRepository",
     "UserRepository",
+    "WorkspaceRepository",
 ]
