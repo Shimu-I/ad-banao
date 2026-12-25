@@ -11,7 +11,9 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1.common import UPLOADED_IMAGE, Offset, PathId, QueryId, binary_route
 from app.api.v1.deps import Ads, Background, SignedIn, Verified
+from app.api.v1.limits import by_user, limit
 from app.db.models import User
+from app.domain.rate_limits import AI
 from app.schemas.ads import AdAiBackground, AdCreate, AdRead, AdRewrite, AdUpdate, VerificationRead
 from app.schemas.jobs import JobAccepted
 
@@ -27,7 +29,13 @@ def _accepted(job: JobAccepted) -> JSONResponse:
     return JSONResponse(job.model_dump(mode="json"), status_code=202, headers=headers)
 
 
-@router.post("/products/{product_id}/ads", response_model=AdRead, status_code=201, responses=JOB_ANSWER)
+@router.post(
+    "/products/{product_id}/ads",
+    response_model=AdRead,
+    status_code=201,
+    responses=JOB_ANSWER,
+    dependencies=[limit(AI, by_user)],
+)
 def create_ad(
     product_id: PathId, ads: Ads, background: Background, payload: AdCreate | None = None, user: User = Verified
 ) -> AdRead | JSONResponse:
@@ -80,7 +88,9 @@ def ai_background_options(ads: Ads, user: User = SignedIn) -> dict[str, Any]:
     return ads.background_options()
 
 
-@router.post("/ads/{ad_id}/ai-background", response_model=AdRead, responses=JOB_ANSWER)
+@router.post(
+    "/ads/{ad_id}/ai-background", response_model=AdRead, responses=JOB_ANSWER, dependencies=[limit(AI, by_user)]
+)
 def make_ai_background(
     ad_id: PathId, payload: AdAiBackground, ads: Ads, background: Background, user: User = SignedIn
 ) -> AdRead | JSONResponse:
@@ -98,7 +108,7 @@ def ad_background_image(ad_id: PathId, ads: Ads, user: User = SignedIn) -> Respo
     return Response(content=picture.data, media_type=picture.media_type, headers=headers)
 
 
-@router.post("/ads/{ad_id}/rewrite", response_model=AdRead, responses=JOB_ANSWER)
+@router.post("/ads/{ad_id}/rewrite", response_model=AdRead, responses=JOB_ANSWER, dependencies=[limit(AI, by_user)])
 def rewrite_ad_text(
     ad_id: PathId, payload: AdRewrite, ads: Ads, background: Background, user: User = SignedIn
 ) -> AdRead | JSONResponse:

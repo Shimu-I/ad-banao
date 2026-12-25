@@ -45,6 +45,8 @@ what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md)
 - People can download a backup of their data and delete their account themselves (Profile). Deleting removes the account
   and everything made with it; the activity log keeps only that an account was deleted, with no name or address
   ([features/account-data.md](features/account-data.md)).
+- Sign-in, sign-up, codes, password reset and AI routes are limited per network address and per account (429, [ADR 0020](adr/0020-rate-limits-in-postgres.md)).
+  Addresses and emails are kept there only as digests, for about a day.
 
 ## Legal wording
 
@@ -57,7 +59,8 @@ what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md)
 
 | Item | Task |
 | --- | --- |
-| Rate limits on sign-in and AI routes (wrong guesses are not limited yet) | P2-09 |
+| Set `APP_CLIENT_IP_HEADER` at go-live, so the per-address rate limit cannot be avoided with a made-up header | P8 |
+| Rate limit on the current password (change password, delete account; needs a signed-in session) | not planned yet |
 | Security pipeline: Semgrep, pip-audit, osv-scanner, npm audit, gitleaks, Trivy, Hadolint, ZAP | P1-17 |
 | `npm audit` reports high and critical findings in the Newman test tooling (dev only, not shipped) | P1-17 |
 | Workspaces: tenant isolation by `workspace_id` | P3-03 |

@@ -48,6 +48,13 @@ class AppSettings(BaseSettings):
     log_json: bool = Field(default=False, validation_alias=_env("app_log_json", "log_json"))
     # APP_JOB_WORKER=false: no worker thread, long work runs inside the request. Always so on SQLite (ADR 0012).
     job_worker: bool = True
+    # APP_RATE_LIMITS=false: no 429 for many tries (test stacks, where every user shares one address). Never online:
+    # production_problems() refuses it.
+    rate_limits: bool = True
+    # The request header in which the host's own proxy writes the visitor's address, for hosts where the first
+    # X-Forwarded-For entry can be made up by the visitor. Empty = the address of the connection. Name only a header
+    # that the proxy always overwrites; otherwise anyone can pretend to be a new address on every try.
+    client_ip_header: str = ""
 
 
 class DatabaseSettings(BaseSettings):
@@ -276,6 +283,8 @@ class Settings:
             problems.append("ADMIN_EMAILS must be empty (it is ignored online; create admins another way).")
         if self.ai.fake:
             problems.append("AI_FAKE must be off online (it replaces real AI text with test text).")
+        if not self.app.rate_limits:
+            problems.append("APP_RATE_LIMITS must stay on online (without it passwords can be guessed freely).")
         if self.mail.sink:
             problems.append("MAIL_SINK must be empty online (it writes emails to disk instead of sending them).")
         return problems

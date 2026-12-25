@@ -387,6 +387,19 @@ class IssueReport(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class RateLimitBucket(Base):
+    """How often one address or account used a group of routes in one fixed window (migration 0015).
+
+    `bucket` is the group, the kind and a digest of the address or account, never the address or email itself.
+    """
+
+    __tablename__ = "rate_limit_buckets"
+
+    bucket: Mapped[str] = mapped_column(String(120), primary_key=True)
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True, index=True)
+    count: Mapped[int]
+
+
 class Job(Base):
     """Long work waiting for, held by, or finished by the job worker (ADR 0012, migration 0014).
 

@@ -382,3 +382,11 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - A job that dies between saving a new ad and finishing can leave a second draft (ADR 0019); P3-07.
 - `_RENDER_LOCK` still guards drawing, because inline requests draw too (P2-10).
 - The AI background counter is still per process (P3-09).
+
+## P2-09 Rate limiting
+- UT-RATE-001, IT-RATE-001, API-RATE-001 and SEC-AUTHN-002 pass. The numbers beyond sign-in are the agent's (ADR 0020).
+- Go-live (P8): on Render, send a made-up `X-Forwarded-For` and see whether the per-address limit still holds; if not, set
+  `APP_CLIENT_IP_HEADER` (likely `CF-Connecting-IP`). render.yaml was not changed: production settings are the owner's.
+- `POST /users/me/password` and account deletion check the current password without a limit; they need a signed-in session.
+- Test stacks (compose.test.yml, demo_tests.py, page_shots.py, check_my_machine.sh) run with `APP_RATE_LIMITS=false`.
+- Daily AI quotas that survive a restart: API-QUOTA-001 and SEC-RATE-001, P3-09.

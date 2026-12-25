@@ -68,6 +68,7 @@ def make_app(settings: Any = None) -> FastAPI:
     (mail_sink, monkeypatch.setenv + cache_clear) still apply, as they did before settings moved onto app.state.
     """
     from app.api.v1.deps import get_app_settings
+    from app.api.v1.limits import get_rate_limiter
     from app.core.config import get_settings
     from app.factory import create_app
     from app.resources import build_resources
@@ -75,6 +76,8 @@ def make_app(settings: Any = None) -> FastAPI:
     settings = settings if settings is not None else get_settings()
     app = create_app(settings, build_resources(settings, engine=shared_engine()))
     app.dependency_overrides[get_app_settings] = get_settings
+    # Every test client has the same address. The rate limit tests (test_api_rate_limits.py) remove this override.
+    app.dependency_overrides[get_rate_limiter] = lambda: None
     return app
 
 

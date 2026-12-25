@@ -8,7 +8,9 @@ from fastapi import APIRouter, File, Query, Response, UploadFile
 
 from app.api.v1.common import UPLOADED_IMAGE, Offset, PathId, binary_route, read_upload
 from app.api.v1.deps import Catalogue, SignedIn, Verified
+from app.api.v1.limits import by_user, limit
 from app.db.models import User
+from app.domain.rate_limits import AI
 from app.schemas.profiles import BrandCreate, BrandLogoResult, BrandRead, BrandUpdate
 
 router = APIRouter(prefix="/brands", tags=["brands"])
@@ -64,7 +66,7 @@ def get_logo(brand_id: PathId, catalogue: Catalogue, user: User = SignedIn) -> R
     return Response(content=picture.data, media_type=picture.media_type, headers=headers)
 
 
-@router.post("/{brand_id}/logo", response_model=BrandLogoResult)
+@router.post("/{brand_id}/logo", response_model=BrandLogoResult, dependencies=[limit(AI, by_user)])
 def upload_logo(
     brand_id: PathId, catalogue: Catalogue, file: UploadFile = File(...), user: User = SignedIn
 ) -> BrandLogoResult:

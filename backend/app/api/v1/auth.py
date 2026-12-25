@@ -17,8 +17,10 @@ from app.api.v1.deps import (
     SignupPolicy,
     get_current_session,
 )
+from app.api.v1.limits import by_email, by_user, limit
 from app.core.config import Settings
 from app.db.models import User, UserSession
+from app.domain.rate_limits import ADMIN_SIGN_IN, EMAIL_CODE, PASSWORD_RESET, SIGN_IN, SIGN_UP
 from app.schemas.auth import (
     AdminLoginRequest,
     EmailCode,
@@ -61,6 +63,7 @@ def _with_cookie(response: Response, settings: Settings, signed_in: auth_service
     response_model=UserRead,
     status_code=201,
     responses={202: {"model": PendingSignupRead, "description": "Email is set up: a code was sent, no account yet."}},
+    dependencies=[limit(SIGN_UP, by_email)],
 )
 def signup(
     body: SignupRequest, response: Response, settings: RequestSettings, auth: Auth, policy: SignupPolicy
@@ -77,20 +80,20 @@ def signup(
     return _with_cookie(response, settings, outcome)
 
 
-@router.post("/auth/signup/verify", response_model=UserRead, status_code=201)
+@router.post("/auth/signup/verify", response_model=UserRead, status_code=201, dependencies=[limit(EMAIL_CODE)])
 def signup_verify(body: SignupCode, response: Response, settings: RequestSettings, auth: Auth) -> UserRead:
     """Check the emailed code. The right code creates the account (email already confirmed) and signs it in."""
     return _with_cookie(response, settings, auth.confirm_sign_up(body))
 
 
-@router.post("/auth/signup/resend", status_code=204)
+@router.post("/auth/signup/resend", status_code=204, dependencies=[limit(EMAIL_CODE)])
 def signup_resend(body: SignupToken, auth: Auth) -> Response:
     """Email a new code for a sign-up attempt (one a minute, five a day per address). The old code stops working."""
     auth.resend_sign_up_code(body.signup_token)
     return Response(status_code=204)
 
 
-@router.post("/auth/login", response_model=UserRead)
+@router.post("/auth/login", response_model=UserRead, dependencies=[limit(SIGN_IN, by_email)])
 def login(
     body: LoginRequest,
     response: Response,
@@ -102,7 +105,7 @@ def login(
     return _with_cookie(response, settings, auth.sign_in(body, presented))
 
 
-@router.post("/auth/admin-login", response_model=UserRead)
+@router.post("/auth/admin-login", response_model=UserRead, dependencies=[limit(ADMIN_SIGN_IN, by_email)])
 def admin_login(
     body: AdminLoginRequest,
     response: Response,
@@ -165,14 +168,14 @@ def change_password(body: PasswordChange, auth: Auth, session: UserSession = Dep
     auth.change_password(session.id, body)
 
 
-@router.post("/auth/email/send", status_code=204)
+@router.post("/auth/email/send", status_code=204, dependencies=[limit(EMAIL_CODE, by_user)])
 def send_code(request: Request, auth: Auth, user: User = SignedIn) -> Response:
     """Email a new confirmation code and link to the signed-in user (one a minute, five a day)."""
     auth.send_email_code(user.id, str(request.base_url))
     return Response(status_code=204)
 
 
-@router.post("/auth/email/verify", response_model=UserRead)
+@router.post("/auth/email/verify", response_model=UserRead, dependencies=[limit(EMAIL_CODE, by_user)])
 def verify_code(body: EmailCode, auth: Auth, user: User = SignedIn) -> UserRead:
     """Check the 6-digit code. After 5 wrong tries, or 10 minutes, the code stops working and a new one is needed."""
     return auth.confirm_email_code(user.id, body.code)
@@ -190,14 +193,16 @@ def verify_link(auth: Auth, token: str = Query(max_length=200)) -> RedirectRespo
     return RedirectResponse(page, status_code=303)
 
 
-@router.post("/auth/password/forgot", response_model=MessageRead, status_code=202)
+@router.post(
+    "/auth/password/forgot", response_model=MessageRead, status_code=202, dependencies=[limit(PASSWORD_RESET, by_email)]
+)
 def forgot_password(body: ForgotPasswordRequest, request: Request, auth: Auth) -> MessageRead:
     """Email a reset link when the address has an account. The answer is the same either way, so it leaks nothing."""
     auth.request_password_reset(body.email, str(request.base_url))
     return MessageRead(detail=FORGOT_MESSAGE)
 
 
-@router.post("/auth/password/reset", status_code=204)
+@router.post("/auth/password/reset", status_code=204, dependencies=[limit(PASSWORD_RESET)])
 def reset_password(body: ResetPasswordRequest, auth: Auth) -> Response:
     """Set a new password from the emailed link, then sign out every browser."""
     auth.reset_password(body)

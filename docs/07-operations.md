@@ -90,6 +90,7 @@ Settings online (secret values are typed into Render, never committed):
 | `FRONTEND_ORIGIN` | The service's own `https://` address |
 | `STORAGE_BACKEND` | `database` (photos in PostgreSQL) or `s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL`, `S3_REGION`; never `local` online |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Known issue: `httpx` is missing from `backend/requirements.txt`, so these cannot run in the image yet (P1-22) |
+| `APP_CLIENT_IP_HEADER` | The header in which the host's proxy writes the visitor's address, used by the rate limits. Check at go-live that a made-up value is overwritten (Render sits behind Cloudflare, whose header is `CF-Connecting-IP`); empty = the first `X-Forwarded-For` entry |
 | `LOG_JSON`, `LOG_LEVEL`, `PORT`, `WEB_CONCURRENCY`, `RUN_MIGRATIONS` | Logging and process settings |
 
 Settings are grouped by concern in `backend/app/core/config.py` (P2-02): `APP_*`, `DATABASE_*`, `STORAGE_*`, `AI_*`,
@@ -98,7 +99,7 @@ Settings are grouped by concern in `backend/app/core/config.py` (P2-02): `APP_*`
 
 With `APP_ENV=production` the API refuses to start, and says why, if `FRONTEND_ORIGIN` is not `https://`,
 `DATABASE_URL` is not PostgreSQL or still has the development password, storage is `local` (or `s3` without its
-settings), or `ADMIN_EMAILS` is set. The container runs `alembic upgrade head` before serving; set
+settings), `ADMIN_EMAILS` is set, or `APP_RATE_LIMITS` is off. The container runs `alembic upgrade head` before serving; set
 `RUN_MIGRATIONS=false` when several copies start at once and migrate as a separate step.
 
 The free plan sleeps after 15 minutes idle; the first visit then takes about a minute. The first-deployment walkthrough

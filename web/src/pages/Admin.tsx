@@ -194,6 +194,7 @@ const EV_ICON: Record<string, [string, string]> = {
   login: ["i-in", ""],
   login_failed: ["i-warn", "bad"],
   login_blocked: ["i-ban", "bad"],
+  rate_limited: ["i-ban", "bad"],
   logout: ["i-out", ""],
   password_changed: ["i-edit", "warn"],
   profile_updated: ["i-edit", "warn"],

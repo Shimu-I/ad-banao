@@ -24,6 +24,7 @@ SIGNUP = "signup"
 LOGIN = "login"
 LOGIN_FAILED = "login_failed"
 LOGIN_BLOCKED = "login_blocked"  # right password, but the account is suspended
+RATE_LIMITED = "rate_limited"  # too many tries from one address or on one account; once per window
 LOGOUT = "logout"
 PASSWORD_CHANGED = "password_changed"
 PASSWORD_RESET = "password_reset"  # set a new password from an emailed link
@@ -63,8 +64,8 @@ ADMIN_LOGIN = "admin_login"
 ADMIN_LOGIN_FAILED = "admin_login_failed"
 
 ALL_EVENTS = (
-    SIGNUP, LOGIN, LOGIN_FAILED, LOGIN_BLOCKED, LOGOUT, PASSWORD_CHANGED, PASSWORD_RESET, EMAIL_VERIFIED,
-    PROFILE_UPDATED,
+    SIGNUP, LOGIN, LOGIN_FAILED, LOGIN_BLOCKED, RATE_LIMITED, LOGOUT, PASSWORD_CHANGED, PASSWORD_RESET,
+    EMAIL_VERIFIED, PROFILE_UPDATED,
     BRAND_CREATED, BRAND_UPDATED, BRAND_ARCHIVED, BRAND_RESTORED,
     PRODUCT_CREATED, PRODUCT_UPDATED, PRODUCT_ARCHIVED, PRODUCT_RESTORED,
     AD_CREATED, AD_UPDATED, AD_VERIFIED, AD_APPROVED, AD_DOWNLOADED, AD_AI_BACKGROUND, AD_REWRITTEN,
@@ -76,7 +77,7 @@ ALL_EVENTS = (
 
 # Filter groups shown in the admin page.
 GROUPS: dict[str, tuple[str, ...]] = {
-    "signin": (LOGIN, LOGIN_FAILED, LOGIN_BLOCKED, LOGOUT, SIGNUP),
+    "signin": (LOGIN, LOGIN_FAILED, LOGIN_BLOCKED, RATE_LIMITED, LOGOUT, SIGNUP),
     "content": (
         BRAND_CREATED, BRAND_UPDATED, BRAND_ARCHIVED, BRAND_RESTORED,
         PRODUCT_CREATED, PRODUCT_UPDATED, PRODUCT_ARCHIVED, PRODUCT_RESTORED,
@@ -96,7 +97,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
 
 # Events that show a person actually used the product. Failed or blocked sign-ins and things
 # an admin did *to* someone do not make that person "active".
-_NOT_USER_ACTIVITY = {LOGIN_FAILED, LOGIN_BLOCKED, *GROUPS["admin"]}
+_NOT_USER_ACTIVITY = {LOGIN_FAILED, LOGIN_BLOCKED, RATE_LIMITED, *GROUPS["admin"]}
 USER_ACTIVITY = tuple(e for e in ALL_EVENTS if e not in _NOT_USER_ACTIVITY)
 
 # Events that count as an "action" in the Top users list (work done, not just signing in).

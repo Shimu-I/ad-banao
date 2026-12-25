@@ -39,6 +39,7 @@ stop_api() { [ -n "${API_PID:-}" ] && kill "$API_PID" 2>/dev/null; wait "$API_PI
 
 # Lets the demo admin user become an admin during these checks (development only).
 export ADMIN_EMAILS=admin@demo.adbanao.test=banao-demo-secret
+export APP_RATE_LIMITS=false  # these checks sign up and sign in many times from one address
 
 echo "AdBanao check on $(hostname) - $(date)"
 echo

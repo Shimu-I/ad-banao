@@ -8,7 +8,9 @@ from fastapi import APIRouter, File, Query, Response, UploadFile
 
 from app.api.v1.common import UPLOADED_IMAGE, Offset, PathId, QueryId, binary_route, read_upload
 from app.api.v1.deps import Catalogue, SignedIn, Verified
+from app.api.v1.limits import by_user, limit
 from app.db.models import User
+from app.domain.rate_limits import AI
 from app.schemas.profiles import (
     GenerateCopyRequest,
     GeneratedCopyRead,
@@ -69,7 +71,7 @@ def restore_product(product_id: PathId, catalogue: Catalogue, user: User = Signe
     return catalogue.restore_product(user.id, product_id)
 
 
-@router.post("/{product_id}/image", response_model=ProductImageResult)
+@router.post("/{product_id}/image", response_model=ProductImageResult, dependencies=[limit(AI, by_user)])
 def upload_product_image(
     product_id: PathId, catalogue: Catalogue, file: UploadFile = File(...), user: User = SignedIn
 ) -> ProductImageResult:
@@ -91,7 +93,7 @@ def product_readiness(product_id: PathId, catalogue: Catalogue, user: User = Sig
     return catalogue.readiness(user.id, product_id)
 
 
-@router.post("/{product_id}/generate-copy", response_model=GeneratedCopyRead)
+@router.post("/{product_id}/generate-copy", response_model=GeneratedCopyRead, dependencies=[limit(AI, by_user)])
 def generate_product_copy(
     product_id: PathId, catalogue: Catalogue, payload: GenerateCopyRequest | None = None, user: User = SignedIn
 ) -> GeneratedCopyRead:
