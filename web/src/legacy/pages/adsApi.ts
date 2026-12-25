@@ -4,6 +4,7 @@ Everything here is a plain request with the sign-in cookie. Nothing is invented 
 draws the picture and saves the draft. */
 
 import { readServerError, type ServerError } from "@/lib/apiError";
+import { allPages, type Page } from "@/lib/pages";
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -209,6 +210,7 @@ export function createAdsApi(
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     return (await (await send(path, init)).json()) as T;
   }
+  const list = <T>(path: string): Promise<T[]> => allPages((page) => request<Page<T>>(page), path);
   const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
   /** Wait for a job; a failed one throws the ApiError the request itself would have thrown. */
@@ -251,9 +253,8 @@ export function createAdsApi(
   });
 
   return {
-    listBrands: () => request<Brand[]>("/brands?limit=200"),
-    listProducts: (brandId?: number) =>
-      request<Product[]>(`/products?limit=200${brandId == null ? "" : `&brand_id=${brandId}`}`),
+    listBrands: () => list<Brand>("/brands"),
+    listProducts: (brandId?: number) => list<Product>(brandId == null ? "/products" : `/products?brand_id=${brandId}`),
     getProduct: (id: number) => request<Product>(`/products/${id}`),
 
     /** The user's brand with this name (any capitalisation), made if it does not exist yet. */
@@ -304,7 +305,7 @@ export function createAdsApi(
     approveAd: (id: number) => request<Ad>(`/ads/${id}/approve`, { method: "POST" }),
     /** The approved picture as a file; the server refuses (409 not_approved) unless the approval is still valid. */
     downloadAd: async (id: number) => (await send(`/ads/${id}/download`)).blob(),
-    listAds: () => request<Ad[]>("/ads?limit=200"),
+    listAds: () => list<Ad>("/ads"),
     imageUrl: (adId: number, version?: string) =>
       `${base}/ads/${adId}/image${version ? `?v=${encodeURIComponent(version)}` : ""}`,
     photoUrl: (productId: number) => `${base}/products/${productId}/photo`,

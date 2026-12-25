@@ -14,6 +14,7 @@ from app.domain.admin_stats import whole_days
 from app.domain.catalog import Role
 from app.domain.csv_export import to_csv
 from app.domain.events import DomainEvent
+from app.domain.pagination import cut_page
 from app.domain.roles import AccountChange, is_demo_email, role_change_problem, status_change_problem
 from app.repositories import (
     ActivityRepository,
@@ -39,8 +40,14 @@ from app.schemas.admin import (
     UserPage,
 )
 from app.schemas.admin_queries import ActivityExportQuery, ActivityPageQuery, UserPageQuery, UserQuery
-from app.schemas.notifications import NotificationSend, NotificationSent, SentNotification
-from app.schemas.reports import AdminReport, AdminReportList, ReportResolve
+from app.schemas.notifications import (
+    NotificationListQuery,
+    NotificationSend,
+    NotificationSent,
+    SentNotification,
+    SentNotificationPage,
+)
+from app.schemas.reports import AdminReport, AdminReportList, ReportListQuery, ReportResolve
 from app.services import notifications as notes
 from app.services.admin_periods import chosen_days, user_brief
 from app.services.uow import UnitOfWork
@@ -49,8 +56,6 @@ from app.storage import Storage
 EXPORT_LIMIT = 50_000
 CONTENT_LIMIT = 100
 RECENT_EVENTS = 20
-SENT_MESSAGES = 30
-REPORTS_SHOWN = 100
 
 USER_COLUMNS = (
     "id", "name", "email", "business", "language", "role", "status", "demo",
@@ -197,18 +202,23 @@ class AdminService:
             uow.commit()
         return NotificationSent(sent=sent)
 
-    def sent_messages(self) -> list[SentNotification]:
-        """The messages admins sent recently, one line per message (an everyone-message is one line)."""
+    def sent_messages(self, query: NotificationListQuery) -> SentNotificationPage:
+        """The messages admins sent, newest first, one line per message (an everyone-message is one line)."""
         with self._units() as uow:
-            lines = ActivityRepository(uow.session).sent_messages(SENT_MESSAGES)
-        return [SentNotification(at=at, detail=detail or "") for at, detail in lines]
+            found = ActivityRepository(uow.session).sent_messages(before=query.cursor, limit=query.limit + 1)
+            lines, next_cursor = cut_page(found, query.limit, lambda line: line.id)
+            items = [SentNotification(at=line.created_at, detail=line.detail or "") for line in lines]
+        return SentNotificationPage(items=items, next_cursor=next_cursor)
 
-    def list_reports(self, status: str) -> AdminReportList:
-        """Problem reports, newest first: the open ones, the resolved ones or "all"."""
+    def list_reports(self, query: ReportListQuery) -> AdminReportList:
+        """One page of problem reports, newest first: the open ones, the resolved ones or "all"."""
         with self._units() as uow:
             reports = ReportRepository(uow.session)
-            rows = reports.newest(None if status == "all" else status, REPORTS_SHOWN)
-            return AdminReportList(open=reports.count_open(), items=[_report(report, who) for report, who in rows])
+            status = None if query.status == "all" else query.status
+            found = reports.newest(status, before=query.cursor, limit=query.limit + 1)
+            rows, next_cursor = cut_page(found, query.limit, lambda row: row[0].id)
+            items = [_report(report, who) for report, who in rows]
+            return AdminReportList(items=items, next_cursor=next_cursor, open=reports.count_open())
 
     def resolve_report(self, admin_id: int, report_id: int, command: ReportResolve) -> AdminReport:
         """Close a report. A reply, if written, reaches the person under their bell."""

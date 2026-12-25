@@ -190,7 +190,7 @@ One block per finished task. Remove a line when it is done; name the task that w
 - REG-009 is fixed at the API edge (`UtcDateTime` in app/schemas). SQLite still hands naive datetimes to the code, which
   is why deps/auth/admin have `_aware`/`_utc` helpers; a UTC-aware column type in app/db would remove them (P2 refactor).
 - OpenAPI documents errors as `422` and `default` (ErrorBody). Listing each real status per route (401/403/404/409/413/
-  429/503) would make status_code_conformance stricter; worth doing with the P2-14 error envelope.
+  429/503) would make status_code_conformance stricter; still open after P2-14, best done with P4-02.
 - Starlette warns that its TestClient on httpx is deprecated (wants httpx2); harmless today, revisit when upgrading.
 
 ## P1-15 (Selenium framework and compose.test.yml)
@@ -212,7 +212,6 @@ One block per finished task. Remove a line when it is done; name the task that w
   `make verify` if schema drift becomes a problem (needs a LINT case from the user).
 - The OpenAPI-made schemas check required fields and types but not values such as `status` enums (OpenAPI types them
   as plain strings); the requests check the values they care about in separate tests.
-- PM-SEC-003/004 (headers, CSRF) are P2: the collection already sends `X-CSRF-Token` once a `csrf_token` cookie exists.
 - PM-AUTH-004 (verify email through the mail sink) is P3 and will move Newman to the mail-sink stack (:8001).
 
 ## P1-17 (security pipeline)
@@ -312,13 +311,11 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   oracle. Proposed rows are in the P2-01 pull request description for the team to accept or reject.
 
 ## P2-02 Settings and catalogues
-- Request and response schemas still use `Literal[...]` for language, role, size and the like; they switch to the
-  catalogue enums together with the OpenAPI snapshot in P2-14 (the change alters the OpenAPI document and the web client).
 - `Settings` still accepts and returns the old flat names (`Settings(ai_fake=True).groq_model`) for tests and scripts;
   drop the fallback when they use the groups (P1-25 test move). Old environment names stay (host settings use them).
 - tests/unit/test_mail.py: the `_settings` stand-in now has the nested shape (`email_enabled` plus a `mail` group);
   setup only, no assertion changed.
-- The web app keeps its own TypeScript copies of the catalogue lists until the generated client follows P2-14.
+- The web app keeps its own TypeScript copies of the catalogue lists until the generated client (P4-02).
 - No catalogue case covers settings groups or the enums; the existing suite (UT-GEN-014, IT-MAIL-001, IT-INFRA-005,
   production-settings cases) is the oracle. Proposed rows are in the pull request description.
 
@@ -329,7 +326,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - IT-UOW-002 (events after commit) needs AdService.approve: P2-05. Until then only the rollback path is tested.
 - No service uses the UnitOfWork yet; routers still commit through `get_db` (P2-05..07 move them).
 - `Repository[T]` has get/add/delete only; concrete repositories and eager loading are P2-04; tenant scoping P3-03.
-- Error-body shape is unchanged (`detail`/`code`/`request_id`); the `{error: {...}}` envelope is P2-14.
 
 ## P2-04 Repositories
 - The AC's five repositories sit in two modules: `repositories/users.py` (User, UserSession) and
@@ -415,3 +411,14 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - PostgreSQL's duplicate-key text can still put the clashing value (an email) into our own log; it is never sent to Sentry.
 - The S3 readiness check ran only against an address that does not answer (no Docker here); CI's moto job runs the good case.
 - Proposed catalogue rows are in the pull request; their tests carry API-HEALTH-001 or SEC-LOG-001 for now.
+
+## P2-14 API conventions
+- Admin Users and Activity keep numbered pages (user decision, 2026-12-25; ADR 0023). `GET /admin/users/{id}/content` still shows
+  the newest 100 of each kind with totals and no pages.
+- An ad's `size` and `template` stay plain strings in the schema: the service refuses unknown ones with its own message.
+- The bell, the Reports page and the list of sent messages show their first page only, as before; a "load more" is P4 work.
+- Test changes approved by the user (2026-12-25), shape only; the files are listed in the pull request.
+- Proposed catalogue rows are in the pull request; their tests carry API-AD-009, SEC-ERR-001 or LINT-API-014 for now.
+- API-FUZZ-001 sent no CSRF token since #165, so its writes all stopped at 403 and tested nothing behind it. It sends the token
+  now and passes; earlier "0 failures" results cover the GET routes only.
+- The links of API-FUZZ-002 cover brands and products. Ads are left out: a new ad needs a photo, which generated data has not.

@@ -60,6 +60,7 @@ def _with_cookie(response: Response, settings: Settings, signed_in: auth_service
 
 @router.post(
     "/auth/signup",
+    operation_id="sign_up",
     response_model=UserRead,
     status_code=201,
     responses={202: {"model": PendingSignupRead, "description": "Email is set up: a code was sent, no account yet."}},
@@ -80,20 +81,28 @@ def signup(
     return _with_cookie(response, settings, outcome)
 
 
-@router.post("/auth/signup/verify", response_model=UserRead, status_code=201, dependencies=[limit(EMAIL_CODE)])
+@router.post(
+    "/auth/signup/verify",
+    operation_id="verify_sign_up",
+    response_model=UserRead,
+    status_code=201,
+    dependencies=[limit(EMAIL_CODE)],
+)
 def signup_verify(body: SignupCode, response: Response, settings: RequestSettings, auth: Auth) -> UserRead:
     """Check the emailed code. The right code creates the account (email already confirmed) and signs it in."""
     return _with_cookie(response, settings, auth.confirm_sign_up(body))
 
 
-@router.post("/auth/signup/resend", status_code=204, dependencies=[limit(EMAIL_CODE)])
+@router.post(
+    "/auth/signup/resend", operation_id="resend_sign_up_code", status_code=204, dependencies=[limit(EMAIL_CODE)]
+)
 def signup_resend(body: SignupToken, auth: Auth) -> Response:
     """Email a new code for a sign-up attempt (one a minute, five a day per address). The old code stops working."""
     auth.resend_sign_up_code(body.signup_token)
     return Response(status_code=204)
 
 
-@router.post("/auth/login", response_model=UserRead, dependencies=[limit(SIGN_IN, by_email)])
+@router.post("/auth/login", operation_id="sign_in", response_model=UserRead, dependencies=[limit(SIGN_IN, by_email)])
 def login(
     body: LoginRequest,
     response: Response,
@@ -105,7 +114,12 @@ def login(
     return _with_cookie(response, settings, auth.sign_in(body, presented))
 
 
-@router.post("/auth/admin-login", response_model=UserRead, dependencies=[limit(ADMIN_SIGN_IN, by_email)])
+@router.post(
+    "/auth/admin-login",
+    operation_id="sign_in_admin",
+    response_model=UserRead,
+    dependencies=[limit(ADMIN_SIGN_IN, by_email)],
+)
 def admin_login(
     body: AdminLoginRequest,
     response: Response,
@@ -121,7 +135,7 @@ def admin_login(
     return _with_cookie(response, settings, auth.admin_sign_in(body, presented))
 
 
-@router.post("/auth/logout", status_code=204)
+@router.post("/auth/logout", operation_id="sign_out", status_code=204)
 def logout(
     response: Response, settings: RequestSettings, auth: Auth, session: UserSession = Depends(get_current_session)
 ) -> None:
@@ -130,25 +144,27 @@ def logout(
     response.delete_cookie(SESSION_COOKIE, path="/", domain=settings.auth.cookie_domain or None)
 
 
-@router.get("/users/me", response_model=UserRead)
+@router.get("/users/me", operation_id="get_me", response_model=UserRead)
 def read_me(profile: Profile, user: User = SignedIn) -> UserRead:
     """Return the signed-in user's account."""
     return profile.read(user.id)
 
 
-@router.patch("/users/me", response_model=UserRead)
+@router.patch("/users/me", operation_id="update_me", response_model=UserRead)
 def update_me(body: UserUpdate, profile: Profile, user: User = SignedIn) -> UserRead:
     """Change the signed-in user's name, business, phone or language."""
     return profile.update(user.id, body)
 
 
-@router.post("/users/me/avatar", response_model=UserRead)
+@router.post("/users/me/avatar", operation_id="upload_avatar", response_model=UserRead)
 def upload_avatar(profile: Profile, file: UploadFile = File(...), user: User = SignedIn) -> UserRead:
     """Store a new profile photo for the signed-in user."""
     return profile.upload_photo(user.id, read_upload(file))
 
 
-@router.get("/users/me/avatar", **binary_route(*UPLOADED_IMAGE, description="The profile photo."))
+@router.get(
+    "/users/me/avatar", operation_id="get_avatar", **binary_route(*UPLOADED_IMAGE, description="The profile photo.")
+)
 def read_avatar(profile: Profile, user: User = SignedIn) -> Response:
     """Return the signed-in user's profile photo."""
     picture = profile.photo(user.id)
@@ -156,26 +172,33 @@ def read_avatar(profile: Profile, user: User = SignedIn) -> Response:
     return Response(content=picture.data, media_type=picture.media_type, headers=headers)
 
 
-@router.delete("/users/me/avatar", response_model=UserRead)
+@router.delete("/users/me/avatar", operation_id="delete_avatar", response_model=UserRead)
 def delete_avatar(profile: Profile, user: User = SignedIn) -> UserRead:
     """Remove the signed-in user's profile photo."""
     return profile.remove_photo(user.id)
 
 
-@router.post("/users/me/password", status_code=204)
+@router.post("/users/me/password", operation_id="change_password", status_code=204)
 def change_password(body: PasswordChange, auth: Auth, session: UserSession = Depends(get_current_session)) -> None:
     """Change the password after checking the current one; other sessions are ended."""
     auth.change_password(session.id, body)
 
 
-@router.post("/auth/email/send", status_code=204, dependencies=[limit(EMAIL_CODE, by_user)])
+@router.post(
+    "/auth/email/send", operation_id="send_email_code", status_code=204, dependencies=[limit(EMAIL_CODE, by_user)]
+)
 def send_code(request: Request, auth: Auth, user: User = SignedIn) -> Response:
     """Email a new confirmation code and link to the signed-in user (one a minute, five a day)."""
     auth.send_email_code(user.id, str(request.base_url))
     return Response(status_code=204)
 
 
-@router.post("/auth/email/verify", response_model=UserRead, dependencies=[limit(EMAIL_CODE, by_user)])
+@router.post(
+    "/auth/email/verify",
+    operation_id="verify_email_code",
+    response_model=UserRead,
+    dependencies=[limit(EMAIL_CODE, by_user)],
+)
 def verify_code(body: EmailCode, auth: Auth, user: User = SignedIn) -> UserRead:
     """Check the 6-digit code. After 5 wrong tries, or 10 minutes, the code stops working and a new one is needed."""
     return auth.confirm_email_code(user.id, body.code)
@@ -183,6 +206,7 @@ def verify_code(body: EmailCode, auth: Auth, user: User = SignedIn) -> UserRead:
 
 @router.get(
     "/auth/email/verify-link",
+    operation_id="verify_email_link",
     status_code=303,
     response_class=RedirectResponse,
     responses={303: {"description": "To the dashboard when confirmed, or to the home page when the link is not valid"}},
@@ -194,7 +218,11 @@ def verify_link(auth: Auth, token: str = Query(max_length=200)) -> RedirectRespo
 
 
 @router.post(
-    "/auth/password/forgot", response_model=MessageRead, status_code=202, dependencies=[limit(PASSWORD_RESET, by_email)]
+    "/auth/password/forgot",
+    operation_id="request_password_reset",
+    response_model=MessageRead,
+    status_code=202,
+    dependencies=[limit(PASSWORD_RESET, by_email)],
 )
 def forgot_password(body: ForgotPasswordRequest, request: Request, auth: Auth) -> MessageRead:
     """Email a reset link when the address has an account. The answer is the same either way, so it leaks nothing."""
@@ -202,7 +230,9 @@ def forgot_password(body: ForgotPasswordRequest, request: Request, auth: Auth) -
     return MessageRead(detail=FORGOT_MESSAGE)
 
 
-@router.post("/auth/password/reset", status_code=204, dependencies=[limit(PASSWORD_RESET)])
+@router.post(
+    "/auth/password/reset", operation_id="reset_password", status_code=204, dependencies=[limit(PASSWORD_RESET)]
+)
 def reset_password(body: ResetPasswordRequest, auth: Auth) -> Response:
     """Set a new password from the emailed link, then sign out every browser."""
     auth.reset_password(body)

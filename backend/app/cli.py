@@ -4,21 +4,27 @@
     python -m app.cli set-secret   someone@example.com [--secret-word WORD]
     python -m app.cli remove-admin someone@example.com
     python -m app.cli list-admins
+    python -m app.cli openapi [--output FILE]
 
 This is the way to create the first admin in production, where the ADMIN_EMAILS list is ignored.
 The person must already have signed up. An admin signs in on the admin page with email,
 password and a secret word; the word is stored only as a hash. Without --secret-word the
 command asks for it (typing is hidden), which keeps it out of your shell history.
+
+`openapi` writes the API's OpenAPI document as JSON; `make openapi` updates the reviewed copy with it.
 """
 
 import argparse
 import getpass
+import json
 import sys
+from pathlib import Path
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.db import activity
 from app.db.models import User
 from app.db.session import make_engine, make_sessionmaker
@@ -26,6 +32,7 @@ from app.domain import events
 from app.domain.catalog import Role
 from app.domain.roles import secret_word_problem
 from app.domain.security import hash_password, normalize_email
+from app.factory import create_app
 
 
 def _open_session() -> Session:
@@ -111,6 +118,21 @@ def _remove_admin(email: str) -> int:
         return 0
 
 
+def openapi_document() -> dict[str, Any]:
+    """The API's OpenAPI document, the same on every machine: it does not read .env and opens no database."""
+    return create_app(Settings(_env_file=None, app_env="development", sentry_dsn="")).openapi()
+
+
+def _export_openapi(output: Path | None) -> int:
+    text = json.dumps(openapi_document(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+    if output is None:
+        sys.stdout.write(text)
+    else:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(text, encoding="utf-8", newline="\n")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run one admin command and return the exit code."""
     parser = argparse.ArgumentParser(prog="python -m app.cli", description=__doc__.split("\n")[0])
@@ -121,8 +143,11 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--secret-word", default=None)
     sub.add_parser("remove-admin").add_argument("email")
     sub.add_parser("list-admins")
+    sub.add_parser("openapi").add_argument("--output", type=Path, default=None)
     args = parser.parse_args(argv)
 
+    if args.cmd == "openapi":
+        return _export_openapi(args.output)
     if args.cmd == "make-admin":
         return _make_admin(args.email, args.secret_word)
     if args.cmd == "set-secret":

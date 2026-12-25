@@ -38,16 +38,19 @@ const input = {
   allowed_claims: [],
 };
 
+/** A list the server answers in one page. */
+const page = (items: unknown[]) => ({ items, next_cursor: null });
+
 describe("brand and product", () => {
   it("reuses a brand with the same name in any capitalisation", async () => {
-    const { api, calls } = fake([[200, [{ id: 4, name: "Shonar Gram", is_archived: false }]]]);
+    const { api, calls } = fake([[200, page([{ id: 4, name: "Shonar Gram", is_archived: false }])]]);
     expect((await api.ensureBrand("  shonar gram ")).id).toBe(4);
     expect(calls).toHaveLength(1);
   });
 
   it("makes the brand when it is new, and never reuses an archived one", async () => {
     const { api, calls } = fake([
-      [200, [{ id: 4, name: "Old", is_archived: true }]],
+      [200, page([{ id: 4, name: "Old", is_archived: true }])],
       [201, { id: 9, name: "Old", is_archived: false }],
     ]);
     expect((await api.ensureBrand("Old")).id).toBe(9);
@@ -56,7 +59,7 @@ describe("brand and product", () => {
 
   it("creates a new product, sending empty optional boxes as null", async () => {
     const { api, calls } = fake([
-      [200, []],
+      [200, page([])],
       [201, { id: 5 }],
     ]);
     await api.saveProduct(2, input);
@@ -72,7 +75,7 @@ describe("brand and product", () => {
 
   it("updates the product of the same name instead of making a second one", async () => {
     const { api, calls } = fake([
-      [200, [{ id: 7, name: "mustard oil" }]],
+      [200, page([{ id: 7, name: "mustard oil" }])],
       [200, { id: 7 }],
     ]);
     await api.saveProduct(2, { ...input, unit: "500 g" });

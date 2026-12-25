@@ -22,7 +22,7 @@ def test_a_new_brand_is_listed(user_a):
 
     assert created.status_code == 201
     assert created.json()["name"] == "Rongdhonu"
-    assert created.json()["id"] in [brand["id"] for brand in listed.json()]
+    assert created.json()["id"] in [brand["id"] for brand in listed.json()["items"]]
 
 
 @pytest.mark.tc("API-BRAND-002")

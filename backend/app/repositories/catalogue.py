@@ -23,9 +23,11 @@ class BrandRepository(Repository[Brand]):
         """The brand if this user owns it, else None."""
         return self.session.scalar(select(Brand).where(Brand.id == brand_id, Brand.user_id == user_id))
 
-    def list_owned(self, user_id: int, *, include_archived: bool, limit: int, offset: int) -> list[Brand]:
-        """The user's brands in creation order, archived ones only when asked."""
-        stmt = select(Brand).where(Brand.user_id == user_id).order_by(Brand.id).limit(limit).offset(offset)
+    def list_owned(self, user_id: int, *, include_archived: bool, after: int | None, limit: int) -> list[Brand]:
+        """The user's brands in creation order from after that id, archived ones only when asked."""
+        stmt = select(Brand).where(Brand.user_id == user_id).order_by(Brand.id).limit(limit)
+        if after is not None:
+            stmt = stmt.where(Brand.id > after)
         if not include_archived:
             stmt = stmt.where(Brand.is_archived.is_(False))
         return list(self.session.scalars(stmt))
@@ -58,10 +60,12 @@ class ProductRepository(Repository[Product]):
         return self.session.scalar(self._owned(user_id).where(Product.id == product_id))
 
     def list_owned(
-        self, user_id: int, *, brand_id: int | None, include_archived: bool, limit: int, offset: int
+        self, user_id: int, *, brand_id: int | None, include_archived: bool, after: int | None, limit: int
     ) -> list[Product]:
-        """The user's products in creation order, for one brand when brand_id is given."""
-        stmt = self._owned(user_id).order_by(Product.id).limit(limit).offset(offset)
+        """The user's products in creation order from after that id, for one brand when brand_id is given."""
+        stmt = self._owned(user_id).order_by(Product.id).limit(limit)
+        if after is not None:
+            stmt = stmt.where(Product.id > after)
         if brand_id is not None:
             stmt = stmt.where(Product.brand_id == brand_id)
         if not include_archived:
@@ -112,9 +116,11 @@ class AdRepository(Repository[Ad]):
         """The ad with its product and brand if this user owns it, else None."""
         return self.session.scalar(self._owned(user_id).where(Ad.id == ad_id))
 
-    def list_owned(self, user_id: int, *, product_id: int | None, limit: int, offset: int) -> list[Ad]:
-        """The user's ads, newest first, for one product when product_id is given; one statement."""
-        stmt = self._owned(user_id).order_by(Ad.id.desc()).limit(limit).offset(offset)
+    def list_owned(self, user_id: int, *, product_id: int | None, before: int | None, limit: int) -> list[Ad]:
+        """The user's ads older than `before`, newest first, for one product when product_id is given; one statement."""
+        stmt = self._owned(user_id).order_by(Ad.id.desc()).limit(limit)
+        if before is not None:
+            stmt = stmt.where(Ad.id < before)
         if product_id is not None:
             stmt = stmt.where(Ad.product_id == product_id)
         return list(self.session.scalars(stmt))

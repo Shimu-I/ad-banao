@@ -181,7 +181,7 @@ def check_isolation(brand: dict[str, Any], product: dict[str, Any]) -> None:
     )
     check("second user signs up", s == 201, str(s))
     s, b = call("GET", "/api/v1/brands", client=other)
-    check("second user sees no brands", s == 200 and b == [], f"{s} {b}")
+    check("second user sees no brands", s == 200 and b["items"] == [], f"{s} {b}")
     s, _ = call("GET", f"/api/v1/brands/{brand['id']}", client=other)
     check("second user cannot open the first user's brand", s == 404, str(s))
     if product:

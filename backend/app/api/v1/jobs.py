@@ -10,7 +10,7 @@ from app.schemas.jobs import JobRead
 router = APIRouter(tags=["jobs"])
 
 
-@router.get("/jobs/{job_id}", response_model=JobRead)
+@router.get("/jobs/{job_id}", operation_id="get_job", response_model=JobRead)
 def read_job(job_id: PathId, jobs: Jobs, user: User = SignedIn) -> JobRead:
     """Where a job stands: queued, running, succeeded (with the ad it made) or failed (with the reason)."""
     return jobs.read(user.id, job_id)

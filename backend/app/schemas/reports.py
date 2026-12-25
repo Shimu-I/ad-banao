@@ -1,7 +1,10 @@
 """Shapes for issue reports."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
+from app.schemas.pagination import CursorPage, CursorQuery
 from app.schemas.types import UtcDateTime
 
 
@@ -39,8 +42,14 @@ class AdminReport(BaseModel):
     resolved_at: UtcDateTime | None
 
 
-class AdminReportList(BaseModel):
-    """Reports, newest first, with how many are still open."""
+class ReportListQuery(CursorQuery):
+    """Which reports to list, the open ones unless asked otherwise."""
+
+    status: Literal["open", "resolved", "all"] = "open"
+    limit: int = Field(default=100, ge=1, le=200)
+
+
+class AdminReportList(CursorPage[AdminReport]):
+    """One page of reports, newest first, with how many are open in all."""
 
     open: int
-    items: list[AdminReport]

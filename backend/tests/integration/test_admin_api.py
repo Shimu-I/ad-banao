@@ -69,7 +69,7 @@ def _make_ad(member, monkeypatch):
     from PIL import Image
 
     use_ai_providers(app, monkeypatch, [])
-    product = member.get("/api/v1/products").json()[0]
+    product = member.get("/api/v1/products").json()["items"][0]
     member.patch(f"/api/v1/products/{product['id']}", json={"key_features": ["Fresh"], "unit": "1 pc"})
     buf = io.BytesIO()
     Image.new("RGB", (800, 800), (30, 120, 70)).save(buf, "JPEG")
@@ -496,7 +496,7 @@ def test_an_admin_message_reaches_one_user_or_everyone_and_the_bell_reads_it(adm
     assert everyone.json()["sent"] >= 2  # the admin and this member
     assert member.post("/api/v1/notifications/read-all").status_code == 204
     assert member.get("/api/v1/notifications").json()["unread"] == 0
-    assert any("To all" in line["detail"] for line in admin.get("/api/v1/admin/notifications/sent").json())
+    assert any("To all" in line["detail"] for line in admin.get("/api/v1/admin/notifications/sent").json()["items"])
 
 
 @pytest.mark.tc("API-ADMIN-001")
@@ -610,7 +610,7 @@ def test_deleting_your_account_removes_everything_but_keeps_pictures_others_stil
     buf = io.BytesIO()
     unique.save(buf, "JPEG")
     pid = member.post(
-        "/api/v1/products", json={"brand_id": member.get("/api/v1/brands").json()[0]["id"], "name": "Own"}
+        "/api/v1/products", json={"brand_id": member.get("/api/v1/brands").json()["items"][0]["id"], "name": "Own"}
     ).json()["id"]
     assert (
         member.post(
@@ -653,12 +653,12 @@ def test_a_backup_can_be_restored_into_another_account(member, monkeypatch):
     _make_ad(member, monkeypatch)
     backup = member.get("/api/v1/users/me/export").content
     other = _new_member("Restorer")
-    before = len(other.get("/api/v1/brands").json())
+    before = len(other.get("/api/v1/brands").json()["items"])
     try:
         res = other.post("/api/v1/users/me/import", files={"file": ("b.zip", backup, "application/zip")})
         assert res.status_code == 200, res.text
         assert res.json() == {"brands": 1, "products": 1, "ads": 1}
-        assert len(other.get("/api/v1/brands").json()) == before + 1  # added, nothing replaced
+        assert len(other.get("/api/v1/brands").json()["items"]) == before + 1  # added, nothing replaced
         assert _backup_keys(member) <= _backup_keys(other)  # the pictures came back with the same names
         doc = json.loads(
             zipfile.ZipFile(io.BytesIO(other.get("/api/v1/users/me/export").content)).read("adbanao-backup.json")
@@ -691,7 +691,7 @@ def test_a_backup_can_be_restored_into_another_account(member, monkeypatch):
         r = other.post("/api/v1/users/me/import", files={"file": ("b.zip", fake.getvalue(), "application/zip")})
         assert r.status_code == 200
         assert r.json()["brands"] == 1
-        fakes = [b for b in other.get("/api/v1/brands").json() if b["name"] == "Fake"]
+        fakes = [b for b in other.get("/api/v1/brands").json()["items"] if b["name"] == "Fake"]
         assert fakes
         assert not fakes[0].get("logo_path")
         with _client() as anonymous:

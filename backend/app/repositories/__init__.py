@@ -6,6 +6,7 @@ from app.repositories.admin_users import AdminUserRepository
 from app.repositories.catalogue import AdRepository, BrandRepository, ProductRepository
 from app.repositories.email_codes import OneTimeCodeRepository, PendingSignupRepository
 from app.repositories.health import HealthRepository
+from app.repositories.notifications import NotificationRepository
 from app.repositories.rate_limits import RateLimitRepository
 from app.repositories.reports import ReportRepository
 from app.repositories.users import SessionRepository, UserRepository
@@ -17,6 +18,7 @@ __all__ = [
     "AdminUserRepository",
     "BrandRepository",
     "HealthRepository",
+    "NotificationRepository",
     "OneTimeCodeRepository",
     "PendingSignupRepository",
     "ProductRepository",

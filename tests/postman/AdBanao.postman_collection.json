@@ -65,12 +65,12 @@
       "value": ""
     },
     {
-      "key": "schema_AdRead",
-      "value": "{\"properties\":{\"approved\":{\"type\":\"boolean\"},\"background\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"copy_source\":{\"type\":\"string\"},\"created_at\":{\"type\":\"string\"},\"cta\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"description\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"headline\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"id\":{\"type\":\"integer\"},\"image_url\":{\"type\":\"string\"},\"language\":{\"type\":\"string\"},\"layout\":{\"anyOf\":[{\"additionalProperties\":true,\"type\":\"object\"},{\"type\":\"null\"}]},\"post\":{\"anyOf\":[{\"additionalProperties\":true,\"type\":\"object\"},{\"type\":\"null\"}]},\"product_id\":{\"type\":\"integer\"},\"product_name\":{\"type\":\"string\"},\"size\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"tagline\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"template\":{\"type\":\"string\"},\"updated_at\":{\"type\":\"string\"}},\"required\":[\"id\",\"product_id\",\"product_name\",\"status\",\"headline\",\"tagline\",\"cta\",\"description\",\"language\",\"size\",\"template\",\"background\",\"copy_source\",\"image_url\",\"approved\",\"created_at\",\"updated_at\"],\"type\":\"object\"}"
+      "key": "schema_AdPage",
+      "value": "{\"properties\":{\"items\":{\"items\":{\"properties\":{\"approved\":{\"type\":\"boolean\"},\"background\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"copy_source\":{\"type\":\"string\"},\"created_at\":{\"type\":\"string\"},\"cta\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"description\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"headline\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"id\":{\"type\":\"integer\"},\"image_url\":{\"type\":\"string\"},\"language\":{\"type\":\"string\"},\"layout\":{\"anyOf\":[{\"additionalProperties\":true,\"type\":\"object\"},{\"type\":\"null\"}]},\"post\":{\"anyOf\":[{\"additionalProperties\":true,\"type\":\"object\"},{\"type\":\"null\"}]},\"product_id\":{\"type\":\"integer\"},\"product_name\":{\"type\":\"string\"},\"size\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"tagline\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"template\":{\"type\":\"string\"},\"updated_at\":{\"type\":\"string\"}},\"required\":[\"id\",\"product_id\",\"product_name\",\"status\",\"headline\",\"tagline\",\"cta\",\"description\",\"language\",\"size\",\"template\",\"background\",\"copy_source\",\"image_url\",\"approved\",\"created_at\",\"updated_at\"],\"type\":\"object\"},\"type\":\"array\"},\"next_cursor\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"items\",\"next_cursor\"],\"type\":\"object\"}"
     },
     {
-      "key": "schema_AdReadList",
-      "value": "{\"items\":{\"properties\":{\"approved\":{\"type\":\"boolean\"},\"background\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"copy_source\":{\"type\":\"string\"},\"created_at\":{\"type\":\"string\"},\"cta\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"description\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"headline\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"id\":{\"type\":\"integer\"},\"image_url\":{\"type\":\"string\"},\"language\":{\"type\":\"string\"},\"layout\":{\"anyOf\":[{\"additionalProperties\":true,\"type\":\"object\"},{\"type\":\"null\"}]},\"post\":{\"anyOf\":[{\"additionalProperties\":true,\"type\":\"object\"},{\"type\":\"null\"}]},\"product_id\":{\"type\":\"integer\"},\"product_name\":{\"type\":\"string\"},\"size\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"tagline\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"template\":{\"type\":\"string\"},\"updated_at\":{\"type\":\"string\"}},\"required\":[\"id\",\"product_id\",\"product_name\",\"status\",\"headline\",\"tagline\",\"cta\",\"description\",\"language\",\"size\",\"template\",\"background\",\"copy_source\",\"image_url\",\"approved\",\"created_at\",\"updated_at\"],\"type\":\"object\"},\"type\":\"array\"}"
+      "key": "schema_AdRead",
+      "value": "{\"properties\":{\"approved\":{\"type\":\"boolean\"},\"background\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"copy_source\":{\"type\":\"string\"},\"created_at\":{\"type\":\"string\"},\"cta\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"description\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"headline\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"id\":{\"type\":\"integer\"},\"image_url\":{\"type\":\"string\"},\"language\":{\"type\":\"string\"},\"layout\":{\"anyOf\":[{\"additionalProperties\":true,\"type\":\"object\"},{\"type\":\"null\"}]},\"post\":{\"anyOf\":[{\"additionalProperties\":true,\"type\":\"object\"},{\"type\":\"null\"}]},\"product_id\":{\"type\":\"integer\"},\"product_name\":{\"type\":\"string\"},\"size\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"tagline\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"template\":{\"type\":\"string\"},\"updated_at\":{\"type\":\"string\"}},\"required\":[\"id\",\"product_id\",\"product_name\",\"status\",\"headline\",\"tagline\",\"cta\",\"description\",\"language\",\"size\",\"template\",\"background\",\"copy_source\",\"image_url\",\"approved\",\"created_at\",\"updated_at\"],\"type\":\"object\"}"
     },
     {
       "key": "schema_BrandRead",
@@ -1739,6 +1739,90 @@
           }
         },
         {
+          "name": "PM-SEC-003 Headers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const csp = pm.response.headers.get(\"Content-Security-Policy\") || \"\";",
+                  "pm.test(\"[PM-SEC-003] Content-Security-Policy present\", () => pm.expect(csp).to.include(\"default-src\"));",
+                  "pm.test(\"[PM-SEC-003] X-Content-Type-Options nosniff\", () => pm.expect(pm.response.headers.get(\"X-Content-Type-Options\")).to.eql(\"nosniff\"));",
+                  "pm.test(\"[PM-SEC-003] Referrer-Policy present\", () => pm.expect(pm.response.headers.get(\"Referrer-Policy\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"[PM-SEC-003] framing refused\", () => pm.expect(pm.response.headers.has(\"X-Frame-Options\") || csp.includes(\"frame-ancestors\")).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "PM-SEC-004 CSRF",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Signed in, but without the token the collection adds to every unsafe request.",
+                  "pm.request.headers.remove(\"X-CSRF-Token\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[PM-SEC-004] status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"[PM-SEC-004] code csrf_failed\", () => pm.expect(pm.response.json().error.code).to.eql(\"csrf_failed\"));",
+                  "pm.test(\"[PM-SEC-004] schema ErrorBody\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_ErrorBody\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/brands",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "brands"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Forged brand\"}"
+            }
+          }
+        },
+        {
           "name": "PM-SEC-002 No cookie: me",
           "event": [
             {
@@ -2150,7 +2234,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"[PM-SMOKE-002] status 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"[PM-SMOKE-002] schema AdReadList\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_AdReadList\"))));"
+                  "pm.test(\"[PM-SMOKE-002] schema AdPage\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_AdPage\"))));"
                 ]
               }
             }

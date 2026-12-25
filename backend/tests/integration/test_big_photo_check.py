@@ -68,7 +68,7 @@ def test_a_big_photo_survives_upload_create_and_five_edits(client, capsys):
     assert out.count("PASS edit") == 5
     assert "FAIL" not in out
     assert "blue-River-42" not in out
-    assert client.get("/api/v1/products").json() == []  # tidied up
+    assert client.get("/api/v1/products").json()["items"] == []  # tidied up
 
 
 def test_a_failed_step_stops_and_fails(client, capsys):

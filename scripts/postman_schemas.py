@@ -23,7 +23,7 @@ from typing import Any, TypeAlias
 ROOT = Path(__file__).resolve().parents[1]
 COLLECTION = ROOT / "tests" / "postman" / "AdBanao.postman_collection.json"
 PREFIX = "schema_"
-# The response types the collection checks; "X[]" is a list of X.
+# The response types the collection checks.
 NAMES = [
     "UserRead",
     "BrandRead",
@@ -31,7 +31,7 @@ NAMES = [
     "ProductImageResult",
     "Readiness",
     "AdRead",
-    "AdRead[]",
+    "AdPage",
     "VerificationRead",
     "Overview",
     "ErrorBody",
@@ -83,10 +83,10 @@ def schemas(document: dict[str, Any]) -> dict[str, str]:
     components = document["components"]["schemas"]
     built: dict[str, Any] = dict(EXTRA)
     for name in NAMES:
-        item = resolve(components[name.removesuffix("[]")], components)
-        if name.removesuffix("[]") == "UserRead" and isinstance(item, dict):
+        item = resolve(components[name], components)
+        if name == "UserRead" and isinstance(item, dict):
             item |= NO_SECRETS
-        built[name.replace("[]", "List")] = {"type": "array", "items": item} if name.endswith("[]") else item
+        built[name] = item
     return {PREFIX + name: json.dumps(schema, separators=(",", ":"), sort_keys=True) for name, schema in built.items()}
 
 

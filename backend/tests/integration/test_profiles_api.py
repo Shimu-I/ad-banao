@@ -94,8 +94,8 @@ def test_brand_archive_hides_from_list_and_blocks_edits_until_restored(client):
     brand = make_brand(client)
     bid = brand["id"]
     assert client.post(f"/api/v1/brands/{bid}/archive").json()["is_archived"] is True
-    assert client.get("/api/v1/brands").json() == []
-    assert [b["id"] for b in client.get("/api/v1/brands?include_archived=true").json()] == [bid]
+    assert client.get("/api/v1/brands").json()["items"] == []
+    assert [b["id"] for b in client.get("/api/v1/brands?include_archived=true").json()["items"]] == [bid]
     assert client.patch(f"/api/v1/brands/{bid}", json={"name": "New"}).status_code == 409
     assert client.post(f"/api/v1/brands/{bid}/restore").json()["is_archived"] is False
     assert client.patch(f"/api/v1/brands/{bid}", json={"name": "New"}).status_code == 200
@@ -200,8 +200,8 @@ def test_product_archive_and_restore(client):
     product = make_product(client, brand["id"])
     pid = product["id"]
     client.post(f"/api/v1/products/{pid}/archive")
-    assert client.get(f"/api/v1/products?brand_id={brand['id']}").json() == []
-    assert len(client.get("/api/v1/products?include_archived=true").json()) == 1
+    assert client.get(f"/api/v1/products?brand_id={brand['id']}").json()["items"] == []
+    assert len(client.get("/api/v1/products?include_archived=true").json()["items"]) == 1
     assert client.patch(f"/api/v1/products/{pid}", json={"name": "New"}).status_code == 409
     assert client.post(f"/api/v1/products/{pid}/restore").status_code == 200
 
@@ -426,4 +426,4 @@ def test_generate_copy_with_the_fake_ai_is_grounded_and_saves_nothing(client, mo
     assert body["source"] == "fake"
     assert body["issues"] == []
     assert client.get(f"/api/v1/products/{product['id']}").json()["updated_at"] == product["updated_at"]
-    assert client.get("/api/v1/ads").json() == []
+    assert client.get("/api/v1/ads").json()["items"] == []

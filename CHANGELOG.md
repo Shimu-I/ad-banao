@@ -5,6 +5,18 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed (P2-14)
+- **Breaking for direct API callers:** every error body is now `{"error": {"code", "message", "details", "request_id"}}`.
+- **Breaking for direct API callers:** the lists of brands, products, ads and sent messages answer `{"items", "next_cursor"}` and take `cursor` instead of `offset`; notifications and reports have pages too. Admin Users and Activity keep numbered pages.
+- The web app loads every brand, product and ad, not only the first 200.
+
+### Added (P2-14)
+- `tests/contract/openapi.json`, the reviewed API contract, checked by a test and updated with `make openapi`.
+
+### Fixed (P2-14)
+- A NUL character in a text field answered 500 on PostgreSQL; it is refused with 422 on every route now.
+- Numbers from the product's facts next to each other ("285 320 500") were reported as an invented phone number.
+
 ### Added (P2-13)
 - `GET /health/ready` says whether the database and the file storage answer (503 names the part that is down).
 - The access log line shows duration and user id, and with `LOG_JSON=true` also the route.

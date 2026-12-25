@@ -46,6 +46,32 @@ exception: `BadRequestError` 400, `UnauthorizedError` 401, `ForbiddenError` 403,
 `QuotaExceededError` 429 (with `retry_after` for the Retry-After header), `UpstreamError` 502, `UnavailableError` 503.
 `ConflictError("...", code="not_approved")` names its own code, and `details={...}` adds fields such as `issues`.
 
+**Lists.** Every list takes `limit` (1 to 200) and `cursor`, and answers one page:
+
+```json
+{"items": [], "next_cursor": "MTI3"}
+```
+
+Send `next_cursor` back as `cursor` for the next page; it is null on the last one. Do not build or read a cursor: what is inside
+may change. Rows added or archived in between never repeat or hide another row. Brands and products come in creation order,
+everything else newest first. An unknown parameter (such as the old `offset`) or a cursor the API did not make answers 422.
+
+| List | Default `limit` | Also takes or answers |
+| --- | --- | --- |
+| `GET /brands` | 50 | `include_archived` |
+| `GET /products` | 50 | `brand_id`, `include_archived` |
+| `GET /ads` | 50 | `product_id` |
+| `GET /notifications` | 30 | answers `unread`, counted over all pages |
+| `GET /admin/reports` | 100 | `status` (`open`, `resolved`, `all`); answers `open`, counted over all pages |
+| `GET /admin/notifications/sent` | 30 | |
+
+Exception ([ADR 0023](adr/0023-api-conventions-envelope-cursors-snapshot.md)): `GET /admin/users` and `GET /admin/activity` keep
+`page` and `per_page` and answer `total`, because those tables show numbered pages.
+
+**Contract file.** `tests/contract/openapi.json` is the reviewed OpenAPI document. A test fails when the API no longer matches it
+(LINT-API-014). After an intended change run `make openapi` and commit the file, so the reviewer sees what changed. Every route
+names its `operation_id` (snake_case, unique); the generated web client uses these names, so do not rename them lightly.
+
 **Validation.** Pydantic models; unknown fields are rejected. Prices are sent and returned as strings with two decimals
 (`"285.00"`).
 
@@ -75,9 +101,11 @@ another person's id answers 404.
 - No SQL or business rules in routers; no HTTP types in services.
 - Long AI work can be asked for as a job (`Prefer: respond-async`) and polled ([ADR 0012](adr/0012-postgres-job-queue.md),
   [ADR 0019](adr/0019-jobs-on-request-and-final-refusals.md)); such a request returns in under 300 ms.
-- Lists take `limit` and `cursor`; approve and download are safe to repeat.
+- Lists use `CursorQuery` and `CursorPage` (`backend/app/schemas/pagination.py`); approve and download are safe to repeat.
 - Every new error case gets a stable `code`.
-- Request and response schemas are the contract for the generated web client: change them on purpose, with tests.
+- Request and response schemas are the contract for the generated web client: change them on purpose, with tests
+  and `make openapi`.
+- Every route sets an `operation_id`.
 
 ## Logs
 

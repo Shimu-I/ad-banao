@@ -1,8 +1,9 @@
 """Every router the API serves and where it is mounted, so the app factory never lists routers itself."""
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 
 from app.api.v1 import account, admin, ads, auth, brands, health, jobs, notifications, products, reports, testing
+from app.api.v1.common import refuse_nul_characters
 from app.core.config import Settings
 from app.core.errors import ERROR_RESPONSES
 
@@ -28,6 +29,8 @@ def include_routers(app: FastAPI, settings: Settings) -> None:
     for router in ROOT_ROUTERS:
         app.include_router(router, responses=ERROR_RESPONSES)
     for router in VERSIONED_ROUTERS:
-        app.include_router(router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
+        app.include_router(
+            router, prefix=API_PREFIX, responses=ERROR_RESPONSES, dependencies=[Depends(refuse_nul_characters)]
+        )
     if settings.app.env == "test":
         app.include_router(testing.router)

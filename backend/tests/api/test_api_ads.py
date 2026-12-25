@@ -131,13 +131,13 @@ def test_the_ad_list_pages_newest_first(user_a, db_session, model_factories):
         )
 
     page_one = user_a.client.get(ADS, params={"limit": 50})
-    page_two = user_a.client.get(ADS, params={"limit": 50, "offset": 50})
+    page_two = user_a.client.get(ADS, params={"limit": 50, "cursor": page_one.json()["next_cursor"]})
 
-    assert len(page_one.json()) == 50
-    assert len(page_two.json()) == 10
-    stamps = [ad["created_at"] for ad in page_one.json() + page_two.json()]
+    assert len(page_one.json()["items"]) == 50
+    assert len(page_two.json()["items"]) == 10
+    stamps = [ad["created_at"] for ad in page_one.json()["items"] + page_two.json()["items"]]
     assert stamps == sorted(stamps, reverse=True)
-    assert page_two.json()[-1]["id"] == first.id
+    assert page_two.json()["items"][-1]["id"] == first.id
 
 
 @pytest.mark.tc("API-VER-001")

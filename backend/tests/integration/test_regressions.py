@@ -197,6 +197,7 @@ def test_the_database_refuses_a_second_brand_with_the_same_name(db_session, mode
 @pytest.mark.tc("REG-007", "IT-REPO-001")
 def test_the_ad_list_needs_at_most_three_statements(db_session, model_factories):
     from app.api.v1.ads import list_ads
+    from app.schemas.ads import AdListQuery
     from app.services.ads import AdService
     from app.services.uow import request_units
 
@@ -216,7 +217,7 @@ def test_the_ad_list_needs_at_most_three_statements(db_session, model_factories)
     try:
         # a list reads no files and calls no AI, so storage, providers and settings stay empty
         service = AdService(request_units(db_session), storage=None, providers=[], settings=None)
-        ads = list_ads(service, product_id=None, limit=ADS_IN_LIST, offset=0, user=owner)
+        ads = list_ads(AdListQuery(limit=ADS_IN_LIST), service, user=owner).items
     finally:
         event.remove(db_session.bind, "before_cursor_execute", count)
 

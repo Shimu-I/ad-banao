@@ -2,6 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.pagination import CursorPage, CursorQuery
 from app.schemas.types import DbId, UtcDateTime
 
 
@@ -18,11 +19,16 @@ class NotificationRead(BaseModel):
     read: bool
 
 
-class NotificationList(BaseModel):
-    """The newest notifications and how many are unread."""
+class NotificationListQuery(CursorQuery):
+    """Which page of messages; the bell shows 30."""
+
+    limit: int = Field(default=30, ge=1, le=200)
+
+
+class NotificationList(CursorPage[NotificationRead]):
+    """One page of notifications, newest first, and how many are unread in all."""
 
     unread: int
-    items: list[NotificationRead]
 
 
 class NotificationSend(BaseModel):
@@ -44,3 +50,7 @@ class SentNotification(BaseModel):
 
     at: UtcDateTime
     detail: str
+
+
+class SentNotificationPage(CursorPage[SentNotification]):
+    """One page of what admins sent, newest first."""

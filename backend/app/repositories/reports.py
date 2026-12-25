@@ -14,11 +14,13 @@ class ReportRepository(Repository[IssueReport]):
         """Bind to the unit of work's session."""
         super().__init__(session, IssueReport)
 
-    def newest(self, status: str | None, limit: int) -> list[tuple[IssueReport, User | None]]:
+    def newest(self, status: str | None, *, before: int | None, limit: int) -> list[tuple[IssueReport, User | None]]:
         """The newest reports with their writer (None once the account is gone), of one status when given."""
         stmt = select(IssueReport, User).join(User, User.id == IssueReport.user_id, isouter=True)
         if status is not None:
             stmt = stmt.where(IssueReport.status == status)
+        if before is not None:
+            stmt = stmt.where(IssueReport.id < before)
         rows = self.session.execute(stmt.order_by(IssueReport.id.desc()).limit(limit))
         return [(report, writer) for report, writer in rows]
 

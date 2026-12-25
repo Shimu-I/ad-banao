@@ -96,9 +96,9 @@ def test_an_ad_is_saved_as_a_draft_with_text_and_a_picture(people):
     assert ad["background"] is None
     assert _size(rina, ad)[0] == (1200, 630)
     # it shows up in the owner's list and can be fetched again (this is what the dashboard reads)
-    assert [a["id"] for a in rina.get("/api/v1/ads").json()] == [ad["id"]]
+    assert [a["id"] for a in rina.get("/api/v1/ads").json()["items"]] == [ad["id"]]
     assert rina.get(f"/api/v1/ads/{ad['id']}").json()["headline"] == ad["headline"]
-    assert [a["id"] for a in rina.get(f"/api/v1/ads?product_id={product['id']}").json()] == [ad["id"]]
+    assert [a["id"] for a in rina.get(f"/api/v1/ads?product_id={product['id']}").json()["items"]] == [ad["id"]]
 
 
 @pytest.mark.tc("API-AD-001")
@@ -139,7 +139,7 @@ def test_bad_choices_are_refused(people, body):
     rina, _ = people
     product = _product(rina)
     assert rina.post(f"/api/v1/products/{product['id']}/ads", json=body).status_code == 422
-    assert rina.get("/api/v1/ads").json() == []
+    assert rina.get("/api/v1/ads").json()["items"] == []
 
 
 @pytest.mark.tc("API-AD-002")
@@ -242,7 +242,7 @@ def test_nobody_else_can_see_or_change_the_ad(people):
     rina, karim = people
     product = _product(rina)
     ad = rina.post(f"/api/v1/products/{product['id']}/ads", json={}).json()
-    assert karim.get("/api/v1/ads").json() == []
+    assert karim.get("/api/v1/ads").json()["items"] == []
     assert karim.get(f"/api/v1/ads/{ad['id']}").status_code == 404
     assert karim.get(ad["image_url"]).status_code == 404
     assert karim.patch(f"/api/v1/ads/{ad['id']}", json={"headline": "x"}).status_code == 404

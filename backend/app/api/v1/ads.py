@@ -4,17 +4,17 @@ HTTP only: each route reads the request, calls one AdService method (app/service
 A draft belongs to the user who owns the product's brand; others get 404, as if it did not exist.
 """
 
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response
 from fastapi.responses import JSONResponse
 
-from app.api.v1.common import UPLOADED_IMAGE, Offset, PathId, QueryId, binary_route
+from app.api.v1.common import UPLOADED_IMAGE, PathId, binary_route
 from app.api.v1.deps import Ads, Background, SignedIn, Verified
 from app.api.v1.limits import by_user, limit
 from app.db.models import User
 from app.domain.rate_limits import AI
-from app.schemas.ads import AdAiBackground, AdCreate, AdRead, AdRewrite, AdUpdate, VerificationRead
+from app.schemas.ads import AdAiBackground, AdCreate, AdListQuery, AdPage, AdRead, AdRewrite, AdUpdate, VerificationRead
 from app.schemas.jobs import JobAccepted
 
 router = APIRouter(tags=["ads"])
@@ -31,6 +31,7 @@ def _accepted(job: JobAccepted) -> JSONResponse:
 
 @router.post(
     "/products/{product_id}/ads",
+    operation_id="create_ad",
     response_model=AdRead,
     status_code=201,
     responses=JOB_ANSWER,
@@ -46,25 +47,21 @@ def create_ad(
     return ads.create_draft(user.id, product_id, command)
 
 
-@router.get("/ads", response_model=list[AdRead])
-def list_ads(
-    ads: Ads,
-    product_id: QueryId = None,
-    limit: int = Query(50, ge=1, le=200),
-    offset: Offset = 0,
-    user: User = SignedIn,
-) -> list[AdRead]:
-    """The signed-in user's ads, newest first."""
-    return ads.list_owned(user.id, product_id=product_id, limit=limit, offset=offset)
+@router.get("/ads", operation_id="list_ads", response_model=AdPage)
+def list_ads(query: Annotated[AdListQuery, Query()], ads: Ads, user: User = SignedIn) -> AdPage:
+    """One page of the signed-in user's ads, newest first."""
+    return ads.list_owned(user.id, query)
 
 
-@router.get("/ads/{ad_id}", response_model=AdRead)
+@router.get("/ads/{ad_id}", operation_id="get_ad", response_model=AdRead)
 def get_ad(ad_id: PathId, ads: Ads, user: User = SignedIn) -> AdRead:
     """Return one of the signed-in user's ads."""
     return ads.get(user.id, ad_id)
 
 
-@router.get("/ads/{ad_id}/image", **binary_route("image/png", description="The rendered ad."))
+@router.get(
+    "/ads/{ad_id}/image", operation_id="get_ad_image", **binary_route("image/png", description="The rendered ad.")
+)
 def get_ad_image(ad_id: PathId, ads: Ads, user: User = SignedIn) -> Response:
     """Return the ad's rendered PNG."""
     picture = ads.image(user.id, ad_id)
@@ -72,7 +69,7 @@ def get_ad_image(ad_id: PathId, ads: Ads, user: User = SignedIn) -> Response:
     return Response(content=picture.data, media_type=picture.media_type, headers=headers)
 
 
-@router.patch("/ads/{ad_id}", response_model=AdRead, responses=JOB_ANSWER)
+@router.patch("/ads/{ad_id}", operation_id="update_ad", response_model=AdRead, responses=JOB_ANSWER)
 def update_ad(
     ad_id: PathId, payload: AdUpdate, ads: Ads, background: Background, user: User = SignedIn
 ) -> AdRead | JSONResponse:
@@ -82,14 +79,20 @@ def update_ad(
     return ads.edit(user.id, ad_id, payload)
 
 
-@router.get("/ai/backgrounds", response_model=None)  # a plain dict, as before; no response model
+@router.get(
+    "/ai/backgrounds", operation_id="list_ai_backgrounds", response_model=None
+)  # a plain dict, as before; no response model
 def ai_background_options(ads: Ads, user: User = SignedIn) -> dict[str, Any]:
     """Whether AI backgrounds are switched on for this site, and the moods to choose from."""
     return ads.background_options()
 
 
 @router.post(
-    "/ads/{ad_id}/ai-background", response_model=AdRead, responses=JOB_ANSWER, dependencies=[limit(AI, by_user)]
+    "/ads/{ad_id}/ai-background",
+    operation_id="create_ai_background",
+    response_model=AdRead,
+    responses=JOB_ANSWER,
+    dependencies=[limit(AI, by_user)],
 )
 def make_ai_background(
     ad_id: PathId, payload: AdAiBackground, ads: Ads, background: Background, user: User = SignedIn
@@ -100,7 +103,11 @@ def make_ai_background(
     return ads.set_ai_background(user.id, ad_id, payload)
 
 
-@router.get("/ads/{ad_id}/background", **binary_route(*UPLOADED_IMAGE, description="The AI background."))
+@router.get(
+    "/ads/{ad_id}/background",
+    operation_id="get_ad_background",
+    **binary_route(*UPLOADED_IMAGE, description="The AI background."),
+)
 def ad_background_image(ad_id: PathId, ads: Ads, user: User = SignedIn) -> Response:
     """The AI background of this ad (only for its owner)."""
     picture = ads.background_image(user.id, ad_id)
@@ -108,7 +115,13 @@ def ad_background_image(ad_id: PathId, ads: Ads, user: User = SignedIn) -> Respo
     return Response(content=picture.data, media_type=picture.media_type, headers=headers)
 
 
-@router.post("/ads/{ad_id}/rewrite", response_model=AdRead, responses=JOB_ANSWER, dependencies=[limit(AI, by_user)])
+@router.post(
+    "/ads/{ad_id}/rewrite",
+    operation_id="rewrite_ad_text",
+    response_model=AdRead,
+    responses=JOB_ANSWER,
+    dependencies=[limit(AI, by_user)],
+)
 def rewrite_ad_text(
     ad_id: PathId, payload: AdRewrite, ads: Ads, background: Background, user: User = SignedIn
 ) -> AdRead | JSONResponse:
@@ -122,25 +135,29 @@ def rewrite_ad_text(
     return ads.rewrite_field(user.id, ad_id, payload)
 
 
-@router.post("/ads/{ad_id}/verify", response_model=VerificationRead)
+@router.post("/ads/{ad_id}/verify", operation_id="verify_ad", response_model=VerificationRead)
 def verify_ad_route(ad_id: PathId, ads: Ads, user: User = SignedIn) -> VerificationRead:
     """Check the ad against the product's details. Problems mark it "needs_fix"; a clean result marks it "verified"."""
     return ads.verify(user.id, ad_id)
 
 
-@router.get("/ads/{ad_id}/verification", response_model=VerificationRead)
+@router.get("/ads/{ad_id}/verification", operation_id="get_ad_verification", response_model=VerificationRead)
 def get_verification(ad_id: PathId, ads: Ads, user: User = SignedIn) -> VerificationRead:
     """The latest check of this ad. "current" is False once the ad has been edited since."""
     return ads.latest_verification(user.id, ad_id)
 
 
-@router.post("/ads/{ad_id}/approve", response_model=AdRead)
+@router.post("/ads/{ad_id}/approve", operation_id="approve_ad", response_model=AdRead)
 def approve_ad(ad_id: PathId, ads: Ads, user: User = Verified) -> AdRead:
     """Approve the ad as it is now. Allowed only when the latest check covers this exact content and found nothing."""
     return ads.approve(user.id, ad_id)
 
 
-@router.get("/ads/{ad_id}/download", **binary_route("image/png", description="The approved ad as a file."))
+@router.get(
+    "/ads/{ad_id}/download",
+    operation_id="download_ad",
+    **binary_route("image/png", description="The approved ad as a file."),
+)
 def download_ad(ad_id: PathId, ads: Ads, user: User = SignedIn) -> Response:
     """The finished picture as a file, only while the approval still matches the ad's content."""
     picture = ads.download(user.id, ad_id)

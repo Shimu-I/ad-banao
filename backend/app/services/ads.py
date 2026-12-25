@@ -49,12 +49,23 @@ from app.domain.events import DomainEvent
 from app.domain.generation import Provider, generate_copy
 from app.domain.grounding import facts_from_product
 from app.domain.images import ImageRejected, inspect_image, save_image
+from app.domain.pagination import cut_page
 from app.domain.profile_checks import blocked_for, check_product
 from app.providers import backgrounds
 from app.rendering.drawing import check_choices, render_scene
 from app.rendering.render import can_read_photo
 from app.repositories import AdRepository, ProductRepository
-from app.schemas.ads import AdAiBackground, AdCreate, AdRead, AdRewrite, AdUpdate, CheckRead, VerificationRead
+from app.schemas.ads import (
+    AdAiBackground,
+    AdCreate,
+    AdListQuery,
+    AdPage,
+    AdRead,
+    AdRewrite,
+    AdUpdate,
+    CheckRead,
+    VerificationRead,
+)
 from app.services.text_checks import reject_bad_words
 from app.services.uow import UnitOfWork
 from app.services.uploads import Picture
@@ -115,11 +126,14 @@ class AdService:
 
     # --- reads ---------------------------------------------------------------------------------------------------
 
-    def list_owned(self, user_id: int, *, product_id: int | None, limit: int, offset: int) -> list[AdRead]:
-        """The user's ads, newest first."""
+    def list_owned(self, user_id: int, query: AdListQuery) -> AdPage:
+        """One page of the user's ads, newest first."""
         with self._units() as uow:
-            ads = AdRepository(uow.session).list_owned(user_id, product_id=product_id, limit=limit, offset=offset)
-            return [ad_read(ad) for ad in ads]
+            found = AdRepository(uow.session).list_owned(
+                user_id, product_id=query.product_id, before=query.cursor, limit=query.limit + 1
+            )
+            ads, next_cursor = cut_page(found, query.limit, lambda ad: ad.id)
+            return AdPage(items=[ad_read(ad) for ad in ads], next_cursor=next_cursor)
 
     def get(self, user_id: int, ad_id: int) -> AdRead:
         """One of the user's ads."""

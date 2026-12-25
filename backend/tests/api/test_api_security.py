@@ -149,7 +149,7 @@ def test_sql_payloads_are_stored_literally_and_never_break_a_query(user_a, admin
     ):
         response = (admin if path.startswith("/api/v1/admin") else client).get(path, params=params)
         assert response.status_code < 500, (path, response.text)
-    assert len(client.get("/api/v1/brands").json()) == 2  # nothing deleted, nothing leaked
+    assert len(client.get("/api/v1/brands").json()["items"]) == 2  # nothing deleted, nothing leaked
 
 
 # --------------------------------------------------------------------------------------------- SEC-INJ-004

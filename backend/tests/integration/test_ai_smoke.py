@@ -71,8 +71,8 @@ def test_ai_text_passes_and_tidies_up(client, monkeypatch, capsys):
     assert "source: fake" in out
     assert "PASS" in out
     assert "blue-River-42" not in out  # the password is never printed
-    assert all(b["is_archived"] for b in client.get("/api/v1/brands?include_archived=true").json())
-    assert client.get("/api/v1/products").json() == []
+    assert all(b["is_archived"] for b in client.get("/api/v1/brands?include_archived=true").json()["items"])
+    assert client.get("/api/v1/products").json()["items"] == []
 
 
 class BrandQuotingAi:

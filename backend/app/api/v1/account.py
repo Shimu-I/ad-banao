@@ -23,6 +23,7 @@ router = APIRouter(prefix="/users/me", tags=["account"])
 
 @router.get(
     "/export",
+    operation_id="download_backup",
     **binary_route("application/zip", description="A ZIP with your brands, products, ads and their pictures."),
 )
 def download_backup(
@@ -40,7 +41,7 @@ def download_backup(
     )
 
 
-@router.post("/delete", status_code=204)
+@router.post("/delete", operation_id="delete_my_account", status_code=204)
 def delete_my_account(
     body: AccountDelete,
     response: Response,
@@ -63,7 +64,7 @@ def delete_my_account(
     response.delete_cookie(SESSION_COOKIE, path="/", domain=resources.settings.auth.cookie_domain or None)
 
 
-@router.post("/import")
+@router.post("/import", operation_id="restore_from_backup")
 def restore_from_backup(
     storage: FileStorage,
     file: UploadFile = File(...),

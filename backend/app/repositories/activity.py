@@ -1,7 +1,6 @@
 """Reads of the activity log for the admin pages."""
 
 from dataclasses import dataclass
-from datetime import datetime
 
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, joinedload
@@ -42,15 +41,17 @@ class ActivityRepository(Repository[ActivityEvent]):
         )
         return list(self.session.scalars(stmt.limit(limit).offset(offset)))
 
-    def sent_messages(self, limit: int) -> list[tuple[datetime, str | None]]:
-        """When admins sent a message, and to whom with its title."""
+    def sent_messages(self, *, before: int | None, limit: int) -> list[ActivityEvent]:
+        """The messages admins sent, newest first, only those older than `before` when given."""
         stmt = (
-            select(ActivityEvent.created_at, ActivityEvent.detail)
+            select(ActivityEvent)
             .where(ActivityEvent.event_type == events.ADMIN_NOTIFIED)
             .order_by(ActivityEvent.id.desc())
             .limit(limit)
         )
-        return [(at, detail) for at, detail in self.session.execute(stmt)]
+        if before is not None:
+            stmt = stmt.where(ActivityEvent.id < before)
+        return list(self.session.scalars(stmt))
 
 
 def _filtered(wanted: EventFilter) -> Select[ActivityEvent]:

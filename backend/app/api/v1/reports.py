@@ -21,7 +21,7 @@ MIN_LENGTH = 5
 PER_DAY = 10  # reports one person can send in a day, so the page cannot be flooded
 
 
-@router.post("", response_model=ReportThanks, status_code=201)
+@router.post("", operation_id="create_report", response_model=ReportThanks, status_code=201)
 def report_issue(
     body: ReportCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ) -> ReportThanks:

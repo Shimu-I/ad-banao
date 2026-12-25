@@ -29,11 +29,14 @@ from app.domain.images import (
     save_image,
 )
 from app.domain.normalize import price_pair_problem
+from app.domain.pagination import cut_page
 from app.domain.profile_checks import blocked_for, check_product
 from app.repositories import BrandRepository, ProductRepository
 from app.schemas.profiles import (
     BrandCreate,
+    BrandListQuery,
     BrandLogoResult,
+    BrandPage,
     BrandRead,
     BrandUpdate,
     GeneratedCopyRead,
@@ -41,6 +44,8 @@ from app.schemas.profiles import (
     ImageWarningRead,
     ProductCreate,
     ProductImageResult,
+    ProductListQuery,
+    ProductPage,
     ProductRead,
     ProductUpdate,
     Readiness,
@@ -104,13 +109,14 @@ class CatalogueService:
             uow.record(DomainEvent(events.BRAND_CREATED, user_id, brand.name))
             return _commit_brand(uow, brand)
 
-    def list_brands(self, user_id: int, *, include_archived: bool, limit: int, offset: int) -> list[BrandRead]:
-        """The user's brands in creation order, archived ones only when asked."""
+    def list_brands(self, user_id: int, query: BrandListQuery) -> BrandPage:
+        """One page of the user's brands in creation order, archived ones only when asked."""
         with self._units() as uow:
-            brands = BrandRepository(uow.session).list_owned(
-                user_id, include_archived=include_archived, limit=limit, offset=offset
+            found = BrandRepository(uow.session).list_owned(
+                user_id, include_archived=query.include_archived, after=query.cursor, limit=query.limit + 1
             )
-            return [BrandRead.model_validate(brand) for brand in brands]
+            brands, next_cursor = cut_page(found, query.limit, lambda brand: brand.id)
+            return BrandPage(items=[BrandRead.model_validate(brand) for brand in brands], next_cursor=next_cursor)
 
     def get_brand(self, user_id: int, brand_id: int) -> BrandRead:
         """One of the user's brands."""
@@ -180,15 +186,18 @@ class CatalogueService:
             uow.record(DomainEvent(events.PRODUCT_CREATED, user_id, command.name))
             return _commit_product(uow, product)
 
-    def list_products(
-        self, user_id: int, *, brand_id: int | None, include_archived: bool, limit: int, offset: int
-    ) -> list[ProductRead]:
-        """The user's products in creation order, for one brand when brand_id is given."""
+    def list_products(self, user_id: int, query: ProductListQuery) -> ProductPage:
+        """One page of the user's products in creation order, for one brand when brand_id is given."""
         with self._units() as uow:
-            products = ProductRepository(uow.session).list_owned(
-                user_id, brand_id=brand_id, include_archived=include_archived, limit=limit, offset=offset
+            found = ProductRepository(uow.session).list_owned(
+                user_id,
+                brand_id=query.brand_id,
+                include_archived=query.include_archived,
+                after=query.cursor,
+                limit=query.limit + 1,
             )
-            return [ProductRead.model_validate(product) for product in products]
+            products, next_cursor = cut_page(found, query.limit, lambda product: product.id)
+            return ProductPage(items=[ProductRead.model_validate(one) for one in products], next_cursor=next_cursor)
 
     def get_product(self, user_id: int, product_id: int) -> ProductRead:
         """One of the user's products."""

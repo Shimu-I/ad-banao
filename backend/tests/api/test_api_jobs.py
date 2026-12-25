@@ -56,7 +56,7 @@ def test_generation_is_queued_runs_and_links_the_ad(user_a, background):
     assert accepted.status_code == 202
     assert location == f"/api/v1/jobs/{job['job_id']}"
     assert user_a.client.get(location).json()["status"] == "queued"
-    assert user_a.client.get("/api/v1/ads").json() == []  # nothing was made inside the request
+    assert user_a.client.get("/api/v1/ads").json()["items"] == []  # nothing was made inside the request
 
     assert worker.run_next() is True
 

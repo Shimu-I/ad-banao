@@ -4,6 +4,8 @@ from dataclasses import replace
 from decimal import Decimal
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from app.domain.grounding import Facts, allowed_numbers, check_generated_text, numbers_in
 from app.domain.moderation import LATIN_WORDS, find_bad_words
@@ -81,6 +83,28 @@ def test_rude_words_are_inappropriate_language():
 @pytest.mark.tc("UT-GRD-009")
 def test_clean_text_has_no_issues():
     assert issues("Cold pressed mustard oil, ৳285 for 500ml") == []
+
+
+FACT_WORDS = ("Mustard", "Oil", "cold", "pressed", "Cold pressed", "for", "only", "and", "now")
+FACT_NUMBERS = ("285", "285.00", "৳285", "২৮৫", "320", "৳320.00", "11%", "500ml", "500 ml", "0.5", "Tk 285", "BDT 320")
+
+
+@pytest.mark.tc("UT-GRD-010")
+@given(st.lists(st.sampled_from(FACT_WORDS + FACT_NUMBERS), max_size=12), st.sampled_from([" ", ", ", " - ", ". "]))
+def test_text_made_of_the_facts_is_never_flagged(pieces, joiner):
+    assert issues(joiner.join(pieces)) == []
+
+
+@pytest.mark.tc("REG-030")
+def test_fact_numbers_in_a_row_are_not_a_phone_number():
+    assert issues("Mustard Oil 285 320 500") == []
+    assert issues("২৮৫ ৩২০ ৫০০") == []
+
+
+@pytest.mark.tc("REG-030", "UT-GRD-005")
+@pytest.mark.parametrize("text", ["01711 123456", "0285 320 500", "+285 320 500 11", "285 320 5000", "285320500285"])
+def test_a_phone_number_is_still_flagged(text):
+    assert "invented_contact" in {issue.code for issue in issues(text)}
 
 
 @pytest.mark.tc("UT-MOD-001")
