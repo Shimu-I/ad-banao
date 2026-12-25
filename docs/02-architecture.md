@@ -88,7 +88,7 @@ its own approval ([ADR 0011](adr/0011-immutable-ad-versions.md)).
 | `backend/app/repositories/` | Owner-scoped queries with eager loading: users, sessions, brands, products, ads, emailed codes; for admins only: `admin_stats.py` (read model behind the dashboard numbers), `admin_users.py`, `activity.py`, `reports.py` |
 | `backend/app/domain/` | Pure logic: normalising, grounding, generation, moderation, images, roles, security, records (Protocols) |
 | `backend/app/providers/` | Network adapters: LLM (Gemini, Groq), mail (Gmail Apps Script, SMTP, Mailjet, Brevo), vision (Gemini) |
-| `backend/app/rendering/` | Scene, layout, templates, backgrounds, fonts; `drawing.py` turns a saved scene into a PNG |
+| `backend/app/rendering/` | Scene, layout, templates, backgrounds, fonts; `drawing.py` turns a saved scene into a PNG. `render()` returns the PNG and typed warnings (`photo_unreadable`, `background_unreadable`, `logo_unreadable`), which are also logged; any other fault is raised. One ad at a time is drawn inside requests (`AppResources.drawing_turn`) and one in the job worker |
 | `backend/app/verification/` | The ad checks (price, claims, brand, integrity) |
 | `backend/app/storage/` | Photo storage: local folder, database, S3 |
 | `backend/app/db/` | Models, session, URL helper, activity log |

@@ -7,6 +7,7 @@ them; nothing here reads a module-level singleton.
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from threading import BoundedSemaphore
 from typing import Annotated
 
 from fastapi import Cookie, Depends, Header, Request
@@ -69,11 +70,15 @@ class RouteResources:
     settings: Settings
     storage: Storage
     providers: list[Provider]
+    drawing_turn: BoundedSemaphore
 
 
-def get_route_resources(settings: RequestSettings, storage: FileStorage, providers: AiProviders) -> RouteResources:
+def get_route_resources(
+    request: Request, settings: RequestSettings, storage: FileStorage, providers: AiProviders
+) -> RouteResources:
     """Gather the per-app resources; built from the single dependencies, so overriding one of them still applies."""
-    return RouteResources(settings=settings, storage=storage, providers=providers)
+    turn: BoundedSemaphore = request.app.state.resources.drawing_turn
+    return RouteResources(settings=settings, storage=storage, providers=providers, drawing_turn=turn)
 
 
 Resources = Annotated[RouteResources, Depends(get_route_resources)]
@@ -81,7 +86,8 @@ Resources = Annotated[RouteResources, Depends(get_route_resources)]
 
 def get_ad_service(resources: Resources, db: Session = Depends(get_db)) -> AdService:
     """The ad use cases on this request's session; their events go to the activity log after each commit."""
-    return AdService(request_units(db, activity_log(db)), resources.storage, resources.providers, resources.settings)
+    units = request_units(db, activity_log(db))
+    return AdService(units, resources.storage, resources.providers, resources.settings, resources.drawing_turn)
 
 
 Ads = Annotated[AdService, Depends(get_ad_service)]
@@ -89,7 +95,9 @@ Ads = Annotated[AdService, Depends(get_ad_service)]
 
 def get_job_service(request: Request, resources: Resources, db: Session = Depends(get_db)) -> JobService:
     """Queue work and read its state; without a running worker (SQLite) a job is run before the request answers."""
-    handler = ad_job_handler(lambda: nullcontext(db), resources.storage, resources.providers, resources.settings)
+    handler = ad_job_handler(
+        lambda: nullcontext(db), resources.storage, resources.providers, resources.settings, resources.drawing_turn
+    )
     inline = JobWorker(lambda: nullcontext(db), handler)
     return JobService(request_units(db), request.app.state.job_worker, inline)
 

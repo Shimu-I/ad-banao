@@ -3,17 +3,23 @@
 The picture is drawn at twice the size and scaled down, which keeps the edges of shapes smooth. The user's
 photo is only cropped to fit its box here; the original bytes are never changed. Text that is too long for
 its space is made smaller, and shortened with "..." only as a last resort, so nothing runs off the picture.
+
+A photo, background or logo that cannot be read does not stop the ad: it is left out (the photo gets a drawn stand-in)
+and named in the result's warnings. Any other fault is raised.
 """
 
 import io
-import threading
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import cast
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, features
 
-from app.rendering.layout import apply_layout
+from app.rendering.layout import ExtraText, Overrides, apply_layout
+from app.rendering.result import RenderResult, RenderWarning, WarningCode
 from app.rendering.scene import FONT_PCT, LAYOUTS, SIZES, TEMPLATES, AdScene
 
 FONT_FILE = Path(__file__).parent / "fonts" / "DMSans-Variable.ttf"
@@ -22,6 +28,21 @@ MIN_SHRINK = 0.55
 _FULL_WIDTH = 100  # percent: a photo this wide leaves no room beside it for the panel
 # The bundled font has no taka sign yet (Bangla fonts come later), so it is written as "Tk" instead of drawing a box.
 GLYPH_FALLBACKS = {"৳": "Tk "}
+_MESSAGES = {
+    WarningCode.BACKGROUND_UNREADABLE: "The background could not be read, so the plain colour is shown.",
+    WarningCode.PHOTO_UNREADABLE: "The product photo could not be read, so a drawing is shown in its place.",
+    WarningCode.LOGO_UNREADABLE: "The logo could not be read, so it was left out.",
+}
+
+log = logging.getLogger(__name__)
+
+Box = tuple[float, float, float, float]
+"""Left, top, right and bottom, in pixels of the big canvas."""
+
+
+def shapes_complex_text() -> bool:
+    """Whether Pillow can use Raqm, without which Bangla letters are not joined correctly."""
+    return bool(features.check("raqm"))
 
 
 @lru_cache(maxsize=64)
@@ -142,151 +163,231 @@ def _placeholder(box_w: int, box_h: int) -> Image.Image:
     return img
 
 
-_RENDER_LOCK = (
-    threading.Lock()
-)  # one picture at a time, so quick edits cannot pile up and run the small server out of memory
+def _logo(data: bytes) -> Image.Image:
+    with Image.open(io.BytesIO(data)) as src:
+        return src.convert("RGBA")
+
+
+def render(scene: AdScene) -> RenderResult:
+    """Draw the scene; the photo bytes are only cropped, never changed.
+
+    Several pictures at once can use up a small server's memory: the caller decides how many run (see AdService).
+    """
+    page = _Page.start(scene)
+    page.draw_background()
+    page.draw_photo()
+    page.draw_logo()
+    page.draw_headline_and_tagline()
+    page.draw_button(page.draw_price())
+    for extra in page.changes.extras:
+        page.draw_extra(extra)
+    return RenderResult(page.png(), tuple(page.warnings))
 
 
 def render_ad(scene: AdScene) -> bytes:
-    """Draw the scene and return the ad as PNG bytes; the photo bytes are only cropped, never changed."""
-    with _RENDER_LOCK:
-        return _render_ad(scene)
+    """Only the PNG bytes of render(); its warnings are in the log."""
+    return render(scene).png
 
 
-def _render_ad(scene: AdScene) -> bytes:
-    """The finished ad as PNG bytes."""
-    width, height, _ = SIZES[scene.size]
-    bg, fg, accent = TEMPLATES[scene.template]
-    lay, pct, ov = apply_layout(LAYOUTS[scene.size], FONT_PCT[scene.size], scene.layout)
-    hidden, colors = ov.hidden, ov.colors
-    canvas = ov.bg_color or bg  # the colour of the ad itself
-    W, H = width * SCALE, height * SCALE
-    img = Image.new("RGB", (W, H), canvas)
-    d = ImageDraw.Draw(img)
+@dataclass
+class _Page:
+    """One ad while it is drawn: the big canvas, where each piece goes, and what went wrong so far."""
 
-    def px(key: str) -> int:
-        return round(pct[key] / 100 * W)
+    scene: AdScene
+    image: Image.Image
+    draw: ImageDraw.ImageDraw
+    layout: dict[str, list[float]]
+    font_pct: dict[str, float]
+    changes: Overrides
+    warnings: list[RenderWarning]
 
-    def at(key: str) -> tuple[int, int]:
-        return round(lay[key][0] / 100 * W), round(lay[key][1] / 100 * H)
+    @classmethod
+    def start(cls, scene: AdScene) -> "_Page":
+        width, height, _ = SIZES[scene.size]
+        layout, font_pct, changes = apply_layout(LAYOUTS[scene.size], FONT_PCT[scene.size], scene.layout)
+        plain = changes.bg_color or TEMPLATES[scene.template][0]
+        image = Image.new("RGB", (width * SCALE, height * SCALE), plain)
+        return cls(scene, image, ImageDraw.Draw(image), layout, font_pct, changes, [])
 
-    # photo
-    pl, pt, pw, ph = lay["photo"]
-    show_photo = "photo" not in hidden
-    box = (round(pl / 100 * W), round(pt / 100 * H), max(round(pw / 100 * W), 1), max(round(ph / 100 * H), 1))
-    if scene.background:
+    # --- where things go -----------------------------------------------------------------------------------------
+
+    @property
+    def width(self) -> int:
+        return self.image.width
+
+    @property
+    def height(self) -> int:
+        return self.image.height
+
+    def shown(self, piece: str) -> bool:
+        return piece not in self.changes.hidden
+
+    def font_size(self, piece: str) -> int:
+        return round(self.font_pct[piece] / 100 * self.width)
+
+    def position(self, piece: str) -> tuple[int, int]:
+        left, top = self.layout[piece][:2]
+        return round(left / 100 * self.width), round(top / 100 * self.height)
+
+    def photo_box(self) -> tuple[int, int, int, int]:
+        """Left, top, width and height of the photo."""
+        width, height = self.layout["photo"][2:]
+        left, top = self.position("photo")
+        return left, top, max(round(width / 100 * self.width), 1), max(round(height / 100 * self.height), 1)
+
+    # --- pictures ------------------------------------------------------------------------------------------------
+
+    def readable(self, code: WarningCode, read: Callable[[], Image.Image]) -> Image.Image | None:
+        """The picture, or None with a warning when its bytes are damaged.
+
+        Pillow raises many kinds of errors for damaged files, so all count, except running out of memory: that says
+        nothing about the picture, and an ad without its photo must not be the answer to it.
+        """
         try:
-            full = _cover(scene.background, W, H)
-            img.paste(full, (0, 0))
-            # a soft panel of the template colour behind the words, so they stay readable on any picture
-            if ov.panel:
-                x0, y0 = (
-                    (box[0] + box[2], 0)
-                    if pw < _FULL_WIDTH and show_photo
-                    else (0, box[1] + box[3] if show_photo else 0)
-                )
-                x0, y0 = min(x0, W - 1), min(y0, H - 1)
-                panel = Image.new("RGBA", (W - x0, H - y0), canvas + "e0")
-                img.paste(panel, (x0, y0), panel)
-        except Exception:
-            pass
-    if show_photo:
-        try:
-            art = _cover(scene.photo, box[2], box[3], ov.photo_focus) if scene.photo else _placeholder(box[2], box[3])
-        except Exception:  # an unreadable photo must not stop the ad; the upload check already vets real photos
-            art = _placeholder(box[2], box[3])
-        img.paste(art, (box[0], box[1]))
+            return read()
+        except MemoryError:
+            raise
+        except Exception as exc:
+            log.warning("render: %s (%s)", code, type(exc).__name__, exc_info=True)
+            self.warnings.append(RenderWarning(code, _MESSAGES[code]))
+            return None
 
-    # the brand's own logo (nothing is drawn when the brand has none)
-    if "logo" not in hidden and scene.logo:
-        lx, ly = at("logo")
-        try:
-            mark = Image.open(io.BytesIO(scene.logo)).convert("RGBA")
-            target_h = max(round(px("logo") * 2.6), 8)
-            ratio = min(target_h / mark.height, (W * 0.3) / mark.width)
-            mark = mark.resize(
-                (max(round(mark.width * ratio), 1), max(round(mark.height * ratio), 1)), Image.Resampling.LANCZOS
-            )
-            img.paste(mark, (lx, ly), mark)
-        except Exception:  # an unreadable logo must not stop the ad
-            pass
-
-    # headline and tagline
-    def block(key: str, weight: int, leading: float, bottom: float) -> None:
-        if key in hidden:
+    def draw_background(self) -> None:
+        data = self.scene.background
+        if not data:
             return
-        x, y = at(key)
-        w = lay[key][2] / 100 * W
-        font, lines, line_h = _fit(_safe(getattr(scene, key)), px(key), weight, w, bottom - y, leading)
-        for i, line in enumerate(lines):
-            d.text((x, y + i * line_h), line, font=font, fill=colors.get(key, fg))
+        picture = self.readable(WarningCode.BACKGROUND_UNREADABLE, lambda: _cover(data, self.width, self.height))
+        if picture is None:
+            return
+        self.image.paste(picture, (0, 0))
+        if self.changes.panel:
+            self.draw_panel()
 
-    price_y = at("price")[1]
-    block("headline", 700, 1.15, (at("tagline")[1] if "tagline" not in hidden else H * 0.95) - H * 0.02)
-    tag_right = lay["tagline"][0] + lay["tagline"][2]
-    block(
-        "tagline", 400, 1.3, price_y - H * 0.02 if lay["price"][0] < tag_right and "price" not in hidden else H * 0.95
-    )
+    def draw_panel(self) -> None:
+        """A soft panel of the ad's colour behind the words, so they stay readable on any picture."""
+        photo_left, photo_top, photo_width, photo_height = self.photo_box()
+        left, top = 0, 0
+        if self.shown("photo"):
+            if self.layout["photo"][2] < _FULL_WIDTH:
+                left = photo_left + photo_width
+            else:
+                top = photo_top + photo_height
+        left, top = min(left, self.width - 1), min(top, self.height - 1)
+        colour = self.changes.bg_color or TEMPLATES[self.scene.template][0]
+        panel = Image.new("RGBA", (self.width - left, self.height - top), colour + "e0")
+        self.image.paste(panel, (left, top), panel)
 
-    # price
-    price_box: tuple[float, float, float, float] | None = None
-    x: float
-    y: float
-    if "price" not in hidden:
-        x, y = at("price")
-        pf, unit_f = _font(px("price"), 700), _font(round(px("price") * 0.5), 500)
-        amount = _safe(scene.price)
-        old = _safe(scene.original_price)
-        em = px("price")
-        padx, pady = em * 0.7, em * 0.3
-        old_f = _font(round(em * 0.6), 400)
-        parts_w = (
-            (old_f.getlength(old) + em * 0.4 if old else 0)
-            + pf.getlength(amount)
-            + ((unit_f.getlength(scene.unit) + em * 0.4) if scene.unit else 0)
-        )
-        x = min(x, W * 0.97 - (parts_w + padx * 2))  # keep the price inside the picture
-        price_box = (x, y, x + parts_w + padx * 2, y + em * 1.3 + pady)
-        d.rounded_rectangle(price_box, radius=em * 0.5, fill=ov.fills.get("price", accent))
-        price_ink = colors.get("price", bg)
-        cx, cy = x + padx, y + (em * 1.3 + pady) / 2
+    def draw_photo(self) -> None:
+        if not self.shown("photo"):
+            return
+        data = self.scene.photo
+        left, top, width, height = self.photo_box()
+        picture = None
+        if data:
+            picture = self.readable(
+                WarningCode.PHOTO_UNREADABLE, lambda: _cover(data, width, height, self.changes.photo_focus)
+            )
+        self.image.paste(picture or _placeholder(width, height), (left, top))
+
+    def draw_logo(self) -> None:
+        """The brand's own logo; nothing is drawn when the brand has none."""
+        data = self.scene.logo
+        if not data or not self.shown("logo"):
+            return
+        mark = self.readable(WarningCode.LOGO_UNREADABLE, lambda: _logo(data))
+        if mark is None:
+            return
+        ratio = min(max(round(self.font_size("logo") * 2.6), 8) / mark.height, self.width * 0.3 / mark.width)
+        size = max(round(mark.width * ratio), 1), max(round(mark.height * ratio), 1)
+        mark = mark.resize(size, Image.Resampling.LANCZOS)
+        self.image.paste(mark, self.position("logo"), mark)
+
+    # --- words ---------------------------------------------------------------------------------------------------
+
+    def draw_headline_and_tagline(self) -> None:
+        price_top = self.position("price")[1]
+        gap, floor = self.height * 0.02, self.height * 0.95
+        below_headline = self.position("tagline")[1] if self.shown("tagline") else floor
+        self.draw_block("headline", 700, 1.15, below_headline - gap)
+        tagline_right = self.layout["tagline"][0] + self.layout["tagline"][2]
+        price_is_below = self.shown("price") and self.layout["price"][0] < tagline_right
+        self.draw_block("tagline", 400, 1.3, price_top - gap if price_is_below else floor)
+
+    def draw_block(self, piece: str, weight: int, leading: float, bottom: float) -> None:
+        if not self.shown(piece):
+            return
+        left, top = self.position(piece)
+        width = self.layout[piece][2] / 100 * self.width
+        text = _safe(getattr(self.scene, piece))
+        font, lines, line_height = _fit(text, self.font_size(piece), weight, width, bottom - top, leading)
+        ink = self.changes.colors.get(piece, TEMPLATES[self.scene.template][1])
+        for number, line in enumerate(lines):
+            self.draw.text((left, top + number * line_height), line, font=font, fill=ink)
+
+    def draw_price(self) -> Box | None:
+        """The price badge with the struck-through old price and the unit; returns where it is."""
+        if not self.shown("price"):
+            return None
+        paper, _, accent = TEMPLATES[self.scene.template]
+        em = self.font_size("price")
+        font, unit_font, old_font = _font(em, 700), _font(round(em * 0.5), 500), _font(round(em * 0.6), 400)
+        amount, old, unit = _safe(self.scene.price), _safe(self.scene.original_price), self.scene.unit
+        gap, side = em * 0.4, em * 0.7
+        old_width = old_font.getlength(old) + gap if old else 0
+        unit_width = unit_font.getlength(unit) + gap if unit else 0
+        width = old_width + font.getlength(amount) + unit_width + side * 2
+        height = em * 1.3 + em * 0.3
+        left, top = self.position("price")
+        x = min(left, self.width * 0.97 - width)  # keep the price inside the picture
+        box = (x, top, x + width, top + height)
+        self.draw.rounded_rectangle(box, radius=em * 0.5, fill=self.changes.fills.get("price", accent))
+        ink = self.changes.colors.get("price", paper)
+        x, middle = x + side, top + height / 2
         if old:
-            d.text((cx, cy), old, font=old_f, fill=price_ink, anchor="lm")
-            d.line((cx, cy, cx + old_f.getlength(old), cy), fill=price_ink, width=max(em // 18, 2))
-            cx += old_f.getlength(old) + em * 0.4
-        d.text((cx, cy), amount, font=pf, fill=price_ink, anchor="lm")
-        cx += pf.getlength(amount)
-        if scene.unit:
-            d.text((cx + em * 0.4, cy), _safe(scene.unit), font=unit_f, fill=price_ink, anchor="lm")
+            self.draw.text((x, middle), old, font=old_font, fill=ink, anchor="lm")
+            self.draw.line((x, middle, x + old_font.getlength(old), middle), fill=ink, width=max(em // 18, 2))
+            x += old_width
+        self.draw.text((x, middle), amount, font=font, fill=ink, anchor="lm")
+        if unit:
+            x += font.getlength(amount) + gap
+            self.draw.text((x, middle), _safe(unit), font=unit_font, fill=ink, anchor="lm")
+        return box
 
-    # button
-    if "button" not in hidden:
-        x, y = at("button")
-        bf, em = _font(px("button"), 700), px("button")
-        label = _safe(scene.cta)
-        gap = W * 0.015
-        btn_w, btn_h = bf.getlength(label) + em * 2.2, em * 2.0
-        overlaps = price_box is not None and (
-            x < price_box[2] + gap
-            and x + btn_w > price_box[0] - gap
-            and y < price_box[3] + gap
-            and y + btn_h > price_box[1] - gap
-        )
-        if overlaps and price_box is not None:  # a long price pushes the button under it instead of on top of it
-            x, y = price_box[0], price_box[3] + H * 0.02
-        x = min(x, W * 0.97 - btn_w)
-        d.rounded_rectangle((x, y, x + btn_w, y + btn_h), radius=em * 0.6, fill=ov.fills.get("button", accent))
-        d.text((x + em * 1.1, y + em), label, font=bf, fill=colors.get("button", bg), anchor="lm")
+    def draw_button(self, price: Box | None) -> None:
+        if not self.shown("button"):
+            return
+        paper, _, accent = TEMPLATES[self.scene.template]
+        em = self.font_size("button")
+        font, label = _font(em, 700), _safe(self.scene.cta)
+        width, height = font.getlength(label) + em * 2.2, em * 2.0
+        x: float
+        y: float
+        x, y = self.position("button")
+        if price is not None and _overlap((x, y, x + width, y + height), price, self.width * 0.015):
+            x, y = price[0], price[3] + self.height * 0.02  # a long price pushes the button under it
+        x = min(x, self.width * 0.97 - width)
+        fill = self.changes.fills.get("button", accent)
+        self.draw.rounded_rectangle((x, y, x + width, y + height), radius=em * 0.6, fill=fill)
+        ink = self.changes.colors.get("button", paper)
+        self.draw.text((x + em * 1.1, y + em), label, font=font, fill=ink, anchor="lm")
 
-    # extra lines of text the user added
-    for extra in ov.extras:
-        ex, ey = round(extra["x"] / 100 * W), round(extra["y"] / 100 * H)
-        font, lines, line_h = _fit(
-            _safe(extra["text"]), round(extra["fs"] / 100 * W), 500, extra["w"] / 100 * W, H * 0.97 - ey, 1.3
-        )
-        for n, line in enumerate(lines):
-            d.text((ex, ey + n * line_h), line, font=font, fill=extra["color"] or fg)
+    def draw_extra(self, extra: ExtraText) -> None:
+        """One line of text the user added."""
+        left, top = round(extra["x"] / 100 * self.width), round(extra["y"] / 100 * self.height)
+        size, width = round(extra["fs"] / 100 * self.width), extra["w"] / 100 * self.width
+        font, lines, line_height = _fit(_safe(extra["text"]), size, 500, width, self.height * 0.97 - top, 1.3)
+        ink = extra["color"] or TEMPLATES[self.scene.template][1]
+        for number, line in enumerate(lines):
+            self.draw.text((left, top + number * line_height), line, font=font, fill=ink)
 
-    out = io.BytesIO()
-    img.resize((width, height), Image.Resampling.LANCZOS).save(out, format="PNG")
-    return out.getvalue()
+    def png(self) -> bytes:
+        """The canvas scaled down to the ad's real size."""
+        width, height, _ = SIZES[self.scene.size]
+        out = io.BytesIO()
+        self.image.resize((width, height), Image.Resampling.LANCZOS).save(out, format="PNG")
+        return out.getvalue()
+
+
+def _overlap(one: Box, other: Box, gap: float) -> bool:
+    """Whether two boxes touch or come closer than the gap."""
+    return one[0] < other[2] + gap and one[2] > other[0] - gap and one[1] < other[3] + gap and one[3] > other[1] - gap

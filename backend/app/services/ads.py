@@ -9,6 +9,7 @@ exact content (invariant 2). Activity lines are domain events, written only afte
 """
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -91,6 +92,8 @@ class AdService:
         storage: Where photos, backgrounds and rendered ads are kept.
         providers: The text AI providers, in the order they are tried; empty means basic text only.
         settings: The app's settings.
+        drawing_turn: Held while an ad is drawn, so requests draw one at a time; None in the job worker, which already
+            does one thing at a time.
     """
 
     def __init__(
@@ -99,12 +102,14 @@ class AdService:
         storage: Storage,
         providers: list[Provider],
         settings: Settings,
+        drawing_turn: AbstractContextManager[object] | None = None,
     ) -> None:
         """Keep the request's resources."""
         self._units = units
         self._storage = storage
         self._providers = providers
         self._settings = settings
+        self._drawing_turn = drawing_turn if drawing_turn is not None else nullcontext()
 
     # --- reads ---------------------------------------------------------------------------------------------------
 
@@ -327,7 +332,8 @@ class AdService:
     def _draw(self, scene: dict[str, Any]) -> Drawing:
         """Render the scene and store the PNG; runs with no transaction open."""
         try:
-            png = render_scene(scene, self._storage)
+            with self._drawing_turn:
+                png = render_scene(scene, self._storage)
         except SceneError as exc:
             raise ValidationFailedError(str(exc)) from exc
         return Drawing(scene, store_png(self._storage, png), content_hash(scene, png))

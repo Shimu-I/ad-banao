@@ -7,6 +7,7 @@ every app in a test run shares one engine (an in-memory SQLite database lives on
 `app/main.py` is the only module that builds an app at import time: it is the ASGI entry.
 """
 
+import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from http import HTTPStatus
@@ -41,8 +42,11 @@ from app.db.session import Base
 from app.demo import seed_demo
 from app.domain.images import MAX_BYTES
 from app.jobs.worker import JobWorker
+from app.rendering.render import shapes_complex_text
 from app.resources import AppResources, build_resources
 from app.services.ad_jobs import ad_job_handler
+
+log = logging.getLogger(__name__)
 
 
 def attach_resources(app: FastAPI, resources: AppResources) -> None:
@@ -69,6 +73,15 @@ def _prepare_database(resources: AppResources) -> None:
             )
 
 
+def _log_text_shaping() -> None:
+    """Say at start-up whether Bangla can be drawn correctly on this machine."""
+    if shapes_complex_text():
+        log.info("text shaping: Raqm is available")
+    else:
+        # TODO(P5-05): refuse to start, once Bangla ads are drawn
+        log.warning("text shaping: Raqm is missing, so Bangla letters would not be joined correctly")
+
+
 def _start_job_worker(resources: AppResources) -> JobWorker | None:
     """Start the thread that runs queued jobs; None on SQLite or when switched off, where jobs run in the request."""
     if resources.engine.dialect.name != "postgresql" or not resources.settings.app.job_worker:
@@ -92,6 +105,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         attach_resources(app, build_resources(app.state.settings))
     resources: AppResources = app.state.resources
     _prepare_database(resources)
+    _log_text_shaping()
     worker = app.state.job_worker = _start_job_worker(resources)
     try:
         yield

@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from app.core.config import get_settings
 from app.db.models import Ad
 from app.jobs.worker import JobWorker
+from app.services import ads as ads_service
 from app.services.ad_jobs import ad_job_handler
 from tests.support.plugin import use_ai_providers
 
@@ -135,3 +136,26 @@ def test_without_a_worker_the_job_is_finished_when_the_answer_arrives(user_a, db
     job = user_a.client.get(f"/api/v1/jobs/{job_id}").json()
     assert job["status"] == "succeeded"
     assert db_session.scalar(select(func.count(Ad.id)).where(Ad.id == job["result"]["ad_id"])) == 1
+
+
+@pytest.mark.tc("API-JOB-001")
+def test_ads_drawn_inside_requests_take_turns(user_a, api_app, monkeypatch):
+    free_while_drawing = []
+    turn = api_app.state.resources.drawing_turn
+    real = ads_service.render_scene
+
+    def watched(scene, storage):
+        free = turn.acquire(blocking=False)
+        if free:
+            turn.release()
+        free_while_drawing.append(free)
+        return real(scene, storage)
+
+    monkeypatch.setattr(ads_service, "render_scene", watched)
+    path = f"/api/v1/products/{user_a.product['id']}/ads"
+    assert user_a.client.post(path, json={}).status_code == 201
+    assert _generate(user_a).status_code == 202  # no worker: the job runs inside this request
+
+    assert free_while_drawing == [False, False]
+    assert turn.acquire(blocking=False)  # given back afterwards
+    turn.release()

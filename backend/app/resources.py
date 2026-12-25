@@ -4,7 +4,8 @@ The app factory builds these once per app and keeps them on `app.state`; request
 Building them opens no connection: the engine connects on first use.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from threading import BoundedSemaphore
 
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -18,13 +19,18 @@ from app.storage import Storage, build_storage
 
 @dataclass(frozen=True)
 class AppResources:
-    """What one app holds for its whole life: settings, database, file storage and AI providers."""
+    """What one app holds for its whole life: settings, database, file storage and AI providers.
+
+    `drawing_turn` lets one request at a time draw an ad, so quick edits cannot pile up and use up a small server's
+    memory. The job worker draws one ad at a time by itself.
+    """
 
     settings: Settings
     engine: Engine
     sessionmaker: sessionmaker[Session]
     storage: Storage
     providers: list[Provider]
+    drawing_turn: BoundedSemaphore = field(default_factory=BoundedSemaphore)
 
 
 def build_resources(settings: Settings, engine: Engine | None = None) -> AppResources:

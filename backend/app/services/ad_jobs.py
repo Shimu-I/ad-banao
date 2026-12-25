@@ -4,6 +4,7 @@ A job may run twice (its worker can die after saving the ad and before saying so
 the same change; for a new ad it can leave a second draft, which the person can see and ignore.
 """
 
+from contextlib import AbstractContextManager
 from typing import Any
 
 from app.core.config import Settings
@@ -19,12 +20,21 @@ from app.services.uow import request_units
 from app.storage import Storage
 
 
-def ad_job_handler(sessions: Sessions, storage: Storage, providers: list[Provider], settings: Settings) -> Handler:
-    """A job handler that gives every job its own session and AdService."""
+def ad_job_handler(
+    sessions: Sessions,
+    storage: Storage,
+    providers: list[Provider],
+    settings: Settings,
+    drawing_turn: AbstractContextManager[object] | None = None,
+) -> Handler:
+    """A job handler that gives every job its own session and AdService.
+
+    The worker runs one job at a time, so it needs no drawing_turn; jobs run inside requests do (see AdService).
+    """
 
     def handle(job: ClaimedJob) -> dict[str, Any]:
         with sessions() as session:
-            ads = AdService(request_units(session, activity_log(session)), storage, providers, settings)
+            ads = AdService(request_units(session, activity_log(session)), storage, providers, settings, drawing_turn)
             ad = _run(ads, job)
             return JobResult(ad_id=ad.id, content_hash=ads.content_hash(job.user_id, ad.id)).model_dump()
 
