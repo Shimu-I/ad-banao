@@ -57,7 +57,7 @@ image-check:  ## Build the API image and run it with production settings against
 	$(PY) scripts/image_runtime_check.py --build
 
 openapi:  ## Update tests/contract/openapi.json after an intended API change (the reviewer sees it in the diff)
-	PYTHONPATH=backend $(PY) -m app.cli openapi --output tests/contract/openapi.json
+	PYTHONPATH=backend $(PY) -m app.cli openapi --write
 
 lock-check:  ## Fail when a backend/requirements*.txt is not the compiled form of its .in (compiled copies in reports/lock/)
 	UV="$(UV)" sh scripts/check_locks.sh

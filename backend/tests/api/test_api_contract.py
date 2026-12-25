@@ -2,13 +2,11 @@
 
 import json
 import re
-from pathlib import Path
 
 import pytest
 
-from app.cli import openapi_document
+from app.cli import CONTRACT_FILE, openapi_document
 
-SNAPSHOT = Path(__file__).resolve().parents[3] / "tests" / "contract" / "openapi.json"
 # FastAPI's own names hold the path and end in the method, so they change whenever the path does.
 GENERATED = re.compile(r".*[^a-z_].*|.*_(get|post|put|patch|delete)")
 
@@ -23,7 +21,7 @@ def _operations(document):
 
 @pytest.mark.tc("LINT-API-014")
 def test_the_openapi_document_matches_the_reviewed_snapshot():
-    current, reviewed = openapi_document(), json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    current, reviewed = openapi_document(), json.loads(CONTRACT_FILE.read_text(encoding="utf-8"))
     now = _operations(current) | current["components"]["schemas"]
     before = _operations(reviewed) | reviewed["components"]["schemas"]
 
