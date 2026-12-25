@@ -400,3 +400,14 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - A request and the job worker can each draw one ad at the same time, so two at most (before: one).
 - Raqm missing is only logged at start-up; it must stop the start from P5-05 on.
 - `domain/images.py` still treats damaged EXIF data as upright without a log line (allow-listed, not part of rendering).
+
+## P2-11 AI router (wip: three parts wait for the user, because each changes an existing test)
+- UT-GEN-011, UT-GEN-012 and UT-GEN-013 pass.
+- OpenRouter adapter: `openrouter.ai` is not in the host allow-list of the SEC-SSRF-001 test. Candidate model:
+  `google/gemma-4-31b-it:free` (JSON mode; OpenRouter lists no free gpt-oss-120b any more, checked 2026-12-25), 50 free calls
+  a day.
+- `domain/ai_background.py` still calls Cloudflare and reads settings: four tests (test_ads_api.py, test_regressions.py) patch
+  those functions there. The P2-11 entries in pyproject.toml, check_coverage.py and setup.cfg go when it moves.
+- Photo check: the privacy page says photos are not sent to an AI service, and Privacy.test.tsx pins that sentence. It is
+  already untrue when a Gemini key is set. Correct both, then make `cloudflare,gemini` the default of `AI_VISION_CHAIN`.
+- Counts and health are per process until P3-09. The Gemini budget (500) is a guess; set it from AI Studio.

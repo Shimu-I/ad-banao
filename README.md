@@ -25,7 +25,7 @@ AdBanao tries to reduce this work and these mistakes. It writes text only from t
 - **One form for everything:** product name, price, currency, key features, photo, brand name, colours and logo.
 - **Image ads in four sizes:** Facebook post, Instagram square, story and banner, with five colour templates.
 - **An editor in the browser:** change text, move and resize parts of the ad, change colours, and choose which part of the photo shows. Undo and redo are supported.
-- **AI-written text with a fallback:** Gemini or Groq write the words from the entered facts. If no AI service is available, the app uses plain text and says so.
+- **AI-written text with a fallback:** Gemini, Groq or Cloudflare write the words from the entered facts. If no AI service is available, the app uses plain text and says so.
 - **Post descriptions:** text for Facebook, Instagram, WhatsApp and a short version.
 - **Checks with reasons:** price, claims, brand and photo integrity. Each result is "verified", "issue found" or "cannot verify".
 - **Human approval:** an ad can be downloaded only after a person approves its current version. Any later edit cancels the approval.

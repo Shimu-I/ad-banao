@@ -15,7 +15,7 @@ what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md)
 | Authorisation | Every business query is filtered by the owner; another person's id answers 404. Tests prove one user cannot read another's brand, product or ad |
 | Roles | Stored only in the database; sign-up, profile and every user-facing route ignore a `role` field (tested) |
 | Uploads | Size limit (12 MB; any request body over 13 MB is refused with 413 before it is read in full), pixel limit (25 MP, checked from the header before decoding), type checked from the content, not the name; original bytes stored under their SHA-256; never executed or served from the app folder; every response carries `X-Content-Type-Options: nosniff` |
-| Photo content | Gemini vision check when a key is set; the upload is marked "not checked" otherwise |
+| Photo content | Vision check by Gemini (or Cloudflare, `AI_VISION_CHAIN`) when a key is set; a shrunk copy is sent; the upload is marked "not checked" otherwise |
 | Text | Rude-word filter on names, descriptions and ad text; user text is quoted as data in AI prompts and prompt-injection phrases are flagged |
 | Injection | Parameterised queries only (SQLAlchemy) |
 | CSV export | Spreadsheet formulas neutralised |

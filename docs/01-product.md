@@ -26,12 +26,12 @@ person approves the ad before it can be downloaded. Everything runs on free tier
 | --- | --- |
 | Accounts | Sign up with email and password, email verification by code, profile with photo, change password |
 | Brands and products | Create, edit, archive and restore; logo and product photo upload with content checks |
-| Ad words | Written by Gemini or Groq from the entered facts only, checked by the fact checker; labelled basic text when no AI is available |
+| Ad words | Written by Gemini, Groq or Cloudflare from the entered facts only, checked by the fact checker; labelled basic text when no AI is available |
 | Ad image | Server-rendered in four sizes (Facebook post, Instagram square, story, banner) and five colour templates; the user can move and resize the parts |
 | AI background | Optional painted backdrop (Cloudflare FLUX), off until its key is set, limited per person per day |
 | Checks | Price, claims, brand and photo integrity, each with a reason. Reading the words back out of the image (OCR) is not built |
 | Approval and download | A person approves; download is refused unless the approval matches the current content |
-| Safety | Rude-word filter on names, descriptions and ad text; uploaded photos checked by Gemini vision when a key is set |
+| Safety | Rude-word filter on names, descriptions and ad text; uploaded photos checked by a vision model (Cloudflare or Gemini) when a key is set |
 | Admin | Separate sign-in with a secret word, user list, suspend, roles, activity log, CSV export |
 
 What is planned, in order, is the task ledger (`docs/agent/TASKS.md`, kept with the agent files). The old 37-goal

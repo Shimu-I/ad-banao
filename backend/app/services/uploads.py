@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from app.ai.router import AiRouter
 from app.core.config import Settings
 from app.core.errors import AppError, NotFoundError, PayloadTooLargeError, ValidationFailedError
 from app.domain.images import CONTENT_TYPES, ImageRejected
@@ -41,16 +42,16 @@ def image_error(exc: ImageRejected) -> AppError:
     return error(exc.message, code=exc.code)
 
 
-def screen_photo(settings: Settings, data: bytes) -> str:
+def screen_photo(checkers: AiRouter | Settings, data: bytes) -> str:
     """Refuse adult or disturbing pictures. Calls the vision provider, so never inside a transaction.
 
     Returns:
-        "ok", "off" (no Gemini key) or "failed" (could not check).
+        "ok", "off" (no service has a key) or "failed" (could not check).
 
     Raises:
         ValidationFailedError: The picture looks adult or disturbing (code "inappropriate_image").
     """
-    verdict = vision.judge_photo(settings, data)
+    verdict = vision.judge_photo(checkers, data)
     if verdict == vision.BLOCKED:
         raise ValidationFailedError(
             "This photo was not accepted because it looks adult or disturbing. Please choose a different photo.",

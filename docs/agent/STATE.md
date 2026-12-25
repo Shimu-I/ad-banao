@@ -1,11 +1,11 @@
 # STATE (keep under 25 lines; overwrite, do not append history beyond 5 log lines)
 
 phase: P2 (started 2026-12-24 at the user's request; P1 people items still open: P1-25, P1-29, P1-31; P0-07 user-owned)
-active: P2-01..10 done on agent/work (draft PR #203); next P2-11 AI router
+active: P2-01..10 done, P2-11 wip on agent/work (draft PR #203): router done; OpenRouter, background call, photo privacy text wait for the user
 branch: agent/work -> draft PR into step-01-repo-setup (CLAUDE.md HARD RULE); the user merges
 last_green: 2026-12-25 make verify PASS (PostgreSQL 18 and SQLite), verify-e2e PASS on local APIs (newman 219, selenium 16+11); Trivy and ZAP only in CI (no Docker here)
 plan: local first (ADR 0013): P0-P7 on the local stack, go live once in P8; only agent/work is pushed; the user merges its draft PR (Render deploys after CI passes)
-next: P2-11 (AI router); account/notifications/reports routers need a task (LEFTOVERS P2-07); P1 exit gate (verify-security, evidence site) still owed
+next: finish P2-11 after the user's answer (LEFTOVERS P2-11); account/notifications/reports routers need a task (LEFTOVERS P2-07); P1 exit gate (verify-security, evidence site) still owed
 
 ## notes (current task only)
 - Unfinished parts of done tasks: docs/agent/LEFTOVERS.md.
@@ -17,8 +17,8 @@ next: P2-11 (AI router); account/notifications/reports routers need a task (LEFT
 - Selenium stack for tests/e2e: :8001 (APP_ENV=test, mail sink, e2e admin); verify-e2e starts local stacks without Docker.
 
 ## log (last 5)
+- 2026-12-25 P2-11 part 1: app/ai router (chains, daily budget, health, schema + one repair call) behind generate_copy and the photo check; Cloudflare text and vision adapter; settings AI_*_CHAIN, AI_*_DAILY_BUDGET (ADR 0021 proposed).
 - 2026-12-25 P2-10 done: render() -> RenderResult(png, warnings) with typed, logged warnings; other faults raised; _RENDER_LOCK replaced by AppResources.drawing_turn for requests; renderer and layout split up, same pixels; Raqm logged at start-up; an unreadable photo fails the ad check (user decision).
 - 2026-12-25 P2-09 done: rate_limit_buckets (0015), RateLimiter service, `limit(rule, by_email|by_user)` route dependency on auth and AI routes, 429 + Retry-After, `rate_limited` activity line; off in test stacks (ADR 0020 proposed); owner sets APP_CLIENT_IP_HEADER at go-live.
 - 2026-12-25 P2-08 done: jobs table (0014), app/jobs queue + worker thread (PostgreSQL only; SQLite runs jobs inline), GET /jobs/{id}; 202 with `Prefer: respond-async`, else the ad as before (ADR 0019 proposed); create page polls; E2E-AD-001 recorder reads the finished ad (user approved).
 - 2026-12-25 P2-07 done: AuthService, ProfileService, AdminService, AdminStatsService; admin queries in repositories (admin_stats, admin_users, activity, reports, email_codes); auth.py and admin.py HTTP only (admin.py 934 -> 136 lines); DomainEvent.actor_id; User no longer reads settings; same OpenAPI and same answers.
-- 2026-12-25 P2-06 done: CatalogueService (services/catalogue.py) for brands/products incl. logo/photo upload, readiness, generate-copy; name and duplicate-photo queries in repositories; screen/storage/AI between transactions; IntegrityError -> 409 prepared (API-BRAND-002); brands/products routers HTTP only.

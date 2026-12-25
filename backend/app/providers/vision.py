@@ -1,20 +1,23 @@
-"""Ask Gemini whether an uploaded photo is suitable for a public ad (no adult or disturbing content).
+"""Ask an AI whether an uploaded photo is suitable for a public ad (no adult or disturbing content).
 
-Only this module talks to the network for photos. The photo is shrunk to a small copy before it is sent,
-and nothing is kept by us. If the check cannot run (no key, free limit reached, network problem) the answer is
-"failed" or "off", and the upload carries on with a note that the photo was not checked.
+The services in AI_VISION_CHAIN that have a key are asked in turn. The photo is shrunk to a small copy before it is
+sent, and nothing is kept by us. If the check cannot run (no key, free limit reached, network problem) the answer is
+"failed" or "off", and the upload carries on, with a note that the photo was not checked when the check failed.
 """
 
 import base64
 import io
-import json
 import logging
-import re
-from http import HTTPStatus
 
 from PIL import Image
+from pydantic import ValidationError
 
-from app.core.config import AiSettings, Settings
+from app.ai.router import AiRequest, AiRouter, AiTask, VisionProvider
+from app.ai.schemas import PhotoVerdict
+from app.core.config import AiSettings, Settings, chain_names
+from app.domain.catalog import CopySource
+from app.domain.generation import ProviderError, json_object
+from app.providers.llm import CloudflareProvider, _post_json
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +34,9 @@ PROMPT = (
     "Normal products, food, clothes (including swimwear in a catalogue style), people and places are all false."
 )
 MAX_SIDE = 768
+_REFUSALS = ("SAFETY", "PROHIBITED_CONTENT", "IMAGE_SAFETY")
+# Gemini's own safety filter would not look at the picture: the same answer as a picture that must be blocked.
+_REFUSED = PhotoVerdict(adult=True, violent_or_disturbing=True).model_dump_json()
 
 
 def _shrink(data: bytes) -> bytes:
@@ -43,54 +49,80 @@ def _shrink(data: bytes) -> bytes:
     return out.getvalue()
 
 
+def _verdict(seen: PhotoVerdict) -> str:
+    return BLOCKED if seen.adult or seen.violent_or_disturbing or seen.hateful_symbols else OK
+
+
 def parse_verdict(raw: str) -> str:
     """OK or BLOCKED from the model's JSON. Anything unreadable is FAILED, never a silent pass."""
-    text = re.sub(r"(?:^```(?:json)?)|(?:```$)", "", raw.strip(), flags=re.M).strip()
     try:
-        data = json.loads(text)
-    except ValueError:
+        return _verdict(PhotoVerdict.model_validate(json_object(raw)))
+    except (ProviderError, ValidationError):
         return FAILED
-    if not isinstance(data, dict) or not {"adult", "violent_or_disturbing"} <= data.keys():
-        return FAILED
-    return BLOCKED if any(data.get(k) is True for k in ("adult", "violent_or_disturbing", "hateful_symbols")) else OK
 
 
-def judge_photo(settings: Settings | AiSettings, data: bytes) -> str:
-    """OK, BLOCKED, FAILED (could not check) or OFF (no Gemini key); settings may be the app's or their ai group."""
-    ai = settings.ai if isinstance(settings, Settings) else settings
-    if not ai.gemini_api_key:
-        return OFF
-    try:
-        import httpx
+class GeminiPhotoChecker:
+    """Google Gemini, asked about one picture."""
 
-        small = _shrink(data)
-        body = {
-            "contents": [
-                {
-                    "parts": [
-                        {"text": PROMPT},
-                        {"inlineData": {"mimeType": "image/jpeg", "data": base64.b64encode(small).decode()}},
-                    ]
-                }
-            ],
-            "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
-        }
-        response = httpx.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{ai.gemini_model}:generateContent",
-            headers={"x-goog-api-key": ai.gemini_api_key},
-            json=body,
+    name: str = CopySource.GEMINI
+
+    def __init__(self, api_key: str, model: str) -> None:
+        """Keep the key and the model name."""
+        self.api_key, self.model = api_key, model
+
+    def complete_with_image(self, prompt: str, image: bytes) -> str:
+        """Return Gemini's reply text about this JPEG, or raise ProviderError."""
+        picture = {"mimeType": "image/jpeg", "data": base64.b64encode(image).decode()}
+        reply = _post_json(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent",
+            headers={"x-goog-api-key": self.api_key},
+            body={
+                "contents": [{"parts": [{"text": prompt}, {"inlineData": picture}]}],
+                "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
+            },
             timeout=20.0,
         )
-        if response.status_code >= HTTPStatus.BAD_REQUEST:
-            logger.warning("photo check: Gemini returned %s", response.status_code)
-            return FAILED
-        reply = response.json()
-        if (reply.get("promptFeedback") or {}).get("blockReason"):
-            return BLOCKED  # Gemini's own safety filter refused to look at the picture
         candidate = (reply.get("candidates") or [{}])[0]
-        if candidate.get("finishReason") in ("SAFETY", "PROHIBITED_CONTENT", "IMAGE_SAFETY"):
-            return BLOCKED
-        return parse_verdict(candidate["content"]["parts"][0]["text"])
-    except Exception as exc:  # network, bad image, unexpected reply: the upload is not stopped by a broken checker
+        if (reply.get("promptFeedback") or {}).get("blockReason") or candidate.get("finishReason") in _REFUSALS:
+            return _REFUSED
+        try:
+            text: str = candidate["content"]["parts"][0]["text"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ProviderError("the reply had no text") from exc
+        return text
+
+
+def photo_checkers(settings: Settings | AiSettings) -> list[VisionProvider]:
+    """The services that can check a photo and have a key, in the order they are tried; none in an AI_FAKE run."""
+    ai = settings.ai if isinstance(settings, Settings) else settings
+    if getattr(ai, "fake", False):  # an object with only the Gemini fields counts as not fake
+        return []
+    found: list[VisionProvider] = []
+    for name in chain_names(getattr(ai, "vision_chain", "gemini")):
+        if name == CopySource.GEMINI and ai.gemini_api_key:
+            found.append(GeminiPhotoChecker(ai.gemini_api_key, ai.gemini_model))
+        if name == CopySource.CLOUDFLARE and ai.cloudflare_account_id and ai.cloudflare_api_token:
+            found.append(
+                CloudflareProvider(ai.cloudflare_account_id, ai.cloudflare_api_token, ai.cloudflare_vision_model)
+            )
+    return found
+
+
+def judge_photo(checkers: AiRouter | Settings | AiSettings, data: bytes) -> str:
+    """Ask whether a photo is suitable: OK, BLOCKED, FAILED (could not check) or OFF (no service has a key).
+
+    Args:
+        checkers: The app's router, which remembers budgets and failures, or settings for a single check without them.
+        data: The uploaded picture.
+    """
+    router = checkers if isinstance(checkers, AiRouter) else AiRouter({AiTask.VISION: photo_checkers(checkers)}, {})
+    if not router.is_set_up(AiTask.VISION):
+        return OFF
+    try:
+        return _verdict(router.run(AiTask.VISION, AiRequest(PROMPT, _shrink(data)), PhotoVerdict).value)
+    except ProviderError as exc:
+        logger.warning("photo check could not run: %s", exc)
+        return FAILED
+    except Exception as exc:  # bad image, unexpected reply: the upload is not stopped by a broken checker
         logger.warning("photo check could not run: %s", type(exc).__name__)
         return FAILED

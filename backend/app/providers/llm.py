@@ -1,29 +1,29 @@
-"""Adapters for the free AI services. Only this module talks to the network.
+"""Adapters for the free AI services that write text: one request each, no retries.
 
-The prompt, parsing, fact checking and fallback live in app.domain.generation, which
-knows nothing about Gemini, Groq or HTTP, so it can be tested with fake providers.
+The prompt, parsing, fact checking and fallback live in app.domain.generation, which knows nothing about Gemini, Groq
+or HTTP, so it can be tested with fake providers. Budgets, health and repair live in app.ai.router.
 """
 
+import base64
 import json
+from collections.abc import Callable
 from http import HTTPStatus
 from typing import Any
 
-from app.core.config import AiSettings, Settings
+import httpx
+
+from app.core.config import AiSettings, Settings, chain_names
 from app.domain.catalog import CopySource
-from app.domain.generation import Provider, ProviderError
+from app.domain.generation import Provider, ProviderError, QuotaReachedError
 
 
 def _post_json(url: str, *, headers: dict[str, str], body: dict[str, Any], timeout: float = 30.0) -> dict[str, Any]:
-    try:
-        import httpx
-    except ImportError as exc:  # pragma: no cover - depends on the environment
-        raise ProviderError("the httpx package is not installed") from exc
     try:
         response = httpx.post(url, headers=headers, json=body, timeout=timeout)
     except httpx.HTTPError as exc:
         raise ProviderError(f"network problem ({type(exc).__name__})") from exc
     if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
-        raise ProviderError("rate limit reached")
+        raise QuotaReachedError("rate limit reached")
     if response.status_code in (401, 403):
         raise ProviderError("the API key was rejected")
     if response.status_code >= HTTPStatus.BAD_REQUEST:
@@ -89,6 +89,46 @@ class GroqProvider:
         return text
 
 
+class CloudflareProvider:
+    """A model on Cloudflare Workers AI, for text or for a question about a picture.
+
+    Before the Llama vision model answers, the account's owner must accept Meta's licence once
+    (docs/05-ai-engine.md). The app never does that for them; until then Cloudflare refuses the request.
+    """
+
+    name: str = CopySource.CLOUDFLARE
+
+    def __init__(self, account_id: str, api_token: str, model: str) -> None:
+        """Keep the account, its token and the model name."""
+        self.account_id, self.api_token, self.model = account_id, api_token, model
+
+    def complete(self, prompt: str) -> str:
+        """Send the prompt in JSON mode and return the reply text, or raise ProviderError."""
+        return self._run(prompt, {"temperature": 0.4, "response_format": {"type": "json_object"}})
+
+    def complete_with_image(self, prompt: str, image: bytes) -> str:
+        """Ask about one JPEG and return the reply text, or raise ProviderError. The vision model has no JSON mode."""
+        picture = f"data:image/jpeg;base64,{base64.b64encode(image).decode()}"
+        return self._run(prompt, {"temperature": 0, "image": picture})
+
+    def _run(self, prompt: str, options: dict[str, Any]) -> str:
+        data = _post_json(
+            f"https://api.cloudflare.com/client/v4/accounts/{self.account_id}/ai/run/{self.model}",
+            headers={"Authorization": f"Bearer {self.api_token}"},
+            # Without max_tokens Workers AI stops after 256, which cuts Bangla ad text short.
+            body={"messages": [{"role": "user", "content": prompt}], "max_tokens": 1024, **options},
+        )
+        try:
+            reply = data["result"]["response"]
+        except (KeyError, TypeError) as exc:
+            raise ProviderError("the reply had no text") from exc
+        if isinstance(reply, dict):  # JSON mode returns the object itself
+            return json.dumps(reply, ensure_ascii=False)
+        if not isinstance(reply, str):
+            raise ProviderError("the reply had no text")
+        return reply
+
+
 class FakeProvider:
     """Stand-in for AI_FAKE=true.
 
@@ -118,18 +158,35 @@ class FakeProvider:
         )
 
 
+def _gemini(ai: AiSettings) -> Provider | None:
+    return GeminiProvider(ai.gemini_api_key, ai.gemini_model) if ai.gemini_api_key else None
+
+
+def _groq(ai: AiSettings) -> Provider | None:
+    return GroqProvider(ai.groq_api_key, ai.groq_model) if ai.groq_api_key else None
+
+
+def _cloudflare(ai: AiSettings) -> Provider | None:
+    if not (ai.cloudflare_account_id and ai.cloudflare_api_token):
+        return None
+    return CloudflareProvider(ai.cloudflare_account_id, ai.cloudflare_api_token, ai.cloudflare_text_model)
+
+
+_WRITERS: dict[str, Callable[[AiSettings], Provider | None]] = {
+    CopySource.GEMINI: _gemini,
+    CopySource.GROQ: _groq,
+    CopySource.CLOUDFLARE: _cloudflare,
+}
+
+
 def providers_from_settings(settings: Settings | AiSettings) -> list[Provider]:
-    """Providers that have a key, in the order they are tried. AI_FAKE replaces them all, so a test never calls out.
+    """Text providers that have a key, in the order they are tried; AI_FAKE replaces them all with a stand-in.
 
     Args:
         settings: The app's settings, or only their `ai` group.
     """
     ai = settings.ai if isinstance(settings, Settings) else settings
-    if getattr(ai, "fake", False):  # an object with only the key and model fields counts as not fake
+    if getattr(ai, "fake", False):  # an object with only the Gemini and Groq fields counts as not fake
         return [FakeProvider()]
-    found: list[Provider] = []
-    if ai.gemini_api_key:
-        found.append(GeminiProvider(ai.gemini_api_key, ai.gemini_model))
-    if ai.groq_api_key:
-        found.append(GroqProvider(ai.groq_api_key, ai.groq_model))
-    return found
+    chain = chain_names(getattr(ai, "copy_chain", "gemini,groq"))
+    return [provider for name in chain if (provider := _WRITERS[name](ai)) is not None]

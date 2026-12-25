@@ -25,6 +25,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0018](0018-ad-service-short-transactions.md) | AdService on the request's session in short transactions; activity lines after commit | Proposed (P2-05) |
 | [0019](0019-jobs-on-request-and-final-refusals.md) | Clients ask for a job with `Prefer: respond-async`; refusals are never retried | Proposed (P2-08) |
 | [0020](0020-rate-limits-in-postgres.md) | Rate limits are fixed windows counted in PostgreSQL | Proposed (P2-09) |
+| [0021](0021-ai-router-with-daily-budgets-and-health.md) | AI router with task chains, daily budgets and health | Proposed (P2-11) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

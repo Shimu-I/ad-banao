@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/app/core/config.py -> the repository root is three folders above this file's folder.
@@ -27,6 +27,11 @@ SettingValue = str | int | bool
 def _env(new: str, old: str) -> AliasChoices:
     """The environment names of a field whose name before the groups (old) did not carry the group prefix (new)."""
     return AliasChoices(new, old)
+
+
+def chain_names(chain: str) -> list[str]:
+    """The provider names in a comma-separated setting, in order."""
+    return [name.strip() for name in chain.split(",") if name.strip()]
 
 
 class AppSettings(BaseSettings):
@@ -114,6 +119,30 @@ class AiSettings(BaseSettings):
         validation_alias=_env("ai_cloudflare_image_model", "cloudflare_image_model"),
     )
     background_daily_limit: int = 5  # per person per day, so the free daily allowance lasts
+    # The same Cloudflare keys also write ad text and check photos. JSON mode works only with some models:
+    # https://developers.cloudflare.com/workers-ai/features/json-mode/ (checked 2026-12-25).
+    cloudflare_text_model: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    # The account's owner must accept Meta's licence once before this model answers (docs/05-ai-engine.md).
+    cloudflare_vision_model: str = "@cf/meta/llama-3.2-11b-vision-instruct"
+    # Which providers do a task, in the order they are tried; one without a key is left out. Empty = no AI for the task.
+    copy_chain: str = "gemini,groq,cloudflare"
+    # TODO(P2-11): "cloudflare,gemini", together with the privacy page that names who gets a copy of a photo
+    vision_chain: str = "gemini"
+    # The most calls a day (UTC) to each provider, all people and tasks together. Groq's free plan allows 100 a day for
+    # gpt-oss-120b (checked 2026-12-25). Google shows its limit only in AI Studio, so 500 is a guess to adjust there.
+    # Cloudflare allows 10,000 Neurons a day, about 75 for one ad text; 60 calls leave half for the backgrounds.
+    gemini_daily_budget: int = Field(default=500, ge=0)
+    groq_daily_budget: int = Field(default=100, ge=0)
+    cloudflare_daily_budget: int = Field(default=60, ge=0)
+
+    @field_validator("copy_chain", "vision_chain")
+    @classmethod
+    def _known_providers(cls, chain: str, info: ValidationInfo) -> str:
+        """Refuse a misspelt name at start-up instead of leaving that provider out without a word."""
+        known = {"cloudflare", "gemini"} | ({"groq"} if info.field_name == "copy_chain" else set())
+        if unknown := set(chain_names(chain)) - known:
+            raise ValueError(f"unknown provider {', '.join(sorted(unknown))}; choose from {', '.join(sorted(known))}")
+        return chain
 
 
 class MailSettings(BaseSettings):

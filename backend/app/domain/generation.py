@@ -11,7 +11,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from app.domain.catalog import CopySource, Currency, Language
 from app.domain.grounding import Facts, GroundingIssue, check_generated_text
@@ -35,6 +35,11 @@ class ProviderError(Exception):
     """A provider could not answer (rate limit, network, bad key, unusable reply)."""
 
 
+class QuotaReachedError(ProviderError):
+    """The provider's free quota is used up, so asking it again soon is pointless."""
+
+
+@runtime_checkable
 class Provider(Protocol):
     """Anything that can turn a prompt into a reply (a real AI service or a fake one)."""
 
@@ -98,8 +103,12 @@ def build_prompt(facts: Facts, language: str = Language.EN) -> str:
     )
 
 
-def parse_reply(raw: str) -> dict[str, str]:
-    """Pull the four fields out of a model reply. Raises ProviderError if unusable."""
+def json_object(raw: str) -> dict[str, object]:
+    """The JSON object in a model reply, which may sit in a code fence or between other words.
+
+    Raises:
+        ProviderError: There is none, or it is damaged.
+    """
     text = (raw or "").strip()
     text = re.sub(r"^```(?:json)?", "", text, flags=re.I).strip()  # a code fence around the JSON
     text = re.sub(r"```$", "", text).strip()
@@ -107,12 +116,18 @@ def parse_reply(raw: str) -> dict[str, str]:
     if start == -1 or end <= start:
         raise ProviderError("the reply was not JSON")
     try:
-        data = json.loads(text[start : end + 1])
+        data: dict[str, object] = json.loads(text[start : end + 1])
     except json.JSONDecodeError as exc:
         raise ProviderError("the reply was not valid JSON") from exc
+    return data
+
+
+def parse_reply(raw: str) -> dict[str, str]:
+    """Pull the four fields out of a model reply. Raises ProviderError if unusable."""
+    data = json_object(raw)
     result: dict[str, str] = {}
     for name in FIELDS:
-        value = data.get(name) if isinstance(data, dict) else None
+        value = data.get(name)
         if not isinstance(value, str) or not value.strip():
             raise ProviderError(f"the reply is missing {name!r}")
         result[name] = " ".join(value.split())

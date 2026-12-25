@@ -58,4 +58,5 @@ class CopySource(StrEnum):
     MIXED = "mixed"
     GEMINI = "gemini"
     GROQ = "groq"
+    CLOUDFLARE = "cloudflare"
     FAKE = "fake"

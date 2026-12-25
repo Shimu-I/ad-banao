@@ -86,6 +86,7 @@ line). Secrets and personal data never go into logs.
 
 Model names are settings because providers retire models. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite` and
 `GROQ_MODEL` to `openai/gpt-oss-120b` (Groq's named replacement for `llama-3.3-70b-versatile`, shut down 2026-08-16).
+The order of the services and their daily budgets are settings too (`AI_COPY_CHAIN`, `AI_GROQ_DAILY_BUDGET`, ...).
 Without a working provider the words come from the built-in template (source `basic`). Details in
 [05-ai-engine.md](05-ai-engine.md).
 

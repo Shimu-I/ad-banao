@@ -12,6 +12,7 @@ from typing import Any
 
 from sqlalchemy.exc import IntegrityError
 
+from app.ai.router import AiRouter
 from app.core.config import Settings
 from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
 from app.db.models import Brand, Product
@@ -72,7 +73,8 @@ class CatalogueService:
         units: Opens a unit of work (one transaction, events published after commit).
         storage: Where logos and product photos are kept.
         providers: The text AI providers, in the order they are tried; empty means basic text only.
-        settings: The app's settings (the photo screen reads its key from them).
+        settings: The app's settings.
+        ai_router: Checks photos and remembers the day's budget; without it the keys in the settings are used.
     """
 
     def __init__(
@@ -81,12 +83,13 @@ class CatalogueService:
         storage: Storage,
         providers: list[Provider],
         settings: Settings,
+        ai_router: AiRouter | None = None,
     ) -> None:
         """Keep the request's resources."""
         self._units = units
         self._storage = storage
         self._providers = providers
-        self._settings = settings
+        self._photo_checkers = ai_router or settings
 
     # --- brands --------------------------------------------------------------------------------------------------
 
@@ -311,7 +314,7 @@ class CatalogueService:
         except ImageRejected as exc:
             raise image_error(exc) from exc
         warnings = [ImageWarningRead(code=w.code, message=w.message) for w in info.warnings]
-        if screen_photo(self._settings, data) == "failed":
+        if screen_photo(self._photo_checkers, data) == "failed":
             warnings.append(ImageWarningRead(code="photo_not_checked", message=NOT_CHECKED_MESSAGE))
         return _Upload(save_image(data, info, self._storage, folder), info, warnings)
 

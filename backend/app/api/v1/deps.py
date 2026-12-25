@@ -13,6 +13,7 @@ from typing import Annotated
 from fastapi import Cookie, Depends, Header, Request
 from sqlalchemy.orm import Session
 
+from app.ai.router import AiRouter
 from app.core.config import Settings
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.db.models import User, UserSession
@@ -23,6 +24,7 @@ from app.domain.generation import Provider
 from app.domain.security import hash_token
 from app.jobs.worker import JobWorker
 from app.repositories import SessionRepository
+from app.resources import AppResources
 from app.services.accounts import needs_email_verification
 from app.services.activity_log import activity_log
 from app.services.ad_jobs import ad_job_handler
@@ -70,6 +72,7 @@ class RouteResources:
     settings: Settings
     storage: Storage
     providers: list[Provider]
+    ai_router: AiRouter
     drawing_turn: BoundedSemaphore
 
 
@@ -77,8 +80,8 @@ def get_route_resources(
     request: Request, settings: RequestSettings, storage: FileStorage, providers: AiProviders
 ) -> RouteResources:
     """Gather the per-app resources; built from the single dependencies, so overriding one of them still applies."""
-    turn: BoundedSemaphore = request.app.state.resources.drawing_turn
-    return RouteResources(settings=settings, storage=storage, providers=providers, drawing_turn=turn)
+    of_app: AppResources = request.app.state.resources
+    return RouteResources(settings, storage, providers, of_app.ai_router, of_app.drawing_turn)
 
 
 Resources = Annotated[RouteResources, Depends(get_route_resources)]
@@ -117,7 +120,7 @@ Background = Annotated[JobService | None, Depends(get_background)]
 def get_catalogue_service(resources: Resources, db: Session = Depends(get_db)) -> CatalogueService:
     """The brand and product use cases on this request's session; events go to the activity log after commit."""
     units = request_units(db, activity_log(db))
-    return CatalogueService(units, resources.storage, resources.providers, resources.settings)
+    return CatalogueService(units, resources.storage, resources.providers, resources.settings, resources.ai_router)
 
 
 Catalogue = Annotated[CatalogueService, Depends(get_catalogue_service)]
