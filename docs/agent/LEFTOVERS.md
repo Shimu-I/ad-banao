@@ -358,7 +358,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   document is unchanged, and 159 auth and admin requests on one seeded database got the same answers before and after.
 - Not named in the AC, so still with SQL in the router: account.py (backup, restore, delete), notifications.py, reports.py
   (the person's side) and `get_current_session` in deps.py (deletes an expired session). The P2 exit gate (every route
-  <= 15 lines, services own transactions) needs a task for them.
+  <= 15 lines, services own transactions) needs a task for them: P2-15.
 - Setup-only test edits: the monkeypatch target `send_mail` is now app.services.auth (3 places); no assertion changed.
 - An admin action's activity line is written after the change commits (ADR 0018): if that write fails, the change stands
   and only the server log says so. Decide in P3 whether admin controls need the line in the same transaction.
@@ -422,3 +422,24 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - API-FUZZ-001 sent no CSRF token since #165, so its writes all stopped at 403 and tested nothing behind it. It sends the token
   now and passes; earlier "0 failures" results cover the GET routes only.
 - The links of API-FUZZ-002 cover brands and products. Ads are left out: a new ad needs a photo, which generated data has not.
+
+## P2 exit gate review (2026-12-25, commit 5485d57): not passed
+| Criterion | Result | Evidence |
+|---|---|---|
+| Every router function <= 15 lines | fails | 3 of 76 routes, counted from `def` to the last line with docstring: `report_issue` 22, `delete_my_account` 20, `restore_from_backup` 17 |
+| import-linter clean, no P2 ignores | passes | both contracts kept, no `ignore_imports` |
+| All tests green on Postgres | passes | full local run on PostgreSQL 18; CI `verify (postgres)` |
+| No network call inside an open transaction | fails | 4 routes, below |
+| OpenAPI snapshot updated | passes | `app.cli openapi` gives the same bytes as tests/contract/openapi.json |
+| Every check green on the deploy branch after the last merge | open | PR #203 is not merged yet |
+
+- How the transaction rule was measured: the real app on PostgreSQL with fake mail, DNS and AI, asking `pg_stat_activity` at every
+  outbound call whether another connection had a transaction open; 29 routes, once inline and once with the job worker. Storage
+  counts as network, because production is planned on S3-compatible storage.
+- Transaction open during storage calls: `GET /users/me/export` (reads every picture), `POST /users/me/import` (each picture),
+  `POST /users/me/delete` (a query before each delete opens a new one), `POST /users/me/avatar` (the sign-in read is still open).
+  Mail, DNS, AI and all brand, product, ad and admin routes are clean.
+- Not in the gate's text, found on the way: pyproject.toml still has five Ruff exceptions whose TODO names a finished P2 task.
+  products.py `PLR0913`/`PLR0917` (P2-06) is no longer needed. Still hit: `TRY003` (P2-03, 184 places), domain/ads.py `PLR0913`
+  (P2-05, one function), domain/images.py `N818` (P2-03, `ImageRejected`), storage `PLC0415` (P2-01, 5 imports).
+- All fixes are P2-15. While it is open, traceability does not count P2 as finished, so the P2 cases are not enforced as due.
