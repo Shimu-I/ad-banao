@@ -288,7 +288,7 @@ One block per finished task. Remove a line when it is done; name the task that w
 ## Ledger reconciled with the repo (2026-12-24)
 Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. Rows were moved to match the code:
 - P2-12 done: SEC-HDR-001 and SEC-CSRF-001 tagged and passing (backend/tests/api/test_api_headers_csrf.py, 22 tests).
-  Done out of order: dependency P2-01 is still todo. PR #165 merged with its `parity` check failing; that check was
+  Checked again on 2026-12-25 after P2-01..11; the 500 answer now carries the headers too. PR #165 merged with its `parity` check failing; that check was
   removed in #195, and the follow-up #186 passed every check.
 - P3-13 / P3-14 still wip: email policy (domain/services email_policy.py, providers/dns.py) and the emailed sign-up code
   (#166) exist. Mail goes through Gmail, not Brevo as the P3-14 title says (needs a plan update or ADR).

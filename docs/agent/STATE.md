@@ -1,11 +1,11 @@
 # STATE (keep under 25 lines; overwrite, do not append history beyond 5 log lines)
 
 phase: P2 (started 2026-12-24 at the user's request; P1 people items still open: P1-25, P1-29, P1-31; P0-07 user-owned)
-active: P2-01..11 done on agent/work (draft PR #203); next P2-12
+active: P2-01..12 done on agent/work (draft PR #203); next P2-13
 branch: agent/work -> draft PR into step-01-repo-setup (CLAUDE.md HARD RULE); the user merges
 last_green: 2026-12-25 make verify PASS (PostgreSQL 18 and SQLite), verify-e2e PASS on local APIs (newman 219, selenium 16+11); Trivy and ZAP only in CI (no Docker here)
 plan: local first (ADR 0013): P0-P7 on the local stack, go live once in P8; only agent/work is pushed; the user merges its draft PR (Render deploys after CI passes)
-next: P2-12; account/notifications/reports routers need a task (LEFTOVERS P2-07); P1 exit gate (verify-security, evidence site) still owed
+next: P2-13; account/notifications/reports routers need a task (LEFTOVERS P2-07); P1 exit gate (verify-security, evidence site) still owed
 
 ## notes (current task only)
 - Unfinished parts of done tasks: docs/agent/LEFTOVERS.md.
@@ -17,8 +17,8 @@ next: P2-12; account/notifications/reports routers need a task (LEFTOVERS P2-07)
 - Selenium stack for tests/e2e: :8001 (APP_ENV=test, mail sink, e2e admin); verify-e2e starts local stacks without Docker.
 
 ## log (last 5)
+- 2026-12-25 P2-12 checked again (built 2026-12-21, #165): every unsafe API route refuses a signed-in request without the token; fixed: the answer to an unexpected error (500) had none of the security headers.
 - 2026-12-25 P2-11 done: app/ai router (chains, daily budget, health, schema + one repair call) behind generate_copy and the photo check; OpenRouter and Cloudflare adapters; background call in app/providers; domain has no ignored imports; privacy page says photos may be checked by an AI (ADR 0021 proposed).
 - 2026-12-25 P2-10 done: render() -> RenderResult(png, warnings) with typed, logged warnings; other faults raised; _RENDER_LOCK replaced by AppResources.drawing_turn for requests; renderer and layout split up, same pixels; Raqm logged at start-up; an unreadable photo fails the ad check (user decision).
 - 2026-12-25 P2-09 done: rate_limit_buckets (0015), RateLimiter service, `limit(rule, by_email|by_user)` route dependency on auth and AI routes, 429 + Retry-After, `rate_limited` activity line; off in test stacks (ADR 0020 proposed); owner sets APP_CLIENT_IP_HEADER at go-live.
 - 2026-12-25 P2-08 done: jobs table (0014), app/jobs queue + worker thread (PostgreSQL only; SQLite runs jobs inline), GET /jobs/{id}; 202 with `Prefer: respond-async`, else the ad as before (ADR 0019 proposed); create page polls; E2E-AD-001 recorder reads the finished ad (user approved).
-- 2026-12-25 P2-07 done: AuthService, ProfileService, AdminService, AdminStatsService; admin queries in repositories (admin_stats, admin_users, activity, reports, email_codes); auth.py and admin.py HTTP only (admin.py 934 -> 136 lines); DomainEvent.actor_id; User no longer reads settings; same OpenAPI and same answers.

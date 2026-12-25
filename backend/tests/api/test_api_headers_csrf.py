@@ -63,6 +63,24 @@ def test_headers_error_answers_carry_them_too(api_app):
 
 
 @pytest.mark.tc("SEC-HDR-001")
+def test_headers_an_unexpected_error_carries_the_same_headers():
+    app = make_app()
+
+    @app.get("/_boom")
+    def boom():
+        raise RuntimeError("a bug")
+
+    client = TestClient(app, raise_server_exceptions=False)
+    healthy, broken = client.get("/health"), client.get("/_boom")
+
+    assert broken.status_code == 500
+    for name in ("content-security-policy", "x-content-type-options", "x-frame-options", "referrer-policy"):
+        assert broken.headers[name] == healthy.headers[name]
+    assert broken.headers["permissions-policy"] == healthy.headers["permissions-policy"]
+    assert broken.headers["x-request-id"] == broken.json()["request_id"]
+
+
+@pytest.mark.tc("SEC-HDR-001")
 def test_headers_hsts_is_sent_in_production_only(monkeypatch, api_app):
     assert "strict-transport-security" not in TestClient(api_app).get("/health").headers
 

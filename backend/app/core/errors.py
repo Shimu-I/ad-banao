@@ -226,5 +226,6 @@ def install_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             error_body(request, INTERNAL_MESSAGE, "internal_error"),
             status_code=500,
-            headers={REQUEST_ID_HEADER: _rid(request)},  # this response skips the middleware, so add the header here
+            # This response skips the middleware, so the headers they would set are added here.
+            headers={**getattr(request.state, "security_headers", {}), REQUEST_ID_HEADER: _rid(request)},
         )

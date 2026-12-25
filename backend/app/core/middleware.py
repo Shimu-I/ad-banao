@@ -132,26 +132,29 @@ class SecurityHeadersMiddleware:
             hsts: Send Strict-Transport-Security (production only).
         """
         self.app = app
-        self.csp = csp
-        self.hsts = hsts
+        self.headers = {
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": csp,
+            "X-Frame-Options": "DENY",  # for browsers that predate frame-ancestors
+            "Referrer-Policy": "strict-origin-when-cross-origin",
+            "Permissions-Policy": PERMISSIONS_POLICY,
+        }
+        if hsts:
+            self.headers["Strict-Transport-Security"] = HSTS
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Pass the call on and add the headers to the response start."""
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        policy = self.csp
+        # The answer to an unexpected error is written outside this middleware; its handler reads the headers here.
+        scope.setdefault("state", {})["security_headers"] = self.headers
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                headers.setdefault("X-Content-Type-Options", "nosniff")
-                headers.setdefault("Content-Security-Policy", policy)
-                headers.setdefault("X-Frame-Options", "DENY")  # for browsers that predate frame-ancestors
-                headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-                headers.setdefault("Permissions-Policy", PERMISSIONS_POLICY)
-                if self.hsts:
-                    headers.setdefault("Strict-Transport-Security", HSTS)
+                for name, value in self.headers.items():
+                    headers.setdefault(name, value)
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
