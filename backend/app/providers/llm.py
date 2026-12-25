@@ -61,6 +61,26 @@ class GeminiProvider:
         return text
 
 
+def _chat_body(model: str, prompt: str) -> dict[str, Any]:
+    """The request of an OpenAI-compatible chat API, in JSON mode."""
+    return {
+        "model": model,
+        "temperature": 0.4,
+        "response_format": {"type": "json_object"},
+        "messages": [{"role": "user", "content": prompt}],
+    }
+
+
+def _chat_text(data: dict[str, Any]) -> str:
+    try:
+        text = data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise ProviderError("the reply had no text") from exc
+    if not isinstance(text, str):
+        raise ProviderError("the reply had no text")
+    return text
+
+
 class GroqProvider:
     """Groq's OpenAI-compatible chat API, in JSON mode."""
 
@@ -75,18 +95,28 @@ class GroqProvider:
         data = _post_json(
             "https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": f"Bearer {self.api_key}"},
-            body={
-                "model": self.model,
-                "temperature": 0.4,
-                "response_format": {"type": "json_object"},
-                "messages": [{"role": "user", "content": prompt}],
-            },
+            body=_chat_body(self.model, prompt),
         )
-        try:
-            text: str = data["choices"][0]["message"]["content"]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise ProviderError("the reply had no text") from exc
-        return text
+        return _chat_text(data)
+
+
+class OpenRouterProvider:
+    """OpenRouter's OpenAI-compatible chat API, in JSON mode; the settings accept only its free models."""
+
+    name: str = CopySource.OPENROUTER
+
+    def __init__(self, api_key: str, model: str) -> None:
+        """Keep the key and the model name."""
+        self.api_key, self.model = api_key, model
+
+    def complete(self, prompt: str) -> str:
+        """Send the prompt to OpenRouter and return the reply text, or raise ProviderError."""
+        data = _post_json(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={"Authorization": f"Bearer {self.api_key}"},
+            body=_chat_body(self.model, prompt),
+        )
+        return _chat_text(data)
 
 
 class CloudflareProvider:
@@ -166,6 +196,10 @@ def _groq(ai: AiSettings) -> Provider | None:
     return GroqProvider(ai.groq_api_key, ai.groq_model) if ai.groq_api_key else None
 
 
+def _openrouter(ai: AiSettings) -> Provider | None:
+    return OpenRouterProvider(ai.openrouter_api_key, ai.openrouter_model) if ai.openrouter_api_key else None
+
+
 def _cloudflare(ai: AiSettings) -> Provider | None:
     if not (ai.cloudflare_account_id and ai.cloudflare_api_token):
         return None
@@ -175,6 +209,7 @@ def _cloudflare(ai: AiSettings) -> Provider | None:
 _WRITERS: dict[str, Callable[[AiSettings], Provider | None]] = {
     CopySource.GEMINI: _gemini,
     CopySource.GROQ: _groq,
+    CopySource.OPENROUTER: _openrouter,
     CopySource.CLOUDFLARE: _cloudflare,
 }
 

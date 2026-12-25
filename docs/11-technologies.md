@@ -54,9 +54,10 @@ every ad looks. Libraries such as scikit-image and imageio read images but do no
 
 | Service | Purpose | Fallback |
 | --- | --- | --- |
-| Google Gemini (`gemini-3.5-flash-lite`) | Ad words from the product facts; photo check | Groq, Cloudflare, then plain text |
-| Groq (`openai/gpt-oss-120b`) | Ad words when Gemini fails | Cloudflare, then plain text; the page says so |
-| Cloudflare Workers AI (Llama 3.3 70B, Llama 3.2 11B Vision) | Ad words when Gemini and Groq fail; optional photo check | Plain text; Gemini, then "not checked" |
+| Google Gemini (`gemini-3.5-flash-lite`) | Ad words from the product facts; photo check when Cloudflare fails | Groq, OpenRouter, Cloudflare, then plain text |
+| Groq (`openai/gpt-oss-120b`) | Ad words when Gemini fails | OpenRouter, Cloudflare, then plain text; the page says so |
+| OpenRouter (`google/gemma-4-31b-it:free`) | Ad words when Gemini and Groq fail | Cloudflare, then plain text |
+| Cloudflare Workers AI (Llama 3.3 70B, Llama 3.2 11B Vision) | Ad words when the others fail; photo check | Plain text; Gemini, then "not checked" |
 | Cloudflare Workers AI (FLUX schnell) | Optional AI background pictures | Built-in backgrounds drawn by Pillow |
 
 Model names are settings because providers retire models ([05-ai-engine.md](05-ai-engine.md)). The AI never invents

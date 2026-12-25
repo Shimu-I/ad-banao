@@ -35,7 +35,6 @@ convention = "google"
 "backend/app/api/v1/products.py" = ["PLR0913", "PLR0917"]  # TODO(P2-06): CatalogueService takes one request object
 "backend/app/domain/ads.py" = ["PLR0913"]  # TODO(P2-05): AdService takes one request object
 "backend/app/domain/images.py" = ["N818"]  # TODO(P2-03): ImageRejected becomes part of the domain error hierarchy
-"backend/app/{domain/ai_background}.py" = ["PLC0415"]  # TODO(P2-11): httpx and settings come in through AI adapters
 "backend/app/domain/ai_background.py" = ["DTZ011"]  # TODO(P3-09): the daily allowance moves to the ai_usage table with a set time zone
 "backend/app/providers/mail.py" = ["PLC0415"]  # TODO(P3-14): the mail provider is rebuilt with the email v2 work
 "backend/app/{domain/images,providers/vision}.py" = ["BLE001"]  # P1-28: LINT-PY-005 allow-list: a damaged photo or vision reply must never break an upload
@@ -98,8 +97,4 @@ forbidden_modules = [
     "app.schemas",
     "app.services",
     "app.verification",
-]
-ignore_imports = [
-    "app.domain.ai_background -> app.core.config",  # TODO(P2-11): settings reach it through the AI adapter
-    "app.domain.ai_background -> httpx",  # TODO(P2-11): the Cloudflare call moves to a provider adapter
 ]

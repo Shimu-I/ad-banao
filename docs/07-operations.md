@@ -89,7 +89,7 @@ Settings online (secret values are typed into Render, never committed):
 | `DATABASE_URL` | The Supabase connection string |
 | `FRONTEND_ORIGIN` | The service's own `https://` address |
 | `STORAGE_BACKEND` | `database` (photos in PostgreSQL) or `s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL`, `S3_REGION`; never `local` online |
-| `GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Known issue: `httpx` is missing from `backend/requirements.txt`, so these cannot run in the image yet (P1-22) |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Known issue: `httpx` is missing from `backend/requirements.txt`, so these cannot run in the image yet (P1-22) |
 | `APP_CLIENT_IP_HEADER` | The header in which the host's proxy writes the visitor's address, used by the rate limits. Check at go-live that a made-up value is overwritten (Render sits behind Cloudflare, whose header is `CF-Connecting-IP`); empty = the first `X-Forwarded-For` entry |
 | `LOG_JSON`, `LOG_LEVEL`, `PORT`, `WEB_CONCURRENCY`, `RUN_MIGRATIONS` | Logging and process settings |
 

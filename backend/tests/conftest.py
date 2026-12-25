@@ -19,6 +19,7 @@ os.environ["ADMIN_EMAILS"] = (
 for _name in (
     "GEMINI_API_KEY",
     "GROQ_API_KEY",
+    "OPENROUTER_API_KEY",
     "CLOUDFLARE_ACCOUNT_ID",
     "CLOUDFLARE_API_TOKEN",
     "MAILJET_API_KEY",

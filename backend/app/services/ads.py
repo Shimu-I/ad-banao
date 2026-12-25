@@ -50,6 +50,7 @@ from app.domain.generation import Provider, generate_copy
 from app.domain.grounding import facts_from_product
 from app.domain.images import ImageRejected, inspect_image, save_image
 from app.domain.profile_checks import blocked_for, check_product
+from app.providers import backgrounds
 from app.rendering.drawing import check_choices, render_scene
 from app.rendering.render import can_read_photo
 from app.repositories import AdRepository, ProductRepository
@@ -151,7 +152,7 @@ class AdService:
     def background_options(self) -> dict[str, Any]:
         """Whether AI backgrounds are switched on for this site, and the moods to choose from."""
         return {
-            "available": ai_background.available(),
+            "available": backgrounds.available(self._settings),
             "daily_limit": self._settings.ai.background_daily_limit,
             "moods": [{"key": k, "label": v[0]} for k, v in ai_background.MOODS.items()],
         }
@@ -248,16 +249,16 @@ class AdService:
         """Paint a background with an AI and use it. The photo, the words and the price are not touched."""
         with self._units() as uow:
             snapshot = _snapshot(_owned_ad(uow, user_id, ad_id))
-        if not ai_background.available():
+        if not backgrounds.available(self._settings):
             raise UnavailableError("AI backgrounds are not switched on for this site.")
         try:
             prompt = ai_background.build_prompt(command.mood, snapshot.product_name)
-            ai_background.take_turn(user_id)
+            ai_background.take_turn(user_id, self._settings.ai.background_daily_limit)
         except ai_background.AiBackgroundError as exc:
             error = QuotaExceededError if "today" in str(exc) else ValidationFailedError
             raise error(str(exc)) from exc
         try:
-            data = ai_background.generate(prompt)
+            data = backgrounds.generate(self._settings, prompt)
             key = save_image(data, inspect_image(data), self._storage, "backgrounds")
         except (ai_background.AiBackgroundError, ImageRejected) as exc:
             ai_background.give_back(user_id)

@@ -15,6 +15,7 @@ def router_from_settings(settings: Settings | AiSettings) -> AiRouter:
         {
             CopySource.GEMINI: ai.gemini_daily_budget,
             CopySource.GROQ: ai.groq_daily_budget,
+            CopySource.OPENROUTER: ai.openrouter_daily_budget,
             CopySource.CLOUDFLARE: ai.cloudflare_daily_budget,
         },
     )

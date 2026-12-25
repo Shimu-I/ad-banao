@@ -51,6 +51,7 @@ const GUIDE_KEY = "adbanao-guide-hidden";
 const AI_NAMES: Record<string, string> = {
   groq: "Groq",
   gemini: "Gemini",
+  openrouter: "OpenRouter",
   cloudflare: "Cloudflare",
   fake: "test stand-in, AI_FAKE",
 };

@@ -58,5 +58,6 @@ class CopySource(StrEnum):
     MIXED = "mixed"
     GEMINI = "gemini"
     GROQ = "groq"
+    OPENROUTER = "openrouter"
     CLOUDFLARE = "cloudflare"
     FAKE = "fake"

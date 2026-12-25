@@ -14,8 +14,9 @@ request, which cost the seller time. The photo check knew only Gemini, and a rep
 - A quota error, or two failures in a row, skips the provider for the rest of the day.
 - `generate_copy` stays pure and still takes a list of providers. The app gives it the router's `writers()`: the same
   providers, each behind budget, health and repair. An invented price is judged there, not in the router.
-- The photo check can ask Cloudflare before Gemini (`AI_VISION_CHAIN=cloudflare,gemini`). Gemini stays in the chain, so a site
-  with only a Gemini key does not lose its check. The default stays `gemini` until the privacy page says who gets a photo.
+- The photo check asks Cloudflare first and keeps Gemini as the second choice, so a site with only a Gemini key does not lose
+  its check.
+- OpenRouter's key can also pay for models, so the settings accept only model ids that end in `:free`.
 - The app never accepts Meta's licence for the vision model by itself; the owner of the account does.
 
 ## Alternatives
@@ -27,4 +28,5 @@ request, which cost the seller time. The photo check knew only Gemini, and a rep
 - HTTP 429 also means "too many this minute", so one busy minute can switch a provider off until midnight UTC. The next one
   in the chain takes over.
 - Quotas that reset at another hour (Google: midnight Pacific time) are picked up at the next midnight UTC.
-- Product details for ad text can now go to Cloudflare; the privacy page names it.
+- Product details can now go to OpenRouter and Cloudflare, and small copies of photos to Cloudflare. The privacy page names
+  them; its old sentence that photos are not sent to an AI service was already untrue with a Gemini key.

@@ -119,27 +119,36 @@ class AiSettings(BaseSettings):
         validation_alias=_env("ai_cloudflare_image_model", "cloudflare_image_model"),
     )
     background_daily_limit: int = 5  # per person per day, so the free daily allowance lasts
+    # OpenRouter lends free models from several hosts; which ones changes often: https://openrouter.ai/models?q=free
+    # (checked 2026-12-25, no free gpt-oss-120b any more). The same key can pay for others, so only ":free" is accepted.
+    openrouter_api_key: str = Field(default="", validation_alias=_env("ai_openrouter_api_key", "openrouter_api_key"))
+    openrouter_model: str = Field(
+        default="google/gemma-4-31b-it:free",
+        pattern=r":free$",
+        validation_alias=_env("ai_openrouter_model", "openrouter_model"),
+    )
     # The same Cloudflare keys also write ad text and check photos. JSON mode works only with some models:
     # https://developers.cloudflare.com/workers-ai/features/json-mode/ (checked 2026-12-25).
     cloudflare_text_model: str = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
     # The account's owner must accept Meta's licence once before this model answers (docs/05-ai-engine.md).
     cloudflare_vision_model: str = "@cf/meta/llama-3.2-11b-vision-instruct"
     # Which providers do a task, in the order they are tried; one without a key is left out. Empty = no AI for the task.
-    copy_chain: str = "gemini,groq,cloudflare"
-    # TODO(P2-11): "cloudflare,gemini", together with the privacy page that names who gets a copy of a photo
-    vision_chain: str = "gemini"
+    copy_chain: str = "gemini,groq,openrouter,cloudflare"
+    vision_chain: str = "cloudflare,gemini"  # whoever gets a copy of a photo is named on the privacy page
     # The most calls a day (UTC) to each provider, all people and tasks together. Groq's free plan allows 100 a day for
     # gpt-oss-120b (checked 2026-12-25). Google shows its limit only in AI Studio, so 500 is a guess to adjust there.
+    # OpenRouter allows 50 calls a day without buying credit.
     # Cloudflare allows 10,000 Neurons a day, about 75 for one ad text; 60 calls leave half for the backgrounds.
     gemini_daily_budget: int = Field(default=500, ge=0)
     groq_daily_budget: int = Field(default=100, ge=0)
+    openrouter_daily_budget: int = Field(default=50, ge=0)
     cloudflare_daily_budget: int = Field(default=60, ge=0)
 
     @field_validator("copy_chain", "vision_chain")
     @classmethod
     def _known_providers(cls, chain: str, info: ValidationInfo) -> str:
         """Refuse a misspelt name at start-up instead of leaving that provider out without a word."""
-        known = {"cloudflare", "gemini"} | ({"groq"} if info.field_name == "copy_chain" else set())
+        known = {"cloudflare", "gemini"} | ({"groq", "openrouter"} if info.field_name == "copy_chain" else set())
         if unknown := set(chain_names(chain)) - known:
             raise ValueError(f"unknown provider {', '.join(sorted(unknown))}; choose from {', '.join(sorted(known))}")
         return chain

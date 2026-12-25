@@ -17,7 +17,7 @@ from app.domain.generation import ProviderError, QuotaReachedError
 from app.providers import llm, vision
 
 CLOUDFLARE = {"cloudflare_account_id": "acc", "cloudflare_api_token": "token"}
-BOTH = {"gemini_api_key": "g", **CLOUDFLARE, "vision_chain": "cloudflare,gemini"}
+BOTH = {"gemini_api_key": "g", **CLOUDFLARE}
 CLEAN = {"adult": False, "violent_or_disturbing": False, "hateful_symbols": False}
 
 
@@ -55,11 +55,12 @@ def gemini_reply(verdict):
 
 @pytest.mark.tc("UT-GEN-014")
 def test_the_default_chains_and_models():
-    ai = settings(gemini_api_key="g", groq_api_key="q", **CLOUDFLARE)
+    ai = settings(gemini_api_key="g", groq_api_key="q", openrouter_api_key="o", **CLOUDFLARE)
 
     assert [(p.name, p.model) for p in llm.providers_from_settings(ai)] == [
         ("gemini", "gemini-3.5-flash-lite"),
         ("groq", "openai/gpt-oss-120b"),
+        ("openrouter", "google/gemma-4-31b-it:free"),
         ("cloudflare", "@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
     ]
     assert [(p.name, p.model) for p in vision.photo_checkers(settings(**BOTH))] == [
@@ -185,3 +186,30 @@ def test_the_app_router_remembers_that_the_photo_check_is_out_of_quota(web):
 def test_a_fake_run_never_sends_a_photo(web):
     assert vision.judge_photo(settings(fake=True, **BOTH), photo()) == vision.OFF
     assert web.sent == []
+
+
+@pytest.mark.tc("UT-GEN-002")
+def test_openrouter_is_asked_for_json_and_its_text_returned(web):
+    web.answers = [(200, {"choices": [{"message": {"content": "{}", "reasoning": "hm"}}]})]
+
+    assert llm.OpenRouterProvider("key", "x:free").complete("write") == "{}"
+
+    [(url, headers, body)] = web.sent
+    assert url == "https://openrouter.ai/api/v1/chat/completions"
+    assert headers == {"Authorization": "Bearer key"}
+    assert (body["model"], body["response_format"]) == ("x:free", {"type": "json_object"})
+
+
+@pytest.mark.tc("UT-GEN-006")
+@pytest.mark.parametrize("body", [{"error": {"code": 502}}, {"choices": [{"message": {"content": None}}]}])
+def test_an_openrouter_reply_without_text_is_a_provider_error(web, body):
+    web.answers = [(200, body)]
+
+    with pytest.raises(ProviderError, match="no text"):
+        llm.OpenRouterProvider("key", "x:free").complete("write")
+
+
+@pytest.mark.tc("UT-GEN-014")
+def test_only_a_free_openrouter_model_is_accepted():
+    with pytest.raises(ValidationError):
+        settings(openrouter_model="openai/gpt-oss-120b")

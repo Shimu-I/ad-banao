@@ -372,11 +372,12 @@ def _fake_painting():
 
 def test_an_ai_background_is_painted_used_and_private(people, monkeypatch):
     from app.domain import ai_background
+    from app.providers import backgrounds
 
     rina, karim = people
-    monkeypatch.setattr(ai_background, "available", lambda: True)
+    monkeypatch.setattr(backgrounds, "available", lambda settings: True)
     prompts = []
-    monkeypatch.setattr(ai_background, "generate", lambda prompt: prompts.append(prompt) or _fake_painting())
+    monkeypatch.setattr(backgrounds, "generate", lambda settings, prompt: prompts.append(prompt) or _fake_painting())
     ai_background._used.clear()
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
 
@@ -402,18 +403,20 @@ def test_an_ai_background_is_painted_used_and_private(people, monkeypatch):
 
 @pytest.mark.tc("API-QUOTA-001")
 def test_ai_backgrounds_are_off_without_keys_and_limited_per_day(people, monkeypatch):
+    from app.core.config import get_settings
     from app.domain import ai_background
+    from app.providers import backgrounds
 
     rina, _ = people
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
-    monkeypatch.setattr(ai_background, "available", lambda: False)
+    monkeypatch.setattr(backgrounds, "available", lambda settings: False)
     assert rina.get("/api/v1/ai/backgrounds").json()["available"] is False
     assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "festive"}).status_code == 503
 
-    monkeypatch.setattr(ai_background, "available", lambda: True)
-    monkeypatch.setattr(ai_background, "generate", lambda prompt: _fake_painting())
+    monkeypatch.setattr(backgrounds, "available", lambda settings: True)
+    monkeypatch.setattr(backgrounds, "generate", lambda settings, prompt: _fake_painting())
     ai_background._used.clear()
-    limit = ai_background.get_settings().ai_background_daily_limit
+    limit = get_settings().ai_background_daily_limit
     for _ in range(limit):
         assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "nature"}).status_code == 200
     assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "nature"}).status_code == 429
@@ -423,16 +426,17 @@ def test_ai_backgrounds_are_off_without_keys_and_limited_per_day(people, monkeyp
 @pytest.mark.tc("API-QUOTA-001")
 def test_a_failed_ai_try_does_not_use_up_the_daily_limit(people, monkeypatch):
     from app.domain import ai_background
+    from app.providers import backgrounds
 
     rina, _ = people
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
-    monkeypatch.setattr(ai_background, "available", lambda: True)
+    monkeypatch.setattr(backgrounds, "available", lambda settings: True)
     ai_background._used.clear()
 
-    def broken(prompt):
+    def broken(settings, prompt):
         raise ai_background.AiBackgroundError("The AI picture service did not answer. Please try again.")
 
-    monkeypatch.setattr(ai_background, "generate", broken)
+    monkeypatch.setattr(backgrounds, "generate", broken)
     assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "luxury"}).status_code == 502
     assert sum(ai_background._used.values()) == 0
 

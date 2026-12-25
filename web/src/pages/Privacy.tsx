@@ -11,7 +11,7 @@ Email
 When you sign up we email you a 6-digit code to confirm the address is yours, and if you ask to reset your password we email you a link. They are sent through Gmail (a Google service). Those are the only emails we send.
 
 AI services
-To write ad text we may send the product details you typed (name, price, features) to a free AI service (Google Gemini, Groq or Cloudflare), which may use what it receives. Your photos are not sent to an AI service. Removing a photo background happens in your own browser. Please do not enter confidential material.
+To write ad text we may send the product details you typed (name, price, features) to a free AI service (Google Gemini, Groq, OpenRouter or Cloudflare), which may use what it receives. When you upload a photo, we may send a small copy of it to Cloudflare or Google Gemini to check that it is suitable for an ad. Removing a photo background happens in your own browser. Please do not enter confidential material.
 
 Where it is stored
 On free hosting: the site runs on Render and the database is on Supabase (in Singapore). Your browser keeps one sign-in cookie so you stay signed in.
@@ -34,7 +34,7 @@ const bnItems = parseNotice(`
 সাইন-আপের সময় ঠিকানাটি আপনার কি না নিশ্চিত করতে আমরা ৬ সংখ্যার একটি কোড পাঠাই, আর পাসওয়ার্ড বদলাতে চাইলে একটি লিংক পাঠাই। এগুলো Gmail (গুগলের সেবা) দিয়ে যায়। আমরা শুধু এই ইমেইলগুলোই পাঠাই।
 
 এআই সেবা
-বিজ্ঞাপনের লেখা বানাতে আপনার দেওয়া পণ্যের তথ্য (নাম, দাম, বৈশিষ্ট্য) একটি বিনামূল্যের এআই সেবায় (Google Gemini, Groq বা Cloudflare) পাঠানো হতে পারে, যারা পাওয়া তথ্য ব্যবহার করতে পারে। আপনার ছবি কোনো এআই সেবায় পাঠানো হয় না। ছবির ব্যাকগ্রাউন্ড সরানো আপনার নিজের ব্রাউজারেই হয়। অনুগ্রহ করে গোপনীয় কিছু লিখবেন না।
+বিজ্ঞাপনের লেখা বানাতে আপনার দেওয়া পণ্যের তথ্য (নাম, দাম, বৈশিষ্ট্য) একটি বিনামূল্যের এআই সেবায় (Google Gemini, Groq, OpenRouter বা Cloudflare) পাঠানো হতে পারে, যারা পাওয়া তথ্য ব্যবহার করতে পারে। আপনি ছবি আপলোড করলে সেটি বিজ্ঞাপনের উপযুক্ত কি না দেখতে আমরা তার একটি ছোট কপি Cloudflare বা Google Gemini-তে পাঠাতে পারি। ছবির ব্যাকগ্রাউন্ড সরানো আপনার নিজের ব্রাউজারেই হয়। অনুগ্রহ করে গোপনীয় কিছু লিখবেন না।
 
 কোথায় থাকে
 বিনামূল্যের হোস্টিংয়ে: সাইট চলে Render-এ এবং ডেটাবেস Supabase-এ (সিঙ্গাপুরে)। আপনি সাইন-ইন থাকতে আপনার ব্রাউজার একটি সাইন-ইন কুকি রাখে।

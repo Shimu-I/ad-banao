@@ -157,10 +157,11 @@ def test_a_16_megapixel_photo_and_five_edits_stay_within_150_mb(app_client, no_a
 def test_the_ai_background_quota_survives_a_restart(app_client, no_ai, monkeypatch):
     from app.core.config import get_settings
     from app.domain import ai_background
+    from app.providers import backgrounds
 
     monkeypatch.setattr(ai_background, "_used", {}, raising=False)  # start clean; also after P3-09 removes it
-    monkeypatch.setattr(ai_background, "available", lambda: True)
-    monkeypatch.setattr(ai_background, "generate", lambda prompt: _png((1024, 1024), (200, 160, 40)))
+    monkeypatch.setattr(backgrounds, "available", lambda settings: True)
+    monkeypatch.setattr(backgrounds, "generate", lambda settings, prompt: _png((1024, 1024), (200, 160, 40)))
     client = _signed_up(app_client)
     ad = client.post(f"/api/v1/products/{_product(client, _png())['id']}/ads", json={}).json()
     paint = f"/api/v1/ads/{ad['id']}/ai-background"

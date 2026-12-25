@@ -114,7 +114,6 @@ One block per finished task. Remove a line when it is done; name the task that w
 ## P1-05 Coverage (done 2026-12-16)
 - No catalogue case IDs for the coverage gates (only docs/testing/README.md "Gates"); humans may add one (e.g. a
   LINT or UT row) so traceability covers them.
-- app/domain gate omits domain/ai_background.py (Cloudflare HTTP call, 54%) until P2-11; it counts in the total.
 - Web gate measures src/features and src/shared only; both are empty, so it reports Unknown (0/0) and passes until P4.
   The rest of src (legacy excluded) is at 70% statements: main.tsx, router.tsx, i18n.ts have no tests.
 - npm audit on web/: 22 findings (1 critical, 13 high), all in the newman/postman tree (P0-08), none from
@@ -308,7 +307,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Docs say Supabase and Gmail where the phase files say Neon and Brevo (#178, #169): plan drift for the user to settle.
 
 ## P2-01 App factory wiring
-- One reader of the process-wide settings remains: app/domain/ai_background.py (TODO(P2-11)).
 - Test apps (tests.support.plugin.make_app) override `get_app_settings` with the live `get_settings`, so env-changing
   fixtures keep working; drop it when fixtures build Settings explicitly (not done in P2-02; with P1-25's test move).
 - No catalogue case covers the wiring itself (no import-time engine, dependencies read app.state); the existing suite is the
@@ -345,7 +343,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   UnitOfWork" are resolved for ads. Brands, products, auth and admin still commit through `get_db` (P2-06/07).
 - The auth dependency (`get_current_session`) reads through the request session, so a transaction is open until the
   service's first block ends; the AI and storage calls themselves run with none open. Long AI calls become jobs in P2-08.
-- `ai_background` keeps its per-process daily counter and its own Cloudflare call (P2-11, P3-09).
+- `ai_background` keeps its per-process daily counter (P3-09).
 - Setup-only test edits: imports of `render_scene`/`check_choices` (now app/rendering/drawing.py) in three unit test
   files, the monkeypatch target `render_ad`, and REG-007's direct call of `list_ads` (now takes the service). No
   assertion changed.
@@ -401,13 +399,11 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Raqm missing is only logged at start-up; it must stop the start from P5-05 on.
 - `domain/images.py` still treats damaged EXIF data as upright without a log line (allow-listed, not part of rendering).
 
-## P2-11 AI router (wip: three parts wait for the user, because each changes an existing test)
-- UT-GEN-011, UT-GEN-012 and UT-GEN-013 pass.
-- OpenRouter adapter: `openrouter.ai` is not in the host allow-list of the SEC-SSRF-001 test. Candidate model:
-  `google/gemma-4-31b-it:free` (JSON mode; OpenRouter lists no free gpt-oss-120b any more, checked 2026-12-25), 50 free calls
-  a day.
-- `domain/ai_background.py` still calls Cloudflare and reads settings: four tests (test_ads_api.py, test_regressions.py) patch
-  those functions there. The P2-11 entries in pyproject.toml, check_coverage.py and setup.cfg go when it moves.
-- Photo check: the privacy page says photos are not sent to an AI service, and Privacy.test.tsx pins that sentence. It is
-  already untrue when a Gemini key is set. Correct both, then make `cloudflare,gemini` the default of `AI_VISION_CHAIN`.
-- Counts and health are per process until P3-09. The Gemini budget (500) is a guess; set it from AI Studio.
+## P2-11 AI router
+- UT-GEN-011, UT-GEN-012 and UT-GEN-013 pass. No provider was called with a real key: the adapters follow the providers'
+  documentation and are tested with fakes. A live check of OpenRouter and Cloudflare is owed at go-live (P8).
+- Test changes approved by the user (2026-12-25): `openrouter.ai` in the SEC-SSRF-001 host list; four background tests patch
+  `app.providers.backgrounds`; Privacy.test.tsx expects the corrected sentence about photos.
+- Owner: accept Meta's licence for the Cloudflare vision model once (docs/05-ai-engine.md); until then Gemini checks photos.
+- Budgets and health are per process until P3-09. The Gemini budget (500) is a guess; set it from AI Studio.
+- Backgrounds have their own limit per person and are not counted in the router's Cloudflare budget.
