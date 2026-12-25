@@ -31,9 +31,11 @@ def png(color=(200, 60, 40), size=(800, 600)):
 
 
 @pytest.fixture
-def app():
+def app(tmp_path):
+    """The app with an upload folder of its own: other tests check that their picture is new to the storage."""
     Base.metadata.drop_all(bind=shared_engine())
     the_app = make_app()
+    the_app.state.resources.storage.root = tmp_path
     with TestClient(the_app):
         yield the_app
     Base.metadata.drop_all(bind=shared_engine())
