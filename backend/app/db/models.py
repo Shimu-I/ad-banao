@@ -119,14 +119,6 @@ class User(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     @property
-    def needs_email_verification(self) -> bool:
-        """True only when email is set up on the server and this address has not been confirmed."""
-        from app.core.config import get_settings
-
-        # TODO(P2-07): AuthService passes the app's settings; a model should not read the process-wide settings.
-        return get_settings().email_enabled and self.email_verified_at is None
-
-    @property
     def has_avatar(self) -> bool:
         """True when the user has a stored profile photo."""
         return self.avatar_path is not None

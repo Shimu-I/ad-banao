@@ -2,11 +2,11 @@
 
 from collections.abc import Iterable
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Notification, User
+from app.db.models import Notification
 from app.domain.catalog import Role
+from app.repositories import UserRepository
 
 KIND_MESSAGE = "message"  # written by an admin
 KIND_SIGNUP = "signup"  # a new person joined (for admins)
@@ -22,12 +22,6 @@ def notify(db: Session, user_ids: Iterable[int], title: str, body: str = "", kin
     return count
 
 
-def active_user_ids(db: Session) -> list[int]:
-    """Every active account."""
-    return list(db.scalars(select(User.id).where(User.is_active.is_(True))))
-
-
 def notify_admins(db: Session, title: str, body: str = "", kind: str = KIND_MESSAGE) -> int:
     """Tell every active admin."""
-    ids = db.scalars(select(User.id).where(User.is_active.is_(True), User.role == Role.ADMIN))
-    return notify(db, list(ids), title, body, kind)
+    return notify(db, UserRepository(db).active_ids(Role.ADMIN), title, body, kind)

@@ -11,11 +11,13 @@ class DomainEvent:
         name: One of the event names below (for example AD_APPROVED).
         user_id: The account it concerns, when there is one.
         detail: A short text for the activity log.
+        actor_id: The admin who did it, when it was done to someone else's account.
     """
 
     name: str
     user_id: int | None = None
     detail: str = ""
+    actor_id: int | None = None
 
 
 SIGNUP = "signup"

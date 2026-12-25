@@ -182,7 +182,7 @@ def test_when_the_email_cannot_be_sent_nothing_is_kept(anonymous, mail_sink, mon
     def broken(*_args, **_kwargs):
         raise MailError("down")
 
-    monkeypatch.setattr("app.api.v1.auth.send_mail", broken)
+    monkeypatch.setattr("app.services.auth.send_mail", broken)
     email = unique_email("nomail")
 
     response = anonymous.post(SIGNUP, json={"email": email, "password": PASSWORD, "display_name": "Mita"})

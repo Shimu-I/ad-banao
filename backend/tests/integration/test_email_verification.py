@@ -37,7 +37,7 @@ def mail(monkeypatch):
     get_settings.cache_clear()
     sent = []
     monkeypatch.setattr(
-        "app.api.v1.auth.send_mail", lambda settings, to, subject, text: sent.append((to, subject, text))
+        "app.services.auth.send_mail", lambda settings, to, subject, text: sent.append((to, subject, text))
     )
     yield sent
     get_settings.cache_clear()
@@ -141,7 +141,7 @@ def test_if_the_email_cannot_be_sent_sign_up_still_works_and_send_again_says_so(
     def broken(*args):
         raise MailError("the mail key or sender was rejected")
 
-    monkeypatch.setattr("app.api.v1.auth.send_mail", broken)
+    monkeypatch.setattr("app.services.auth.send_mail", broken)
     c, user = _signup("ev_fail")
     assert user["needs_email_verification"] is True
     _age_last_send("ev_fail@example.com", 120)

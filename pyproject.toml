@@ -32,8 +32,6 @@ convention = "google"
 "backend/app/domain/{moderation,normalize}.py" = ["RUF001"]  # P1-02: ’ and × are real inputs the rules must match
 "backend/app/storage/s3.py" = ["PLC0415"]  # P1-02: boto3 loads only when S3 storage is configured (saves memory on 512 MB)
 "backend/app/rendering/{render,layout}.py" = ["S110", "N806", "PLR0912", "PLR0913", "PLR0915", "PLR0917"]  # TODO(P2-10): rendering hardening
-"backend/app/api/v1/admin.py" = ["PLR0913", "PLR0917"]  # TODO(P2-07): query parameters move into a filter model when routes go thin
-"backend/app/domain/roles.py" = ["PLR0913"]  # TODO(P2-07): AdminService takes these as one request object
 "backend/app/api/v1/products.py" = ["PLR0913", "PLR0917"]  # TODO(P2-06): CatalogueService takes one request object
 "backend/app/domain/ads.py" = ["PLR0913"]  # TODO(P2-05): AdService takes one request object
 "backend/app/domain/images.py" = ["N818"]  # TODO(P2-03): ImageRejected becomes part of the domain error hierarchy
@@ -42,7 +40,7 @@ convention = "google"
 "backend/app/providers/mail.py" = ["PLC0415"]  # TODO(P3-14): the mail provider is rebuilt with the email v2 work
 "backend/app/{domain/images,providers/vision,rendering/render}.py" = ["BLE001"]  # P1-28: LINT-PY-005 allow-list: a damaged photo, logo or vision reply must never break an upload or an ad
 "scripts/{smoke_test,selenium_auth}.py" = ["BLE001"]  # P1-28: LINT-PY-005 allow-list: the smoke and Selenium scripts report any failure as FAIL and runs the next check
-"backend/app/{db/models,storage/__init__,storage/database}.py" = ["PLC0415"]  # TODO(P2-01): imports inside functions avoid cycles that app wiring removes
+"backend/app/{storage/__init__,storage/database}.py" = ["PLC0415"]  # TODO(P2-01): imports inside functions avoid cycles that app wiring removes
 
 [tool.mypy]
 # Strict typing for the app (P1-03, LINT-PY-003). Third-party packages without type information (boto3, botocore)

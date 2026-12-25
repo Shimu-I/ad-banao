@@ -20,7 +20,6 @@ from app.domain.events import DomainEvent
 from app.domain.generation import Provider, generate_copy
 from app.domain.grounding import facts_from_product
 from app.domain.images import (
-    CONTENT_TYPES,
     MIN_SIDE_LOGO,
     MIN_SIDE_PRODUCT,
     ImageInfo,
@@ -48,7 +47,7 @@ from app.schemas.profiles import (
 )
 from app.services.text_checks import reject_bad_words
 from app.services.uow import UnitOfWork
-from app.services.uploads import NOT_CHECKED_MESSAGE, Picture, image_error, screen_photo
+from app.services.uploads import NOT_CHECKED_MESSAGE, Picture, image_error, screen_photo, stored_picture
 from app.storage import Storage
 
 BRAND_NAME_TAKEN = "A brand with this name already exists"
@@ -151,7 +150,7 @@ class CatalogueService:
         """The brand's logo as stored."""
         with self._units() as uow:
             key = _owned_brand(uow, user_id, brand_id).logo_path
-        return self._stored_picture(key, "This brand has no logo")
+        return stored_picture(self._storage, key, "This brand has no logo")
 
     def upload_logo(self, user_id: int, brand_id: int, data: bytes) -> BrandLogoResult:
         """Check a logo (size, kind, adult content), store it unchanged and put it on the brand."""
@@ -238,7 +237,7 @@ class CatalogueService:
         """The original photo exactly as it was uploaded."""
         with self._units() as uow:
             key = _owned_product(uow, user_id, product_id).image_path
-        return self._stored_picture(key, "This product has no photo")
+        return stored_picture(self._storage, key, "This product has no photo")
 
     def upload_product_photo(self, user_id: int, product_id: int, data: bytes) -> ProductImageResult:
         """Check the photo, store the original bytes untouched and put them on the product.
@@ -315,12 +314,6 @@ class CatalogueService:
         if screen_photo(self._settings, data) == "failed":
             warnings.append(ImageWarningRead(code="photo_not_checked", message=NOT_CHECKED_MESSAGE))
         return _Upload(save_image(data, info, self._storage, folder), info, warnings)
-
-    def _stored_picture(self, key: str | None, missing: str) -> Picture:
-        data = self._storage.get(key) if key else None
-        if key is None or data is None:
-            raise NotFoundError(missing)
-        return Picture(data, CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream"))
 
 
 def _owned_brand(uow: UnitOfWork, user_id: int, brand_id: int) -> Brand:

@@ -38,3 +38,6 @@ that opened its own sessions from the app's sessionmaker would escape that rollb
 - Tests that imported `render_scene`/`check_choices` from `app.domain.ads` import them from `app.rendering.drawing`.
 - CatalogueService (P2-06) follows the same pattern for brands and products; its uploads screen and store the picture
   between two transactions, and an `IntegrityError` at commit becomes the name Conflict.
+- AuthService, ProfileService and AdminService (P2-07) follow the same pattern. Emails are sent between two transactions.
+  Admin controls carry `DomainEvent.actor_id`, so their audit line too is written after the change is committed. Creating
+  an account, telling the admins and opening its first session are now one transaction instead of three.

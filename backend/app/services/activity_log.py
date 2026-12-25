@@ -23,7 +23,7 @@ def activity_log(session: Session) -> Publisher:
     def publish(events: Sequence[DomainEvent]) -> None:
         try:
             for event in events:
-                activity.record(session, event.name, event.user_id, detail=event.detail)
+                activity.record(session, event.name, event.user_id, actor_id=event.actor_id, detail=event.detail)
             session.commit()
         except SQLAlchemyError:
             session.rollback()

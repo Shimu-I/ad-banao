@@ -20,10 +20,15 @@ from app.domain.email_policy import EmailPolicy
 from app.domain.generation import Provider
 from app.domain.security import hash_token
 from app.repositories import SessionRepository
+from app.services.accounts import needs_email_verification
 from app.services.activity_log import activity_log
+from app.services.admin import AdminService
+from app.services.admin_stats import AdminStatsService
 from app.services.ads import AdService
+from app.services.auth import AuthService
 from app.services.catalogue import CatalogueService
 from app.services.email_policy import build_email_policy
+from app.services.profile import ProfileService
 from app.services.uow import request_units
 from app.storage import Storage
 
@@ -87,6 +92,40 @@ def get_catalogue_service(resources: Resources, db: Session = Depends(get_db)) -
 Catalogue = Annotated[CatalogueService, Depends(get_catalogue_service)]
 
 
+def get_auth_service(settings: RequestSettings, db: Session = Depends(get_db)) -> AuthService:
+    """The sign-up, sign-in, email and password use cases on this request's session."""
+    return AuthService(request_units(db, activity_log(db)), settings)
+
+
+Auth = Annotated[AuthService, Depends(get_auth_service)]
+
+
+def get_profile_service(
+    settings: RequestSettings, storage: FileStorage, db: Session = Depends(get_db)
+) -> ProfileService:
+    """The signed-in person's own account details on this request's session."""
+    return ProfileService(request_units(db, activity_log(db)), storage, settings)
+
+
+Profile = Annotated[ProfileService, Depends(get_profile_service)]
+
+
+def get_admin_service(storage: FileStorage, db: Session = Depends(get_db)) -> AdminService:
+    """The admin console's use cases on this request's session."""
+    return AdminService(request_units(db, activity_log(db)), storage)
+
+
+Admin = Annotated[AdminService, Depends(get_admin_service)]
+
+
+def get_admin_stats_service(db: Session = Depends(get_db)) -> AdminStatsService:
+    """The admin numbers on this request's session; it only reads, so it publishes nothing."""
+    return AdminStatsService(request_units(db))
+
+
+AdminStats = Annotated[AdminStatsService, Depends(get_admin_stats_service)]
+
+
 def get_current_session(
     token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
     db: Session = Depends(get_db),
@@ -131,9 +170,9 @@ def require_admin(session: UserSession = Depends(get_current_session)) -> User:
     return user
 
 
-def get_verified_user(user: User = Depends(get_current_user)) -> User:
+def get_verified_user(settings: RequestSettings, user: User = Depends(get_current_user)) -> User:
     """The signed-in user, but only once their email is confirmed (when email is set up on the server)."""
-    if user.needs_email_verification:
+    if needs_email_verification(settings, user):
         raise ForbiddenError("Confirm your email first. We sent you a 6-digit code.")
     return user
 
@@ -143,8 +182,14 @@ def get_email_policy(settings: RequestSettings) -> EmailPolicy:
     return build_email_policy(settings)
 
 
+SignupPolicy = Annotated[EmailPolicy, Depends(get_email_policy)]
+
+
 SignedIn = Depends(get_current_user)
 """The signed-in user, as a route parameter default: `user: User = SignedIn`."""
 
 Verified = Depends(get_verified_user)
 """The signed-in user whose email is confirmed."""
+
+VerifiedAdmin = Depends(require_admin)
+"""The admin who signed in on the admin page."""

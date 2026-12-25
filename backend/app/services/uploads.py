@@ -3,9 +3,10 @@
 from dataclasses import dataclass
 
 from app.core.config import Settings
-from app.core.errors import AppError, PayloadTooLargeError, ValidationFailedError
-from app.domain.images import ImageRejected
+from app.core.errors import AppError, NotFoundError, PayloadTooLargeError, ValidationFailedError
+from app.domain.images import CONTENT_TYPES, ImageRejected
 from app.providers import vision
+from app.storage import Storage
 
 NOT_CHECKED_MESSAGE = (
     "The photo could not be checked for inappropriate content right now. It was saved; please make sure it is suitable."
@@ -20,6 +21,18 @@ class Picture:
     media_type: str
     etag: str = ""
     filename: str = ""
+
+
+def stored_picture(storage: Storage, key: str | None, missing: str) -> Picture:
+    """Read an uploaded picture back; storage may be remote, so never call it inside a transaction.
+
+    Raises:
+        NotFoundError: There is no key or no file behind it; the message is `missing`.
+    """
+    data = storage.get(key) if key else None
+    if key is None or data is None:
+        raise NotFoundError(missing)
+    return Picture(data, CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream"))
 
 
 def image_error(exc: ImageRejected) -> AppError:

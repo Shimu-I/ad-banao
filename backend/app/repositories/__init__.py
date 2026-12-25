@@ -1,6 +1,23 @@
 """SQLAlchemy queries, one repository per aggregate; no business rules here (P2-03, P2-04)."""
 
+from app.repositories.activity import ActivityRepository
+from app.repositories.admin_stats import AdminStatsRepository
+from app.repositories.admin_users import AdminUserRepository
 from app.repositories.catalogue import AdRepository, BrandRepository, ProductRepository
+from app.repositories.email_codes import OneTimeCodeRepository, PendingSignupRepository
+from app.repositories.reports import ReportRepository
 from app.repositories.users import SessionRepository, UserRepository
 
-__all__ = ["AdRepository", "BrandRepository", "ProductRepository", "SessionRepository", "UserRepository"]
+__all__ = [
+    "ActivityRepository",
+    "AdRepository",
+    "AdminStatsRepository",
+    "AdminUserRepository",
+    "BrandRepository",
+    "OneTimeCodeRepository",
+    "PendingSignupRepository",
+    "ProductRepository",
+    "ReportRepository",
+    "SessionRepository",
+    "UserRepository",
+]

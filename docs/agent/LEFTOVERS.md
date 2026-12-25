@@ -308,8 +308,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Docs say Supabase and Gmail where the phase files say Neon and Brevo (#178, #169): plan drift for the user to settle.
 
 ## P2-01 App factory wiring
-- Two readers of the process-wide settings remain: `User.needs_email_verification` (app/db/models.py, TODO(P2-07)) and
-  app/domain/ai_background.py (TODO(P2-11)).
+- One reader of the process-wide settings remains: app/domain/ai_background.py (TODO(P2-11)).
 - Test apps (tests.support.plugin.make_app) override `get_app_settings` with the live `get_settings`, so env-changing
   fixtures keep working; drop it when fixtures build Settings explicitly (not done in P2-02; with P1-25's test move).
 - No catalogue case covers the wiring itself (no import-time engine, dependencies read app.state); the existing suite is the
@@ -357,7 +356,18 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   making the commit fail; the real unique indexes and IT-DB-004 / REG-006 are P3-04.
 - Any `IntegrityError` at a brand or product commit is reported as the name conflict; once P3-04 adds other constraints,
   tell them apart by constraint name.
-- `image_error`, `screen_photo` and `NOT_CHECKED_MESSAGE` moved from api/v1/common.py to services/uploads.py; the
-  avatar upload in auth.py still runs the checks in the router (P2-07).
+- `image_error`, `screen_photo` and `NOT_CHECKED_MESSAGE` moved from api/v1/common.py to services/uploads.py.
 - Uploads: the photo screen and storage write run between two transactions; the brand or product is checked again
   (owned, not archived) before the key is saved, so an archive in between wins and the stored file is left unused.
+
+## P2-07 AuthService and AdminService
+- No catalogue case names P2-07; the auth, email and admin suites are the oracle. Checked by hand as well: the OpenAPI
+  document is unchanged, and 159 auth and admin requests on one seeded database got the same answers before and after.
+- Not named in the AC, so still with SQL in the router: account.py (backup, restore, delete), notifications.py, reports.py
+  (the person's side) and `get_current_session` in deps.py (deletes an expired session). The P2 exit gate (every route
+  <= 15 lines, services own transactions) needs a task for them.
+- Setup-only test edits: the monkeypatch target `send_mail` is now app.services.auth (3 places); no assertion changed.
+- An admin action's activity line is written after the change commits (ADR 0018): if that write fails, the change stands
+  and only the server log says so. Decide in P3 whether admin controls need the line in the same transaction.
+- Proposed case for docs/testing/integration.md (humans): "No email inside a transaction | sign-up, code and reset emails
+  with a fake sender that looks at the session | no transaction is open when the sender is called".

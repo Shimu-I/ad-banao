@@ -5,17 +5,17 @@ Callers commit. Only the SHA-256 of a token is stored; the token itself exists o
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.db.models import OneTimeCode, User
 from app.domain import one_time_codes as otc
+from app.repositories import OneTimeCodeRepository
 
 
 def issue_link(db: Session, user: User, purpose: str, now: datetime) -> str:
     """Add a fresh link for the user and return its token (to put in the email)."""
     token = otc.new_link_token()
-    db.add(
+    OneTimeCodeRepository(db).add(
         OneTimeCode(
             user_id=user.id,
             purpose=purpose,
@@ -29,18 +29,16 @@ def issue_link(db: Session, user: User, purpose: str, now: datetime) -> str:
 
 def invalidate_open_links(db: Session, user_id: int, purpose: str, now: datetime) -> None:
     """Mark every unused link of this purpose as used, so only the newest one works."""
-    db.execute(
-        update(OneTimeCode)
-        .where(OneTimeCode.user_id == user_id, OneTimeCode.purpose == purpose, OneTimeCode.used_at.is_(None))
-        .values(used_at=now)
-    )
+    OneTimeCodeRepository(db).close_open(user_id, purpose, now)
 
 
-def find_link(db: Session, token: str, purpose: str) -> OneTimeCode | None:
-    """The link row for a token, or None."""
-    return db.scalar(
-        select(OneTimeCode).where(OneTimeCode.token_hash == otc.digest(token), OneTimeCode.purpose == purpose)
-    )
+def find_valid_link(db: Session, token: str, purpose: str, now: datetime) -> OneTimeCode | None:
+    """The link row for a token that still works, or None when it is unknown, used or expired."""
+    row = OneTimeCodeRepository(db).by_digest(otc.digest(token), purpose)
+    if row is None:
+        return None
+    status = otc.link_status(expires_at=row.expires_at, used_at=row.used_at, now=now)
+    return row if status is otc.CodeStatus.VALID else None
 
 
 def sends_in_last_day(
@@ -48,9 +46,4 @@ def sends_in_last_day(
 ) -> tuple[int, datetime | None, datetime | None]:
     """How many links of this purpose were emailed in the last 24 hours, the first and the latest send time."""
     since = now - timedelta(seconds=otc.DAY_SECONDS)
-    count, first, last = db.execute(
-        select(func.count(OneTimeCode.id), func.min(OneTimeCode.created_at), func.max(OneTimeCode.created_at)).where(
-            OneTimeCode.user_id == user_id, OneTimeCode.purpose == purpose, OneTimeCode.created_at > since
-        )
-    ).one()
-    return int(count), first, last
+    return OneTimeCodeRepository(db).sends_since(user_id, purpose, since)
