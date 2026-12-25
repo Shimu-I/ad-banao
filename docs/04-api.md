@@ -29,6 +29,7 @@ has this body, also those of unknown addresses, the CSRF and size checks and bug
 | --- | --- | --- |
 | `not_signed_in` | 401 | No valid session |
 | `forbidden` | 403 | Signed in, not allowed (also: admin area without an admin sign-in) |
+| `csrf_failed`, `csrf_origin` | 403 | The CSRF token is missing or wrong; the request came from another site |
 | `not_found` | 404 | Missing, or owned by someone else (never reveals which) |
 | `conflict` | 409 | Clashes with the current state |
 | `too_large` | 413 | The request body is over the limit (13 MB: the largest photo plus the form); refused before it is read |

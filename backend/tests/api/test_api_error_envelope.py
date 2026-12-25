@@ -61,7 +61,7 @@ def test_answers_written_by_the_middleware(user_a):
 
     assert CSRF_COOKIE in user_a.client.cookies
     assert _error(too_large, 413)["code"] == "too_large"
-    assert _error(forged, 403)["code"] == "csrf_token"
+    assert _error(forged, 403)["code"] == "csrf_failed"
 
 
 @pytest.mark.tc("SEC-ERR-001")

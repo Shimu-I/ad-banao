@@ -270,7 +270,7 @@ class CsrfMiddleware:
             return None
         sent = headers.get(CSRF_HEADER)
         if not token or not sent or not secrets.compare_digest(token.encode(), sent.encode()):
-            return "csrf_token"
+            return "csrf_failed"
         return None
 
     def _cookie(self, value: str) -> str:

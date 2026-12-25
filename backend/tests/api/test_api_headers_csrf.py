@@ -155,7 +155,7 @@ def test_csrf_signed_in_change_without_the_header_is_refused(signed_in, method, 
     response = getattr(signed_in, method)(path, headers={"X-CSRF-Token": ""})
 
     assert response.status_code == 403
-    assert response.json()["error"]["code"] == "csrf_token"
+    assert response.json()["error"]["code"] == "csrf_failed"
 
 
 @pytest.mark.tc("SEC-CSRF-001")

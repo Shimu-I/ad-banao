@@ -9,6 +9,7 @@ versions follow [Semantic Versioning](https://semver.org).
 - **Breaking for direct API callers:** every error body is now `{"error": {"code", "message", "details", "request_id"}}`.
 - **Breaking for direct API callers:** the lists of brands, products, ads and sent messages answer `{"items", "next_cursor"}` and take `cursor` instead of `offset`; notifications and reports have pages too. Admin Users and Activity keep numbered pages.
 - The web app loads every brand, product and ad, not only the first 200.
+- A request without the CSRF token answers code `csrf_failed` (was `csrf_token`).
 
 ### Added (P2-14)
 - `tests/contract/openapi.json`, the reviewed API contract, checked by a test and updated with `make openapi`.
