@@ -51,6 +51,7 @@ from app.domain.grounding import facts_from_product
 from app.domain.images import ImageRejected, inspect_image, save_image
 from app.domain.profile_checks import blocked_for, check_product
 from app.rendering.drawing import check_choices, render_scene
+from app.rendering.render import can_read_photo
 from app.repositories import AdRepository, ProductRepository
 from app.schemas.ads import AdAiBackground, AdCreate, AdRead, AdRewrite, AdUpdate, CheckRead, VerificationRead
 from app.services.text_checks import reject_bad_words
@@ -271,13 +272,17 @@ class AdService:
             if ad.scene is None:
                 raise ConflictError("This ad has no saved design and cannot be checked")
             expected, photo_key = ad.content_hash, ad.scene.get("photo_key")
-        photo_is_stored = bool(photo_key and self._storage.get(photo_key))
+        photo = self._storage.get(photo_key) if photo_key else None
+        with self._drawing_turn:  # decoding a photo takes as much memory as drawing it
+            readable = photo is not None and can_read_photo(photo)
         with self._units() as uow:
             ad = _owned_ad(uow, user_id, ad_id)
             if ad.content_hash != expected or ad.scene is None:
                 raise ConflictError(CHANGED_MEANWHILE)
             product = ad.product
-            outcomes = verify_ad(ad.scene, product, product.brand, photo_is_stored=photo_is_stored)
+            outcomes = verify_ad(
+                ad.scene, product, product.brand, photo_is_stored=photo is not None, photo_is_readable=readable
+            )
             report = _report(ad, outcomes)
             uow.session.add(report)
             result = overall(outcomes)

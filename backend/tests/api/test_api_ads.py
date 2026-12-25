@@ -206,3 +206,27 @@ def test_download_waits_for_approval(user_a):
     assert later.status_code == 200
     assert "attachment" in later.headers["content-disposition"]
     assert later.headers["content-type"] == "image/png"
+
+
+@pytest.mark.tc("UT-VER-003")
+def test_an_ad_whose_photo_cannot_be_read_fails_the_check_and_cannot_be_approved(user_a, api_app, db_session):
+    ad = _ad(user_a)
+    assert _verified(user_a, ad)["result"] == "verified"
+    assert user_a.client.post(f"{ADS}/{ad['id']}/approve").status_code == 200
+    storage = api_app.state.resources.storage
+    key = db_session.get(Product, user_a.product["id"]).image_path
+    whole = storage.get(key)
+    storage.put(key, whole[: len(whole) // 2])  # the stored file was damaged
+    try:
+        report = _verified(user_a, ad)
+        approval = user_a.client.post(f"{ADS}/{ad['id']}/approve")
+        download = user_a.client.get(f"{ADS}/{ad['id']}/download")
+    finally:
+        storage.put(key, whole)
+
+    photo = next(check for check in report["checks"] if check["module"] == "integrity")
+    assert report["result"] == "issue_found"
+    assert (photo["severity"], photo["message"]) == ("critical", "The product photo could not be read.")
+    assert user_a.client.get(f"{ADS}/{ad['id']}").json()["status"] == "needs_fix"
+    assert approval.status_code == 409
+    assert download.status_code == 409  # the earlier approval is taken back too

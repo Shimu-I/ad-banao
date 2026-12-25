@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from app.rendering import render as renderer
-from app.rendering.render import render, render_ad
+from app.rendering.render import can_read_photo, render, render_ad
 from app.rendering.result import WarningCode
 from app.rendering.scene import AdScene
 from tests.support.plugin import make_app
@@ -89,3 +89,14 @@ def test_start_up_says_whether_bangla_can_be_shaped(monkeypatch, caplog, availab
         logging.getLogger("app.factory").removeHandler(caplog.handler)
 
     assert [record.levelno for record in caplog.records if "text shaping" in record.message] == [level]
+
+
+@pytest.mark.tc("UT-RND-006")
+@pytest.mark.parametrize("photo", [_png(), _png(size=(900, 900))[:200], b"not an image", b""])
+def test_the_ad_check_and_the_renderer_agree_on_what_is_readable(photo):
+    scene = _scene()
+    scene.photo = photo or b" "
+
+    warned = WarningCode.PHOTO_UNREADABLE in [warning.code for warning in render(scene).warnings]
+
+    assert can_read_photo(scene.photo) is not warned

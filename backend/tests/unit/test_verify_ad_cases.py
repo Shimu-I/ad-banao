@@ -90,3 +90,13 @@ def test_extra_text_on_the_picture_is_checked_too():
 
     assert claims[0].result == ISSUE
     assert any(outcome.evidence.get("found") == "1" for outcome in claims)
+
+
+@pytest.mark.tc("UT-VER-003")
+def test_a_photo_that_cannot_be_read_is_critical():
+    outcomes = verify_ad(SCENE, product(), BRAND, photo_is_stored=True, photo_is_readable=False)
+    photo = module(outcomes, "integrity")
+
+    assert (photo.result, photo.severity) == (ISSUE, "critical")
+    assert photo.message == "The product photo could not be read."
+    assert overall(outcomes) == ISSUE

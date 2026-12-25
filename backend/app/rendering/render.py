@@ -25,6 +25,7 @@ from app.rendering.scene import FONT_PCT, LAYOUTS, SIZES, TEMPLATES, AdScene
 FONT_FILE = Path(__file__).parent / "fonts" / "DMSans-Variable.ttf"
 SCALE = 2
 MIN_SHRINK = 0.55
+_PROBE_SIDE = 64  # pixels: large enough to decode the whole file, small enough to be quick
 _FULL_WIDTH = 100  # percent: a photo this wide leaves no room beside it for the panel
 # The bundled font has no taka sign yet (Bangla fonts come later), so it is written as "Tk" instead of drawing a box.
 GLYPH_FALLBACKS = {"৳": "Tk "}
@@ -166,6 +167,21 @@ def _placeholder(box_w: int, box_h: int) -> Image.Image:
 def _logo(data: bytes) -> Image.Image:
     with Image.open(io.BytesIO(data)) as src:
         return src.convert("RGBA")
+
+
+def can_read_photo(photo: bytes) -> bool:
+    """Whether render() can draw this photo; it decodes the photo the same way, onto a tiny box.
+
+    Running out of memory is raised: it says nothing about the photo.
+    """
+    try:
+        _cover(photo, _PROBE_SIDE, _PROBE_SIDE)
+    except MemoryError:
+        raise
+    except Exception as exc:
+        log.warning("photo check: unreadable (%s)", type(exc).__name__, exc_info=True)
+        return False
+    return True
 
 
 def render(scene: AdScene) -> RenderResult:

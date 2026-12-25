@@ -392,8 +392,9 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 
 ## P2-10 Rendering hardening
 - UT-RND-006 passes. 160 varied scenes and the golden images are pixel for pixel the same as before.
-- The warnings are in the log and in `RenderResult`, but the person who made the ad does not see them: showing them (for
-  example a failed check when the photo is unreadable) changes the API and needs a decision. Such an ad can be approved today.
+- An unreadable product photo fails the ad check (integrity, critical) and takes back an approval (user decision,
+  2026-12-25). An ad approved earlier keeps its approval until it is checked again. Unreadable backgrounds and logos are only
+  logged.
 - `render_ad` and `render_scene` still return only the PNG bytes, because existing tests state that.
 - `_fit` keeps six arguments (narrow Ruff exception in pyproject.toml): the UT-RND-001 test calls it that way.
 - A request and the job worker can each draw one ad at the same time, so two at most (before: one).
