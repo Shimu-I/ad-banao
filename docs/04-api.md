@@ -59,6 +59,7 @@ exception: `BadRequestError` 400, `UnauthorizedError` 401, `ForbiddenError` 403,
 | Products | `POST`/`GET /products`, `GET`/`PATCH /products/{id}`, archive, restore, `POST /products/{id}/image`, `GET /products/{id}/photo`, `GET /products/{id}/readiness`, `POST /products/{id}/generate-copy` |
 | Ads | `POST /products/{id}/ads`, `GET /ads`, `GET`/`PATCH /ads/{id}`, `GET /ads/{id}/image`, `POST /ads/{id}/rewrite` |
 | AI background | `GET /ai/backgrounds` (moods), `POST /ads/{id}/ai-background`, `GET /ads/{id}/background` |
+| Jobs | `GET /jobs/{id}`: `status`, then `result` (`ad_id`, `content_hash`) or `error` (`status`, `code`, `detail`, as the request would have answered). Made by sending `Prefer: respond-async` with `POST /products/{id}/ads`, `PATCH /ads/{id}`, `POST /ads/{id}/rewrite` or `POST /ads/{id}/ai-background`: the answer is then 202 `{job_id, status}`. Without that header they answer with the ad, as before |
 | Checks and approval | `POST /ads/{id}/verify`, `GET /ads/{id}/verification`, `POST /ads/{id}/approve` (409 `not_verified` unless the latest report is current and verified), `GET /ads/{id}/download` (409 `not_approved` unless the approval matches the current content) |
 | Admin | `GET /admin/overview`, `GET /admin/users`, `GET`/`PATCH /admin/users/{id}`, `POST /admin/users/{id}/sign-out`, `GET /admin/activity`, `GET /admin/export/users.csv`, `GET /admin/export/activity.csv`, `POST /admin/notifications` (to one user or all), `GET /admin/notifications/sent`, `GET /admin/reports?status=`, `POST /admin/reports/{id}/resolve` |
 
@@ -69,8 +70,8 @@ another person's id answers 404.
 
 - A router parses the request, calls one service method and maps the result: 5 to 15 lines (target after P2-05).
 - No SQL or business rules in routers; no HTTP types in services.
-- Long AI work runs as a job and the client polls (P2-08, [ADR 0012](adr/0012-postgres-job-queue.md)); a request returns in
-  under 300 ms.
+- Long AI work can be asked for as a job (`Prefer: respond-async`) and polled ([ADR 0012](adr/0012-postgres-job-queue.md),
+  [ADR 0019](adr/0019-jobs-on-request-and-final-refusals.md)); such a request returns in under 300 ms.
 - Lists take `limit` and `cursor`; approve and download are safe to repeat.
 - Every new error case gets a stable `code`.
 - Request and response schemas are the contract for the generated web client: change them on purpose, with tests.

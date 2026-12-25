@@ -119,6 +119,11 @@ class AdService:
         with self._units() as uow:
             return ad_read(_owned_ad(uow, user_id, ad_id))
 
+    def content_hash(self, user_id: int, ad_id: int) -> str | None:
+        """Which content the ad has now; an approval and a finished job name it."""
+        with self._units() as uow:
+            return _owned_ad(uow, user_id, ad_id).content_hash
+
     def image(self, user_id: int, ad_id: int) -> Picture:
         """The ad's rendered PNG, tagged with its content hash."""
         with self._units() as uow:

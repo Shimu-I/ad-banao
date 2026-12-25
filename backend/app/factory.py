@@ -13,6 +13,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import RedirectResponse, Response
@@ -39,7 +40,9 @@ from app.db import models  # noqa: F401  (importing registers the tables on Base
 from app.db.session import Base
 from app.demo import seed_demo
 from app.domain.images import MAX_BYTES
+from app.jobs.worker import JobWorker
 from app.resources import AppResources, build_resources
+from app.services.ad_jobs import ad_job_handler
 
 
 def attach_resources(app: FastAPI, resources: AppResources) -> None:
@@ -66,9 +69,21 @@ def _prepare_database(resources: AppResources) -> None:
             )
 
 
+def _start_job_worker(resources: AppResources) -> JobWorker | None:
+    """Start the thread that runs queued jobs; None on SQLite or when switched off, where jobs run in the request."""
+    if resources.engine.dialect.name != "postgresql" or not resources.settings.app.job_worker:
+        return None
+    handler = ad_job_handler(resources.sessionmaker, resources.storage, resources.providers, resources.settings)
+    worker = JobWorker(resources.sessionmaker, handler)
+    worker.start()
+    return worker
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Build the app's resources unless they were given, prepare the database, and release the engine at shutdown.
+
+    The job worker runs in between; at shutdown it finishes the job it is on first.
 
     Resources that were passed to create_app belong to the caller, who disposes of their engine.
     """
@@ -77,9 +92,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         attach_resources(app, build_resources(app.state.settings))
     resources: AppResources = app.state.resources
     _prepare_database(resources)
+    worker = app.state.job_worker = _start_job_worker(resources)
     try:
         yield
     finally:
+        if worker is not None:
+            app.state.job_worker = None
+            await run_in_threadpool(worker.stop)
         if owned:
             resources.engine.dispose()
 
@@ -152,6 +171,7 @@ def create_app(settings: Settings, resources: AppResources | None = None) -> Fas
     configure_logging(settings.app.log_level, settings.app.log_json)
     app = FastAPI(title="AdBanao", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
+    app.state.job_worker = None  # the lifespan starts it
     if resources is not None:
         attach_resources(app, resources)
     # Added first, so it sits inside RequestIdMiddleware and its 413 answers carry the request id.

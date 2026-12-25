@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, FastAPI
 
-from app.api.v1 import account, admin, ads, auth, brands, health, notifications, products, reports, testing
+from app.api.v1 import account, admin, ads, auth, brands, health, jobs, notifications, products, reports, testing
 from app.core.config import Settings
 from app.core.errors import ERROR_RESPONSES
 
@@ -19,6 +19,7 @@ VERSIONED_ROUTERS: tuple[APIRouter, ...] = (
     brands.router,
     products.router,
     ads.router,
+    jobs.router,
 )
 
 

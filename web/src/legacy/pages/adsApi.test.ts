@@ -17,13 +17,15 @@ type Call = { url: string; method: string; body: unknown; credentials?: RequestC
 /** A fake server: each reply is [status, json]; calls are recorded in order. */
 function fake(replies: Array<[number, unknown]>) {
   const calls: Call[] = [];
+  const headers: Array<HeadersInit | undefined> = [];
   const f = async (url: string, init: RequestInit = {}) => {
     const body = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
     calls.push({ url, method: init.method ?? "GET", body, credentials: init.credentials });
+    headers.push(init.headers);
     const [status, data] = replies.shift() ?? [500, { detail: "no reply" }];
     return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
   };
-  return { api: createAdsApi(f, "/api/v1"), calls };
+  return { api: createAdsApi(f, "/api/v1", async () => undefined), calls, headers };
 }
 
 const input = {
@@ -164,6 +166,62 @@ describe("rewrite with AI", () => {
     }
     expect(calls[0]).toMatchObject({ url: "/api/v1/ads/7/rewrite", method: "POST", body: { field: "headline" } });
     expect(message).toContain("unchanged");
+  });
+});
+
+describe("long work as a job", () => {
+  const job = (status: string, more = {}) => ({ id: 3, status, result: null, error: null, ...more });
+
+  it("asks for a job, polls it and returns the finished ad", async () => {
+    const { api, calls, headers } = fake([
+      [202, { job_id: 3, status: "queued" }],
+      [200, job("queued")],
+      [200, job("running")],
+      [200, job("succeeded", { result: { ad_id: 9, content_hash: "x" } })],
+      [200, { id: 9, headline: "Done" }],
+    ]);
+    const ad = await api.rewriteText(9, "headline");
+    expect(ad).toMatchObject({ id: 9, headline: "Done" });
+    expect(headers[0]).toMatchObject({ Prefer: "respond-async" });
+    expect(calls.map((c) => c.url).slice(1)).toEqual([
+      "/api/v1/jobs/3",
+      "/api/v1/jobs/3",
+      "/api/v1/jobs/3",
+      "/api/v1/ads/9",
+    ]);
+  });
+
+  it("shows a failed job's reason like a refused request", async () => {
+    const { api } = fake([
+      [202, { job_id: 3, status: "queued" }],
+      [200, job("failed", { error: { status: 429, code: "rate_limited", detail: "Try again tomorrow." } })],
+    ]);
+    const error = await api.makeAiBackground(7, "festive").catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 429, code: "rate_limited" });
+    expect(errorText(error)).toBe("Try again tomorrow.");
+  });
+
+  it("survives a short outage while polling, but not a real refusal", async () => {
+    const { api } = fake([
+      [202, { job_id: 3, status: "queued" }],
+      [503, { detail: "restarting" }],
+      [200, job("succeeded", { result: { ad_id: 9, content_hash: "x" } })],
+      [200, { id: 9 }],
+    ]);
+    expect((await api.rewriteText(9, "cta")).id).toBe(9);
+    const gone = fake([
+      [202, { job_id: 3, status: "queued" }],
+      [404, { detail: "Job not found" }],
+    ]);
+    await expect(gone.api.rewriteText(9, "cta")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("stops waiting after five minutes", async () => {
+    const { api } = fake([
+      [202, { job_id: 3, status: "queued" }],
+      ...Array.from({ length: 400 }, (): [number, unknown] => [200, job("running")]),
+    ]);
+    await expect(api.rewriteText(9, "cta")).rejects.toMatchObject({ status: 504 });
   });
 });
 

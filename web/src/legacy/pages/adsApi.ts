@@ -77,6 +77,18 @@ export type Verification = {
   not_checked: string[];
 };
 
+/** Long work the server runs outside the request (GET /jobs/{id}). */
+type Job = {
+  id: number;
+  status: "queued" | "running" | "succeeded" | "failed";
+  result: { ad_id: number; content_hash: string | null } | null;
+  error: { status: number; code: string; detail: unknown } | null;
+};
+const POLL_MS = 1000;
+const MAX_POLLS = 300; // about five minutes
+const MAX_LOST_POLLS = 5; // in a row: a restarting server or a dropped connection
+const SERVER_ERROR = 500;
+
 export class ApiError extends Error {
   status: number;
   detail: unknown;
@@ -168,7 +180,13 @@ export function dashStatus(status: Ad["status"]): "dr" | "fix" | "ver" | "ok" {
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-export function createAdsApi(fetchFn: Fetch = (i, o) => fetch(i, o), base: string = apiBase()) {
+const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+export function createAdsApi(
+  fetchFn: Fetch = (i, o) => fetch(i, o),
+  base: string = apiBase(),
+  wait: (ms: number) => Promise<void> = sleep,
+) {
   async function send(path: string, init: RequestInit = {}): Promise<Response> {
     const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
     if (typeof init.body === "string") headers["Content-Type"] = "application/json";
@@ -190,6 +208,34 @@ export function createAdsApi(fetchFn: Fetch = (i, o) => fetch(i, o), base: strin
     return (await (await send(path, init)).json()) as T;
   }
   const json = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
+
+  /** Wait for a job; a failed one throws the ApiError the request itself would have thrown. */
+  async function finished(jobId: number): Promise<number> {
+    let lost = 0;
+    for (let poll = 0; poll < MAX_POLLS; poll++) {
+      if (poll > 0) await wait(POLL_MS);
+      let job: Job;
+      try {
+        job = await request<Job>(`/jobs/${jobId}`);
+        lost = 0;
+      } catch (e) {
+        if ((e instanceof ApiError && e.status < SERVER_ERROR) || ++lost >= MAX_LOST_POLLS) throw e;
+        continue;
+      }
+      if (job.status === "succeeded" && job.result) return job.result.ad_id;
+      if (job.error) throw new ApiError(job.error.status, job.error.detail, job.error.code);
+    }
+    throw new ApiError(504, "This is taking longer than usual. Look at your dashboard in a few minutes.");
+  }
+
+  /** Ask for long work as a job (202) and return the ad it made; a server that did it at once sends the ad itself. */
+  async function longWork(path: string, body: unknown): Promise<Ad> {
+    const init = json("POST", body);
+    const res = await send(path, { ...init, headers: { Prefer: "respond-async" } });
+    if (res.status !== 202) return (await res.json()) as Ad;
+    const { job_id } = (await res.json()) as { job_id: number };
+    return request<Ad>(`/ads/${await finished(job_id)}`);
+  }
 
   /** Optional fields: an empty box means "not given", so it is sent as null (clears an old value on an existing product). */
   const productBody = (p: ProductInput) => ({
@@ -236,16 +282,17 @@ export function createAdsApi(fetchFn: Fetch = (i, o) => fetch(i, o), base: strin
     },
     logoUrl: (brandId: number) => `${base}/brands/${brandId}/logo?t=${Date.now()}`,
 
+    // TODO(P2-08): use longWork, once E2E-AD-001 no longer reads the new ad from this request's own answer.
     createAd: (productId: number, choices: AdChoices) =>
       request<Ad>(`/products/${productId}/ads`, json("POST", choices)),
     updateAd: (id: number, changes: Partial<AdChoices> & AdText) => request<Ad>(`/ads/${id}`, json("PATCH", changes)),
     aiBackgrounds: () =>
       request<{ available: boolean; daily_limit: number; moods: { key: string; label: string }[] }>("/ai/backgrounds"),
-    makeAiBackground: (id: number, mood: string) => request<Ad>(`/ads/${id}/ai-background`, json("POST", { mood })),
+    makeAiBackground: (id: number, mood: string) => longWork(`/ads/${id}/ai-background`, { mood }),
     backgroundUrl: (adId: number, version?: string) =>
       `${base}/ads/${adId}/background${version ? `?v=${encodeURIComponent(version)}` : ""}`,
     rewriteText: (id: number, field: "headline" | "tagline" | "cta" | "description") =>
-      request<Ad>(`/ads/${id}/rewrite`, json("POST", { field })),
+      longWork(`/ads/${id}/rewrite`, { field }),
     getAd: (id: number) => request<Ad>(`/ads/${id}`),
     verifyAd: (id: number) => request<Verification>(`/ads/${id}/verify`, { method: "POST" }),
     /** The latest check, or null when the ad was never checked. */

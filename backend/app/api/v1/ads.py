@@ -7,19 +7,35 @@ A draft belongs to the user who owns the product's brand; others get 404, as if 
 from typing import Any
 
 from fastapi import APIRouter, Query, Response
+from fastapi.responses import JSONResponse
 
 from app.api.v1.common import UPLOADED_IMAGE, Offset, PathId, QueryId, binary_route
-from app.api.v1.deps import Ads, SignedIn, Verified
+from app.api.v1.deps import Ads, Background, SignedIn, Verified
 from app.db.models import User
 from app.schemas.ads import AdAiBackground, AdCreate, AdRead, AdRewrite, AdUpdate, VerificationRead
+from app.schemas.jobs import JobAccepted
 
 router = APIRouter(tags=["ads"])
 
+JOB_ANSWER: dict[int | str, dict[str, Any]] = {
+    202: {"model": JobAccepted, "description": "Asked with `Prefer: respond-async`: queued; poll GET /jobs/{job_id}."}
+}
 
-@router.post("/products/{product_id}/ads", response_model=AdRead, status_code=201)
-def create_ad(product_id: PathId, ads: Ads, payload: AdCreate | None = None, user: User = Verified) -> AdRead:
+
+def _accepted(job: JobAccepted) -> JSONResponse:
+    headers = {"Location": f"/api/v1/jobs/{job.job_id}", "Preference-Applied": "respond-async"}
+    return JSONResponse(job.model_dump(mode="json"), status_code=202, headers=headers)
+
+
+@router.post("/products/{product_id}/ads", response_model=AdRead, status_code=201, responses=JOB_ANSWER)
+def create_ad(
+    product_id: PathId, ads: Ads, background: Background, payload: AdCreate | None = None, user: User = Verified
+) -> AdRead | JSONResponse:
     """Write the ad text from the product's facts (unless the user gave it), draw the ad and save it as a draft."""
-    return ads.create_draft(user.id, product_id, payload or AdCreate())
+    command = payload or AdCreate()
+    if background is not None:
+        return _accepted(background.create_draft(user.id, product_id, command))
+    return ads.create_draft(user.id, product_id, command)
 
 
 @router.get("/ads", response_model=list[AdRead])
@@ -48,9 +64,13 @@ def get_ad_image(ad_id: PathId, ads: Ads, user: User = SignedIn) -> Response:
     return Response(content=picture.data, media_type=picture.media_type, headers=headers)
 
 
-@router.patch("/ads/{ad_id}", response_model=AdRead)
-def update_ad(ad_id: PathId, payload: AdUpdate, ads: Ads, user: User = SignedIn) -> AdRead:
+@router.patch("/ads/{ad_id}", response_model=AdRead, responses=JOB_ANSWER)
+def update_ad(
+    ad_id: PathId, payload: AdUpdate, ads: Ads, background: Background, user: User = SignedIn
+) -> AdRead | JSONResponse:
     """Change the words or the choices and draw the ad again. An approved ad goes back to draft."""
+    if background is not None:
+        return _accepted(background.edit(user.id, ad_id, payload))
     return ads.edit(user.id, ad_id, payload)
 
 
@@ -60,9 +80,13 @@ def ai_background_options(ads: Ads, user: User = SignedIn) -> dict[str, Any]:
     return ads.background_options()
 
 
-@router.post("/ads/{ad_id}/ai-background", response_model=AdRead)
-def make_ai_background(ad_id: PathId, payload: AdAiBackground, ads: Ads, user: User = SignedIn) -> AdRead:
+@router.post("/ads/{ad_id}/ai-background", response_model=AdRead, responses=JOB_ANSWER)
+def make_ai_background(
+    ad_id: PathId, payload: AdAiBackground, ads: Ads, background: Background, user: User = SignedIn
+) -> AdRead | JSONResponse:
     """Paint a creative background for this ad with an AI and use it. The photo, words and price are not touched."""
+    if background is not None:
+        return _accepted(background.set_ai_background(user.id, ad_id, payload))
     return ads.set_ai_background(user.id, ad_id, payload)
 
 
@@ -74,13 +98,17 @@ def ad_background_image(ad_id: PathId, ads: Ads, user: User = SignedIn) -> Respo
     return Response(content=picture.data, media_type=picture.media_type, headers=headers)
 
 
-@router.post("/ads/{ad_id}/rewrite", response_model=AdRead)
-def rewrite_ad_text(ad_id: PathId, payload: AdRewrite, ads: Ads, user: User = SignedIn) -> AdRead:
+@router.post("/ads/{ad_id}/rewrite", response_model=AdRead, responses=JOB_ANSWER)
+def rewrite_ad_text(
+    ad_id: PathId, payload: AdRewrite, ads: Ads, background: Background, user: User = SignedIn
+) -> AdRead | JSONResponse:
     """Ask an AI for new wording of one text and draw the ad again.
 
     If no AI answers (no key, free limit reached, or its text invented facts) nothing changes and we say so:
     the basic template text is never passed off as a rewrite. The ad goes back to draft like any other edit.
     """
+    if background is not None:
+        return _accepted(background.rewrite_field(user.id, ad_id, payload))
     return ads.rewrite_field(user.id, ad_id, payload)
 
 

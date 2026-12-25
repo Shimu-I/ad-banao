@@ -4,11 +4,12 @@ Per-app resources (settings, file storage, AI providers) come from `request.app.
 them; nothing here reads a module-level singleton.
 """
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import Cookie, Depends, Request
+from fastapi import Cookie, Depends, Header, Request
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -19,15 +20,18 @@ from app.domain.catalog import Role
 from app.domain.email_policy import EmailPolicy
 from app.domain.generation import Provider
 from app.domain.security import hash_token
+from app.jobs.worker import JobWorker
 from app.repositories import SessionRepository
 from app.services.accounts import needs_email_verification
 from app.services.activity_log import activity_log
+from app.services.ad_jobs import ad_job_handler
 from app.services.admin import AdminService
 from app.services.admin_stats import AdminStatsService
 from app.services.ads import AdService
 from app.services.auth import AuthService
 from app.services.catalogue import CatalogueService
 from app.services.email_policy import build_email_policy
+from app.services.jobs import JobService
 from app.services.profile import ProfileService
 from app.services.uow import request_units
 from app.storage import Storage
@@ -81,6 +85,25 @@ def get_ad_service(resources: Resources, db: Session = Depends(get_db)) -> AdSer
 
 
 Ads = Annotated[AdService, Depends(get_ad_service)]
+
+
+def get_job_service(request: Request, resources: Resources, db: Session = Depends(get_db)) -> JobService:
+    """Queue work and read its state; without a running worker (SQLite) a job is run before the request answers."""
+    handler = ad_job_handler(lambda: nullcontext(db), resources.storage, resources.providers, resources.settings)
+    inline = JobWorker(lambda: nullcontext(db), handler)
+    return JobService(request_units(db), request.app.state.job_worker, inline)
+
+
+Jobs = Annotated[JobService, Depends(get_job_service)]
+
+
+def get_background(jobs: Jobs, prefer: Annotated[str | None, Header()] = None) -> JobService | None:
+    """The job service when the client asked for it with `Prefer: respond-async` (RFC 7240), else None."""
+    asked = {part.split(";")[0].strip().lower() for part in (prefer or "").split(",")}
+    return jobs if "respond-async" in asked else None
+
+
+Background = Annotated[JobService | None, Depends(get_background)]
 
 
 def get_catalogue_service(resources: Resources, db: Session = Depends(get_db)) -> CatalogueService:

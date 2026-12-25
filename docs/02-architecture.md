@@ -84,6 +84,7 @@ its own approval ([ADR 0011](adr/0011-immutable-ad-versions.md)).
 | --- | --- |
 | `backend/app/api/v1/` | Routers: auth, admin, brands, products, ads, health. The ads, brands, products, auth and admin routers are HTTP only (P2-05 to P2-07); account, notifications and reports still query the database themselves |
 | `backend/app/services/` | Use cases on a unit of work: `ads.py` (AdService), `catalogue.py` (CatalogueService), `auth.py` (AuthService), `profile.py` (ProfileService), `admin.py` (AdminService), `admin_stats.py` (AdminStatsService), `uow.py`, `activity_log.py` (events after commit), `uploads.py`, `text_checks.py`, and the helpers behind them |
+| `backend/app/jobs/` | `queue.py` (claim, heartbeat, retry on the `jobs` table) and `worker.py` (one thread started with the app on PostgreSQL); what a job does is in `services/ad_jobs.py` |
 | `backend/app/repositories/` | Owner-scoped queries with eager loading: users, sessions, brands, products, ads, emailed codes; for admins only: `admin_stats.py` (read model behind the dashboard numbers), `admin_users.py`, `activity.py`, `reports.py` |
 | `backend/app/domain/` | Pure logic: normalising, grounding, generation, moderation, images, roles, security, records (Protocols) |
 | `backend/app/providers/` | Network adapters: LLM (Gemini, Groq), mail (Gmail Apps Script, SMTP, Mailjet, Brevo), vision (Gemini) |
@@ -129,4 +130,4 @@ Decision record: [ADR 0009](adr/0009-layered-backend-and-import-contracts.md).
 - `import-linter` enforces both rules (`[tool.importlinter]` in `pyproject.toml`, run by `make lint` and CI). Today's
   exceptions are listed there, each with the task that removes it; the list may only shrink.
 - Web features never import another feature's internals; they use `shared/` or the feature's `index.ts`.
-- Network calls never happen inside an open database transaction; long AI calls become jobs (P2-08).
+- Network calls never happen inside an open database transaction; long AI calls run as jobs when the client asks (the create page does for rewrites and AI backgrounds).

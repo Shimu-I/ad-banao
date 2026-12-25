@@ -8,6 +8,7 @@ import tempfile
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "").strip()
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL or "sqlite://"
 os.environ["APP_ENV"] = "test"
+os.environ["APP_JOB_WORKER"] = "false"  # tests run jobs themselves; a worker thread would race with table resets
 os.environ["EMAIL_DNS_CHECK"] = "false"  # no network in tests; cases that need DNS inject a fake resolver
 os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="adbanao-test-uploads-")
 os.environ["ADMIN_EMAILS"] = (

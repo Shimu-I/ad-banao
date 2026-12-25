@@ -61,7 +61,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P2-05 | done | P2-04 | AdService: create, edit, rewrite, background, verify, approve | routers <= 15 lines; tests |
 | P2-06 | done | P2-04 | CatalogueService for brands/products | tests; routers thin |
 | P2-07 | done | P2-04 | AuthService, AdminService; admin stats read model | admin tests green |
-| P2-08 | todo | P2-05 | Postgres jobs queue + worker; AI copy/background as jobs; polling API | job tests; request returns <300 ms |
+| P2-08 | wip | P2-05 | Postgres jobs queue + worker; AI copy/background as jobs; polling API | job tests; request returns <300 ms |
 | P2-09 | todo | P2-03 | Postgres rate limiter on auth and AI routes | 429 tests |
 | P2-10 | todo | P2-05 | Rendering hardening: typed errors, warnings, no silent except | render tests; no bare except |
 | P2-11 | todo | P2-03 | AI router: task chains, health, quotas, model ids in settings, adapters | router unit tests with fakes |

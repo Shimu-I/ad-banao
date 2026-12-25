@@ -24,6 +24,7 @@ from app.db.models import (
     AdStatus,
     Brand,
     IssueReport,
+    Job,
     Notification,
     OneTimeCode,
     PendingSignup,
@@ -206,6 +207,7 @@ def delete_account(db: Session, user: User, storage: Storage, event: str) -> int
         db.execute(delete(Brand).where(Brand.id.in_(brand_ids)))
     db.execute(delete(Notification).where(Notification.user_id == user.id))
     db.execute(delete(IssueReport).where(IssueReport.user_id == user.id))
+    db.execute(delete(Job).where(Job.user_id == user.id))
     db.execute(delete(OneTimeCode).where(OneTimeCode.user_id == user.id))
     db.execute(delete(UserSession).where(UserSession.user_id == user.id))
     db.execute(delete(PendingSignup).where(PendingSignup.email == email))

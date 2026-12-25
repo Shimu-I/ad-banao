@@ -56,7 +56,7 @@ abbreviations except id, url, api, ai, db).
 | --- | --- |
 | Provider | An adapter to an outside service (LLM, vision, image, mail, storage) behind an interface |
 | Fallback | The non-AI path every AI step has, so the app works with no keys |
-| Job | (Planned, P2-08) long work, such as an AI call, run by a worker from a Postgres queue |
+| Job | Long work, such as an AI call, run by a worker from a Postgres queue |
 | Invariant | A promise that holds in every version (see [01-product.md](01-product.md#the-promises-invariants)) |
 | ADR | Architecture decision record: a short note on why a choice was made ([adr/](adr/README.md)) |
 | Task | One row of the task ledger, id `P<phase>-<nn>` |
