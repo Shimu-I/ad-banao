@@ -8,11 +8,12 @@ from collections.abc import Iterator
 from typing import Any
 
 from fastapi import Request
-from sqlalchemy import create_engine
+from sqlalchemy import MetaData, create_engine, event
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.db.conventions import NAMING_CONVENTION, add_updated_at_triggers
 from app.db.url import is_in_memory_sqlite, is_sqlite, normalize_database_url
 
 CONNECT_TIMEOUT_SECONDS = 10
@@ -22,7 +23,10 @@ CONNECT_TIMEOUT_SECONDS = 10
 class Base(DeclarativeBase):
     """Base class of every table model."""
 
-    pass
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+event.listen(Base.metadata, "after_create", add_updated_at_triggers)
 
 
 def make_engine(url: str) -> Engine:

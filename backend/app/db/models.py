@@ -11,12 +11,11 @@ Design rules taken from the project's corner cases:
 """
 
 import enum
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
-    JSON,
     CheckConstraint,
     DateTime,
     Enum,
@@ -32,14 +31,17 @@ from sqlalchemy import false as sa_false
 from sqlalchemy import true as sa_true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.db.conventions import (
+    JSON_DOCUMENT,
+    NULLABLE_JSON_DOCUMENT,
+    PrimaryKey,
+    PublicIdMixin,
+    TimestampMixin,
+    utcnow,
+)
 from app.db.session import Base
 from app.domain.catalog import Currency, Language, Role
 from app.domain.jobs import MAX_ATTEMPTS, JobStatus
-
-
-def utcnow() -> datetime:
-    """Return the current time in UTC."""
-    return datetime.now(UTC)
 
 
 class AdStatus(str, enum.Enum):
@@ -88,12 +90,12 @@ def _enum(enum_cls: type[enum.Enum]) -> Enum:
     )
 
 
-class User(Base):
+class User(PublicIdMixin, TimestampMixin, Base):
     """An account: sign-in details, profile, role and email verification state."""
 
     __tablename__ = "users"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     email: Mapped[str] = mapped_column(String(254), unique=True, index=True)  # stored lower-case
     password_hash: Mapped[str] = mapped_column(String(300))
     display_name: Mapped[str] = mapped_column(String(100))
@@ -116,8 +118,6 @@ class User(Base):
     email_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     email_code_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     email_code_tries: Mapped[int] = mapped_column(default=0, server_default="0")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     @property
     def has_avatar(self) -> bool:
@@ -132,7 +132,7 @@ class UserSession(Base):
 
     __tablename__ = "user_sessions"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -152,11 +152,11 @@ class OneTimeCode(Base):
 
     __tablename__ = "one_time_codes"
     __table_args__ = (
-        CheckConstraint("purpose in ('email_verify', 'password_reset')", name="ck_one_time_codes_purpose"),
+        CheckConstraint("purpose in ('email_verify', 'password_reset')", name="purpose"),
         Index("ix_one_time_codes_user_purpose", "user_id", "purpose"),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     purpose: Mapped[str] = mapped_column(String(20))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
@@ -177,7 +177,7 @@ class PendingSignup(Base):
     __tablename__ = "pending_signups"
     __table_args__ = (Index("ix_pending_signups_email", "email"),)
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     email: Mapped[str] = mapped_column(String(254))  # stored lower-case, like users.email
     password_hash: Mapped[str] = mapped_column(String(300))
@@ -200,7 +200,7 @@ class ActivityEvent(Base):
 
     __tablename__ = "activity_events"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     event_type: Mapped[str] = mapped_column(String(40), index=True)
@@ -211,34 +211,32 @@ class ActivityEvent(Base):
     actor: Mapped["User | None"] = relationship(foreign_keys=[actor_id])
 
 
-class Brand(Base):
+class Brand(PublicIdMixin, TimestampMixin, Base):
     """A seller's brand: name, colours, fonts, logo and tone notes."""
 
     __tablename__ = "brands"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     # The owner. Products and ads belong to a user through their brand.
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     name: Mapped[str] = mapped_column(String(200), index=True)
-    primary_colors: Mapped[list[str]] = mapped_column(JSON, default=list)  # hex codes
-    secondary_colors: Mapped[list[str]] = mapped_column(JSON, default=list)
-    fonts: Mapped[list[str]] = mapped_column(JSON, default=list)
+    primary_colors: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)  # hex codes
+    secondary_colors: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
+    fonts: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
     logo_path: Mapped[str | None] = mapped_column(String(500))
     tone_notes: Mapped[str | None] = mapped_column(Text)
     is_archived: Mapped[bool] = mapped_column(default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     owner: Mapped["User"] = relationship()
     products: Mapped[list["Product"]] = relationship(back_populates="brand")
 
 
-class Product(Base):
+class Product(PublicIdMixin, TimestampMixin, Base):
     """One product's facts and its original photo."""
 
     __tablename__ = "products"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id", ondelete="RESTRICT"), index=True)
     name: Mapped[str] = mapped_column(String(300))
     description: Mapped[str | None] = mapped_column(Text)
@@ -247,25 +245,23 @@ class Product(Base):
     original_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
     currency: Mapped[str] = mapped_column(String(3), default=Currency.BDT)
     unit: Mapped[str | None] = mapped_column(String(50))  # e.g. "500g", "1L"
-    specs: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-    allowed_claims: Mapped[list[str]] = mapped_column(JSON, default=list)
-    key_features: Mapped[list[str]] = mapped_column(JSON, default=list)  # selling points typed by the user
+    specs: Mapped[dict[str, Any]] = mapped_column(JSON_DOCUMENT, default=dict)
+    allowed_claims: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
+    key_features: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)  # selling points typed by the user
     image_path: Mapped[str | None] = mapped_column(String(500))
     image_sha256: Mapped[str | None] = mapped_column(String(64))  # original photo fingerprint
     is_archived: Mapped[bool] = mapped_column(default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     brand: Mapped[Brand] = relationship(back_populates="products")
     ads: Mapped[list["Ad"]] = relationship(back_populates="product")
 
 
-class Ad(Base):
+class Ad(PublicIdMixin, TimestampMixin, Base):
     """One ad: its words, scene, status, content hash and approval."""
 
     __tablename__ = "ads"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), index=True)
     headline: Mapped[str | None] = mapped_column(String(300))
     caption: Mapped[str | None] = mapped_column(Text)
@@ -274,14 +270,12 @@ class Ad(Base):
     template_name: Mapped[str | None] = mapped_column(String(100))
     rendered_image_path: Mapped[str | None] = mapped_column(String(500))
     # Everything needed to draw the ad again: words, size, colour set, background, price text, photo key.
-    scene: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    scene: Mapped[dict[str, Any] | None] = mapped_column(JSON_DOCUMENT)
     status: Mapped[AdStatus] = mapped_column(_enum(AdStatus), default=AdStatus.DRAFT)
     # Hash of the ad's text and rendered image; changes whenever the ad is edited.
     content_hash: Mapped[str | None] = mapped_column(String(64))
     approved_content_hash: Mapped[str | None] = mapped_column(String(64))
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     product: Mapped[Product] = relationship(back_populates="ads")
     reports: Mapped[list["VerificationReport"]] = relationship(
@@ -305,7 +299,7 @@ class VerificationReport(Base):
 
     __tablename__ = "verification_reports"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     ad_id: Mapped[int] = mapped_column(ForeignKey("ads.id", ondelete="CASCADE"), index=True)
     # The ad version this report covers, so stale reports can be recognised.
     content_hash: Mapped[str | None] = mapped_column(String(64))
@@ -334,14 +328,14 @@ class VerificationCheck(Base):
 
     __tablename__ = "verification_checks"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     report_id: Mapped[int] = mapped_column(ForeignKey("verification_reports.id", ondelete="CASCADE"), index=True)
     module: Mapped[CheckModule] = mapped_column(_enum(CheckModule))
     result: Mapped[CheckResult] = mapped_column(_enum(CheckResult))
     severity: Mapped[Severity | None] = mapped_column(_enum(Severity))  # empty when verified
     message: Mapped[str] = mapped_column(Text)
     suggestion: Mapped[str | None] = mapped_column(Text)
-    evidence: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # e.g. expected vs found values
+    evidence: Mapped[dict[str, Any] | None] = mapped_column(JSON_DOCUMENT)  # e.g. expected vs found values
 
     report: Mapped[VerificationReport] = relationship(back_populates="checks")
 
@@ -355,7 +349,7 @@ class StoredFile(Base):
     content_type: Mapped[str] = mapped_column(String(100))
     data: Mapped[bytes] = mapped_column(LargeBinary)
     size_bytes: Mapped[int] = mapped_column(Integer)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Notification(Base):
@@ -363,7 +357,7 @@ class Notification(Base):
 
     __tablename__ = "notifications"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(160))
     body: Mapped[str] = mapped_column(Text, default="")
@@ -377,7 +371,7 @@ class IssueReport(Base):
 
     __tablename__ = "issue_reports"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     message: Mapped[str] = mapped_column(Text)
     page: Mapped[str] = mapped_column(String(40), default="create")
@@ -409,21 +403,21 @@ class Job(Base):
 
     __tablename__ = "jobs"
     __table_args__ = (
-        CheckConstraint("status in ('queued', 'running', 'succeeded', 'failed')", name="ck_jobs_status"),
+        CheckConstraint("status in ('queued', 'running', 'succeeded', 'failed')", name="status"),
         Index("ix_jobs_status_run_after", "status", "run_after"),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(40))
-    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON_DOCUMENT)
     status: Mapped[str] = mapped_column(String(20), default=JobStatus.QUEUED, server_default=JobStatus.QUEUED.value)
     attempts: Mapped[int] = mapped_column(default=0, server_default="0")
     max_attempts: Mapped[int] = mapped_column(default=MAX_ATTEMPTS, server_default=str(MAX_ATTEMPTS))
     run_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     locked_by: Mapped[str | None] = mapped_column(String(64))
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    result: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
-    error: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
+    result: Mapped[dict[str, Any] | None] = mapped_column(NULLABLE_JSON_DOCUMENT)
+    error: Mapped[dict[str, Any] | None] = mapped_column(NULLABLE_JSON_DOCUMENT)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

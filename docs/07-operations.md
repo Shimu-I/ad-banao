@@ -131,8 +131,8 @@ With `STORAGE_BACKEND=s3` the check asks for the bucket itself (HeadBucket), so 
 Connecting to the database gives up after 10 seconds; `?connect_timeout=5` in `DATABASE_URL` sets another limit.
 
 Each request writes one line: method, path (never the query string), status, duration and user id. With `LOG_JSON=true` the
-line also has them as fields, plus `route` (`/api/v1/ads/{ad_id}`) for grouping. When someone quotes a request id, search
-the log for it: the access line and any traceback carry it, and so does the `request_id` tag of a Sentry report.
+line also has them as fields, plus `user_public_id` and `route` (`/api/v1/ads/{ad_id}`) for grouping. When someone
+quotes a request id, search the log for it: the access line and any traceback carry it, and so does the `request_id` tag of a Sentry report.
 
 ## Costs
 

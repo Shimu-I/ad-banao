@@ -80,6 +80,7 @@ class RequestIdMiddleware:
                     "status": status,
                     "duration_ms": duration_ms,
                     "user_id": user_id,
+                    "user_public_id": scope["state"].get("user_public_id"),
                 },
             )
             request_id_var.reset(token)

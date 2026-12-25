@@ -200,8 +200,9 @@ def get_current_session(
     if not token:
         raise UnauthorizedError("Not signed in")
     session = auth.current_session(token)
-    # TODO(P3-01): the public id, once users have one; the access log reads this (RequestIdMiddleware)
+    # The access line names the person by both ids (RequestIdMiddleware).
     request.state.user_id = session.user_id
+    request.state.user_public_id = str(session.user.public_id)
     if not session.user.is_active:
         raise ForbiddenError("This account has been suspended.")
     return session

@@ -10,6 +10,7 @@ same seed gives the same rows; the `seeded_random` fixture reseeds before every 
 from __future__ import annotations
 
 import hashlib
+import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, ClassVar, TypeVar
@@ -62,6 +63,11 @@ class ModelFactory(SQLAlchemyFactory[T]):
             if name not in kwargs:
                 kwargs[name] = factory.build()
         return super().process_kwargs(**kwargs)
+
+    @classmethod
+    def public_id(cls) -> uuid.UUID:
+        """A public id from the seeded Random, so the same seed gives the same rows."""
+        return uuid.UUID(int=cls.__random__.getrandbits(128))
 
     @classmethod
     def moment(cls) -> datetime:

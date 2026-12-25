@@ -28,6 +28,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0021](0021-ai-router-with-daily-budgets-and-health.md) | AI router with task chains, daily budgets and health | Proposed (P2-11) |
 | [0022](0022-readiness-and-error-reports.md) | What readiness checks, and what an error report may contain | Proposed (P2-13) |
 | [0023](0023-api-conventions-envelope-cursors-snapshot.md) | One error envelope, cursor pages (admin Users and Activity keep numbered pages) and a reviewed OpenAPI snapshot | Proposed |
+| [0024](0024-schema-conventions.md) | Schema conventions: constraint names, public ids, 64-bit ids, JSONB, an updated_at trigger | Proposed (P3-01) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

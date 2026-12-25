@@ -39,7 +39,7 @@ erDiagram
 | `stored_files` | Uploaded bytes when `STORAGE_BACKEND=database` | `key`, `content_type`, `data`, `size_bytes` |
 
 Migrations so far: `0001` initial schema, `0002` brand owner, `0003` admin roles and activity, `0004` admin secret
-word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets. Production is on `0013` (checked in Supabase on 2026-12-22).
+word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger. Production is on `0013` (checked in Supabase on 2026-12-22).
 
 Planned (task ledger): workspaces with `workspace_id` on every business table (P3-03, [ADR 0010](adr/0010-workspace-tenancy.md)),
 ad versions, renders, post texts and approvals per version (P3-07, [ADR 0011](adr/0011-immutable-ad-versions.md)), audit and ad
@@ -53,9 +53,13 @@ events (P3-10).
 | Children go with their parent | Sessions, reports and checks use CASCADE |
 | Money is exact | `Numeric(12,2)`, never float |
 | Enums are portable | Stored as short text, so SQLite and PostgreSQL behave the same and a new value needs no `ALTER TYPE` |
-| Flexible facts | JSON columns for colours, fonts, specs, features and evidence |
+| Flexible facts | JSON columns (`jsonb` on PostgreSQL, which does not keep key order) for colours, fonts, specs, features and evidence |
 | Secrets are not recoverable | Passwords and the admin secret word are salted scrypt hashes; session tokens and email codes are stored as SHA-256 |
 | Times are UTC | Every timestamp has a time zone |
+| Row numbers stay inside | `users`, `brands`, `products` and `ads` have a `public_id` (UUID version 7, unique); paths still use the numeric `id` ([ADR 0024](adr/0024-schema-conventions.md)) |
+| `updated_at` is always right | The app sets it; on PostgreSQL a trigger advances it for any UPDATE that does not |
+| Constraints have predictable names | `pk_`, `fk_`, `uq_`, `ck_` and `ix_` plus table and columns, from the naming convention in `app/db/conventions.py` |
+| Ids do not run out | `bigint` on PostgreSQL |
 | The original photo is provable | Its SHA-256 is stored beside its path ([ADR 0002](adr/0002-photo-never-regenerated.md)) |
 
 ## The ad scene
@@ -89,7 +93,8 @@ accepts `postgres://` and `postgresql://` as Supabase gives them. Never run `doc
 
 ## Changing the schema
 
-1. Edit the model in `models.py`.
+1. Edit the model in `models.py`. Use `PrimaryKey`, `JSON_DOCUMENT` and the mixins from `app/db/conventions.py`; name a CHECK by its
+   last part only (`name="status"`). A new table with `updated_at` needs `create_updated_at_trigger` in its migration.
 2. From `backend/`: `alembic revision --autogenerate -m "short description"`.
 3. Read the generated file and fix what autogenerate misses (renames look like a drop and an add).
 4. `make migrate`, then test the way back with `alembic downgrade -1`, then `make test`. The migration test builds a

@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.logging import JsonFormatter, RequestIdFilter
+from app.db.models import User
 
 
 class _Lines(logging.Handler):
@@ -53,6 +54,14 @@ def test_a_signed_in_request_logs_route_status_duration_request_and_user(user_a,
     text = "\n".join(lines.texts)
     assert "private-words" not in text
     assert me["email"] not in text
+
+
+@pytest.mark.tc("SEC-LOG-001")
+def test_the_access_line_also_names_the_person_by_public_id(user_a, lines, db_session):
+    user_a.client.get("/api/v1/users/me")
+
+    line = lines.last("app.access")
+    assert line["user_public_id"] == str(db_session.get(User, line["user_id"]).public_id)
 
 
 @pytest.mark.tc("SEC-LOG-001")

@@ -404,7 +404,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Backgrounds have their own limit per person and are not counted in the router's Cloudflare budget.
 
 ## P2-13 Health and observability
-- The access line logs the numeric user id; the public id comes with P3-01 (TODO in api/v1/deps.py).
 - Raqm missing does not make `/health/ready` fail until P5-05 (TODO in services/readiness.py).
 - No Sentry project exists yet: checked against a local receiver only. Account, DSN, alerts and the uptime monitor on
   `/health/ready`: P8-04, P8-11.
@@ -455,3 +454,12 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - As before: if storage fails while a deleted account's pictures are removed, the account is gone, the person sees an error and
   the remaining files stay as orphans. The file clean-up of P3 (IT-STOR-002) collects them.
 - Proposed catalogue rows are in the pull request; their tests carry REG-032..034, IT-UOW-002 or LINT-PY-004 for now.
+
+## P3-01 Conventions
+- The access line has `user_public_id` beside the numeric `user_id`; the SEC-LOG-001 test expects the number. Dropping it needs the
+  user's approval.
+- `archived_at` is not on brands and products yet (ADR 0024): P3-04 adds it, with `is_archived` kept in step until P3-11.
+- API paths and answers still use numeric ids. No P3 task names the switch to public ids (STANDARDS section 5).
+- Revision 0018 stops on stored JSON that holds `\u0000`: look for it in the P8-05 rehearsal.
+- Row-level security is set by migrations only, so a database made by `create_all` has none (as before).
+- Proposed catalogue rows are in the pull request; their tests carry IT-DB-003 or LINT-DB-013 for now.

@@ -13,7 +13,8 @@ from typing import NamedTuple
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import ActivityEvent, Brand, Product, User, utcnow
+from app.db.conventions import utcnow
+from app.db.models import ActivityEvent, Brand, Product, User
 from app.domain import events
 from app.domain.catalog import Language, Role
 from app.domain.security import hash_password
