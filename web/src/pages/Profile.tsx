@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Poin
 
 import { AccountData } from "@/components/AccountData";
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
+import { serverMessage } from "@/lib/apiError";
 import { go } from "@/lib/nav";
 import {
   apiBase,
@@ -253,16 +254,7 @@ export function Profile() {
       form.append("file", blob, "profile.jpg");
       const res = await fetch(API + "/users/me/avatar", { method: "POST", body: form, credentials: "include" });
       forgetMe();
-      if (!res.ok) {
-        let t = "Could not save the photo.";
-        try {
-          const j = (await res.json()) as { detail?: string | { message?: string } };
-          t = (typeof j.detail === "string" ? j.detail : j.detail && j.detail.message) || t;
-        } catch {
-          /* keep the plain message */
-        }
-        throw new Error(t);
-      }
+      if (!res.ok) throw new Error(await serverMessage(res, "Could not save the photo."));
       closeCrop();
       setAvatarStamp(Date.now());
       setPhotoMsg(say("Photo saved.", true));

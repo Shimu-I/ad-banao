@@ -45,31 +45,31 @@ def test_not_found_uses_the_error_format(client):
     r = client.get("/nope")
     body = r.json()
     assert r.status_code == 404
-    assert body["code"] == "not_found"
-    assert body["detail"]
-    assert body["request_id"] == r.headers["X-Request-ID"]
+    assert body["error"]["code"] == "not_found"
+    assert body["error"]["message"]
+    assert body["error"]["request_id"] == r.headers["X-Request-ID"]
 
 
 def test_signed_out_and_conflict_keep_their_detail_and_get_a_code(client):
     r = client.get("/api/v1/users/me")
     assert r.status_code == 401
-    assert r.json()["detail"] == "Not signed in"
-    assert r.json()["code"] == "not_signed_in"
+    assert r.json()["error"]["message"] == "Not signed in"
+    assert r.json()["error"]["code"] == "not_signed_in"
     user = {"email": "found1@example.com", "password": "Correct-horse-9", "display_name": "Found"}
     assert client.post("/api/v1/auth/signup", json=user).status_code == 201
     dup = client.post("/api/v1/auth/signup", json=user)
     assert dup.status_code == 409
-    assert dup.json()["code"] == "conflict"
-    assert "already exists" in dup.json()["detail"]
+    assert dup.json()["error"]["code"] == "conflict"
+    assert "already exists" in dup.json()["error"]["message"]
 
 
 def test_validation_errors_are_listed_with_a_code(client):
     r = client.post("/api/v1/auth/signup", json={"email": "not-an-email"})
     body = r.json()
     assert r.status_code == 422
-    assert body["code"] == "validation_error"
-    assert isinstance(body["detail"], list)
-    assert body["request_id"] == r.headers["X-Request-ID"]
+    assert body["error"]["code"] == "validation_error"
+    assert isinstance(body["error"]["details"], list)
+    assert body["error"]["request_id"] == r.headers["X-Request-ID"]
 
 
 def _app_with_test_routes():
@@ -94,8 +94,8 @@ def _app_with_test_routes():
 def test_a_route_that_names_its_problem_keeps_that_code():
     with TestClient(_app_with_test_routes()) as c:
         r = c.get("/_named")
-    assert r.json()["code"] == "not_an_image"
-    assert r.json()["detail"]["message"] == "x"
+    assert r.json()["error"]["code"] == "not_an_image"
+    assert r.json()["error"]["message"] == "x"
 
 
 @pytest.mark.tc("SEC-ERR-001")
@@ -106,9 +106,9 @@ def test_unexpected_error_hides_the_cause_and_is_logged_with_the_id(caplog, monk
         r = c.get("/_boom")
     body = r.json()
     assert r.status_code == 500
-    assert body["code"] == "internal_error"
+    assert body["error"]["code"] == "internal_error"
     assert "secret internal detail" not in r.text
-    assert r.headers["X-Request-ID"] == body["request_id"]
+    assert r.headers["X-Request-ID"] == body["error"]["request_id"]
     assert any("unhandled error" in rec.getMessage() for rec in caplog.records)
 
 

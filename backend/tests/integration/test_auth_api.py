@@ -73,8 +73,8 @@ def test_login_logout_cycle(client):
     unknown = client.post("/api/v1/auth/login", json={"email": "ghost@example.com", "password": "x"})
     assert unknown.status_code == 401
     # does not reveal which emails exist (only the request id may differ)
-    assert {k: v for k, v in bad.json().items() if k != "request_id"} == {
-        k: v for k, v in unknown.json().items() if k != "request_id"
+    assert {k: v for k, v in bad.json()["error"].items() if k != "request_id"} == {
+        k: v for k, v in unknown.json()["error"].items() if k != "request_id"
     }
 
     ok = client.post("/api/v1/auth/login", json={"email": " CYCLE@example.com", "password": GOOD["password"]})

@@ -75,4 +75,4 @@ def test_the_log_line_of_an_unexpected_error_carries_the_request_id(api_app, lin
     response = TestClient(api_app, raise_server_exceptions=False).get("/health/db")
 
     assert response.status_code == 500
-    assert lines.last("app.errors")["request_id"] == response.json()["request_id"]
+    assert lines.last("app.errors")["request_id"] == response.json()["error"]["request_id"]

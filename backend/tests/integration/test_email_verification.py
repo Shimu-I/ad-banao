@@ -94,7 +94,7 @@ def test_signup_emails_a_code_and_the_right_code_confirms(mail):
     # until confirmed, nothing can be created
     r = c.post("/api/v1/brands", json={"name": "Shop"})
     assert r.status_code == 403
-    assert "Confirm your email" in r.json()["detail"]
+    assert "Confirm your email" in r.json()["error"]["message"]
     r = c.post("/api/v1/auth/email/verify", json={"code": _code(mail)})
     assert r.status_code == 200
     assert r.json()["needs_email_verification"] is False
@@ -127,7 +127,7 @@ def test_the_code_expires_and_resends_wait_a_minute(mail):
         db.commit()
     r = c.post("/api/v1/auth/email/verify", json={"code": code})
     assert r.status_code == 400
-    assert "expired" in r.json()["detail"]
+    assert "expired" in r.json()["error"]["message"]
 
 
 @pytest.mark.tc("API-EMAIL-005")

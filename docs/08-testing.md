@@ -106,7 +106,7 @@ exist only when `APP_ENV=test`.
   product with a photo; `.client`, `.user`, `.brand`, `.product`), `admin` (signed in on the admin page with the secret
   word), `new_client()` for more clients, `no_ai`. Requests go in-process through `db_session`, so nothing is kept.
 - Every response is checked against the OpenAPI document: the status must be documented for the operation (errors are
-  documented as `422` and `default`, body `ErrorBody` = `{detail, code, request_id}`), and the body and media type must
+  documented as `422` and `default`, body `ErrorBody` = `{error: {code, message, details, request_id}}`), and the body and media type must
   match it. A test fails on an undocumented status even when its own assertion would pass.
 - `pytest backend/tests/api --base-url https://host` runs only the tests marked `readonly` against that server (with its
   own OpenAPI document); every other test is skipped there because it writes data.

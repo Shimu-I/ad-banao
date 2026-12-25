@@ -90,7 +90,7 @@ class JobWorker:
             with self._alive(claimed):
                 result = self._handle(claimed)
         except AppError as exc:
-            error = {"status": exc.status, "code": exc.code, "detail": exc.detail}
+            error = {"status": exc.status, "code": exc.code, "message": exc.message, "details": exc.details}
             log.info("job %d: refused (%s)", claimed.id, exc.code)
             return lambda queue: queue.refuse(claimed, error)
         except Exception as exc:  # whatever broke, the next job must still run

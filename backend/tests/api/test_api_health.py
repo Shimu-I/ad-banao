@@ -49,8 +49,8 @@ def test_not_ready_names_the_part_that_is_down_and_nothing_else(anonymous, monke
 
     assert response.status_code == 503
     body = response.json()
-    assert body["code"] == "not_ready"
-    assert {part for part, state in body["detail"]["checks"].items() if state == "down"} == {name}
+    assert body["error"]["code"] == "not_ready"
+    assert {part for part, state in body["error"]["details"]["checks"].items() if state == "down"} == {name}
     assert "hunter2" not in response.text
     assert anonymous.get("/health").status_code == 200  # the process itself is alive
 
@@ -62,7 +62,7 @@ def test_the_database_check_answers_503_without_connection_details(anonymous, mo
     response = anonymous.get("/health/db")
 
     assert response.status_code == 503
-    assert response.json()["code"] == "unavailable"
+    assert response.json()["error"]["code"] == "unavailable"
     assert "hunter2" not in response.text
 
 

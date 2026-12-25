@@ -30,7 +30,10 @@ describe("api", () => {
   });
 
   it("[UT-WEB-002] turns the standard error body into an ApiError with the request id", async () => {
-    vi.stubGlobal("fetch", respond(401, { detail: "Not signed in.", code: "unauthorized", request_id: "abc-12345" }));
+    vi.stubGlobal(
+      "fetch",
+      respond(401, { error: { message: "Not signed in.", code: "unauthorized", request_id: "abc-12345" } }),
+    );
     const error = await api("/users/me").catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({
@@ -42,10 +45,7 @@ describe("api", () => {
   });
 
   it("[UT-WEB-002] reads the message from an error detail object", async () => {
-    vi.stubGlobal(
-      "fetch",
-      respond(422, { detail: { code: "not_an_image", message: "Not an image." }, code: "not_an_image" }),
-    );
+    vi.stubGlobal("fetch", respond(422, { error: { code: "not_an_image", message: "Not an image.", details: null } }));
     await expect(api("/x")).rejects.toMatchObject({ message: "Not an image." });
   });
 

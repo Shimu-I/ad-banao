@@ -99,8 +99,9 @@ def test_a_refused_job_carries_the_same_error_the_request_would(user_a, backgrou
 
     job = user_a.client.get(f"/api/v1/jobs/{queued.json()['job_id']}").json()
     assert (job["status"], job["error"]["status"]) == ("failed", direct.status_code)
-    assert job["error"]["detail"] == direct.json()["detail"]
-    assert job["error"]["code"] == direct.json()["code"]
+    refusal = direct.json()["error"]
+    assert (job["error"]["message"], job["error"]["details"]) == (refusal["message"], refusal["details"])
+    assert job["error"]["code"] == refusal["code"]
 
 
 @pytest.mark.tc("API-JOB-001")

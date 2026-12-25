@@ -11,7 +11,7 @@ afterEach(() => {
 describe("your data and account", () => {
   it("[UT-WEB-003] asks for the password and a tick before it will delete, and shows a wrong password", async () => {
     const fetchMock = vi.fn(
-      async () => new Response(JSON.stringify({ detail: "That password is not right." }), { status: 400 }),
+      async () => new Response(JSON.stringify({ error: { message: "That password is not right." } }), { status: 400 }),
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<AccountData />);
@@ -90,7 +90,9 @@ describe("your data and account", () => {
   it("[UT-WEB-003] shows the reason when a file is refused", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response(JSON.stringify({ detail: "That is not a ZIP file." }), { status: 400 })),
+      vi.fn(
+        async () => new Response(JSON.stringify({ error: { message: "That is not a ZIP file." } }), { status: 400 }),
+      ),
     );
     render(<AccountData />);
     fireEvent.change(screen.getByTestId("restore-file"), { target: { files: [new File(["x"], "x.zip")] } });

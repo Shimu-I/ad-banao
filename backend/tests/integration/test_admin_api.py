@@ -121,7 +121,7 @@ def test_admin_login_checks_all_three_things(admin):
         ]
         c.post("/api/v1/auth/signup", json={"email": "plain@example.com", "password": PW, "display_name": "P"})
         wrong.append(_admin_login(c, email="plain@example.com", secret="whatever-word"))
-        msgs = {r.json()["detail"] for r in wrong}
+        msgs = {r.json()["error"]["message"] for r in wrong}
         assert [r.status_code for r in wrong] == [401, 401, 401, 401]
         assert msgs == {"Incorrect email, password or secret word."}  # same message for every failure
         assert c.get("/api/v1/admin/overview").status_code == 403  # only a plain-user session exists
@@ -154,7 +154,7 @@ def test_normal_sign_in_is_not_enough_for_an_admin(admin):
         ]:
             r = c.get(path)
             assert r.status_code == 403, path
-            assert r.json()["detail"] == "Admin sign-in required.", path
+            assert r.json()["error"]["message"] == "Admin sign-in required.", path
         assert c.patch("/api/v1/admin/users/1", json={"role": "user"}).status_code == 403
         assert _admin_login(c).status_code == 200
         assert c.get("/api/v1/admin/overview").status_code == 200
@@ -192,7 +192,7 @@ def test_suspended_admin_cannot_sign_in_on_the_admin_page(admin):
         assert _admin_login(c, SECOND_EMAIL, "wrong-secret-9").status_code == 401  # still no hint
         r = _admin_login(c, SECOND_EMAIL, SECOND_SECRET)
         assert r.status_code == 403
-        assert "suspended" in r.json()["detail"]
+        assert "suspended" in r.json()["error"]["message"]
     assert admin.patch(f"/api/v1/admin/users/{second_id}", json={"is_active": True}).status_code == 200
     with _client() as c:
         assert _admin_login(c, SECOND_EMAIL, SECOND_SECRET).status_code == 200
@@ -333,13 +333,13 @@ def test_suspend_blocks_login_ends_sessions_and_can_be_undone(admin, member):
     assert r.json()["is_active"] is False
     refused = member.get("/api/v1/users/me")
     assert refused.status_code == 403  # the open session is refused at once, and says why
-    assert "suspended" in refused.json()["detail"]
+    assert "suspended" in refused.json()["error"]["message"]
     with _client() as c:
         wrong = c.post("/api/v1/auth/login", json={"email": member.user["email"], "password": "wrong-Pass-1"})
         assert wrong.status_code == 401  # does not reveal the account is suspended
         blocked = c.post("/api/v1/auth/login", json={"email": member.user["email"], "password": PW})
         assert blocked.status_code == 403
-        assert "suspended" in blocked.json()["detail"]
+        assert "suspended" in blocked.json()["error"]["message"]
     assert admin.patch(f"/api/v1/admin/users/{uid}", json={"is_active": True}).json()["is_active"] is True
     assert member.get("/api/v1/users/me").status_code == 401  # reactivation does not revive the old session
     with _client() as c:
@@ -437,7 +437,7 @@ def test_suspension_keeps_the_admins_note_and_reactivation_clears_it(admin, memb
     assert r.json()["suspended_at"]
     detail = admin.get(f"/api/v1/admin/users/{uid}").json()
     assert detail["suspended_reason"] == "Spam ads (ToS 4.2)"
-    assert "Spam ads" not in member.get("/api/v1/users/me").json()["detail"]  # the note stays with admins
+    assert "Spam ads" not in str(member.get("/api/v1/users/me").json()["error"])  # the note stays with admins
     ev = admin.get(f"/api/v1/admin/activity?event_type=admin_suspended&user_id={uid}").json()["items"]
     assert ev[0]["detail"] == "Spam ads (ToS 4.2)"
     assert admin.patch(f"/api/v1/admin/users/{uid}", json={"reason": "only a note"}).status_code == 422

@@ -44,7 +44,7 @@ def test_a_product_without_a_photo_gets_no_ad(user_a):
     response = user_a.client.post(f"{PRODUCTS}/{bare['id']}/ads", json={})
 
     assert response.status_code == 422
-    assert "missing_image" in str(response.json()["detail"])
+    assert "missing_image" in str(response.json()["error"]["details"])
 
 
 @pytest.mark.tc("API-AD-003")
@@ -52,7 +52,7 @@ def test_an_unknown_size_is_refused_naming_the_valid_ones(user_a):
     response = user_a.client.post(f"{PRODUCTS}/{user_a.product['id']}/ads", json={"size": "tiktok"})
 
     assert response.status_code == 422
-    assert "fb" in str(response.json()["detail"])
+    assert "fb" in str(response.json()["error"]["message"])
 
 
 @pytest.mark.tc("API-AD-004")
@@ -187,7 +187,7 @@ def test_approval_needs_a_current_verified_report(user_a):
     later = user_a.client.post(f"{ADS}/{ad['id']}/approve")
 
     assert early.status_code == 409
-    assert early.json()["code"] == "not_verified"
+    assert early.json()["error"]["code"] == "not_verified"
     assert later.status_code == 200
     assert later.json()["approved"] is True
 
@@ -202,7 +202,7 @@ def test_download_waits_for_approval(user_a):
     later = user_a.client.get(f"{ADS}/{ad['id']}/download")
 
     assert early.status_code == 409
-    assert early.json()["code"] == "not_approved"
+    assert early.json()["error"]["code"] == "not_approved"
     assert later.status_code == 200
     assert "attachment" in later.headers["content-disposition"]
     assert later.headers["content-type"] == "image/png"

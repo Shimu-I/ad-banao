@@ -148,7 +148,7 @@ def test_a_product_without_a_photo_cannot_make_an_ad(people):
     product = _product(rina, photo=False)
     r = rina.post(f"/api/v1/products/{product['id']}/ads", json={})
     assert r.status_code == 422
-    assert "issues" in r.json()["detail"] or "issues" in str(r.json())
+    assert "issues" in r.json()["error"]["details"] or "issues" in str(r.json())
 
 
 def test_editing_draws_the_ad_again_and_changes_the_hash(people):
@@ -292,7 +292,7 @@ def test_rewrite_says_so_when_no_ai_is_available_and_changes_nothing(people):
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
     r = rina.post(f"/api/v1/ads/{ad['id']}/rewrite", json={"field": "headline"})
     assert r.status_code == 409
-    assert "unchanged" in r.json()["detail"]
+    assert "unchanged" in r.json()["error"]["message"]
     assert rina.get(f"/api/v1/ads/{ad['id']}").json()["headline"] == ad["headline"]
 
 
@@ -449,19 +449,19 @@ def test_rude_words_are_refused_in_product_brand_and_ad_text(people):
     rina, _ = people
     r = rina.post("/api/v1/brands", json={"name": "Shit Shop"})
     assert r.status_code == 422
-    assert r.json()["detail"]["code"] == "inappropriate_text"
+    assert r.json()["error"]["code"] == "inappropriate_text"
     brand = rina.post("/api/v1/brands", json={"name": "Clean Shop"}).json()
     r = rina.post(
         "/api/v1/products", json={"brand_id": brand["id"], "name": "Oil", "description": "this is f*cking good"}
     )
     assert r.status_code == 422
-    assert "f*cking" in r.json()["detail"]["message"]
+    assert "f*cking" in r.json()["error"]["message"]
     product = _product(rina)
     r = rina.patch(f"/api/v1/products/{product['id']}", json={"key_features": ["nice", "tumi magi"]})
     assert r.status_code == 422
     r = rina.post(f"/api/v1/products/{product['id']}/ads", json={"headline": "What the f*ck"})
     assert r.status_code == 422
-    assert r.json()["detail"]["code"] == "inappropriate_text"
+    assert r.json()["error"]["code"] == "inappropriate_text"
     ad = rina.post(f"/api/v1/products/{product['id']}/ads", json={}).json()
     assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"tagline": "bullshit price"}).status_code == 422
     assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"post": {"texts": {"facebook": "damn good"}}}).status_code == 422
@@ -476,7 +476,7 @@ def test_an_unsuitable_photo_is_refused_and_not_saved(people, monkeypatch):
     monkeypatch.setattr(vision, "judge_photo", lambda settings, data: vision.BLOCKED)
     r = rina.post(f"/api/v1/products/{product['id']}/image", files={"file": ("p.png", _png(), "image/png")})
     assert r.status_code == 422
-    assert r.json()["detail"]["code"] == "inappropriate_image"
+    assert r.json()["error"]["code"] == "inappropriate_image"
     assert rina.get(f"/api/v1/products/{product['id']}").json()["image_path"] is None
     brand_id = product["brand_id"]
     r = rina.post(f"/api/v1/brands/{brand_id}/logo", files={"file": ("l.png", _png(), "image/png")})
@@ -510,7 +510,7 @@ def test_approve_needs_a_current_verified_check(people):
     ad = _new_ad(rina)
     r = rina.post(f"/api/v1/ads/{ad['id']}/approve")
     assert r.status_code == 409, r.text
-    assert r.json()["code"] == "not_verified"
+    assert r.json()["error"]["code"] == "not_verified"
     assert rina.post(f"/api/v1/ads/{ad['id']}/verify").json()["result"] == "verified"
     r = rina.post(f"/api/v1/ads/{ad['id']}/approve")
     assert r.status_code == 200, r.text
@@ -535,7 +535,7 @@ def test_an_ad_whose_check_found_a_problem_cannot_be_approved(people):
     assert rina.post(f"/api/v1/ads/{ad['id']}/verify").json()["result"] == "issue_found"
     r = rina.post(f"/api/v1/ads/{ad['id']}/approve")
     assert r.status_code == 409
-    assert r.json()["code"] == "not_verified"
+    assert r.json()["error"]["code"] == "not_verified"
 
 
 @pytest.mark.tc("API-AD-004")
@@ -556,7 +556,7 @@ def test_download_is_allowed_only_after_approval(people):
     ad = _new_ad(rina)
     r = rina.get(f"/api/v1/ads/{ad['id']}/download")
     assert r.status_code == 409
-    assert r.json()["code"] == "not_approved"
+    assert r.json()["error"]["code"] == "not_approved"
     rina.post(f"/api/v1/ads/{ad['id']}/verify")
     rina.post(f"/api/v1/ads/{ad['id']}/approve")
     r = rina.get(f"/api/v1/ads/{ad['id']}/download")
@@ -567,7 +567,7 @@ def test_download_is_allowed_only_after_approval(people):
     rina.patch(f"/api/v1/ads/{ad['id']}", json={"tagline": "Changed after approval"})
     r = rina.get(f"/api/v1/ads/{ad['id']}/download")
     assert r.status_code == 409
-    assert r.json()["code"] == "not_approved"
+    assert r.json()["error"]["code"] == "not_approved"
 
 
 @pytest.mark.tc("API-APPR-002")

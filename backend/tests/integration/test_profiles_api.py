@@ -121,7 +121,7 @@ def test_logo_upload_rejects_non_images(client):
     brand = make_brand(client)
     response = upload(client, f"/api/v1/brands/{brand['id']}/logo", b"not an image", "logo.png")
     assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "not_an_image"
+    assert response.json()["error"]["code"] == "not_an_image"
 
 
 # ---------------------------------------------------------------- products
@@ -242,7 +242,7 @@ def test_bad_uploads_are_rejected(client):
     for data, code in [(b"", "empty"), (b"hello", "not_an_image")]:
         response = upload(client, url, data)
         assert response.status_code == 422
-        assert response.json()["detail"]["code"] == code
+        assert response.json()["error"]["code"] == code
     assert client.get(f"/api/v1/products/{product['id']}").json()["image_path"] is None
 
 
@@ -373,7 +373,7 @@ def test_generate_copy_is_blocked_when_the_product_is_not_ready(client):
     product = make_product(client, brand["id"])  # no price
     response = client.post(f"/api/v1/products/{product['id']}/generate-copy", json={})
     assert response.status_code == 422
-    assert response.json()["detail"]["issues"][0]["code"] == "missing_price"
+    assert response.json()["error"]["details"]["issues"][0]["code"] == "missing_price"
 
 
 def test_generate_copy_rejects_unknown_language_and_unknown_product(client):

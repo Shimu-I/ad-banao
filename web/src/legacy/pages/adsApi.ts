@@ -3,6 +3,8 @@
 Everything here is a plain request with the sign-in cookie. Nothing is invented on the way: the server writes the ad text,
 draws the picture and saves the draft. */
 
+import { readServerError, type ServerError } from "@/lib/apiError";
+
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 export type Brand = { id: number; name: string; is_archived: boolean; logo_path?: string | null };
@@ -82,7 +84,7 @@ type Job = {
   id: number;
   status: "queued" | "running" | "succeeded" | "failed";
   result: { ad_id: number; content_hash: string | null } | null;
-  error: { status: number; code: string; detail: unknown } | null;
+  error: { status: number; code: string; message: string; details: Record<string, unknown> | null } | null;
 };
 const POLL_MS = 1000;
 const MAX_POLLS = 300; // about five minutes
@@ -104,6 +106,12 @@ export class ApiError extends Error {
     this.code = code;
     this.requestId = requestId;
   }
+}
+
+/** The `detail` of an ApiError: the field problems of a refused form, the message with its extra fields, or the message. */
+export function detailOf({ message, details }: Pick<ServerError, "message" | "details">): unknown {
+  if (Array.isArray(details)) return details;
+  return details ? { message, ...details } : message;
 }
 
 /** Same rule as the dashboard: the page's own host, or port 8000 when the page runs on the Vite dev port. */
@@ -192,15 +200,9 @@ export function createAdsApi(
     if (typeof init.body === "string") headers["Content-Type"] = "application/json";
     const res = await fetchFn(base + path, { ...init, headers, credentials: "include" });
     if (!res.ok) {
-      let body: { detail?: unknown; code?: unknown; request_id?: unknown } = {};
-      try {
-        body = (await res.json()) as typeof body;
-      } catch {
-        /* not JSON */
-      }
-      const requestId =
-        typeof body.request_id === "string" ? body.request_id : (res.headers?.get("X-Request-ID") ?? null);
-      throw new ApiError(res.status, body.detail ?? null, typeof body.code === "string" ? body.code : null, requestId);
+      const error = readServerError(await res.json().catch(() => null));
+      const requestId = error.requestId ?? res.headers?.get("X-Request-ID") ?? null;
+      throw new ApiError(res.status, detailOf(error), error.code, requestId);
     }
     return res;
   }
@@ -223,7 +225,7 @@ export function createAdsApi(
         continue;
       }
       if (job.status === "succeeded" && job.result) return job.result.ad_id;
-      if (job.error) throw new ApiError(job.error.status, job.error.detail, job.error.code);
+      if (job.error) throw new ApiError(job.error.status, detailOf(job.error), job.error.code);
     }
     throw new ApiError(504, "This is taking longer than usual. Look at your dashboard in a few minutes.");
   }

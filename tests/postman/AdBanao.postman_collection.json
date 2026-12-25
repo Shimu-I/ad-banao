@@ -78,7 +78,7 @@
     },
     {
       "key": "schema_ErrorBody",
-      "value": "{\"properties\":{\"code\":{\"type\":\"string\"},\"detail\":{},\"request_id\":{\"type\":\"string\"}},\"required\":[\"detail\",\"code\",\"request_id\"],\"type\":\"object\"}"
+      "value": "{\"properties\":{\"error\":{\"properties\":{\"code\":{\"type\":\"string\"},\"details\":{\"anyOf\":[{\"additionalProperties\":true,\"type\":\"object\"},{\"items\":{},\"type\":\"array\"},{\"type\":\"null\"}]},\"message\":{\"type\":\"string\"},\"request_id\":{\"type\":\"string\"}},\"required\":[\"code\",\"message\",\"details\",\"request_id\"],\"type\":\"object\"}},\"required\":[\"error\"],\"type\":\"object\"}"
     },
     {
       "key": "schema_Health",
@@ -317,9 +317,9 @@
                 "exec": [
                   "pm.test(\"[API-EMAIL-001] status 422\", () => pm.response.to.have.status(422));",
                   "pm.test(\"[API-EMAIL-001] schema ErrorBody\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_ErrorBody\"))));",
-                  "pm.test(\"[API-EMAIL-001] code disposable_email\", () => pm.expect(pm.response.json().code).to.eql(\"disposable_email\"));",
+                  "pm.test(\"[API-EMAIL-001] code disposable_email\", () => pm.expect(pm.response.json().error.code).to.eql(\"disposable_email\"));",
                   "pm.test(\"[API-EMAIL-001] no session cookie (no account)\", () => pm.expect(pm.response.headers.filter((h) => h.key.toLowerCase() === \"set-cookie\").map((h) => h.value).join(\"\\n\")).not.to.include(\"adbanao_session=\"));",
-                  "pm.test(\"[API-EMAIL-001] message asks for a permanent address\", () => pm.expect(pm.response.json().detail.message).to.match(/permanent email/i));"
+                  "pm.test(\"[API-EMAIL-001] message asks for a permanent address\", () => pm.expect(pm.response.json().error.message).to.match(/permanent email/i));"
                 ]
               }
             }
@@ -360,7 +360,7 @@
                 "exec": [
                   "pm.test(\"[API-EMAIL-002] status 422\", () => pm.response.to.have.status(422));",
                   "pm.test(\"[API-EMAIL-002] schema ErrorBody\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_ErrorBody\"))));",
-                  "pm.test(\"[API-EMAIL-002] code undeliverable_domain\", () => pm.expect(pm.response.json().code).to.eql(\"undeliverable_domain\"));",
+                  "pm.test(\"[API-EMAIL-002] code undeliverable_domain\", () => pm.expect(pm.response.json().error.code).to.eql(\"undeliverable_domain\"));",
                   "pm.test(\"[API-EMAIL-002] no session cookie (no account)\", () => pm.expect(pm.response.headers.filter((h) => h.key.toLowerCase() === \"set-cookie\").map((h) => h.value).join(\"\\n\")).not.to.include(\"adbanao_session=\"));"
                 ]
               }
@@ -402,9 +402,9 @@
                 "exec": [
                   "pm.test(\"[API-EMAIL-001] status 422\", () => pm.response.to.have.status(422));",
                   "pm.test(\"[API-EMAIL-001] schema ErrorBody\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_ErrorBody\"))));",
-                  "pm.test(\"[API-EMAIL-001] code email_typo\", () => pm.expect(pm.response.json().code).to.eql(\"email_typo\"));",
+                  "pm.test(\"[API-EMAIL-001] code email_typo\", () => pm.expect(pm.response.json().error.code).to.eql(\"email_typo\"));",
                   "pm.test(\"[API-EMAIL-001] no session cookie (no account)\", () => pm.expect(pm.response.headers.filter((h) => h.key.toLowerCase() === \"set-cookie\").map((h) => h.value).join(\"\\n\")).not.to.include(\"adbanao_session=\"));",
-                  "pm.test(\"[API-EMAIL-001] suggests gmail.com\", () => pm.expect(pm.response.json().detail.suggestion).to.eql(\"gmail.com\"));"
+                  "pm.test(\"[API-EMAIL-001] suggests gmail.com\", () => pm.expect(pm.response.json().error.details.suggestion).to.eql(\"gmail.com\"));"
                 ]
               }
             }
@@ -534,7 +534,7 @@
                 "exec": [
                   "pm.test(\"[API-EMAIL-011] status 400\", () => pm.response.to.have.status(400));",
                   "pm.test(\"[API-EMAIL-011] schema ErrorBody\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_ErrorBody\"))));",
-                  "pm.test(\"[API-EMAIL-011] says the link expired or was used\", () => pm.expect(pm.response.json().detail).to.match(/expired or was already used/));"
+                  "pm.test(\"[API-EMAIL-011] says the link expired or was used\", () => pm.expect(pm.response.json().error.message).to.match(/expired or was already used/));"
                 ]
               }
             }
@@ -575,7 +575,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"[API-EMAIL-011] status 422\", () => pm.response.to.have.status(422));",
-                  "pm.test(\"[API-EMAIL-011] code validation_error\", () => pm.expect(pm.response.json().code).to.eql(\"validation_error\"));"
+                  "pm.test(\"[API-EMAIL-011] code validation_error\", () => pm.expect(pm.response.json().error.code).to.eql(\"validation_error\"));"
                 ]
               }
             }
@@ -803,7 +803,7 @@
                 "exec": [
                   "pm.test(\"[PM-CAT-004] status 422\", () => pm.response.to.have.status(422));",
                   "pm.test(\"[PM-CAT-004] schema ErrorBody\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_ErrorBody\"))));",
-                  "pm.test(\"[PM-CAT-004] error code present\", () => pm.expect(pm.response.json().code).to.be.a(\"string\").and.not.be.empty);"
+                  "pm.test(\"[PM-CAT-004] error code present\", () => pm.expect(pm.response.json().error.code).to.be.a(\"string\").and.not.be.empty);"
                 ]
               }
             }
@@ -1369,7 +1369,7 @@
                 "exec": [
                   "pm.test(\"[PM-AD-007] status 409\", () => pm.response.to.have.status(409));",
                   "pm.test(\"[PM-AD-007] schema ErrorBody\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_ErrorBody\"))));",
-                  "pm.test(\"[PM-AD-007] code not_approved\", () => pm.expect(pm.response.json().code).to.eql(\"not_approved\"));"
+                  "pm.test(\"[PM-AD-007] code not_approved\", () => pm.expect(pm.response.json().error.code).to.eql(\"not_approved\"));"
                 ]
               }
             }

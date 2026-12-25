@@ -19,7 +19,8 @@ from app.repositories.base import Repository
 INTERNAL_ERROR: dict[str, Any] = {
     "status": 500,
     "code": "internal_error",
-    "detail": "Something went wrong on our side. Please try again.",
+    "message": "Something went wrong on our side. Please try again.",
+    "details": None,
 }
 """What the person is told when a job crashed; the log has the rest."""
 

@@ -22,7 +22,7 @@ def limits_on(api_app, clock):
 
 def _refused(response):
     assert response.status_code == 429
-    assert response.json()["code"] == "rate_limited"
+    assert response.json()["error"]["code"] == "rate_limited"
     assert 0 < int(response.headers["Retry-After"]) <= 300
 
 

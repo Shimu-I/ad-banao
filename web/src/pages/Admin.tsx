@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { NotificationBell } from "@/components/NotificationBell";
+import { readServerError, sentenceFor } from "@/lib/apiError";
 import { go } from "@/lib/nav";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/admin.css?raw";
@@ -574,8 +575,7 @@ export function Admin() {
     if (res.status === 204) return null as T;
     const data = await res.json().catch(() => null);
     if (!res.ok) {
-      const d = data && data.detail;
-      throw new ApiFail(typeof d === "string" ? d : t("t.fail"), res.status);
+      throw new ApiFail(sentenceFor(readServerError(data)) ?? t("t.fail"), res.status);
     }
     return data as T;
   }

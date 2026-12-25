@@ -258,7 +258,7 @@ def test_a_decompression_bomb_is_refused_before_decoding(user_a, monkeypatch):
         tracemalloc.stop()
 
     assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "too_many_pixels"
+    assert response.json()["error"]["code"] == "too_many_pixels"
     assert peak < 100 * 1024 * 1024
 
 

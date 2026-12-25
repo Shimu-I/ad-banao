@@ -77,7 +77,7 @@ def test_headers_an_unexpected_error_carries_the_same_headers():
     for name in ("content-security-policy", "x-content-type-options", "x-frame-options", "referrer-policy"):
         assert broken.headers[name] == healthy.headers[name]
     assert broken.headers["permissions-policy"] == healthy.headers["permissions-policy"]
-    assert broken.headers["x-request-id"] == broken.json()["request_id"]
+    assert broken.headers["x-request-id"] == broken.json()["error"]["request_id"]
 
 
 @pytest.mark.tc("SEC-HDR-001")
@@ -155,7 +155,7 @@ def test_csrf_signed_in_change_without_the_header_is_refused(signed_in, method, 
     response = getattr(signed_in, method)(path, headers={"X-CSRF-Token": ""})
 
     assert response.status_code == 403
-    assert response.json()["code"] == "csrf_token"
+    assert response.json()["error"]["code"] == "csrf_token"
 
 
 @pytest.mark.tc("SEC-CSRF-001")
@@ -199,7 +199,7 @@ def test_csrf_a_change_from_another_site_is_refused_even_without_a_session(anony
     )
 
     assert response.status_code == 403
-    assert response.json()["code"] == "csrf_origin"
+    assert response.json()["error"]["code"] == "csrf_origin"
 
 
 @pytest.mark.tc("SEC-CSRF-001")
@@ -229,4 +229,4 @@ def test_csrf_the_refusal_carries_the_security_headers_and_request_id(signed_in)
 
     assert response.status_code == 403
     assert response.headers["x-content-type-options"] == "nosniff"
-    assert response.json()["request_id"] == response.headers["x-request-id"]
+    assert response.json()["error"]["request_id"] == response.headers["x-request-id"]

@@ -22,7 +22,7 @@ function fake(replies: Array<[number, unknown]>) {
     const body = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
     calls.push({ url, method: init.method ?? "GET", body, credentials: init.credentials });
     headers.push(init.headers);
-    const [status, data] = replies.shift() ?? [500, { detail: "no reply" }];
+    const [status, data] = replies.shift() ?? [500, { error: { message: "no reply" } }];
     return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
   };
   return { api: createAdsApi(f, "/api/v1", async () => undefined), calls, headers };
@@ -110,7 +110,7 @@ describe("ads", () => {
   });
 
   it("[UT-WEB-002] turns a server refusal into an ApiError with the detail", async () => {
-    const { api } = fake([[422, { detail: "Unknown size 'huge'." }]]);
+    const { api } = fake([[422, { error: { message: "Unknown size 'huge'." } }]]);
     await expect(api.getAd(1)).rejects.toMatchObject({ status: 422, detail: "Unknown size 'huge'." });
   });
 });
@@ -156,7 +156,7 @@ describe("messages and names", () => {
 describe("rewrite with AI", () => {
   it("asks for one text and shows the server's reason when no AI is available", async () => {
     const { api, calls } = fake([
-      [409, { detail: "The AI could not write new text right now. Your text is unchanged." }],
+      [409, { error: { message: "The AI could not write new text right now. Your text is unchanged." } }],
     ]);
     let message = "";
     try {
@@ -194,7 +194,10 @@ describe("long work as a job", () => {
   it("shows a failed job's reason like a refused request", async () => {
     const { api } = fake([
       [202, { job_id: 3, status: "queued" }],
-      [200, job("failed", { error: { status: 429, code: "rate_limited", detail: "Try again tomorrow." } })],
+      [
+        200,
+        job("failed", { error: { status: 429, code: "rate_limited", message: "Try again tomorrow.", details: null } }),
+      ],
     ]);
     const error = await api.makeAiBackground(7, "festive").catch((e: unknown) => e);
     expect(error).toMatchObject({ status: 429, code: "rate_limited" });
@@ -204,14 +207,14 @@ describe("long work as a job", () => {
   it("survives a short outage while polling, but not a real refusal", async () => {
     const { api } = fake([
       [202, { job_id: 3, status: "queued" }],
-      [503, { detail: "restarting" }],
+      [503, { error: { message: "restarting" } }],
       [200, job("succeeded", { result: { ad_id: 9, content_hash: "x" } })],
       [200, { id: 9 }],
     ]);
     expect((await api.rewriteText(9, "cta")).id).toBe(9);
     const gone = fake([
       [202, { job_id: 3, status: "queued" }],
-      [404, { detail: "Job not found" }],
+      [404, { error: { message: "Job not found" } }],
     ]);
     await expect(gone.api.rewriteText(9, "cta")).rejects.toMatchObject({ status: 404 });
   });
@@ -269,10 +272,7 @@ describe("verification, approval and download", () => {
   it("asks the server to approve, and keeps its code and request id when it refuses", async () => {
     const { api, calls } = fake([
       [200, { id: 7, approved: true, status: "approved" }],
-      [
-        409,
-        { detail: { code: "not_verified", message: "Check the ad first." }, code: "not_verified", request_id: "rq1" },
-      ],
+      [409, { error: { code: "not_verified", message: "Check the ad first.", request_id: "rq1" } }],
     ]);
     expect((await api.approveAd(7)).approved).toBe(true);
     expect(calls[0]).toMatchObject({ url: "/api/v1/ads/7/approve", method: "POST" });
@@ -291,9 +291,7 @@ describe("verification, approval and download", () => {
       new Response(png, { status: 200, headers: { "Content-Type": "image/png" } }),
       new Response(
         JSON.stringify({
-          detail: { code: "not_approved", message: "Approve the ad first." },
-          code: "not_approved",
-          request_id: "rq2",
+          error: { code: "not_approved", message: "Approve the ad first.", request_id: "rq2" },
         }),
         {
           status: 409,

@@ -174,7 +174,7 @@ def test_the_ai_background_quota_survives_a_restart(app_client, no_ai, monkeypat
 
     response = client.post(paint, json={"mood": mood})
     assert response.status_code == 429, "the daily limit was forgotten when the process restarted"
-    assert "today" in response.json()["detail"]
+    assert "today" in response.json()["error"]["message"]
 
 
 # --- REG-006 ------------------------------------------------------------------------------------------------------

@@ -23,11 +23,12 @@ class JobResult(BaseModel):
 
 
 class JobError(BaseModel):
-    """Why a job failed, in the words the request itself would have answered with."""
+    """Why a job failed: the status and error the request itself would have answered with."""
 
     status: int
     code: str
-    detail: Any
+    message: str
+    details: dict[str, Any] | None
 
 
 class JobRead(BaseModel):

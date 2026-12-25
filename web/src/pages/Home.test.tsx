@@ -95,7 +95,7 @@ describe("Home page in React", () => {
           const code = JSON.parse(String(init?.body)).code;
           return code === "123456"
             ? json(201, { id: 1, email: "mita@gmail.com", role: "user" })
-            : json(400, { detail: "That code is not right." });
+            : json(400, { error: { message: "That code is not right." } });
         }
         return new Promise(() => {}); // /users/me and the rest never answer
       }),

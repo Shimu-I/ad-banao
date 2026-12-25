@@ -64,7 +64,8 @@ def test_a_refusal_the_person_must_act_on_is_final(db_session, model_factories):
     assert job.error == {
         "status": 409,
         "code": "changed",
-        "detail": {"code": "changed", "message": "This ad was changed"},
+        "message": "This ad was changed",
+        "details": None,
     }
 
 

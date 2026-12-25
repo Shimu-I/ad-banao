@@ -64,7 +64,7 @@ def test_logo_must_be_big_enough(user_a):
     fine = user_a.client.post(url, files={"file": ("l.png", photo_bytes((200, 200), "PNG"), "image/png")})
 
     assert small.status_code == 422
-    assert "small" in str(small.json()["detail"]).lower()
+    assert "small" in str(small.json()["error"]).lower()
     assert fine.status_code == 200
 
 
@@ -103,7 +103,7 @@ def test_rude_words_in_a_product_name_are_refused(user_a):
     response = user_a.client.post(PRODUCTS, json={"brand_id": user_a.brand["id"], "name": f"{RUDE} oil", "price": 100})
 
     assert response.status_code == 422
-    assert response.json()["code"] == "inappropriate_text"
+    assert response.json()["error"]["code"] == "inappropriate_text"
 
 
 @pytest.mark.tc("API-PROD-004")

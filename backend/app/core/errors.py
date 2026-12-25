@@ -1,15 +1,16 @@
 """Application errors and the one error format for every failure.
 
-    {"detail": <message or details>, "code": "<machine readable>", "request_id": "<id>"}
+    {"error": {"code": "<stable name>", "message": "<for the user>", "details": <extra or null>, "request_id": "<id>"}}
 
 Services and routers raise `AppError` subclasses (`NotFoundError`, `ConflictError`, ...), never an HTTP exception;
-one handler turns them into the body above with the class's status. `detail` is the plain message, or, when the error
-names its own code or carries details, `{"code": ..., "message": ..., **details}`, as the pages read it today.
+one handler turns them into the body above with the class's status. `details` is an object with extra fields for the
+page (such as `issues`), or the list of field problems when a request does not fit its schema (422 `validation_error`).
 `request_id` is the same id as the X-Request-ID response header and the log lines.
 """
 
 import logging
 from collections.abc import Mapping
+from http import HTTPStatus
 from typing import Any, ClassVar
 
 from fastapi import FastAPI, Request
@@ -36,6 +37,7 @@ _CODES = {
     429: "rate_limited",
     503: "unavailable",
 }
+INVALID_MESSAGE = "Some of what was sent is not valid."
 INTERNAL_MESSAGE = "Something went wrong on our side. If you ask for help, quote the request id."
 
 
@@ -44,9 +46,8 @@ class AppError(Exception):
 
     Args:
         message: What went wrong, in words for the user.
-        code: The machine-readable code. When given, `detail` becomes `{"code", "message", **details}`;
-            otherwise the code comes from the class (`not_found`, `conflict`, ...) and `detail` is the message.
-        details: Extra fields for the page (for example `issues`); they also make `detail` a dict.
+        code: The machine-readable code; without one it comes from the class (`not_found`, `conflict`, ...).
+        details: Extra fields for the page (for example `issues`).
     """
 
     status: ClassVar[int] = 500
@@ -57,16 +58,7 @@ class AppError(Exception):
         super().__init__(message)
         self.message = message
         self.code = code or self.default_code
-        self.named = code is not None
-        self.details = dict(details or {})
-
-    @property
-    def detail(self) -> object:
-        """The `detail` field of the error body."""
-        if not (self.named or self.details):
-            return self.message
-        head: dict[str, object] = {"code": self.code} if self.named else {}
-        return {**head, "message": self.message, **self.details}
+        self.details = dict(details) if details else None
 
     def headers(self) -> dict[str, str] | None:
         """Extra response headers this error needs; none by default."""
@@ -170,16 +162,23 @@ class UnavailableError(AppError):
     default_code = "unavailable"
 
 
-class ErrorBody(BaseModel):
-    """The one error body, as the OpenAPI document describes every error answer."""
+class ErrorInfo(BaseModel):
+    """What went wrong: a stable code, a message for the user, extra details and the id to quote."""
 
-    detail: Any  # a message, a list of field problems (422), or {"code", "message", ...} from a route
     code: str
+    message: str
+    details: dict[str, Any] | list[Any] | None  # a list only for validation_error: the problems, field by field
     request_id: str
 
 
+class ErrorBody(BaseModel):
+    """The one error body, as the OpenAPI document describes every error answer."""
+
+    error: ErrorInfo
+
+
 ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
-    422: {"model": ErrorBody, "description": "The request is not valid; `detail` names the problems."},
+    422: {"model": ErrorBody, "description": "The request is not valid; `error.details` names the problems."},
     "default": {"model": ErrorBody, "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."},
 }
 """Responses documented on every router, so the OpenAPI document matches what the handlers send."""
@@ -189,16 +188,20 @@ def _rid(request: Request) -> str:
     return getattr(request.state, "request_id", "-")
 
 
-def error_body(request: Request, detail: object, code: str) -> dict[str, Any]:
-    """Build the one error body: detail, code and request id."""
-    return {"detail": detail, "code": code, "request_id": _rid(request)}
+def error_body(request_id: str, code: str, message: str, details: object = None) -> dict[str, Any]:
+    """Build the one error body; also used by the middlewares, which answer without a handler."""
+    return {"error": {"code": code, "message": message, "details": details, "request_id": request_id}}
 
 
-def _code_for(status: int, detail: object) -> str:
-    if isinstance(detail, dict) and isinstance(detail.get("code"), str):
-        code: str = detail["code"]  # routes that already name their problem keep their own code
-        return code
-    return _CODES.get(status, f"http_{status}")
+def _http_error_body(request: Request, exc: StarletteHTTPException) -> dict[str, Any]:
+    """The body for an HTTP exception of the framework, or of a route that names its problem in a dict."""
+    detail: object = exc.detail
+    code = _CODES.get(exc.status_code, f"http_{exc.status_code}")
+    if not isinstance(detail, dict):
+        return error_body(_rid(request), code, str(detail))
+    rest = dict(detail)
+    code, message = rest.pop("code", code), rest.pop("message", HTTPStatus(exc.status_code).phrase)
+    return error_body(_rid(request), code, message, rest or None)
 
 
 def install_error_handlers(app: FastAPI) -> None:
@@ -206,19 +209,22 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(AppError)
     async def app_error(request: Request, exc: AppError) -> JSONResponse:
-        return JSONResponse(error_body(request, exc.detail, exc.code), status_code=exc.status, headers=exc.headers())
+        body = error_body(_rid(request), exc.code, exc.message, exc.details)
+        return JSONResponse(body, status_code=exc.status, headers=exc.headers())
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         return JSONResponse(
-            error_body(request, exc.detail, _code_for(exc.status_code, exc.detail)),
+            _http_error_body(request, exc),
             status_code=exc.status_code,
             headers=getattr(exc, "headers", None),
         )
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
-        return JSONResponse(error_body(request, jsonable_encoder(exc.errors()), "validation_error"), status_code=422)
+        problems = jsonable_encoder(exc.errors())
+        body = error_body(_rid(request), "validation_error", INVALID_MESSAGE, problems)
+        return JSONResponse(body, status_code=422)
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
@@ -229,7 +235,7 @@ def install_error_handlers(app: FastAPI) -> None:
         finally:
             request_id_var.reset(token)
         return JSONResponse(
-            error_body(request, INTERNAL_MESSAGE, "internal_error"),
+            error_body(_rid(request), "internal_error", INTERNAL_MESSAGE),
             status_code=500,
             # This response skips the middleware, so the headers they would set are added here.
             headers={**getattr(request.state, "security_headers", {}), REQUEST_ID_HEADER: _rid(request)},

@@ -12,6 +12,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.errors import error_body
 from app.core.request_context import REQUEST_ID_HEADER, clean_request_id, request_id_var
 
 access_log = logging.getLogger("app.access")
@@ -124,7 +125,7 @@ class BodySizeLimitMiddleware:
 
     async def _refuse(self, scope: Scope, send: Send) -> None:
         request_id = scope.get("state", {}).get("request_id", "-")
-        body = json.dumps({"detail": self._detail(), "code": "too_large", "request_id": request_id}).encode()
+        body = json.dumps(error_body(request_id, "too_large", self._detail())).encode()
         headers = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
         # Closing the connection tells the client to stop sending the rest of the body.
         headers.append((b"connection", b"close"))
@@ -282,9 +283,9 @@ class CsrfMiddleware:
         return "; ".join(parts)
 
     async def _refuse(self, scope: Scope, send: Send, code: str, has_token: bool) -> None:
-        detail = "The request did not come from this site's own page. Reload the page and try again."
+        message = "The request did not come from this site's own page. Reload the page and try again."
         request_id = scope.get("state", {}).get("request_id", "-")
-        body = json.dumps({"detail": detail, "code": code, "request_id": request_id}).encode()
+        body = json.dumps(error_body(request_id, code, message)).encode()
         out = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
         if not has_token:  # a client that lost the cookie gets a new one with the refusal, so its retry can work
             out.append((b"set-cookie", self._cookie(secrets.token_urlsafe(32)).encode()))
