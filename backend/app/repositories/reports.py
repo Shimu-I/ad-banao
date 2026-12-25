@@ -1,5 +1,7 @@
 """Problem reports with the person who wrote them."""
 
+from datetime import datetime
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -23,6 +25,11 @@ class ReportRepository(Repository[IssueReport]):
             stmt = stmt.where(IssueReport.id < before)
         rows = self.session.execute(stmt.order_by(IssueReport.id.desc()).limit(limit))
         return [(report, writer) for report, writer in rows]
+
+    def count_by_since(self, user_id: int, since: datetime) -> int:
+        """How many reports this person has sent since then."""
+        stmt = select(func.count()).select_from(IssueReport)
+        return self.session.scalar(stmt.where(IssueReport.user_id == user_id, IssueReport.created_at >= since)) or 0
 
     def count_open(self) -> int:
         """How many reports still wait for an answer."""

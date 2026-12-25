@@ -6,7 +6,6 @@ them; nothing here reads a module-level singleton.
 
 from contextlib import nullcontext
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from threading import BoundedSemaphore
 from typing import Annotated
 
@@ -21,10 +20,9 @@ from app.db.session import get_db
 from app.domain.catalog import Role
 from app.domain.email_policy import EmailPolicy
 from app.domain.generation import Provider
-from app.domain.security import hash_token
 from app.jobs.worker import JobWorker
-from app.repositories import SessionRepository
 from app.resources import AppResources
+from app.services.account_data import AccountDataService
 from app.services.accounts import needs_email_verification
 from app.services.activity_log import activity_log
 from app.services.ad_jobs import ad_job_handler
@@ -35,8 +33,10 @@ from app.services.auth import AuthService
 from app.services.catalogue import CatalogueService
 from app.services.email_policy import build_email_policy
 from app.services.jobs import JobService
+from app.services.notifications import NotificationService
 from app.services.profile import ProfileService
 from app.services.readiness import ReadinessService
+from app.services.reports import ReportService
 from app.services.uow import request_units
 from app.storage import Storage
 
@@ -169,29 +169,42 @@ def get_readiness_service(storage: FileStorage, db: Session = Depends(get_db)) -
 Readiness = Annotated[ReadinessService, Depends(get_readiness_service)]
 
 
+def get_account_data_service(storage: FileStorage, db: Session = Depends(get_db)) -> AccountDataService:
+    """Backup, restore and account deletion on this request's session."""
+    return AccountDataService(request_units(db, activity_log(db)), storage)
+
+
+AccountData = Annotated[AccountDataService, Depends(get_account_data_service)]
+
+
+def get_notification_service(db: Session = Depends(get_db)) -> NotificationService:
+    """The bell on this request's session; reading a message is not an activity, so it publishes nothing."""
+    return NotificationService(request_units(db))
+
+
+Notifications = Annotated[NotificationService, Depends(get_notification_service)]
+
+
+def get_report_service(db: Session = Depends(get_db)) -> ReportService:
+    """Problem reports from the ad maker on this request's session."""
+    return ReportService(request_units(db, activity_log(db)))
+
+
+Reports = Annotated[ReportService, Depends(get_report_service)]
+
+
 def get_current_session(
-    request: Request,
-    token: str | None = Cookie(default=None, alias=SESSION_COOKIE),
-    db: Session = Depends(get_db),
+    request: Request, auth: Auth, token: str | None = Cookie(default=None, alias=SESSION_COOKIE)
 ) -> UserSession:
     """Return the session for the cookie, or raise 401 (missing, unknown, expired) or 403 (suspended)."""
     if not token:
         raise UnauthorizedError("Not signed in")
-    row = SessionRepository(db).by_token_hash(hash_token(token))
-    if row is None:
-        raise UnauthorizedError("Not signed in")
-    expires = row.expires_at
-    if expires.tzinfo is None:  # SQLite returns naive datetimes
-        expires = expires.replace(tzinfo=UTC)
-    if expires <= datetime.now(UTC):
-        db.delete(row)
-        db.commit()
-        raise UnauthorizedError("Session expired. Sign in again.")
+    session = auth.current_session(token)
     # TODO(P3-01): the public id, once users have one; the access log reads this (RequestIdMiddleware)
-    request.state.user_id = row.user_id
-    if not row.user.is_active:
+    request.state.user_id = session.user_id
+    if not session.user.is_active:
         raise ForbiddenError("This account has been suspended.")
-    return row
+    return session
 
 
 def get_current_user(session: UserSession = Depends(get_current_session)) -> User:

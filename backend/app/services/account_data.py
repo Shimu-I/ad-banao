@@ -1,4 +1,4 @@
-"""A person's own data: a backup they can download, and removing the whole account.
+"""AccountDataService: a person's own data as a backup to download or restore, and removing the whole account.
 
 The backup is a ZIP with ``adbanao-backup.json`` (profile, brands, products, ads) and ``files/<key>`` for every picture
 the account uses. Picture keys are made from the picture's own SHA-256, so putting the same files back in later gives
@@ -10,32 +10,23 @@ import io
 import json
 import re
 import zipfile
+from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from sqlalchemy import String, cast, delete, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.db import activity
-from app.db.models import (
-    ActivityEvent,
-    Ad,
-    AdStatus,
-    Brand,
-    IssueReport,
-    Job,
-    Notification,
-    OneTimeCode,
-    PendingSignup,
-    Product,
-    User,
-    UserSession,
-    VerificationCheck,
-    VerificationReport,
-)
-from app.domain.catalog import Currency, Language
+from app.core.errors import BadRequestError, ConflictError, NotFoundError
+from app.db.models import Ad, AdStatus, Brand, Product, User
+from app.domain import events
+from app.domain.catalog import Currency, Language, Role
+from app.domain.events import DomainEvent
 from app.domain.images import CONTENT_TYPES, ImageRejected, inspect_image
+from app.domain.security import verify_password
+from app.repositories import AccountDataRepository, OwnedRows, UserRepository
+from app.services.uow import UnitOfWork
+from app.services.uploads import Picture
 from app.storage import Storage
 
 FORMAT = "adbanao-backup"
@@ -57,34 +48,18 @@ def _scene_files(scene: dict[str, Any] | None) -> list[str]:
     return keys
 
 
-class Account:
-    """Everything one person owns, read once."""
-
-    def __init__(self, db: Session, user: User) -> None:
-        """Load the person's brands, products and ads."""
-        self.user = user
-        self.brands = list(db.scalars(select(Brand).where(Brand.user_id == user.id).order_by(Brand.id)))
-        brand_ids = [b.id for b in self.brands]
-        self.products = list(
-            db.scalars(select(Product).where(Product.brand_id.in_(brand_ids)).order_by(Product.id)) if brand_ids else []
-        )
-        product_ids = [p.id for p in self.products]
-        self.ads = list(
-            db.scalars(select(Ad).where(Ad.product_id.in_(product_ids)).order_by(Ad.id)) if product_ids else []
-        )
-
-    def file_keys(self) -> list[str]:
-        """Every stored picture this account uses, once each."""
-        keys = [self.user.avatar_path, *(b.logo_path for b in self.brands), *(p.image_path for p in self.products)]
-        for ad in self.ads:
-            keys.append(ad.rendered_image_path)
-            keys.extend(_scene_files(ad.scene))
-        return sorted({k for k in keys if k and FILE_KEY.match(k)})
+def file_keys(owned: OwnedRows) -> list[str]:
+    """Every stored picture this account uses, once each."""
+    keys = [owned.user.avatar_path, *(b.logo_path for b in owned.brands), *(p.image_path for p in owned.products)]
+    for ad in owned.ads:
+        keys.append(ad.rendered_image_path)
+        keys.extend(_scene_files(ad.scene))
+    return sorted({k for k in keys if k and FILE_KEY.match(k)})
 
 
-def backup_document(account: Account) -> dict[str, Any]:
+def backup_document(owned: OwnedRows) -> dict[str, Any]:
     """The JSON half of the backup."""
-    user = account.user
+    user = owned.user
     return {
         "format": FORMAT,
         "version": VERSION,
@@ -107,7 +82,7 @@ def backup_document(account: Account) -> dict[str, Any]:
                 "tone_notes": b.tone_notes,
                 "is_archived": b.is_archived,
             }
-            for b in account.brands
+            for b in owned.brands
         ],
         "products": [
             {
@@ -126,7 +101,7 @@ def backup_document(account: Account) -> dict[str, Any]:
                 "image_sha256": p.image_sha256,
                 "is_archived": p.is_archived,
             }
-            for p in account.products
+            for p in owned.products
         ],
         "ads": [
             {
@@ -142,7 +117,7 @@ def backup_document(account: Account) -> dict[str, Any]:
                 "status": a.status.value,
                 "content_hash": a.content_hash,
             }
-            for a in account.ads
+            for a in owned.ads
         ],
     }
 
@@ -155,74 +130,17 @@ _README = (
 )
 
 
-def build_backup(account: Account, storage: Storage) -> bytes:
+def _backup_zip(document: dict[str, Any], keys: list[str], storage: Storage) -> bytes:
     """The whole backup as ZIP bytes (pictures are already compressed, so they are stored as they are)."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr(JSON_NAME, json.dumps(backup_document(account), ensure_ascii=False, indent=2))
+        zf.writestr(JSON_NAME, json.dumps(document, ensure_ascii=False, indent=2))
         zf.writestr("README.txt", _README)
-        for key in account.file_keys():
+        for key in keys:
             data = storage.get(key)
             if data is not None:
                 zf.writestr(zipfile.ZipInfo(f"files/{key}"), data, zipfile.ZIP_STORED)
     return out.getvalue()
-
-
-def _still_used(db: Session, key: str) -> bool:
-    """True when someone else's row still points at this stored file (the same picture can be shared by hash)."""
-    return bool(
-        db.scalar(
-            select(User.id)
-            .where(User.avatar_path == key)
-            .union_all(
-                select(Brand.id).where(Brand.logo_path == key),
-                select(Product.id).where(Product.image_path == key),
-                select(Ad.id).where(or_(Ad.rendered_image_path == key, cast(Ad.scene, String).like(f"%{key}%"))),
-            )
-            .limit(1)
-        )
-    )
-
-
-def delete_account(db: Session, user: User, storage: Storage, event: str) -> int:
-    """Remove the person and everything they made. Returns how many stored pictures were deleted.
-
-    The activity log keeps its lines but loses the link to the person; one line, with no name or email, records that
-    an account was deleted. Pictures go last, and only those no other account still uses.
-    """
-    account = Account(db, user)
-    keys = account.file_keys()
-    ad_ids = [a.id for a in account.ads]
-    product_ids = [p.id for p in account.products]
-    brand_ids = [b.id for b in account.brands]
-    email = user.email
-    if ad_ids:
-        report_ids = select(VerificationReport.id).where(VerificationReport.ad_id.in_(ad_ids))
-        db.execute(delete(VerificationCheck).where(VerificationCheck.report_id.in_(report_ids)))
-        db.execute(delete(VerificationReport).where(VerificationReport.ad_id.in_(ad_ids)))
-        db.execute(delete(Ad).where(Ad.id.in_(ad_ids)))
-    if product_ids:
-        db.execute(delete(Product).where(Product.id.in_(product_ids)))
-    if brand_ids:
-        db.execute(delete(Brand).where(Brand.id.in_(brand_ids)))
-    db.execute(delete(Notification).where(Notification.user_id == user.id))
-    db.execute(delete(IssueReport).where(IssueReport.user_id == user.id))
-    db.execute(delete(Job).where(Job.user_id == user.id))
-    db.execute(delete(OneTimeCode).where(OneTimeCode.user_id == user.id))
-    db.execute(delete(UserSession).where(UserSession.user_id == user.id))
-    db.execute(delete(PendingSignup).where(PendingSignup.email == email))
-    db.execute(update(ActivityEvent).where(ActivityEvent.user_id == user.id).values(user_id=None))
-    db.execute(update(ActivityEvent).where(ActivityEvent.actor_id == user.id).values(actor_id=None))
-    db.expire_all()
-    db.delete(db.get(User, user.id))
-    activity.record(db, event, None, detail="an account was deleted")
-    db.commit()
-    removed = 0
-    for key in keys:
-        if not _still_used(db, key):
-            storage.delete(key)
-            removed += 1
-    return removed
 
 
 MAX_ZIP_BYTES = 60 * 1024 * 1024
@@ -230,10 +148,6 @@ MAX_ENTRIES = 1000
 MAX_ENTRY_BYTES = 15 * 1024 * 1024
 MAX_TOTAL_BYTES = 150 * 1024 * 1024
 MAX_JSON_BYTES = 5 * 1024 * 1024
-
-
-class BackupRejectedError(ValueError):
-    """The uploaded file is not a backup this app can read; the message is safe to show the person."""
 
 
 def _text(value: object, limit: int) -> str | None:
@@ -257,29 +171,29 @@ def _money(value: object) -> Decimal | None:
 def _read_zip(raw: bytes) -> tuple[dict[str, Any], dict[str, bytes]]:
     """Open the ZIP safely: size limits first, then only the JSON and the picture files that are named right."""
     if len(raw) > MAX_ZIP_BYTES:
-        raise BackupRejectedError("That file is too large to be a backup.")
+        raise BadRequestError("That file is too large to be a backup.")
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw))
     except zipfile.BadZipFile:
-        raise BackupRejectedError("That is not a ZIP file.") from None
+        raise BadRequestError("That is not a ZIP file.") from None
     with zf:
         infos = zf.infolist()
         if len(infos) > MAX_ENTRIES or sum(i.file_size for i in infos) > MAX_TOTAL_BYTES:
-            raise BackupRejectedError("That backup is too large.")
+            raise BadRequestError("That backup is too large.")
         if any(i.file_size > MAX_ENTRY_BYTES for i in infos):
-            raise BackupRejectedError("That backup holds a file that is too large.")
+            raise BadRequestError("That backup holds a file that is too large.")
         try:
             meta = next(i for i in infos if i.filename == JSON_NAME)
         except StopIteration:
-            raise BackupRejectedError("That ZIP is not an AdBanao backup.") from None
+            raise BadRequestError("That ZIP is not an AdBanao backup.") from None
         if meta.file_size > MAX_JSON_BYTES:
-            raise BackupRejectedError("That backup is not readable.")
+            raise BadRequestError("That backup is not readable.")
         try:
             doc = json.loads(zf.read(meta))
         except (ValueError, zipfile.BadZipFile, RuntimeError):
-            raise BackupRejectedError("That backup is not readable.") from None
+            raise BadRequestError("That backup is not readable.") from None
         if not isinstance(doc, dict) or doc.get("format") != FORMAT or doc.get("version") != VERSION:
-            raise BackupRejectedError("That ZIP is not an AdBanao backup.")
+            raise BadRequestError("That ZIP is not an AdBanao backup.")
         files: dict[str, bytes] = {}
         for info in infos:
             name = info.filename
@@ -307,14 +221,8 @@ def _good_pictures(files: dict[str, bytes], storage: Storage) -> set[str]:
     return good
 
 
-def restore_backup(db: Session, user: User, raw: bytes, storage: Storage) -> dict[str, int]:
-    """Add the brands, products and ads from a backup to this account. Nothing existing is changed or removed.
-
-    Ads come back as drafts (they have to be checked again). Pictures missing from the ZIP are simply left out.
-    Returns how many brands, products and ads were added.
-    """
-    doc, files = _read_zip(raw)
-    good = _good_pictures(files, storage)
+def _add_contents(session: Session, user_id: int, doc: dict[str, Any], good: set[str]) -> dict[str, int]:
+    """Add the document's brands, products and ads to this account; only picture keys in good are kept."""
 
     def key(value: object) -> str | None:
         return value if isinstance(value, str) and value in good else None
@@ -325,7 +233,7 @@ def restore_backup(db: Session, user: User, raw: bytes, storage: Storage) -> dic
         if not name:
             continue
         brand = Brand(
-            user_id=user.id,
+            user_id=user_id,
             name=name,
             primary_colors=_strings(item.get("primary_colors")),
             secondary_colors=_strings(item.get("secondary_colors")),
@@ -334,8 +242,8 @@ def restore_backup(db: Session, user: User, raw: bytes, storage: Storage) -> dic
             tone_notes=_text(item.get("tone_notes"), 5000),
             is_archived=bool(item.get("is_archived")),
         )
-        db.add(brand)
-        db.flush()
+        session.add(brand)
+        session.flush()
         brand_map[item.get("id")] = brand.id
 
     product_map: dict[Any, int] = {}
@@ -359,8 +267,8 @@ def restore_backup(db: Session, user: User, raw: bytes, storage: Storage) -> dic
             image_sha256=_text(item.get("image_sha256"), 64),
             is_archived=bool(item.get("is_archived")),
         )
-        db.add(product)
-        db.flush()
+        session.add(product)
+        session.flush()
         product_map[item.get("id")] = product.id
 
     added_ads = 0
@@ -378,7 +286,7 @@ def restore_backup(db: Session, user: User, raw: bytes, storage: Storage) -> dic
                 scene["product_id"] = product_map[scene["product_id"]]
             else:
                 scene.pop("product_id", None)
-        db.add(
+        session.add(
             Ad(
                 product_id=product_map[item["product_id"]],
                 headline=_text(item.get("headline"), 300),
@@ -393,3 +301,86 @@ def restore_backup(db: Session, user: User, raw: bytes, storage: Storage) -> dic
         )
         added_ads += 1
     return {"brands": len(brand_map), "products": len(product_map), "ads": added_ads}
+
+
+class AccountDataService:
+    """Backup, restore and account deletion for one request.
+
+    Args:
+        units: Opens a unit of work (one transaction, events published after commit).
+        storage: Where pictures are kept; may be remote, so it is only called between units of work.
+    """
+
+    def __init__(self, units: Callable[[], UnitOfWork], storage: Storage) -> None:
+        """Keep the request's resources."""
+        self._units = units
+        self._storage = storage
+
+    def backup(self, user_id: int) -> Picture:
+        """Everything the person made, as a ZIP they can keep and restore later. The password is never in it."""
+        with self._units() as uow:
+            owned = AccountDataRepository(uow.session).owned_by(_account(uow, user_id))
+            document, keys = backup_document(owned), file_keys(owned)
+        data = _backup_zip(document, keys, self._storage)
+        with self._units() as uow:
+            uow.record(DomainEvent(events.BACKUP_DOWNLOADED, user_id))
+            uow.commit()
+        return Picture(data, "application/zip", filename=f"adbanao-backup-{datetime.now(UTC):%Y-%m-%d}.zip")
+
+    def restore(self, user_id: int, raw: bytes) -> dict[str, int]:
+        """Add the brands, products and ads from a backup to this account. Nothing existing is changed or removed.
+
+        Ads come back as drafts (they have to be checked again). Pictures missing from the ZIP are simply left out.
+
+        Returns:
+            How many brands, products and ads were added.
+
+        Raises:
+            BadRequestError: The file is not a backup this app can read.
+        """
+        doc, files = _read_zip(raw)
+        good = _good_pictures(files, self._storage)
+        with self._units() as uow:
+            counts = _add_contents(uow.session, user_id, doc, good)
+            detail = f"{counts['brands']} brands, {counts['products']} products, {counts['ads']} ads"
+            uow.record(DomainEvent(events.BACKUP_RESTORED, user_id, detail))
+            uow.commit()
+        return counts
+
+    def delete(self, user_id: int, password: str) -> None:
+        """Remove the person and everything they made. This cannot be undone.
+
+        The activity log keeps its lines but loses the link to the person; one line, with no name or email, records
+        that an account was deleted. Pictures go last, and only those no other account still uses.
+
+        Raises:
+            BadRequestError: The password is wrong.
+            ConflictError: The person is the only active admin.
+        """
+        with self._units() as uow:
+            user = _account(uow, user_id)
+            if not verify_password(password, user.password_hash):
+                raise BadRequestError("That password is not right.")
+            if user.role == Role.ADMIN and UserRepository(uow.session).count_active_admins() <= 1:
+                raise ConflictError("You are the only admin. Make someone else an admin before deleting this account.")
+            accounts = AccountDataRepository(uow.session)
+            owned = accounts.owned_by(user)
+            keys = file_keys(owned)
+            accounts.erase(owned)
+            uow.record(DomainEvent(events.ACCOUNT_DELETED, None, "an account was deleted"))
+            uow.commit()
+        for key in keys:
+            if not self._in_use(key):
+                self._storage.delete(key)
+
+    def _in_use(self, key: str) -> bool:
+        """Asked again for each picture, right before it goes: someone may have uploaded the same one meanwhile."""
+        with self._units() as uow:
+            return AccountDataRepository(uow.session).picture_in_use(key)
+
+
+def _account(uow: UnitOfWork, user_id: int) -> User:
+    user = UserRepository(uow.session).get(user_id)
+    if user is None:
+        raise NotFoundError("User not found")
+    return user

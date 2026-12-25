@@ -186,6 +186,31 @@ class AuthService:
             uow.record(DomainEvent(events.ADMIN_LOGIN, user.id))
             return self._start_session(uow, user, presented=presented, admin_verified=True)
 
+    def current_session(self, token: str) -> UserSession:
+        """The session a cookie token belongs to, with its account; an expired one is deleted.
+
+        Both rows are taken out of the database session, so reading them later starts no query. The transaction of this
+        lookup ends here: left open, it would last through every storage or AI call the request makes.
+
+        Raises:
+            UnauthorizedError: The token is unknown, or its session has expired.
+        """
+        with self._units() as uow:
+            sessions = SessionRepository(uow.session)
+            row = sessions.by_token_hash(hash_token(token))
+            if row is None:
+                raise UnauthorizedError("Not signed in")
+            expires = row.expires_at
+            if expires.tzinfo is None:  # SQLite returns naive datetimes
+                expires = expires.replace(tzinfo=UTC)
+            if expires <= datetime.now(UTC):
+                sessions.delete(row)
+                uow.commit()
+                raise UnauthorizedError("Session expired. Sign in again.")
+            for loaded in (row.user, row):
+                uow.session.expunge(loaded)
+            return row
+
     def sign_out(self, session_id: int) -> None:
         """End one session."""
         with self._units() as uow:

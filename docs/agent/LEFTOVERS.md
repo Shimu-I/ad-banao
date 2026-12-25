@@ -423,7 +423,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   now and passes; earlier "0 failures" results cover the GET routes only.
 - The links of API-FUZZ-002 cover brands and products. Ads are left out: a new ad needs a photo, which generated data has not.
 
-## P2 exit gate review (2026-12-25, commit 5485d57): not passed
+## P2 exit gate review (2026-12-25, commit 5485d57): not passed then; the failing points were fixed in P2-15
 | Criterion | Result | Evidence |
 |---|---|---|
 | Every router function <= 15 lines | fails | 3 of 76 routes, counted from `def` to the last line with docstring: `report_issue` 22, `delete_my_account` 20, `restore_from_backup` 17 |
@@ -442,4 +442,16 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Not in the gate's text, found on the way: pyproject.toml still has five Ruff exceptions whose TODO names a finished P2 task.
   products.py `PLR0913`/`PLR0917` (P2-06) is no longer needed. Still hit: `TRY003` (P2-03, 184 places), domain/ads.py `PLR0913`
   (P2-05, one function), domain/images.py `N818` (P2-03, `ImageRejected`), storage `PLC0415` (P2-01, 5 imports).
-- All fixes are P2-15. While it is open, traceability does not count P2 as finished, so the P2 cases are not enforced as due.
+- All of this was fixed in P2-15 (next section).
+
+## P2-15 Exit gate fixes
+- Measured again after the fix with the same probe: 42 kinds of outside call on 29 routes, none inside a transaction, inline and
+  with the job worker. backend/tests/integration/test_outbound_calls.py keeps it so; admin routes and the job worker are covered by
+  the probe only, not by that test.
+- Still open from the gate: every check green on the deploy branch, once the user has merged PR #203.
+- User decisions (2026-12-25): the Ruff exceptions `TRY003`, `N818` (ImageRejected) and `PLR0913` (build_scene) stay for good;
+  UT-EMAIL-011 uses p > 0.0001 (p > 0.01 failed a fair generator once in 100 runs). The other two exceptions are gone.
+- The activity lines of backup, restore and account deletion are now written after the commit (ADR 0018), like all others.
+- As before: if storage fails while a deleted account's pictures are removed, the account is gone, the person sees an error and
+  the remaining files stay as orphans. The file clean-up of P3 (IT-STOR-002) collects them.
+- Proposed catalogue rows are in the pull request; their tests carry REG-032..034, IT-UOW-002 or LINT-PY-004 for now.

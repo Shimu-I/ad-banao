@@ -5,6 +5,9 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed (P2-15)
+- Uploading a profile photo, downloading or restoring a backup and deleting an account no longer hold a database connection while pictures are read, stored or deleted.
+
 ### Changed (P2-14)
 - **Breaking for direct API callers:** every error body is now `{"error": {"code", "message", "details", "request_id"}}`.
 - **Breaking for direct API callers:** the lists of brands, products, ads and sent messages answer `{"items", "next_cursor"}` and take `cursor` instead of `offset`; notifications and reports have pages too. Admin Users and Activity keep numbered pages.

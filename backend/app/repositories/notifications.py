@@ -1,6 +1,8 @@
 """A person's own notifications."""
 
-from sqlalchemy import func, select
+from datetime import datetime
+
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.db.models import Notification
@@ -25,3 +27,8 @@ class NotificationRepository(Repository[Notification]):
         """How many this person has not read."""
         stmt = select(func.count()).select_from(Notification)
         return self.session.scalar(stmt.where(Notification.user_id == user_id, Notification.read_at.is_(None))) or 0
+
+    def mark_all_read(self, user_id: int, now: datetime) -> None:
+        """Mark every unread notification of this person read."""
+        unread = update(Notification).where(Notification.user_id == user_id, Notification.read_at.is_(None))
+        self.session.execute(unread.values(read_at=now))

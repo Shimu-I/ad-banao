@@ -31,13 +31,16 @@ that opened its own sessions from the app's sessionmaker would escape that rollb
 - One transaction with a row lock across the AI call: holds a connection for seconds on a free-tier pool.
 
 ## Consequences
-- No AI or storage call runs inside a transaction the service opened. The auth dependency's read still leaves a
-  transaction open until the service's first block ends; long AI calls leave the request in P2-08 (jobs).
+- No AI or storage call runs inside a transaction the service opened. Long AI calls leave the request in P2-08 (jobs).
+- Since P2-15 the sign-in check ends its own transaction too: `AuthService.current_session` returns the session and its
+  account detached from the database session, so a route starts with no transaction open and reading `user.id` runs no query.
+  To change the account, a service loads it again in its own unit of work.
 - Two concurrent edits of one ad: the second gets 409 instead of silently overwriting the first.
 - An activity line can be missing if its write fails after a commit; the failure is in the log.
 - Tests that imported `render_scene`/`check_choices` from `app.domain.ads` import them from `app.rendering.drawing`.
 - CatalogueService (P2-06) follows the same pattern for brands and products; its uploads screen and store the picture
   between two transactions, and an `IntegrityError` at commit becomes the name Conflict.
-- AuthService, ProfileService and AdminService (P2-07) follow the same pattern. Emails are sent between two transactions.
+- AuthService, ProfileService and AdminService (P2-07), AccountDataService, NotificationService and ReportService (P2-15) follow the same
+  pattern. Emails are sent between two transactions.
   Admin controls carry `DomainEvent.actor_id`, so their audit line too is written after the change is committed. Creating
   an account, telling the admins and opening its first session are now one transaction instead of three.

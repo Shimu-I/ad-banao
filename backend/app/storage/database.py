@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.db.models import StoredFile
 from app.storage.errors import StorageUnavailableError
 from app.storage.keys import check_key
 
@@ -24,8 +25,6 @@ class DatabaseStorage:
 
     def put(self, key: str, data: bytes, content_type: str = "application/octet-stream") -> None:
         """Store or replace the bytes under the key."""
-        from app.db.models import StoredFile
-
         check_key(key)
         with self._session() as db:
             row = db.get(StoredFile, key)
@@ -38,23 +37,17 @@ class DatabaseStorage:
 
     def get(self, key: str) -> bytes | None:
         """Return the bytes for the key, or None."""
-        from app.db.models import StoredFile
-
         with self._session() as db:
             row = db.get(StoredFile, check_key(key))
             return bytes(row.data) if row else None
 
     def exists(self, key: str) -> bool:
         """True when the key is stored."""
-        from app.db.models import StoredFile
-
         with self._session() as db:
             return db.get(StoredFile, check_key(key)) is not None
 
     def delete(self, key: str) -> None:
         """Remove the key, if present."""
-        from app.db.models import StoredFile
-
         with self._session() as db:
             row = db.get(StoredFile, check_key(key))
             if row is not None:
@@ -63,8 +56,6 @@ class DatabaseStorage:
 
     def check(self) -> None:
         """Raise StorageUnavailableError unless the table of files can be read."""
-        from app.db.models import StoredFile
-
         try:
             with self._session() as db:
                 db.execute(select(StoredFile.key).limit(1))
