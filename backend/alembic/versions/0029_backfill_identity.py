@@ -10,7 +10,6 @@ Revises: 0028
 
 import logging
 from collections.abc import Iterator
-from contextlib import contextmanager
 
 import sqlalchemy as sa
 
@@ -59,15 +58,13 @@ BACK = (
 )
 
 
-@contextmanager
-def _without_updated_at(connection: sa.Connection) -> Iterator[None]:
-    """Moving values is not a change of the account, so users.updated_at must stay."""
-    postgresql = connection.dialect.name == "postgresql"
-    if postgresql:
-        op.execute("ALTER TABLE users DISABLE TRIGGER trg_users_set_updated_at")
-    yield
-    if postgresql:
-        op.execute("ALTER TABLE users ENABLE TRIGGER trg_users_set_updated_at")
+def _updated_at_trigger(connection: sa.Connection, state: str) -> None:
+    """Moving values is not a change of the account, so users.updated_at must stay.
+
+    When a statement fails in between, the rollback of the migration also brings the trigger back.
+    """
+    if connection.dialect.name == "postgresql":
+        op.execute(f"ALTER TABLE users {state} TRIGGER trg_users_set_updated_at")
 
 
 def _batches(connection: sa.Connection) -> Iterator[list[tuple[int, str]]]:
@@ -89,22 +86,24 @@ def upgrade() -> None:
     connection = op.get_bind()
     taken = set(connection.scalars(sa.text("SELECT canonical_email FROM users WHERE canonical_email IS NOT NULL")))
     set_canonical = sa.text("UPDATE users SET canonical_email = :canonical WHERE id = :id AND canonical_email IS NULL")
-    with _without_updated_at(connection):
-        for accounts in _batches(connection):
-            _copy(FORWARD, connection, accounts)
-            found = []
-            for user_id, email in accounts:
-                canonical = canonical_email(email)
-                if canonical not in taken:
-                    taken.add(canonical)
-                    found.append({"id": user_id, "canonical": canonical})
-            if found:
-                connection.execute(set_canonical, found)
+    _updated_at_trigger(connection, "DISABLE")
+    for accounts in _batches(connection):
+        _copy(FORWARD, connection, accounts)
+        found = []
+        for user_id, email in accounts:
+            canonical = canonical_email(email)
+            if canonical not in taken:
+                taken.add(canonical)
+                found.append({"id": user_id, "canonical": canonical})
+        if found:
+            connection.execute(set_canonical, found)
+    _updated_at_trigger(connection, "ENABLE")
 
 
 def downgrade() -> None:
     """Copy the current values back to the old columns."""
     connection = op.get_bind()
-    with _without_updated_at(connection):
-        for accounts in _batches(connection):
-            _copy(BACK, connection, accounts)
+    _updated_at_trigger(connection, "DISABLE")
+    for accounts in _batches(connection):
+        _copy(BACK, connection, accounts)
+    _updated_at_trigger(connection, "ENABLE")

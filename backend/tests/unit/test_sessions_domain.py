@@ -35,7 +35,7 @@ def test_use_is_noted_once_an_hour():
 def test_the_address_digest_needs_the_session_token():
     browser = Browser("Firefox", "203.0.113.9")
 
-    assert browser.address_hash("token-a") == browser.address_hash("token-a")
+    assert browser.address_hash("token-a") == Browser("Chrome", "203.0.113.9").address_hash("token-a")
     assert browser.address_hash("token-a") != browser.address_hash("token-b")
     assert Browser("Firefox", None).address_hash("token-a") is None
 
