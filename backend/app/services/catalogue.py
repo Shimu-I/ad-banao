@@ -17,6 +17,7 @@ from app.core.config import Settings
 from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
 from app.db.models import Brand, Product
 from app.domain import events
+from app.domain.catalog import FileKind
 from app.domain.events import DomainEvent
 from app.domain.generation import Provider, generate_copy
 from app.domain.grounding import facts_from_product
@@ -26,7 +27,6 @@ from app.domain.images import (
     ImageInfo,
     ImageRejected,
     inspect_image,
-    save_image,
 )
 from app.domain.normalize import price_pair_problem
 from app.domain.pagination import cut_page
@@ -51,6 +51,7 @@ from app.schemas.profiles import (
     Readiness,
     ReadinessIssue,
 )
+from app.services.files import StorageService, StoredImage, register
 from app.services.text_checks import reject_bad_words
 from app.services.uow import UnitOfWork
 from app.services.uploads import NOT_CHECKED_MESSAGE, Picture, image_error, screen_photo, stored_picture
@@ -67,7 +68,7 @@ PRODUCT_ARCHIVED = "Product is archived; restore it first"
 class _Upload:
     """A checked picture, stored, with the warnings to show."""
 
-    key: str
+    image: StoredImage
     info: ImageInfo
     warnings: list[ImageWarningRead]
 
@@ -171,10 +172,10 @@ class CatalogueService:
         """Check a logo (size, kind, adult content), store it unchanged and put it on the brand."""
         with self._units() as uow:
             _editable_brand(uow, scope(uow, user_id), brand_id)
-        upload = self._store_checked(data, "brands", min_side=MIN_SIDE_LOGO, reject_below=MIN_SIDE_LOGO)
+        upload = self._store_checked(data, FileKind.LOGO, min_side=MIN_SIDE_LOGO, reject_below=MIN_SIDE_LOGO)
         with self._units() as uow:
             brand = _editable_brand(uow, scope(uow, user_id), brand_id)
-            brand.logo_path = upload.key
+            brand.logo_file = register(uow, brand.workspace_id, user_id, upload.image)
             uow.record(DomainEvent(events.BRAND_LOGO_UPLOADED, user_id, brand.name))
             return BrandLogoResult(brand=_commit_brand(uow, brand), warnings=upload.warnings)
 
@@ -270,7 +271,7 @@ class CatalogueService:
         """
         with self._units() as uow:
             _editable_product(uow, scope(uow, user_id), product_id)
-        upload = self._store_checked(data, "products", min_side=MIN_SIDE_PRODUCT)
+        upload = self._store_checked(data, FileKind.PRODUCT_PHOTO, min_side=MIN_SIDE_PRODUCT)
         with self._units() as uow:
             product = _editable_product(uow, scope(uow, user_id), product_id)
             warnings = list(upload.warnings)
@@ -280,8 +281,7 @@ class CatalogueService:
             if duplicate is not None:
                 message = f"The same photo is already used by product #{duplicate.id} ({duplicate.name})."
                 warnings.insert(len(upload.info.warnings), ImageWarningRead(code="duplicate_image", message=message))
-            product.image_path = upload.key
-            product.image_sha256 = upload.info.sha256
+            product.photo = register(uow, product.workspace_id, user_id, upload.image)
             uow.record(DomainEvent(events.PRODUCT_PHOTO_UPLOADED, user_id, product.name))
             return ProductImageResult(product=_commit_product(uow, product), warnings=warnings)
 
@@ -327,7 +327,7 @@ class CatalogueService:
 
     # --- helpers -------------------------------------------------------------------------------------------------
 
-    def _store_checked(self, data: bytes, folder: str, *, min_side: int, reject_below: int = 0) -> _Upload:
+    def _store_checked(self, data: bytes, kind: FileKind, *, min_side: int, reject_below: int = 0) -> _Upload:
         """Inspect, screen and store a picture; runs with no transaction open (the screen and storage are remote)."""
         try:
             info = inspect_image(data, min_side=min_side, reject_below=reject_below)
@@ -336,7 +336,7 @@ class CatalogueService:
         warnings = [ImageWarningRead(code=w.code, message=w.message) for w in info.warnings]
         if screen_photo(self._photo_checkers, data) == "failed":
             warnings.append(ImageWarningRead(code="photo_not_checked", message=NOT_CHECKED_MESSAGE))
-        return _Upload(save_image(data, info, self._storage, folder), info, warnings)
+        return _Upload(StorageService(self._storage).save(data, info, kind), info, warnings)
 
 
 def _owned_brand(uow: UnitOfWork, workspace_id: int, brand_id: int, *, lock: bool = False) -> Brand:

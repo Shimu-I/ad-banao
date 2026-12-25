@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import BadRequestError, ConflictError, NotFoundError
 from app.db.catalogue_values import SPEC_NAME_LENGTH
-from app.db.models import Ad, AdStatus, Brand, Product, User
+from app.db.models import Ad, AdStatus, Brand, File, Product, User
 from app.domain import events
 from app.domain.catalog import Currency, Language, Role
 from app.domain.events import DomainEvent
@@ -33,12 +33,14 @@ from app.domain.security import DUMMY_HASH, verify_password
 from app.repositories import (
     AccountDataRepository,
     BrandRepository,
+    FileRepository,
     OwnedRows,
     ProductRepository,
     UserRepository,
     WorkspaceRepository,
 )
 from app.schemas.profiles import normalize_hex_color
+from app.services.files import StoredImage, register, stored_image
 from app.services.uow import UnitOfWork
 from app.services.uploads import Picture
 from app.services.workspaces import scope
@@ -265,9 +267,9 @@ def _read_zip(raw: bytes) -> tuple[dict[str, Any], dict[str, bytes]]:
     return doc, files
 
 
-def _good_pictures(files: dict[str, bytes], storage: Storage) -> set[str]:
-    """Store each picture that really is the image its name says (SHA-256); return the keys that are safe to use."""
-    good: set[str] = set()
+def _good_pictures(files: dict[str, bytes], storage: Storage) -> dict[str, StoredImage]:
+    """Store each picture that really is the image its name says (SHA-256); return them by key."""
+    good: dict[str, StoredImage] = {}
     for key, data in files.items():
         stem, _, ext = key.rpartition("/")[2].partition(".")
         if hashlib.sha256(data).hexdigest() != stem:
@@ -280,18 +282,34 @@ def _good_pictures(files: dict[str, bytes], storage: Storage) -> set[str]:
             continue
         if not storage.exists(key):
             storage.put(key, data, CONTENT_TYPES[info.extension])
-        good.add(key)
+        good[key] = stored_image(key, info)
     return good
 
 
+class _Pictures:
+    """The backup's good pictures; one that is used becomes a file of the workspace."""
+
+    def __init__(self, good: dict[str, StoredImage], add: Callable[[StoredImage], File]) -> None:
+        self._good = good
+        self._add = add
+        self._files: dict[str, File] = {}
+
+    def file(self, key: object) -> File | None:
+        if not isinstance(key, str) or key not in self._good:
+            return None
+        if key not in self._files:
+            self._files[key] = self._add(self._good[key])
+        return self._files[key]
+
+    def key(self, key: object) -> str | None:
+        file = self.file(key)
+        return file.storage_key if file else None
+
+
 def _add_contents(
-    session: Session, workspace_id: int, user_id: int, doc: dict[str, Any], good: set[str]
+    session: Session, workspace_id: int, user_id: int, doc: dict[str, Any], pictures: _Pictures
 ) -> dict[str, int]:
-    """Add the document's brands, products and ads to this workspace; only picture keys in good are kept."""
-
-    def key(value: object) -> str | None:
-        return value if isinstance(value, str) and value in good else None
-
+    """Add the document's brands, products and ads to this workspace; only good pictures are kept."""
     brands, products = BrandRepository(session), ProductRepository(session)
     brand_name = _FreeNames(200, partial(brands.name_taken, workspace_id))
     product_names: dict[int, _FreeNames] = {}
@@ -308,7 +326,7 @@ def _add_contents(
             primary_colors=_colors(item.get("primary_colors")),
             secondary_colors=_colors(item.get("secondary_colors")),
             fonts=_strings(item.get("fonts")),
-            logo_path=key(item.get("logo_key")),
+            logo_file=pictures.file(item.get("logo_key")),
             tone_notes=_text(item.get("tone_notes"), 5000),
             is_archived=archived,
         )
@@ -334,11 +352,12 @@ def _add_contents(
             unit=_text(item.get("unit"), 50),
             specs=_specs(item.get("specs")),
             key_features=_strings(item.get("key_features")),
-            image_path=key(item.get("image_key")),
-            image_sha256=_text(item.get("image_sha256"), 64),
             is_archived=archived,
         )
         product.allow_claims(_strings(item.get("allowed_claims")), user_id)
+        photo = pictures.file(item.get("image_key"))
+        if photo is not None:
+            product.photo = photo
         session.add(product)
         session.flush()
         product_map[item.get("id")] = product.id
@@ -352,7 +371,7 @@ def _add_contents(
             scene = dict(scene)
             for name in ("photo_key", "logo_key", "background"):
                 value = scene.get(name)
-                if isinstance(value, str) and value.removeprefix("ai:") not in good:
+                if isinstance(value, str) and pictures.key(value.removeprefix("ai:")) is None:
                     scene[name] = None
             if scene.get("product_id") in product_map:
                 scene["product_id"] = product_map[scene["product_id"]]
@@ -367,7 +386,7 @@ def _add_contents(
                 description=_text(item.get("description"), 5000),
                 language=(_text(item.get("language"), 10) or Language.EN),
                 template_name=_text(item.get("template_name"), 100),
-                rendered_image_path=key(item.get("rendered_image_key")),
+                rendered_image_path=pictures.key(item.get("rendered_image_key")),
                 scene=scene,
                 status=AdStatus.DRAFT,
             )
@@ -417,7 +436,9 @@ class AccountDataService:
         good = _good_pictures(files, self._storage)
         with self._units() as uow:
             try:
-                counts = _add_contents(uow.session, scope(uow, user_id), user_id, doc, good)
+                workspace_id = scope(uow, user_id)
+                pictures = _Pictures(good, partial(register, uow, workspace_id, user_id))
+                counts = _add_contents(uow.session, workspace_id, user_id, doc, pictures)
             except IntegrityError as exc:
                 raise ConflictError(NAME_TAKEN_MEANWHILE) from exc
             detail = f"{counts['brands']} brands, {counts['products']} products, {counts['ads']} ads"
@@ -446,11 +467,12 @@ class AccountDataService:
             if workspaces.any_shared(owned_ids):
                 raise ConflictError("Other people work in your workspace. Remove them before deleting this account.")
             accounts = AccountDataRepository(uow.session)
-            keys = file_keys(accounts.owned_by(user, owned_ids))
+            keys = set(file_keys(accounts.owned_by(user, owned_ids)))
+            keys.update(FileRepository(uow.session).keys_of(user_id, owned_ids))  # also what no ad shows any more
             accounts.erase(user, owned_ids)
             uow.record(DomainEvent(events.ACCOUNT_DELETED, None, "an account was deleted"))
             uow.commit()
-        for key in keys:
+        for key in sorted(keys):
             if not self._in_use(key):
                 self._storage.delete(key)
 

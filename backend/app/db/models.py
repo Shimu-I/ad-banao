@@ -16,6 +16,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Column,
@@ -53,7 +54,17 @@ from app.db.conventions import (
 )
 from app.db.session import Base
 from app.db.workspace_triggers import WorkspaceFromTrigger
-from app.domain.catalog import AccountStatus, BrandTrait, ColorRole, Currency, FactorKind, Language, Role, WordRule
+from app.domain.catalog import (
+    AccountStatus,
+    BrandTrait,
+    ColorRole,
+    Currency,
+    FactorKind,
+    FileKind,
+    Language,
+    Role,
+    WordRule,
+)
 from app.domain.jobs import MAX_ATTEMPTS, JobStatus
 from app.domain.sessions import USER_AGENT_LENGTH
 
@@ -108,6 +119,11 @@ def _enum(enum_cls: type[enum.Enum]) -> Enum:
 _READ_WORKSPACE_BACK = {"eager_defaults": False}
 
 
+def _one_of(column: str, values: type[enum.Enum]) -> CheckConstraint:
+    allowed = ", ".join(f"'{one.value}'" for one in values)
+    return CheckConstraint(f"{column} in ({allowed})", name=column)
+
+
 class User(PublicIdMixin, TimestampMixin, Base):
     """An account: profile, role, status and whether the email is confirmed.
 
@@ -140,9 +156,7 @@ class User(PublicIdMixin, TimestampMixin, Base):
     suspended_reason: Mapped[str | None] = mapped_column(String(300))
     # Set when the person typed the code we emailed. Empty = the address was never confirmed.
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    avatar_path: Mapped[str | None] = mapped_column(
-        String(300)
-    )  # the person's own profile photo, already cropped by them
+    avatar_file_id: Mapped[int | None] = mapped_column(ForeignKey("files.id", ondelete="RESTRICT"), index=True)
     # TODO(P3-11): drop these four. Typed codes live in one_time_codes since migration 0029; nothing reads these.
     email_code_hash: Mapped[str | None] = mapped_column(String(64), deferred=True)
     email_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), deferred=True)
@@ -152,11 +166,17 @@ class User(PublicIdMixin, TimestampMixin, Base):
     sessions: Mapped[list["UserSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     credential: Mapped["UserCredential | None"] = relationship(cascade="all, delete-orphan")
     factors: Mapped[list["AdminFactor"]] = relationship(cascade="all, delete-orphan")
+    avatar_file: Mapped["File | None"] = relationship(foreign_keys=[avatar_file_id])
 
     @property
     def has_avatar(self) -> bool:
         """True when the user has a stored profile photo."""
-        return self.avatar_path is not None
+        return self.avatar_file_id is not None
+
+    @property
+    def avatar_path(self) -> str | None:
+        """Storage key of the person's own profile photo, already cropped by them."""
+        return self.avatar_file.storage_key if self.avatar_file else None
 
     @property
     def is_active(self) -> bool:
@@ -338,6 +358,46 @@ class ActivityEvent(Base):
     actor: Mapped["User | None"] = relationship(foreign_keys=[actor_id])
 
 
+class File(PublicIdMixin, Base):
+    """A stored picture: what it is and who it belongs to. The bytes are in the storage under `storage_key`.
+
+    The key is made from the content, so the same photo in two workspaces is stored once and has a row in each.
+    """
+
+    __tablename__ = "files"
+    __table_args__ = (
+        _one_of("kind", FileKind),
+        UniqueConstraint("workspace_id", "id"),
+        UniqueConstraint("workspace_id", "storage_key"),
+        Index(
+            "ix_files_created_by_storage_key",
+            "created_by",
+            "storage_key",
+            unique=True,
+            postgresql_where=sa_text("workspace_id IS NULL"),
+            sqlite_where=sa_text("workspace_id IS NULL"),
+        ),
+    )
+
+    id: Mapped[PrimaryKey]
+    # Empty for what belongs to no workspace: profile photos (created_by says whose) and the app's own backgrounds.
+    workspace_id: Mapped[int | None] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(20))
+    storage_key: Mapped[str] = mapped_column(String(500), index=True)
+    mime_type: Mapped[str] = mapped_column(String(100))
+    # Known for every file stored since P3-05; empty where the migration could not tell without reading the bytes.
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    byte_size: Mapped[int | None] = mapped_column(BigInteger)
+    width: Mapped[int | None]
+    height: Mapped[int | None]
+    created_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", use_alter=True),  # users link back to files (avatar_file_id)
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Workspace(PublicIdMixin, TimestampMixin, ArchiveMixin, Base):
     """The tenant: it owns brands, products and ads (ADR 0010). Everybody has their own; others can be members."""
 
@@ -348,7 +408,10 @@ class Workspace(PublicIdMixin, TimestampMixin, ArchiveMixin, Base):
     slug: Mapped[str] = mapped_column(String(60), unique=True)  # for web addresses; random until somebody chooses one
     phone: Mapped[str | None] = mapped_column(String(30))
     default_locale: Mapped[str] = mapped_column(String(5), default=Language.EN, server_default=Language.EN.value)
-    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", use_alter=True),  # users link to files, which link to workspaces
+        index=True,
+    )
 
 
 class WorkspaceMember(Base):
@@ -361,11 +424,6 @@ class WorkspaceMember(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
     role: Mapped[str] = mapped_column(String(10))
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
-
-
-def _one_of(column: str, values: type[enum.Enum]) -> CheckConstraint:
-    allowed = ", ".join(f"'{one.value}'" for one in values)
-    return CheckConstraint(f"{column} in ({allowed})", name=column)
 
 
 def _touch(row: "Brand | Product") -> None:
@@ -394,6 +452,7 @@ class Brand(PublicIdMixin, TimestampMixin, _Archivable, Base):
     __tablename__ = "brands"
     __table_args__ = (
         UniqueConstraint("workspace_id", "id"),
+        ForeignKeyConstraint(["workspace_id", "logo_file_id"], ["files.workspace_id", "files.id"], ondelete="RESTRICT"),
         Index(
             "ix_brands_workspace_id_lower_name",
             "workspace_id",
@@ -413,7 +472,7 @@ class Brand(PublicIdMixin, TimestampMixin, _Archivable, Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     name: Mapped[str] = mapped_column(String(200), index=True)
     fonts: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
-    logo_path: Mapped[str | None] = mapped_column(String(500))
+    logo_file_id: Mapped[int | None] = mapped_column(BIG_ID, index=True)
     tone_notes: Mapped[str | None] = mapped_column(Text)
 
     owner: Mapped["User"] = relationship()
@@ -423,6 +482,12 @@ class Brand(PublicIdMixin, TimestampMixin, _Archivable, Base):
     colors: Mapped[list["BrandColor"]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True, order_by="BrandColor.position"
     )
+    logo_file: Mapped["File | None"] = relationship(primaryjoin="File.id == foreign(Brand.logo_file_id)")
+
+    @property
+    def logo_path(self) -> str | None:
+        """Storage key of the logo."""
+        return self.logo_file.storage_key if self.logo_file else None
 
     @property
     def primary_colors(self) -> list[str]:
@@ -529,8 +594,6 @@ class Product(PublicIdMixin, TimestampMixin, _Archivable, Base):
         String(3), ForeignKey("currencies.code", ondelete="RESTRICT"), default=Currency.BDT
     )
     unit: Mapped[str | None] = mapped_column(String(50))  # e.g. "500g", "1L"
-    image_path: Mapped[str | None] = mapped_column(String(500))
-    image_sha256: Mapped[str | None] = mapped_column(String(64))  # original photo fingerprint
 
     original_price: Mapped[Decimal | None] = synonym("compare_at_price")  # its name in the API
 
@@ -546,6 +609,40 @@ class Product(PublicIdMixin, TimestampMixin, _Archivable, Base):
     spec_rows: Mapped[list["ProductSpec"]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True, order_by="ProductSpec.key"
     )
+
+    images: Mapped[list["ProductImage"]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="ProductImage.position",
+        primaryjoin="Product.id == foreign(ProductImage.product_id)",
+    )
+
+    @property
+    def photo(self) -> "File | None":
+        """The original photo the ads show."""
+        return next((image.file for image in self.images if image.is_primary), None)
+
+    @photo.setter
+    def photo(self, file: "File") -> None:
+        image = next((image for image in self.images if image.is_primary), None)
+        if image is None:
+            place = max((image.position for image in self.images), default=-1) + 1
+            self.images.append(ProductImage(workspace_id=file.workspace_id, position=place, is_primary=True, file=file))
+        elif image.file is not file:
+            image.file = file
+        else:
+            return
+        _touch(self)
+
+    @property
+    def image_path(self) -> str | None:
+        """Storage key of the photo."""
+        return self.photo.storage_key if self.photo else None
+
+    @property
+    def image_sha256(self) -> str | None:
+        """Fingerprint of the original photo."""
+        return self.photo.sha256 if self.photo else None
 
     @property
     def key_features(self) -> list[str]:
@@ -588,6 +685,34 @@ class Product(PublicIdMixin, TimestampMixin, _Archivable, Base):
             _touch(self)
 
 
+class ProductImage(Base):
+    """A picture of a product. One is the primary: the original photo, which ads show."""
+
+    __tablename__ = "product_images"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "product_id"], ["products.workspace_id", "products.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(["workspace_id", "file_id"], ["files.workspace_id", "files.id"], ondelete="RESTRICT"),
+        UniqueConstraint("product_id", "file_id"),
+        Index(
+            "ix_product_images_product_id_primary",
+            "product_id",
+            unique=True,
+            postgresql_where=sa_text("is_primary"),
+            sqlite_where=sa_text("is_primary"),
+        ),
+    )
+
+    product_id: Mapped[int] = mapped_column(BIG_ID, primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)  # from 0
+    workspace_id: Mapped[int] = mapped_column(BIG_ID)
+    file_id: Mapped[int] = mapped_column(BIG_ID, index=True)
+    is_primary: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+
+    file: Mapped[File] = relationship(primaryjoin="File.id == foreign(ProductImage.file_id)")
+
+
 class ProductFeature(Base):
     """One selling point."""
 
@@ -620,15 +745,19 @@ class ProductSpec(Base):
     value: Mapped[str | float | bool] = mapped_column(JSON_DOCUMENT)  # JSON keeps 5, "5" and true apart
 
 
-# Until P3-11: the code before P3-04 writes these, nothing reads them (ADR 0027).
+# Until P3-11: older code writes these, nothing reads them (ADR 0027 and 0028).
+keep_unmapped(User, Column("avatar_path", String(300)))
 keep_unmapped(
     Brand,
+    Column("logo_path", String(500)),
     Column("primary_colors", JSON_DOCUMENT, nullable=False, server_default="[]"),
     Column("secondary_colors", JSON_DOCUMENT, nullable=False, server_default="[]"),
     Column("is_archived", Boolean, nullable=False, server_default=sa_false()),
 )
 keep_unmapped(
     Product,
+    Column("image_path", String(500)),
+    Column("image_sha256", String(64)),
     Column("original_price", Numeric(12, 2)),
     Column("specs", JSON_DOCUMENT, nullable=False, server_default="{}"),
     Column("allowed_claims", JSON_DOCUMENT, nullable=False, server_default="[]"),

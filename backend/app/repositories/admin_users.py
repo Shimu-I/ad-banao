@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.db.models import ActivityEvent, Ad, Brand, Product, User, UserSession
 from app.domain import events
 from app.domain.catalog import AccountStatus, Language, Role
+from app.repositories.catalogue import brand_details, product_details
 
 SORT_COLUMNS = ("joined", "last_active", "name", "email", "sign_ins", "brands", "products", "ads")
 """What the user list can be sorted by."""
@@ -90,9 +91,10 @@ class AdminUserRepository:
     def made_by(self, user_id: int, limit: int) -> MadeByUser:
         """The account's brands, products and ads, newest first, up to limit of each."""
         owned = Brand.user_id == user_id
-        brands = select(Brand).where(owned).order_by(Brand.created_at.desc(), Brand.id.desc())
+        brands = select(Brand).options(*brand_details()).where(owned).order_by(Brand.created_at.desc(), Brand.id.desc())
         products = (
             select(Product, Brand.name)
+            .options(*product_details())
             .join(Brand, Product.brand_id == Brand.id)
             .where(owned)
             .order_by(Product.created_at.desc(), Product.id.desc())

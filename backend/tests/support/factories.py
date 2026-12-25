@@ -26,6 +26,7 @@ from app.db.models import (
     Brand,
     CheckModule,
     CheckResult,
+    File,
     Product,
     StoredFile,
     User,
@@ -93,7 +94,6 @@ class UserFactory(ModelFactory[User]):
     status = "active"
     canonical_email = None
     phone = None
-    avatar_path = None
 
     @classmethod
     def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
@@ -203,7 +203,6 @@ class BrandFactory(ModelFactory[Brand]):
 
     __model__ = Brand
     fonts: ClassVar[list[str]] = []
-    logo_path = None
     tone_notes = None
     archived_at = None
 
@@ -240,20 +239,51 @@ class BrandFactory(ModelFactory[Brand]):
         return created_at
 
 
+class FileFactory(ModelFactory[File]):
+    """A stored product photo; give it a workspace, or none for a profile photo."""
+
+    __model__ = File
+    kind = "product_photo"
+    mime_type = "image/jpeg"
+    byte_size = 1000
+    width = 800
+    height = 800
+    deleted_at = None
+
+    @post_generated
+    @classmethod
+    def storage_key(cls, sha256: str) -> str:
+        """The key made from the hash."""
+        return f"products/{sha256}.jpg"
+
+    @classmethod
+    def created_at(cls) -> datetime:
+        """When it was stored."""
+        return cls.moment()
+
+
 class ProductFactory(ModelFactory[Product]):
     """A product with a price in taka (2 decimals) and two features."""
 
     __model__ = Product
     compare_at_price = None
     unit = None
-    image_path = None
-    image_sha256 = None
     archived_at = None
 
     @classmethod
     def parents(cls) -> dict[str, type[ModelFactory[Any]]]:
         """Built when not given: `brand`."""
         return {"brand": BrandFactory}
+
+    @classmethod
+    def create_sync(cls, **kwargs: Any) -> Product:
+        """Save a product; `image_sha256=...` gives it a photo with that fingerprint, a file of its workspace."""
+        sha256 = kwargs.pop("image_sha256", None)
+        product = super().create_sync(**kwargs)
+        if sha256 is not None:
+            product.photo = FileFactory.create_sync(workspace_id=product.workspace_id, sha256=sha256)
+            cls.__session__.commit()
+        return product
 
     @classmethod
     def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
@@ -420,7 +450,7 @@ def reseed(seed: int = SEED) -> None:
     """Reset every factory's Random and Faker (they share both) to `seed`."""
     ModelFactory.__faker__.unique.clear()
     ModelFactory.seed_random(seed)
-    for factory in ALL:
+    for factory in (*ALL, FileFactory):  # a file is only made for a product that asks for one
         factory.__random__ = ModelFactory.__random__
 
 

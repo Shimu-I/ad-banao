@@ -32,6 +32,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0025](0025-identity-split.md) | Passwords, admin factors and codes leave the users table; idle sessions end; one account per mailbox | Proposed (P3-02) |
 | [0026](0026-workspace-roles-and-triggers.md) | Workspace roles, the X-Workspace header and triggers for the previous code | Proposed (P3-03) |
 | [0027](0027-catalogue-tables.md) | Details of brands and products in tables, and names the database keeps unique | Proposed (P3-04) |
+| [0028](0028-files-catalogue.md) | One row per stored picture and workspace | Proposed (P3-05) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

@@ -6,21 +6,22 @@ each table of its details, however long the list is.
 """
 
 from sqlalchemy import Select, func, select
-from sqlalchemy.orm import contains_eager, selectinload
+from sqlalchemy.orm import contains_eager, joinedload, selectinload
 from sqlalchemy.orm.interfaces import ORMOption
 
-from app.db.models import Ad, Brand, Product
+from app.db.models import Ad, Brand, File, Product, ProductImage
 from app.repositories.base import TenantRepository
 
 
 def brand_details() -> list[ORMOption]:
-    """Load the colours together with the brands."""
-    return [selectinload(Brand.colors)]
+    """Load the colours and logo together with the brands."""
+    return [selectinload(Brand.colors), joinedload(Brand.logo_file)]
 
 
 def product_details() -> list[ORMOption]:
-    """Load the features, claims and specs together with the products."""
-    return [selectinload(Product.features), selectinload(Product.claims), selectinload(Product.spec_rows)]
+    """Load the pictures, features, claims and specs together with the products."""
+    lists = (Product.features, Product.claims, Product.spec_rows)
+    return [selectinload(Product.images).joinedload(ProductImage.file), *(selectinload(one) for one in lists)]
 
 
 class BrandRepository(TenantRepository[Brand]):
@@ -103,10 +104,13 @@ class ProductRepository(TenantRepository[Product]):
         """Another active product of this brand whose photo has this hash, if any."""
         return self.session.scalar(
             select(Product)
+            .join(Product.images)
+            .join(ProductImage.file)
             .where(
                 Product.workspace_id == workspace_id,
                 Product.brand_id == brand_id,
-                Product.image_sha256 == image_sha256,
+                File.sha256 == image_sha256,
+                ProductImage.is_primary,
                 Product.id != exclude_id,
                 Product.archived_at.is_(None),
             )

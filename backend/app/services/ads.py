@@ -10,7 +10,7 @@ exact content (invariant 2). Activity lines are domain events, written only afte
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -41,19 +41,19 @@ from app.domain.ads import (
     content_hash,
     edited_scene,
     rewritten_scene,
-    store_png,
     with_texts,
 )
-from app.domain.catalog import AdSize, CopySource, Language, Template
+from app.domain.catalog import AdSize, CopySource, FileKind, Language, Template
 from app.domain.events import DomainEvent
 from app.domain.generation import Provider, generate_copy
 from app.domain.grounding import facts_from_product
-from app.domain.images import ImageRejected, inspect_image, save_image
+from app.domain.images import ImageRejected, inspect_image
 from app.domain.pagination import cut_page
 from app.domain.profile_checks import blocked_for, check_product
 from app.providers import backgrounds
 from app.rendering.drawing import check_choices, render_scene
 from app.rendering.render import can_read_photo
+from app.rendering.scene import SIZES
 from app.repositories import AdRepository, ProductRepository
 from app.schemas.ads import (
     AdAiBackground,
@@ -66,6 +66,7 @@ from app.schemas.ads import (
     CheckRead,
     VerificationRead,
 )
+from app.services.files import StorageService, StoredImage, register
 from app.services.text_checks import reject_bad_words
 from app.services.uow import UnitOfWork
 from app.services.uploads import Picture
@@ -84,8 +85,9 @@ class Drawing:
     """A scene drawn and stored, ready to be saved on an ad."""
 
     scene: dict[str, Any]
-    image_key: str
+    image: StoredImage
     content_hash: str
+    background: StoredImage | None = None  # painted for this scene
 
 
 @dataclass(frozen=True)
@@ -215,8 +217,10 @@ class AdService:
         drawing = self._draw(with_texts(blank, texts, source))
         with self._units() as uow:
             ad = Ad(product_id=product_id, status=AdStatus.DRAFT)
+            workspace_id = scope(uow, user_id)
+            _register_pictures(uow, workspace_id, user_id, drawing)
             _apply(ad, drawing)
-            AdRepository(uow.session).add(scope(uow, user_id), ad)
+            AdRepository(uow.session).add(workspace_id, ad)
             uow.record(DomainEvent(events.AD_CREATED, user_id, product_name))
             return _commit_and_read(uow, ad)
 
@@ -274,11 +278,12 @@ class AdService:
             raise error(str(exc)) from exc
         try:
             data = backgrounds.generate(self._settings, prompt)
-            key = save_image(data, inspect_image(data), self._storage, "backgrounds")
+            painted = StorageService(self._storage).save(data, inspect_image(data), FileKind.BACKGROUND)
         except (ai_background.AiBackgroundError, ImageRejected) as exc:
             ai_background.give_back(user_id)
             raise UpstreamError(str(exc)) from exc
-        drawing = self._draw({**snapshot.scene, "background": "ai:" + key})
+        drawing = self._draw({**snapshot.scene, "background": "ai:" + painted.storage_key})
+        drawing = replace(drawing, background=painted)
         return self._save_edit(user_id, snapshot, drawing, events.AD_AI_BACKGROUND, snapshot.product_name)
 
     def verify(self, user_id: int, ad_id: int) -> VerificationRead:
@@ -357,13 +362,16 @@ class AdService:
                 png = render_scene(scene, self._storage)
         except SceneError as exc:
             raise ValidationFailedError(str(exc)) from exc
-        return Drawing(scene, store_png(self._storage, png), content_hash(scene, png))
+        width, height, _ = SIZES[scene["size"]]
+        image = StorageService(self._storage).save_render(png, width, height)
+        return Drawing(scene, image, content_hash(scene, png))
 
     def _save_edit(self, user_id: int, snapshot: _Snapshot, drawing: Drawing, event: str, detail: str) -> AdRead:
         with self._units() as uow:
             ad = _owned_ad(uow, scope(uow, user_id), snapshot.ad_id)
             if ad.content_hash != snapshot.content_hash:
                 raise ConflictError(CHANGED_MEANWHILE)
+            _register_pictures(uow, ad.workspace_id, user_id, drawing)
             _record_edit(ad, drawing)
             uow.record(DomainEvent(event, user_id, detail))
             return _commit_and_read(uow, ad)
@@ -402,6 +410,13 @@ def _check_choices(size: str, template: str, background: str | None) -> None:
         raise ValidationFailedError(str(exc)) from exc
 
 
+def _register_pictures(uow: UnitOfWork, workspace_id: int, user_id: int, drawing: Drawing) -> None:
+    """List the drawn pictures as the workspace's files; without a row the clean-up would take them for leftovers."""
+    for image in (drawing.image, drawing.background):
+        if image is not None:
+            register(uow, workspace_id, user_id, image)
+
+
 def _apply(ad: Ad, drawing: Drawing) -> None:
     """Copy the drawn scene's values onto the ad."""
     scene = drawing.scene
@@ -411,7 +426,7 @@ def _apply(ad: Ad, drawing: Drawing) -> None:
     ad.description = scene["description"]
     ad.language = scene["language"]
     ad.template_name = scene["template"]
-    ad.rendered_image_path = drawing.image_key
+    ad.rendered_image_path = drawing.image.storage_key
     ad.content_hash = drawing.content_hash
 
 

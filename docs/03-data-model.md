@@ -23,6 +23,11 @@ erDiagram
     brands ||--o{ brand_colors : "has (cascade)"
     brands ||--o{ brand_traits : "is described by (cascade)"
     brands ||--o{ brand_word_rules : "always or never says (cascade)"
+    workspaces ||--o{ files : "keeps (cascade)"
+    files |o--o{ users : "is the profile photo of (restrict)"
+    files |o--o{ brands : "is the logo of (restrict)"
+    files ||--o{ product_images : "is shown by (restrict)"
+    products ||--o{ product_images : "has (cascade)"
     products ||--o{ product_features : "has (cascade)"
     products ||--o{ product_claims : "may claim (cascade)"
     products ||--o{ product_specs : "has (cascade)"
@@ -34,7 +39,7 @@ erDiagram
 
 | Table | Holds | Key columns |
 | --- | --- | --- |
-| `users` | Accounts | `public_id`, `email` (unique in any case: `citext`), `canonical_email` (one account per mailbox, may be empty), `platform_role` (`user` or `admin`, CHECK), `status` (`active` or `suspended`, CHECK), `email_verified_at`, `avatar_path`, `language` |
+| `users` | Accounts | `public_id`, `email` (unique in any case: `citext`), `canonical_email` (one account per mailbox, may be empty), `platform_role` (`user` or `admin`, CHECK), `status` (`active` or `suspended`, CHECK), `email_verified_at`, `avatar_file_id`, `language` |
 | `user_credentials` | Passwords | `user_id` (key, cascade), `password_hash` (scrypt), `changed_at` |
 | `admin_factors` | What an admin proves besides the password | `user_id`, `kind` (`secret_word`, CHECK; together the key), `secret_hash` (scrypt), `created_at` |
 | `user_sessions` | Sign-in sessions | `token_hash` (SHA-256 of the cookie token), `expires_at` (14 days), `last_seen_at` (written at most once an hour; 7 idle days end the session), `user_agent`, `ip_hash` (needs the session token, so an address cannot be looked up), `admin_verified_at` (made on the admin sign-in page) |
@@ -42,12 +47,14 @@ erDiagram
 | `activity_events` | Who did what | `user_id`, `actor_id`, `event_type`, `detail` (cleaned), `created_at` |
 | `workspaces` | The tenant: it owns brands, products and ads | `public_id`, `name`, `slug` (unique, random for now), `phone`, `default_locale`, `created_by` (set null), `archived_at`; row-level security on PostgreSQL |
 | `workspace_members` | Who may work in a workspace | `workspace_id`, `user_id` (together the key), `role` (`owner`, `editor`, `viewer`, CHECK), `joined_at`; row-level security on PostgreSQL |
-| `brands` | A seller's brand | `workspace_id`, `user_id` (who made it, until P3-11), `name` (unique among the active ones of a workspace, in any case), `fonts` (JSON), `logo_path`, `tone_notes`, `archived_at` |
+| `brands` | A seller's brand | `workspace_id`, `user_id` (who made it, until P3-11), `name` (unique among the active ones of a workspace, in any case), `fonts` (JSON), `logo_file_id`, `tone_notes`, `archived_at` |
 | `brand_colors` | A brand's colours | `brand_id`, `role` (`primary`, `secondary`, CHECK), `position` (together the key), `hex` (lower case, CHECK) |
 | `brand_traits` | Words for a brand's character (written from P5-01) | `brand_id`, `trait` (CHECK; together the key) |
 | `brand_word_rules` | Phrases its ads always or never use (written from P5-01) | `brand_id`, `kind` (`always`, `never`, CHECK), `phrase` (together the key) |
 | `currencies` | The currencies a price may be in; the rows come with the schema | `code` (key), `symbol`, `minor_units` |
-| `products` | One product's facts | `workspace_id`, `brand_id`, `name` (unique among the active ones of a brand, in any case), `description`, `price` (not negative, CHECK), `compare_at_price` (above the price, CHECK; `original_price` in the API), `currency` (BDT), `unit`, `image_path`, `image_sha256`, `archived_at` |
+| `products` | One product's facts | `workspace_id`, `brand_id`, `name` (unique among the active ones of a brand, in any case), `description`, `price` (not negative, CHECK), `compare_at_price` (above the price, CHECK; `original_price` in the API), `currency` (BDT), `unit`, `archived_at` |
+| `product_images` | A product's pictures | `product_id`, `position` (together the key), `file_id`, `is_primary` (at most one: the original photo) |
+| `files` | Every stored picture; the bytes are in the storage | `workspace_id` (empty for profile photos), `kind` (`product_photo`, `logo`, `avatar`, `ad_render`, `background`, `background_library`, `cutout`, CHECK), `storage_key` (unique in a workspace), `sha256`, `mime_type`, `byte_size`, `width`, `height`, `created_by` (set null), `deleted_at` |
 | `product_features` | Selling points | `product_id`, `position` (together the key), `text` |
 | `product_claims` | What ads may say about the product | `product_id`, `text`, `created_by` (set null), `created_at`; listed by `id` |
 | `product_specs` | Facts by name | `product_id`, `key` (together the key), `value` (JSON: text, number or boolean) |
@@ -62,11 +69,11 @@ erDiagram
 | `stored_files` | Uploaded bytes when `STORAGE_BACKEND=database` | `key`, `content_type`, `data`, `size_bytes` |
 
 Migrations so far: `0001` initial schema, `0002` brand owner, `0003` admin roles and activity, `0004` admin secret
-word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger, `0024` citext email, `0025` credentials and admin factors, `0026` account role, status and canonical email, `0027` session details, `0028` one-time code columns, `0029` identity backfill, `0030` workspaces, `0031`-`0033` `workspace_id` (add, fill, require), `0034` catalogue tables, `0035` catalogue columns, `0036` catalogue backfill, `0037` catalogue rules. Production is on `0013` (checked in Supabase on 2026-12-22).
+word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger, `0024` citext email, `0025` credentials and admin factors, `0026` account role, status and canonical email, `0027` session details, `0028` one-time code columns, `0029` identity backfill, `0030` workspaces, `0031`-`0033` `workspace_id` (add, fill, require), `0034` catalogue tables, `0035` catalogue columns, `0036` catalogue backfill, `0037` catalogue rules, `0038` files and product images, `0039` links to files, `0040` files backfill. Production is on `0013` (checked in Supabase on 2026-12-22).
 
-Columns that are still in the database but no longer used, until P3-11 drops them: `users.password_hash`, `admin_secret_hash`,
+Columns that are still in the database but no longer used, until P3-11 drops them: `users.password_hash`, `admin_secret_hash`, `avatar_path`,
 `role`, `is_active` and `email_code_*`, `user_sessions.admin_verified`, `one_time_codes.used_at` and `created_at`,
-`brands.primary_colors`, `secondary_colors` and `is_archived`, `products.original_price`, `specs`, `allowed_claims`, `key_features`
+`brands.primary_colors`, `secondary_colors`, `logo_path` and `is_archived`, `products.image_path`, `image_sha256`, `original_price`, `specs`, `allowed_claims`, `key_features`
 and `is_archived`.
 
 Planned (task ledger): ad versions, renders, post texts and approvals per version (P3-07, [ADR 0011](adr/0011-immutable-ad-versions.md)), audit and ad
@@ -90,7 +97,8 @@ events (P3-10).
 | `updated_at` is always right | The app sets it; on PostgreSQL a trigger advances it for any UPDATE that does not |
 | Constraints have predictable names | `pk_`, `fk_`, `uq_`, `ck_` and `ix_` plus table and columns, from the naming convention in `app/db/conventions.py` |
 | Ids do not run out | `bigint` on PostgreSQL |
-| The original photo is provable | Its SHA-256 is stored beside its path ([ADR 0002](adr/0002-photo-never-regenerated.md)) |
+| A file in use stays | Links to `files` use RESTRICT, and carry the workspace, so a file from another one is refused ([ADR 0028](adr/0028-files-catalogue.md)) |
+| The original photo is provable | Its SHA-256 is stored in `files` ([ADR 0002](adr/0002-photo-never-regenerated.md)) |
 
 ## The ad scene
 

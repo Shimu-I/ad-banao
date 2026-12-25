@@ -298,7 +298,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - P4-13 / P4-14 new rows: notifications and problem reports were built without their own catalogue cases; the team
   must add cases (invariant 9) before they can be done.
 - P7-01 wip: backend/app/storage/s3.py targets R2 / AWS S3 / moto; the plan says MinIO locally and Neon at go-live.
-  No blob copy script or presigned GET yet. Dependency P3-05 still todo.
+  No blob copy script or presigned GET yet. Dependency P3-05 is done.
 - P7-03 wip: route splitting, caching and compression (#167), keep-warm ping (#191); no Lighthouse check yet.
 - P7-09 wip: privacy and terms pages in en and bn (#155, #188), backup download, restore and self-delete on Profile
   (#187, #189, #199). No workspaces yet, so no workspace erasure (P3-03).
@@ -491,4 +491,16 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   look for rows whose old list is filled and whose table is empty before it drops them.
 - `fonts` stays JSON: P5-01 replaces it with a font pair. P5-01 also confirms the eight brand traits.
 - Brands and products are locked while they are changed; uploads, archiving and restoring change one column and are not.
+- Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
+
+## P3-05 Files catalogue
+- `storage_key` is unique within a workspace, not in the whole table as the task says (ADR 0028, user decision 2026-12-25).
+- One line added to two existing tests, approved by the user (2026-12-25): the P3-02 and P3-04 migration tests upgrade to head before
+  they read rows with the models. The user allows this exact line in other migration tests when a later P3 task needs it; list
+  each one in the pull request. No expected result changed.
+- Nothing sets `files.deleted_at` yet: a replaced photo or logo may still be shown by an ad. P3-07 links ads to files; then unused rows
+  can be marked, and P3-06 deletes them.
+- P3-06 has two traps, noted in docs/agent/phases/P3.md: shared keys, and an upload that finds the bytes already there.
+- `width`, `height` and mostly `byte_size` are empty for files from before P3-05. The blob copy of P7-01 reads every file and can fill them.
+- Pictures uploaded to the old server during the deploy are stored but not linked; the old columns still name them until P3-11.
 - Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.

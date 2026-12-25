@@ -98,6 +98,18 @@ class WordRule(StrEnum):
     NEVER = "never"
 
 
+class FileKind(StrEnum):
+    """What a stored picture is for."""
+
+    PRODUCT_PHOTO = "product_photo"
+    LOGO = "logo"
+    AVATAR = "avatar"
+    AD_RENDER = "ad_render"
+    BACKGROUND = "background"
+    BACKGROUND_LIBRARY = "background_library"
+    CUTOUT = "cutout"
+
+
 class CopySource(StrEnum):
     """Who wrote an ad's words: the user, the built-in template, an AI provider, or a mix after edits."""
 

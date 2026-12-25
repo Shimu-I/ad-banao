@@ -70,6 +70,7 @@ def test_the_identity_split_copies_every_account_and_goes_back(db_url):  # noqa:
         command.upgrade(config, revision)
         assert _old_values(engine) == before, revision
 
+    command.upgrade(config, "head")  # the models know the newest schema only
     app_engine = make_engine(db_url)
     with make_sessionmaker(app_engine)() as session:
         rina, boss, shop = session.scalars(select(User).order_by(User.id))

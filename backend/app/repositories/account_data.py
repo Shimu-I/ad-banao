@@ -11,6 +11,7 @@ from app.db.models import (
     Ad,
     AdminFactor,
     Brand,
+    File,
     IssueReport,
     Job,
     Notification,
@@ -27,6 +28,7 @@ from app.db.models import (
 )
 from app.domain.catalog import WorkspaceRole
 from app.repositories.catalogue import brand_details, product_details
+from app.repositories.files import FileRepository
 
 
 @dataclass(frozen=True)
@@ -69,6 +71,7 @@ class AccountDataRepository:
         session.execute(delete(VerificationReport).where(VerificationReport.ad_id.in_(ad_ids)))
         for model in (Ad, Product, Brand):
             session.execute(delete(model).where(model.workspace_id.in_(workspace_ids)))
+        FileRepository(session).erase(user_id, workspace_ids)
         session.execute(delete(Workspace).where(Workspace.id.in_(workspace_ids)))
         # What they made in other people's workspaces stays there, under an owner of that workspace.
         owner = (
@@ -91,10 +94,7 @@ class AccountDataRepository:
 
     def picture_in_use(self, key: str) -> bool:
         """Whether any row still points at this stored file (the same picture is shared by its hash)."""
-        uses = select(User.id).where(User.avatar_path == key)
-        others = (
-            select(Brand.id).where(Brand.logo_path == key),
-            select(Product.id).where(Product.image_path == key),
-            select(Ad.id).where(or_(Ad.rendered_image_path == key, cast(Ad.scene, String).like(f"%{key}%"))),
-        )
-        return self.session.scalar(uses.union_all(*others).limit(1)) is not None
+        uses = select(File.id).where(File.storage_key == key)
+        # TODO(P3-07): ads name their pictures by key, and code before P3-05 made them without a row in files.
+        ads = select(Ad.id).where(or_(Ad.rendered_image_path == key, cast(Ad.scene, String).like(f"%{key}%")))
+        return self.session.scalar(uses.union_all(ads).limit(1)) is not None

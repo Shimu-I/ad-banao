@@ -110,6 +110,7 @@ def test_the_details_move_into_their_tables_and_back(db_url):  # noqa: F811
         assert _old_rows(engine) == before, revision  # updated_at too: this is not a change of the row
         command.upgrade(config, revision)
 
+    command.upgrade(config, "head")  # the models know the newest schema only
     with make_sessionmaker(engine)() as session:
         shonar, old = session.scalars(select(Brand).order_by(Brand.id))
         oil, jam = session.scalars(select(Product).order_by(Product.id))
