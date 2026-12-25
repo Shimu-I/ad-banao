@@ -21,6 +21,7 @@ from app.api.v1.limits import by_email, by_user, limit
 from app.core.config import Settings
 from app.db.models import User, UserSession
 from app.domain.rate_limits import ADMIN_SIGN_IN, EMAIL_CODE, PASSWORD_RESET, SIGN_IN, SIGN_UP
+from app.domain.sessions import LIFETIME
 from app.schemas.auth import (
     AdminLoginRequest,
     EmailCode,
@@ -48,7 +49,7 @@ def _with_cookie(response: Response, settings: Settings, signed_in: auth_service
     response.set_cookie(
         SESSION_COOKIE,
         signed_in.token,
-        max_age=auth_service.SESSION_DAYS * 86400,
+        max_age=int(LIFETIME.total_seconds()),
         httponly=True,
         samesite="lax",
         secure=settings.app.env == "production",

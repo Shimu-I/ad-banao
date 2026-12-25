@@ -6,7 +6,7 @@ from typing import Annotated, Any
 from fastapi import Depends, Request, params
 from sqlalchemy.orm import Session
 
-from app.api.v1.deps import RequestSettings, SignedIn
+from app.api.v1.deps import ClientAddress, RequestSettings, SignedIn
 from app.db.models import User
 from app.db.session import get_db
 from app.domain.rate_limits import Caller, Limit
@@ -14,17 +14,6 @@ from app.domain.security import normalize_email
 from app.services.activity_log import activity_log
 from app.services.rate_limits import RateLimiter
 from app.services.uow import request_units
-
-
-def client_address(request: Request, settings: RequestSettings) -> str:
-    """The caller's network address: the header the host's proxy writes when one is set, else the connection's."""
-    header = settings.app.client_ip_header
-    if header and (named := request.headers.get(header, "").strip()):
-        return named
-    return request.client.host if request.client else "unknown"
-
-
-ClientAddress = Annotated[str, Depends(client_address)]
 
 
 def by_address(address: ClientAddress) -> Caller:

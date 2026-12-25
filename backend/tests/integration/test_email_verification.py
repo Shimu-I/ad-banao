@@ -11,7 +11,7 @@ pytest.importorskip("httpx")
 from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
-from app.db.models import User
+from app.db.models import OneTimeCode, User
 from app.db.session import Base, make_sessionmaker
 from app.providers.mail import MailError
 from tests.support.plugin import make_app, shared_engine
@@ -73,7 +73,8 @@ def _code(sent):
 def _age_last_send(email, seconds):
     with SessionLocal() as db:
         user = db.query(User).filter_by(email=email).one()
-        user.email_code_sent_at = datetime.now(UTC) - timedelta(seconds=seconds)
+        for sent in db.query(OneTimeCode).filter_by(user_id=user.id):
+            sent.sent_at = datetime.now(UTC) - timedelta(seconds=seconds)
         db.commit()
 
 
@@ -123,7 +124,8 @@ def test_the_code_expires_and_resends_wait_a_minute(mail):
     code = _code(mail)
     with SessionLocal() as db:
         user = db.query(User).filter_by(email="ev_time@example.com").one()
-        user.email_code_expires_at = datetime.now(UTC) - timedelta(minutes=1)
+        sent = db.query(OneTimeCode).filter_by(user_id=user.id).one()
+        sent.sent_at = datetime.now(UTC) - timedelta(minutes=11)  # the code works for 10
         db.commit()
     r = c.post("/api/v1/auth/email/verify", json={"code": code})
     assert r.status_code == 400

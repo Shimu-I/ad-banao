@@ -463,3 +463,11 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Revision 0018 stops on stored JSON that holds `\u0000`: look for it in the P8-05 rehearsal.
 - Row-level security is set by migrations only, so a database made by `create_all` has none (as before).
 - Proposed catalogue rows are in the pull request; their tests carry IT-DB-003 or LINT-DB-013 for now.
+
+## P3-02 Identity split
+- Four edits of existing tests, approved by the user (2026-12-25): where they find a code's times and `consumed_at`, and a name helper
+  that skips tables of later revisions. No expected result changed.
+- `one_time_codes.token_hash` stays until P3-14 replaces stored links with signed ones.
+- The privacy page does not mention the user agent and address digest of a session yet; the wording is the owner's.
+- SEC-AUTHN-004 (common passwords) is due with P3 and has no task or test yet.
+- Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.

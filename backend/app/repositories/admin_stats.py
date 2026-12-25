@@ -14,7 +14,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Session
 from app.db.models import ActivityEvent, Ad, Brand, Product, User
 from app.domain import events
 from app.domain.admin_stats import Span, Work, as_utc
-from app.domain.catalog import Role
+from app.domain.catalog import AccountStatus, Role
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,7 @@ class AdminStatsRepository:
         """Accounts as they are now."""
         return AccountTotals(
             total=self._count(select(func.count(User.id))),
-            suspended=self._count(select(func.count(User.id)).where(User.is_active.is_(False))),
+            suspended=self._count(select(func.count(User.id)).where(User.status == AccountStatus.SUSPENDED)),
             admins=self._count(select(func.count(User.id)).where(User.role == Role.ADMIN)),
         )
 

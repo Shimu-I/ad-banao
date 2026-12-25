@@ -228,4 +228,4 @@ def test_reset_link_expires_after_thirty_minutes(anonymous, mail_sink, clock, db
     response = anonymous.post(RESET, json={"token": token, "new_password": NEW_PASSWORD})
 
     assert response.status_code == 400
-    assert db_session.scalar(select(OneTimeCode.used_at).where(OneTimeCode.purpose == "password_reset")) is None
+    assert db_session.scalar(select(OneTimeCode.consumed_at).where(OneTimeCode.purpose == "password_reset")) is None

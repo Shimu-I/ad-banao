@@ -28,7 +28,7 @@ from app.db import activity
 from app.db.models import User
 from app.db.session import make_engine, make_sessionmaker
 from app.domain import events
-from app.domain.catalog import Role
+from app.domain.catalog import AccountStatus, Role
 from app.domain.roles import secret_word_problem
 from app.domain.security import hash_password, normalize_email
 from app.factory import create_app
@@ -105,7 +105,9 @@ def _remove_admin(email: str) -> int:
             print(f"{user.email} is already a normal user.")
             return 0
         others = db.scalar(
-            select(User.id).where(User.role == Role.ADMIN, User.is_active.is_(True), User.id != user.id).limit(1)
+            select(User.id)
+            .where(User.role == Role.ADMIN, User.status == AccountStatus.ACTIVE, User.id != user.id)
+            .limit(1)
         )
         if others is None:
             print("Refusing: this is the last active admin.", file=sys.stderr)

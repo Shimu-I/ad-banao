@@ -91,6 +91,11 @@ def link_status(*, expires_at: datetime, used_at: datetime | None, now: datetime
     return CodeStatus.VALID
 
 
+def code_expiry(sent_at: datetime) -> datetime:
+    """When the code of an email sent then stops working; its link lasts longer."""
+    return sent_at + timedelta(minutes=CODE_MINUTES)
+
+
 def link_expiry(now: datetime) -> datetime:
     """When a link made now stops working."""
     return now + timedelta(minutes=LINK_MINUTES)

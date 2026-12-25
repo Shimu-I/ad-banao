@@ -8,7 +8,7 @@ putting it in a cookie is the router's job.
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import NoReturn
 
 from sqlalchemy.exc import IntegrityError
@@ -30,9 +30,11 @@ from app.db.models import User, UserSession
 from app.domain import email_policy, events, mail_templates
 from app.domain import one_time_codes as otc
 from app.domain.catalog import Role
+from app.domain.email_policy import canonical_email
 from app.domain.events import DomainEvent
 from app.domain.roles import bootstrap_secret_word, is_bootstrap_admin
 from app.domain.security import DUMMY_HASH, hash_password, hash_token, new_session_token, verify_password
+from app.domain.sessions import LIFETIME, Browser, has_ended, should_mark_seen
 from app.providers.mail import MailError, send_mail
 from app.repositories import SessionRepository, UserRepository
 from app.schemas.auth import (
@@ -49,8 +51,6 @@ from app.services import notifications as notes
 from app.services import one_time_links, pending_signups
 from app.services.accounts import read_account
 from app.services.uow import UnitOfWork
-
-SESSION_DAYS = 14
 
 EMAIL_TAKEN = "An account with this email already exists."
 SIGNUP_GONE = "This sign-up has expired. Fill in the form again."
@@ -89,12 +89,14 @@ class AuthService:
     Args:
         units: Opens a unit of work (one transaction, events published after commit).
         settings: The app's settings: whether email is set up, and the development admin list.
+        browser: Who is asking; a session that is started remembers it.
     """
 
-    def __init__(self, units: Callable[[], UnitOfWork], settings: Settings) -> None:
+    def __init__(self, units: Callable[[], UnitOfWork], settings: Settings, browser: Browser | None = None) -> None:
         """Keep the request's resources."""
         self._units = units
         self._settings = settings
+        self._browser = browser or Browser()
 
     # --- sign-up -------------------------------------------------------------------------------------------------
 
@@ -104,7 +106,7 @@ class AuthService:
         if not verdict.accepted:
             raise _email_refused(verdict)
         with self._units() as uow:
-            if UserRepository(uow.session).by_email(command.email):
+            if UserRepository(uow.session).is_taken(command.email, verdict.canonical):
                 raise ConflictError(EMAIL_TAKEN)
             details = pending_signups.Details(
                 command.email, hash_password(command.password), command.display_name, command.business_name
@@ -128,7 +130,7 @@ class AuthService:
                 raise _code_refused(result, before)
             details = pending_signups.details(row)
             pending_signups.finish(uow.session, details.email)
-            if UserRepository(uow.session).by_email(details.email):
+            if UserRepository(uow.session).is_taken(details.email, canonical_email(details.email)):
                 uow.commit()
                 raise ConflictError(EMAIL_TAKEN)
             return self._create_account(uow, details, verified=True)
@@ -153,7 +155,7 @@ class AuthService:
         with self._units() as uow:
             user = UserRepository(uow.session).by_email(command.email)
             # Always run one password check so timing does not reveal which emails exist.
-            password_ok = verify_password(command.password, user.password_hash if user else DUMMY_HASH)
+            password_ok = verify_password(command.password, (user and user.password_hash) or DUMMY_HASH)
             if user is None or not password_ok:
                 # Logged without the typed email, so the log never stores strangers' addresses.
                 _refuse(uow, events.LOGIN_FAILED, user, UnauthorizedError("Incorrect email or password."))
@@ -172,7 +174,7 @@ class AuthService:
         """
         with self._units() as uow:
             user = UserRepository(uow.session).by_email(command.email)
-            password_ok = verify_password(command.password, user.password_hash if user else DUMMY_HASH)
+            password_ok = verify_password(command.password, (user and user.password_hash) or DUMMY_HASH)
             if user is not None and password_ok:
                 self._apply_bootstrap_admin(user)
             secret_hash = user.admin_secret_hash if user and user.admin_secret_hash else None
@@ -187,7 +189,7 @@ class AuthService:
             return self._start_session(uow, user, presented=presented, admin_verified=True)
 
     def current_session(self, token: str) -> UserSession:
-        """The session a cookie token belongs to, with its account; an expired one is deleted.
+        """The session a cookie token belongs to, with its account; one that is too old or was idle too long is deleted.
 
         Both rows are taken out of the database session, so reading them later starts no query. The transaction of this
         lookup ends here: left open, it would last through every storage or AI call the request makes.
@@ -200,13 +202,15 @@ class AuthService:
             row = sessions.by_token_hash(hash_token(token))
             if row is None:
                 raise UnauthorizedError("Not signed in")
-            expires = row.expires_at
-            if expires.tzinfo is None:  # SQLite returns naive datetimes
-                expires = expires.replace(tzinfo=UTC)
-            if expires <= datetime.now(UTC):
+            now, last_seen = datetime.now(UTC), _aware(row.last_seen_at)
+            created, expires = _aware(row.created_at), _aware(row.expires_at)
+            if has_ended(created_at=created, last_seen_at=last_seen, expires_at=expires, now=now):
                 sessions.delete(row)
                 uow.commit()
                 raise UnauthorizedError("Session expired. Sign in again.")
+            if should_mark_seen(last_seen, now):
+                sessions.mark_seen(row.id, now)
+                uow.commit()
             for loaded in (row.user, row):
                 uow.session.expunge(loaded)
             return row
@@ -233,18 +237,16 @@ class AuthService:
             user = _account(uow, user_id)
             if user.email_verified_at is not None:
                 raise ConflictError("This email is already confirmed.")
-            sent_today, first_today, _ = one_time_links.sends_in_last_day(uow.session, user.id, otc.EMAIL_VERIFY, now)
+            sent_today, first_today, last = one_time_links.sends_in_last_day(
+                uow.session, user.id, otc.EMAIL_VERIFY, now
+            )
             wait = otc.resend_wait_seconds(
-                last_sent_at=user.email_code_sent_at, sent_today=sent_today, now=now, first_sent_today_at=first_today
+                last_sent_at=last, sent_today=sent_today, now=now, first_sent_today_at=first_today
             )
             if wait:
                 raise _too_soon(wait, daily_limit=sent_today >= otc.DAILY_SENDS)
             code = otc.new_code()
-            user.email_code_hash = otc.digest(_bound_code(user, code))
-            user.email_code_expires_at = now + timedelta(minutes=otc.CODE_MINUTES)
-            user.email_code_sent_at = now
-            user.email_code_tries = 0
-            token = one_time_links.issue_link(uow.session, user, otc.EMAIL_VERIFY, now)
+            token = one_time_links.issue_link(uow.session, user, otc.EMAIL_VERIFY, now, code)
             email = user.email
             uow.commit()
         link = f"{base_url.rstrip('/')}/api/v1/auth/email/verify-link?token={token}"
@@ -264,16 +266,8 @@ class AuthService:
             user = _account(uow, user_id)
             if user.email_verified_at is not None:
                 raise BadRequestError("This email is already confirmed.")
-            before = user.email_code_tries
-            result = otc.check_code(
-                _bound_code(user, code),
-                user.email_code_hash,
-                expires_at=user.email_code_expires_at,
-                attempts=before,
-                now=now,
-            )
+            result, before = one_time_links.check_code(uow.session, user.id, code, now)
             if not result.accepted:
-                user.email_code_tries = result.attempts
                 uow.commit()
                 raise _code_refused(result, before)
             _mark_verified(uow, user, now)
@@ -287,7 +281,7 @@ class AuthService:
             row = one_time_links.find_valid_link(uow.session, token, otc.EMAIL_VERIFY, now)
             if row is None:
                 return False
-            row.used_at = now
+            row.consumed_at = now
             user = UserRepository(uow.session).get(row.user_id)
             if user is not None and user.email_verified_at is None:
                 _mark_verified(uow, user, now)
@@ -304,7 +298,7 @@ class AuthService:
             if row is None:
                 raise UnauthorizedError("Not signed in")
             user = row.user
-            if not verify_password(command.current_password, user.password_hash):
+            if not verify_password(command.current_password, user.password_hash or DUMMY_HASH):
                 raise BadRequestError("Current password is incorrect.")
             user.password_hash = hash_password(command.new_password)
             sessions.end_for_user(user.id, keep_id=row.id)
@@ -340,7 +334,7 @@ class AuthService:
             user = UserRepository(uow.session).get(row.user_id) if row is not None else None
             if row is None or user is None or not user.is_active:
                 raise BadRequestError(RESET_LINK_INVALID)
-            row.used_at = now
+            row.consumed_at = now
             user.password_hash = hash_password(command.new_password)
             if user.email_verified_at is None:
                 _mark_verified(uow, user, now)  # opening the emailed link proves the person reads this mailbox
@@ -374,6 +368,7 @@ class AuthService:
         """Add the account, tell the admins, sign it in and commit. 409 when the email was taken in the meantime."""
         user = User(
             email=details.email,
+            canonical_email=canonical_email(details.email),
             password_hash=details.password_hash,
             display_name=details.display_name,
             business_name=details.business_name,
@@ -399,13 +394,17 @@ class AuthService:
         sessions = SessionRepository(uow.session)
         if presented:
             sessions.end_by_token_hash(hash_token(presented))
-        token = new_session_token()
+        token, now = new_session_token(), datetime.now(UTC)
         sessions.add(
             UserSession(
                 user_id=user.id,
                 token_hash=hash_token(token),
-                expires_at=datetime.now(UTC) + timedelta(days=SESSION_DAYS),
-                admin_verified=admin_verified,
+                created_at=now,
+                last_seen_at=now,
+                expires_at=now + LIFETIME,
+                admin_verified_at=now if admin_verified else None,
+                user_agent=self._browser.short_user_agent(),
+                ip_hash=self._browser.address_hash(token),
             )
         )
         uow.commit()
@@ -456,14 +455,12 @@ def _refuse(uow: UnitOfWork, event: str, user: User | None, error: AppError) -> 
     raise error
 
 
-def _bound_code(user: User, code: str) -> str:
-    """What is hashed for a typed code: the account is part of it, so a code only works where it was sent."""
-    return f"{user.id}:{code}"
+def _aware(moment: datetime) -> datetime:
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)  # SQLite returns naive datetimes
 
 
 def _mark_verified(uow: UnitOfWork, user: User, now: datetime) -> None:
     user.email_verified_at = now
-    user.email_code_hash = user.email_code_expires_at = None
     one_time_links.invalidate_open_links(uow.session, user.id, otc.EMAIL_VERIFY, now)
     uow.record(DomainEvent(events.EMAIL_VERIFIED, user.id))
 

@@ -84,17 +84,24 @@ class UserFactory(ModelFactory[User]):
     """A normal, active user with a confirmed email address."""
 
     __model__ = User
-    role = "user"
-    language = "en"
-    is_active = True
-    phone = None
-    admin_secret_hash = None
-    avatar_path = None
+    platform_role = "user"
     email_code_hash = None
     email_code_expires_at = None
     email_code_sent_at = None
     email_code_tries = 0
-    password_hash = TEST_PASSWORD_HASH
+    language = "en"
+    status = "active"
+    canonical_email = None
+    phone = None
+    avatar_path = None
+
+    @classmethod
+    def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
+        """Give the account a password; it is kept in its own table, which polyfactory does not fill."""
+        kwargs.setdefault("password_hash", TEST_PASSWORD_HASH)
+        if "role" in kwargs:
+            kwargs["platform_role"] = kwargs.pop("role")
+        return super().process_kwargs(**kwargs)
 
     @classmethod
     def email(cls) -> str:
@@ -133,7 +140,9 @@ class UserSessionFactory(ModelFactory[UserSession]):
     """A signed-in browser, valid for 30 days."""
 
     __model__ = UserSession
-    admin_verified = False
+    admin_verified_at = None
+    user_agent = None
+    ip_hash = None
 
     @classmethod
     def parents(cls) -> dict[str, type[ModelFactory[Any]]]:
@@ -149,6 +158,12 @@ class UserSessionFactory(ModelFactory[UserSession]):
     def created_at(cls) -> datetime:
         """When the session started."""
         return cls.moment()
+
+    @post_generated
+    @classmethod
+    def last_seen_at(cls, created_at: datetime) -> datetime:
+        """Same as created_at."""
+        return created_at
 
     @post_generated
     @classmethod

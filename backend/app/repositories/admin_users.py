@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import ActivityEvent, Ad, Brand, Product, User, UserSession
 from app.domain import events
-from app.domain.catalog import Language, Role
+from app.domain.catalog import AccountStatus, Language, Role
 
 SORT_COLUMNS = ("joined", "last_active", "name", "email", "sign_ins", "brands", "products", "ads")
 """What the user list can be sorted by."""
@@ -196,8 +196,8 @@ def _conditions(wanted: UserFilter) -> list[ColumnElement[bool]]:
         like = _like(text)
         names = (User.email, User.display_name, func.coalesce(User.business_name, ""))
         conditions.append(or_(*(func.lower(name).like(like, escape="\\") for name in names)))
-    if wanted.status in ("active", "suspended"):
-        conditions.append(User.is_active.is_(wanted.status == "active"))
+    if wanted.status in AccountStatus:
+        conditions.append(User.status == wanted.status)
     if wanted.role in (Role.USER, Role.ADMIN):
         conditions.append(User.role == wanted.role)
     if wanted.language in Language:

@@ -33,6 +33,19 @@ class Role(StrEnum):
     ADMIN = "admin"
 
 
+class AccountStatus(StrEnum):
+    """Whether an account may be used; an admin suspends and reactivates it."""
+
+    ACTIVE = "active"
+    SUSPENDED = "suspended"
+
+
+class FactorKind(StrEnum):
+    """What an admin proves besides the password."""
+
+    WORD = "secret_word"
+
+
 class Language(StrEnum):
     """The language of the interface and of an ad's words."""
 

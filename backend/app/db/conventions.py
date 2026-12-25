@@ -6,10 +6,10 @@ statement under a new name instead.
 
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any, cast
 
-from sqlalchemy import JSON, BigInteger, DateTime, Integer, MetaData, Table, Uuid, func
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import JSON, BigInteger, Column, DateTime, Integer, MetaData, String, Table, Uuid, func
+from sqlalchemy.dialects.postgresql import CITEXT, JSONB
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import Mapped, mapped_column
@@ -35,6 +35,17 @@ JSON_DOCUMENT = JSON().with_variant(JSONB(), "postgresql")
 
 NULLABLE_JSON_DOCUMENT = JSON(none_as_null=True).with_variant(JSONB(none_as_null=True), "postgresql")
 """The same, but None is stored as SQL NULL instead of the JSON value null."""
+
+EMAIL_LENGTH = 254
+
+EMAIL_ADDRESS = (
+    String(EMAIL_LENGTH)
+    .with_variant(CITEXT(), "postgresql")
+    .with_variant(String(EMAIL_LENGTH, collation="NOCASE"), "sqlite")
+)
+"""An email address: "A@x.co" and "a@x.co" are equal, so they cannot both be stored in a unique column."""
+
+CREATE_CITEXT = "CREATE EXTENSION IF NOT EXISTS citext"
 
 PrimaryKey = Annotated[int, mapped_column(BIG_ID, primary_key=True)]
 
@@ -114,6 +125,22 @@ def create_updated_at_trigger(table: str) -> str:
 def drop_updated_at_trigger(table: str) -> str:
     """The statement that removes the trigger of a table again."""
     return f"DROP TRIGGER trg_{table}_set_updated_at ON {table}"
+
+
+def add_citext(target: MetaData, connection: Connection, tables: list[Table], **options: object) -> None:
+    """Before `create_all`: make sure PostgreSQL knows the type of email columns."""
+    if tables and connection.dialect.name == "postgresql":
+        connection.exec_driver_sql(CREATE_CITEXT)
+
+
+def keep_unmapped(model: type[Any], *columns: Column[Any]) -> None:
+    """Leave columns in a table that the model no longer reads or writes, until the contract step drops them (P3-11).
+
+    Without them the models and the migrations would disagree.
+    """
+    table = cast("Table", model.__table__)
+    for column in columns:
+        table.append_column(column)
 
 
 def add_updated_at_triggers(target: MetaData, connection: Connection, tables: list[Table], **options: object) -> None:

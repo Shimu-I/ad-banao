@@ -8,7 +8,7 @@ what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md)
 | Area | Control |
 | --- | --- |
 | Passwords | scrypt with a random salt per password (standard library); at least 8 characters, not all digits, at least 3 different characters |
-| Sessions | Random token in an httpOnly, `SameSite=Lax` cookie (`Secure` in production), 14 days; only its SHA-256 is stored; signing in issues a new token and ends the session the browser sent (no fixation); sign-out deletes the session |
+| Sessions | Random token in an httpOnly, `SameSite=Lax` cookie (`Secure` in production), 14 days, or 7 days without use; only its SHA-256 is stored; signing in issues a new token and ends the session the browser sent (no fixation); sign-out deletes the session |
 | Security headers | Every response (P2-12): `Content-Security-Policy` (`default-src 'self'`, images `'self' data: blob:`, fonts and styles also from Google Fonts, `frame-ancestors 'none'`, no objects; scripts `'self'` plus the SHA-256 of the React page's one inline theme script), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera, microphone, geolocation, payment, usb off), and `Strict-Transport-Security` (one year, production only). No page gets `'unsafe-inline'` for scripts: the old `frontend/` pages that needed it are deleted |
 | CSRF | Double-submit token (P2-12): the API sets a `csrf_token` cookie (readable by the page, `SameSite=Lax`, `Secure` in production); a POST, PATCH, PUT or DELETE under `/api/v1` that carries the sign-in cookie must send the same value in `X-CSRF-Token`, otherwise 403 `csrf_token`. A request whose `Origin` is another site is refused with 403 `csrf_origin`. The web app wraps `fetch` once (`web/src/lib/csrf.ts`); the Postman collection sends the header too |
 | Email | Verification by a short code (stored as SHA-256, expires, limited tries); creating content and approving need a verified address |
@@ -42,6 +42,8 @@ what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md)
 - People are told plainly that free AI providers may use what they submit; nothing confidential is promised on free
   tiers. Prompts to AI providers never contain secrets.
 - Only what the service needs is stored: account details, the brand and product facts, uploaded images and the ads.
+- A session remembers the browser's description (user agent) and a digest of its network address. The digest includes the
+  session token, which is not stored, so an address cannot be found from it. Both go when the session ends.
 - People can download a backup of their data and delete their account themselves (Profile). Deleting removes the account
   and everything made with it; the activity log keeps only that an account was deleted, with no name or address
   ([features/account-data.md](features/account-data.md)).

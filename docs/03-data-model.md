@@ -8,6 +8,8 @@ The tables, the ad scene, the rules behind the schema and how to change it. The 
 ```mermaid
 erDiagram
     users ||--o{ user_sessions : "signs in (cascade)"
+    users ||--o| user_credentials : "has a password (cascade)"
+    users ||--o{ admin_factors : "proves being an admin (cascade)"
     users ||--o{ notifications : "receives (cascade)"
     users ||--o{ issue_reports : "files (set null)"
     users ||--o{ one_time_codes : "is emailed links (cascade)"
@@ -22,9 +24,11 @@ erDiagram
 
 | Table | Holds | Key columns |
 | --- | --- | --- |
-| `users` | Accounts | `email` (lower-case, unique), `password_hash` (scrypt), `role` (`user` or `admin`), `is_active`, `admin_secret_hash`, `email_verified_at`, `email_code_*`, `avatar_path`, `language` |
-| `user_sessions` | Sign-in sessions | `token_hash` (SHA-256 of the cookie token), `expires_at` (14 days), `admin_verified` (made on the admin sign-in page) |
-| `one_time_codes` | Emailed one-time links | `user_id`, `purpose` (`email_verify` or `password_reset`, CHECK), `token_hash` (SHA-256, unique), `attempts`, `expires_at` (30 min), `used_at` (single use) |
+| `users` | Accounts | `public_id`, `email` (unique in any case: `citext`), `canonical_email` (one account per mailbox, may be empty), `platform_role` (`user` or `admin`, CHECK), `status` (`active` or `suspended`, CHECK), `email_verified_at`, `avatar_path`, `language` |
+| `user_credentials` | Passwords | `user_id` (key, cascade), `password_hash` (scrypt), `changed_at` |
+| `admin_factors` | What an admin proves besides the password | `user_id`, `kind` (`secret_word`, CHECK; together the key), `secret_hash` (scrypt), `created_at` |
+| `user_sessions` | Sign-in sessions | `token_hash` (SHA-256 of the cookie token), `expires_at` (14 days), `last_seen_at` (written at most once an hour; 7 idle days end the session), `user_agent`, `ip_hash` (needs the session token, so an address cannot be looked up), `admin_verified_at` (made on the admin sign-in page) |
+| `one_time_codes` | One email that confirms an address or resets a password | `user_id`, `purpose` (`email_verify` or `password_reset`, CHECK), `token_hash` (the link, SHA-256, unique), `code_hash` (the typed code, SHA-256), `attempts`, `sent_at`, `expires_at` (link 30 min; the code works 10 min after `sent_at`), `consumed_at` (single use) |
 | `activity_events` | Who did what | `user_id`, `actor_id`, `event_type`, `detail` (cleaned), `created_at` |
 | `brands` | A seller's brand | `user_id`, `name`, `primary_colors`, `secondary_colors`, `fonts` (JSON), `logo_path`, `tone_notes`, `is_archived` |
 | `products` | One product's facts | `brand_id`, `name`, `description`, `price`, `original_price` (`Numeric(12,2)`), `currency` (BDT), `unit`, `specs`, `allowed_claims`, `key_features` (JSON), `image_path`, `image_sha256`, `is_archived` |
@@ -39,7 +43,10 @@ erDiagram
 | `stored_files` | Uploaded bytes when `STORAGE_BACKEND=database` | `key`, `content_type`, `data`, `size_bytes` |
 
 Migrations so far: `0001` initial schema, `0002` brand owner, `0003` admin roles and activity, `0004` admin secret
-word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger. Production is on `0013` (checked in Supabase on 2026-12-22).
+word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger, `0024` citext email, `0025` credentials and admin factors, `0026` account role, status and canonical email, `0027` session details, `0028` one-time code columns, `0029` identity backfill. Production is on `0013` (checked in Supabase on 2026-12-22).
+
+Columns that are still in the database but no longer used, until P3-11 drops them: `users.password_hash`, `admin_secret_hash`,
+`role`, `is_active` and `email_code_*`, `user_sessions.admin_verified`, `one_time_codes.used_at` and `created_at`.
 
 Planned (task ledger): workspaces with `workspace_id` on every business table (P3-03, [ADR 0010](adr/0010-workspace-tenancy.md)),
 ad versions, renders, post texts and approvals per version (P3-07, [ADR 0011](adr/0011-immutable-ad-versions.md)), audit and ad

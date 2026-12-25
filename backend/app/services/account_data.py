@@ -23,7 +23,7 @@ from app.domain import events
 from app.domain.catalog import Currency, Language, Role
 from app.domain.events import DomainEvent
 from app.domain.images import CONTENT_TYPES, ImageRejected, inspect_image
-from app.domain.security import verify_password
+from app.domain.security import DUMMY_HASH, verify_password
 from app.repositories import AccountDataRepository, OwnedRows, UserRepository
 from app.services.uow import UnitOfWork
 from app.services.uploads import Picture
@@ -359,7 +359,7 @@ class AccountDataService:
         """
         with self._units() as uow:
             user = _account(uow, user_id)
-            if not verify_password(password, user.password_hash):
+            if not verify_password(password, user.password_hash or DUMMY_HASH):
                 raise BadRequestError("That password is not right.")
             if user.role == Role.ADMIN and UserRepository(uow.session).count_active_admins() <= 1:
                 raise ConflictError("You are the only admin. Make someone else an admin before deleting this account.")

@@ -16,7 +16,9 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
+    Column,
     DateTime,
     Enum,
     ForeignKey,
@@ -26,22 +28,26 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    func,
 )
 from sqlalchemy import false as sa_false
 from sqlalchemy import true as sa_true
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, synonym
 
 from app.db.conventions import (
+    EMAIL_ADDRESS,
     JSON_DOCUMENT,
     NULLABLE_JSON_DOCUMENT,
     PrimaryKey,
     PublicIdMixin,
     TimestampMixin,
+    keep_unmapped,
     utcnow,
 )
 from app.db.session import Base
-from app.domain.catalog import Currency, Language, Role
+from app.domain.catalog import AccountStatus, Currency, FactorKind, Language, Role
 from app.domain.jobs import MAX_ATTEMPTS, JobStatus
+from app.domain.sessions import USER_AGENT_LENGTH
 
 
 class AdStatus(str, enum.Enum):
@@ -91,40 +97,118 @@ def _enum(enum_cls: type[enum.Enum]) -> Enum:
 
 
 class User(PublicIdMixin, TimestampMixin, Base):
-    """An account: sign-in details, profile, role and email verification state."""
+    """An account: profile, role, status and whether the email is confirmed.
+
+    What proves who somebody is lives in its own tables (UserCredential, AdminFactor); `password_hash` and
+    `admin_secret_hash` read and write them.
+    """
 
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("platform_role in ('user', 'admin')", name="platform_role"),
+        CheckConstraint("status in ('active', 'suspended')", name="status"),
+    )
 
     id: Mapped[PrimaryKey]
-    email: Mapped[str] = mapped_column(String(254), unique=True, index=True)  # stored lower-case
-    password_hash: Mapped[str] = mapped_column(String(300))
+    email: Mapped[str] = mapped_column(EMAIL_ADDRESS, unique=True, index=True)  # stored lower-case
+    # One mailbox, one account: Gmail without dots and +tag. Empty for accounts that were not made by signing up, and
+    # for the younger ones of several that shared a mailbox before this was checked.
+    canonical_email: Mapped[str | None] = mapped_column(EMAIL_ADDRESS, unique=True, index=True)
     display_name: Mapped[str] = mapped_column(String(100))
     business_name: Mapped[str | None] = mapped_column(String(200))
     phone: Mapped[str | None] = mapped_column(String(30))
     language: Mapped[str] = mapped_column(String(5), default=Language.EN)
-    role: Mapped[str] = mapped_column(String(10), default=Role.USER, server_default=Role.USER.value)
-    is_active: Mapped[bool] = mapped_column(default=True, server_default=sa_true())
+    platform_role: Mapped[str] = mapped_column(String(10), default=Role.USER, server_default=Role.USER.value)
+    role: Mapped[str] = synonym("platform_role")
+    status: Mapped[str] = mapped_column(
+        String(10), default=AccountStatus.ACTIVE, server_default=AccountStatus.ACTIVE.value
+    )
     # Set by an admin's suspension, cleared on reactivation. The note is only shown to admins.
     suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     suspended_reason: Mapped[str | None] = mapped_column(String(300))
-    # scrypt hash of the admin's secret word (second sign-in factor). Empty for normal users.
-    admin_secret_hash: Mapped[str | None] = mapped_column(String(300))
     # Set when the person typed the code we emailed. Empty = the address was never confirmed.
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     avatar_path: Mapped[str | None] = mapped_column(
         String(300)
     )  # the person's own profile photo, already cropped by them
-    email_code_hash: Mapped[str | None] = mapped_column(String(64))
-    email_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    email_code_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    email_code_tries: Mapped[int] = mapped_column(default=0, server_default="0")
+    # TODO(P3-11): drop these four. Typed codes live in one_time_codes since migration 0029; nothing reads these.
+    email_code_hash: Mapped[str | None] = mapped_column(String(64), deferred=True)
+    email_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), deferred=True)
+    email_code_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), deferred=True)
+    email_code_tries: Mapped[int] = mapped_column(server_default="0", deferred=True)
+
+    sessions: Mapped[list["UserSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    credential: Mapped["UserCredential | None"] = relationship(cascade="all, delete-orphan")
+    factors: Mapped[list["AdminFactor"]] = relationship(cascade="all, delete-orphan")
 
     @property
     def has_avatar(self) -> bool:
         """True when the user has a stored profile photo."""
         return self.avatar_path is not None
 
-    sessions: Mapped[list["UserSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    @property
+    def is_active(self) -> bool:
+        """False while the account is suspended. Queries compare `status`."""
+        return self.status == AccountStatus.ACTIVE
+
+    @is_active.setter
+    def is_active(self, active: bool) -> None:
+        self.status = AccountStatus.ACTIVE if active else AccountStatus.SUSPENDED
+
+    @property
+    def password_hash(self) -> str | None:
+        """The scrypt hash of the password; None for an account that has none."""
+        return self.credential.password_hash if self.credential else None
+
+    @password_hash.setter
+    def password_hash(self, value: str) -> None:
+        if self.credential is None:
+            self.credential = UserCredential(password_hash=value)
+        else:
+            self.credential.password_hash = value
+            self.credential.changed_at = utcnow()
+
+    @property
+    def admin_secret_hash(self) -> str | None:
+        """The scrypt hash of the admin's secret word (second sign-in factor); None for normal users."""
+        factor = self._secret_word()
+        return factor.secret_hash if factor else None
+
+    @admin_secret_hash.setter
+    def admin_secret_hash(self, value: str | None) -> None:
+        factor = self._secret_word()
+        if value is None:
+            if factor is not None:
+                self.factors.remove(factor)
+        elif factor is None:
+            self.factors.append(AdminFactor(kind=FactorKind.WORD, secret_hash=value))
+        else:
+            factor.secret_hash, factor.created_at = value, utcnow()
+
+    def _secret_word(self) -> "AdminFactor | None":
+        return next((factor for factor in self.factors if factor.kind == FactorKind.WORD), None)
+
+
+class UserCredential(Base):
+    """The password of an account. An account without a row cannot sign in with one."""
+
+    __tablename__ = "user_credentials"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    password_hash: Mapped[str] = mapped_column(String(300))
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
+class AdminFactor(Base):
+    """What an admin proves besides the password: for now a secret word, of which only the scrypt hash is stored."""
+
+    __tablename__ = "admin_factors"
+    __table_args__ = (CheckConstraint("kind in ('secret_word')", name="kind"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)
+    secret_hash: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
 
 
 class UserSession(Base):
@@ -137,17 +221,31 @@ class UserSession(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    # True only when this browser signed in on the admin page with the secret word.
-    admin_verified: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    # Written at most once an hour (app/domain/sessions.py), so it can be up to an hour behind.
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+    user_agent: Mapped[str | None] = mapped_column(String(USER_AGENT_LENGTH))
+    ip_hash: Mapped[str | None] = mapped_column(String(64))  # see app/domain/sessions.py: not searchable by address
+    # Set only when this browser signed in on the admin page with the secret word.
+    admin_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     user: Mapped["User"] = relationship(back_populates="sessions")
 
+    @property
+    def admin_verified(self) -> bool:
+        """True when this session may open the admin area."""
+        return self.admin_verified_at is not None
+
+    @admin_verified.setter
+    def admin_verified(self, verified: bool) -> None:
+        self.admin_verified_at = utcnow() if verified else None
+
 
 class OneTimeCode(Base):
-    """An emailed link for confirming an address or resetting a password (P3-14, migration 0009).
+    """One email that confirms an address or resets a password (P3-02).
 
-    Only the SHA-256 of the token is stored. A row works once (`used_at`) and until `expires_at`. Typed 6-digit
-    confirmation codes still live on users.email_code_* until the identity split (P3-02).
+    It carries a link (`token_hash`) and, to confirm an address, also a code to type (`code_hash`). Only SHA-256 digests
+    are stored. Using either one consumes the row. The link works until `expires_at`, the code for a shorter time after
+    `sent_at` (app/domain/one_time_codes.py); `attempts` counts wrong codes.
     """
 
     __tablename__ = "one_time_codes"
@@ -160,10 +258,27 @@ class OneTimeCode(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     purpose: Mapped[str] = mapped_column(String(20))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    code_hash: Mapped[str | None] = mapped_column(String(64))
     attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# TODO(P3-11): drop these. Migration 0029 copied them; its downgrade copies the current values back.
+keep_unmapped(
+    User,
+    Column("password_hash", String(300)),
+    Column("admin_secret_hash", String(300)),
+    Column("role", String(10), nullable=False, server_default=Role.USER.value),
+    Column("is_active", Boolean, nullable=False, server_default=sa_true()),
+)
+keep_unmapped(UserSession, Column("admin_verified", Boolean, nullable=False, server_default=sa_false()))
+keep_unmapped(
+    OneTimeCode,
+    Column("used_at", DateTime(timezone=True)),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
 
 
 class PendingSignup(Base):

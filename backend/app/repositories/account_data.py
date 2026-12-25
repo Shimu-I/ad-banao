@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.db.models import (
     ActivityEvent,
     Ad,
+    AdminFactor,
     Brand,
     IssueReport,
     Job,
@@ -16,6 +17,7 @@ from app.db.models import (
     PendingSignup,
     Product,
     User,
+    UserCredential,
     UserSession,
     VerificationCheck,
     VerificationReport,
@@ -60,7 +62,7 @@ class AccountDataRepository:
         session.execute(delete(Ad).where(Ad.id.in_(ad_ids)))
         session.execute(delete(Product).where(Product.id.in_([product.id for product in owned.products])))
         session.execute(delete(Brand).where(Brand.id.in_([brand.id for brand in owned.brands])))
-        for table in (Notification, IssueReport, Job, OneTimeCode, UserSession):
+        for table in (Notification, IssueReport, Job, OneTimeCode, UserSession, AdminFactor, UserCredential):
             session.execute(delete(table).where(table.user_id == user_id))
         session.execute(delete(PendingSignup).where(PendingSignup.email == email))
         session.execute(update(ActivityEvent).where(ActivityEvent.user_id == user_id).values(user_id=None))

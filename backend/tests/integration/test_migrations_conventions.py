@@ -67,7 +67,7 @@ def _names(engine):
     """Every constraint name of every table, as the database holds it."""
     found = set()
     inspector = inspect(engine)
-    for name in Base.metadata.tables:
+    for name in set(Base.metadata.tables) & set(inspector.get_table_names()):
         found.add((name, inspector.get_pk_constraint(name)["name"]))
         for read in (inspector.get_foreign_keys, inspector.get_unique_constraints, inspector.get_check_constraints):
             found |= {(name, constraint["name"]) for constraint in read(name)}

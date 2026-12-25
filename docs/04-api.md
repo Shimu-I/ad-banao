@@ -9,7 +9,7 @@ reference is `/docs` on a running API (OpenAPI, generated from the code); this p
 prefix is one constant (`API_PREFIX` in `backend/app/main.py`), so a version 2 can sit beside it. Pages and scripts
 take the API address without the prefix and add `/api/v1` themselves.
 
-**Sign-in.** An httpOnly, `SameSite=Lax` cookie `adbanao_session` (14 days, `Secure` in production) holds a random
+**Sign-in.** An httpOnly, `SameSite=Lax` cookie `adbanao_session` (14 days, or 7 days without use; `Secure` in production) holds a random
 token; the database keeps only its SHA-256. Creating brands, products and ads and approving ads need a verified email
 address. Admin routes need a session made on the admin sign-in page.
 

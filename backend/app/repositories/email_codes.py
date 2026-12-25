@@ -13,7 +13,7 @@ SendTimes = tuple[int, datetime | None, datetime | None]
 
 
 class OneTimeCodeRepository(Repository[OneTimeCode]):
-    """Emailed links (one_time_codes)."""
+    """Emails with a link and maybe a code (one_time_codes)."""
 
     def __init__(self, session: Session) -> None:
         """Bind to the unit of work's session."""
@@ -25,20 +25,26 @@ class OneTimeCodeRepository(Repository[OneTimeCode]):
             select(OneTimeCode).where(OneTimeCode.token_hash == token_digest, OneTimeCode.purpose == purpose)
         )
 
+    def newest_open(self, user_id: int, purpose: str) -> OneTimeCode | None:
+        """The last email of this purpose, unless it was used already; only its code counts."""
+        stmt = select(OneTimeCode).where(OneTimeCode.user_id == user_id, OneTimeCode.purpose == purpose)
+        row = self.session.scalar(stmt.order_by(OneTimeCode.sent_at.desc(), OneTimeCode.id.desc()).limit(1))
+        return row if row is not None and row.consumed_at is None else None
+
     def close_open(self, user_id: int, purpose: str, now: datetime) -> None:
         """Mark every unused link of this purpose as used."""
         self.session.execute(
             update(OneTimeCode)
-            .where(OneTimeCode.user_id == user_id, OneTimeCode.purpose == purpose, OneTimeCode.used_at.is_(None))
-            .values(used_at=now)
+            .where(OneTimeCode.user_id == user_id, OneTimeCode.purpose == purpose, OneTimeCode.consumed_at.is_(None))
+            .values(consumed_at=now)
         )
 
     def sends_since(self, user_id: int, purpose: str, since: datetime) -> SendTimes:
         """The links of this purpose emailed to an account after a moment."""
-        created = OneTimeCode.created_at
+        sent = OneTimeCode.sent_at
         count, first, last = self.session.execute(
-            select(func.count(OneTimeCode.id), func.min(created), func.max(created)).where(
-                OneTimeCode.user_id == user_id, OneTimeCode.purpose == purpose, created > since
+            select(func.count(OneTimeCode.id), func.min(sent), func.max(sent)).where(
+                OneTimeCode.user_id == user_id, OneTimeCode.purpose == purpose, sent > since
             )
         ).one()
         return int(count), first, last

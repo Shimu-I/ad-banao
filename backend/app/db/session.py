@@ -10,10 +10,11 @@ from typing import Any
 from fastapi import Request
 from sqlalchemy import MetaData, create_engine, event
 from sqlalchemy.engine import Engine, make_url
+from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import ConnectionPoolEntry, StaticPool
 
-from app.db.conventions import NAMING_CONVENTION, add_updated_at_triggers
+from app.db.conventions import NAMING_CONVENTION, add_citext, add_updated_at_triggers
 from app.db.url import is_in_memory_sqlite, is_sqlite, normalize_database_url
 
 CONNECT_TIMEOUT_SECONDS = 10
@@ -26,7 +27,18 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
+event.listen(Base.metadata, "before_create", add_citext)
 event.listen(Base.metadata, "after_create", add_updated_at_triggers)
+
+
+def _enforce_foreign_keys(connection: DBAPIConnection, record: ConnectionPoolEntry) -> None:
+    """SQLite ignores foreign keys by default.
+
+    A deleted account would then leave its password behind, and SQLite gives its id to the next account.
+    """
+    cursor = connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
 
 
 def make_engine(url: str) -> Engine:
@@ -41,7 +53,9 @@ def make_engine(url: str) -> Engine:
         if is_in_memory_sqlite(url):
             # One shared connection, otherwise each new connection sees an empty database.
             kwargs["poolclass"] = StaticPool
-        return create_engine(url, hide_parameters=True, **kwargs)
+        engine = create_engine(url, hide_parameters=True, **kwargs)
+        event.listen(engine, "connect", _enforce_foreign_keys)
+        return engine
     # Values in connect_args would win over the URL's, so a limit written in DATABASE_URL is left alone.
     limits = {} if "connect_timeout" in make_url(url).query else {"connect_timeout": CONNECT_TIMEOUT_SECONDS}
     # pool_pre_ping recovers from connections that free-tier hosts close while idle.

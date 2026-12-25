@@ -20,6 +20,7 @@ from app.db.session import get_db
 from app.domain.catalog import Role
 from app.domain.email_policy import EmailPolicy
 from app.domain.generation import Provider
+from app.domain.sessions import Browser
 from app.jobs.worker import JobWorker
 from app.resources import AppResources
 from app.services.account_data import AccountDataService
@@ -127,9 +128,27 @@ def get_catalogue_service(resources: Resources, db: Session = Depends(get_db)) -
 Catalogue = Annotated[CatalogueService, Depends(get_catalogue_service)]
 
 
-def get_auth_service(settings: RequestSettings, db: Session = Depends(get_db)) -> AuthService:
+def client_address(request: Request, settings: RequestSettings) -> str:
+    """The caller's network address: the header the host's proxy writes when one is set, else the connection's."""
+    header = settings.app.client_ip_header
+    if header and (named := request.headers.get(header, "").strip()):
+        return named
+    return request.client.host if request.client else "unknown"
+
+
+ClientAddress = Annotated[str, Depends(client_address)]
+
+
+def get_browser(request: Request, address: ClientAddress) -> Browser:
+    """What a new session remembers about the browser that signs in."""
+    return Browser(request.headers.get("user-agent"), address)
+
+
+def get_auth_service(
+    settings: RequestSettings, browser: Browser = Depends(get_browser), db: Session = Depends(get_db)
+) -> AuthService:
     """The sign-up, sign-in, email and password use cases on this request's session."""
-    return AuthService(request_units(db, activity_log(db)), settings)
+    return AuthService(request_units(db, activity_log(db)), settings, browser)
 
 
 Auth = Annotated[AuthService, Depends(get_auth_service)]

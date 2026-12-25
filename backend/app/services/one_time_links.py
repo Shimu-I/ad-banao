@@ -1,4 +1,4 @@
-"""Emailed one-time links stored in one_time_codes (P3-14): issue, find, count, invalidate.
+"""Emailed one-time links and typed codes stored in one_time_codes: issue, find, check, count, invalidate.
 
 Callers commit. Only the SHA-256 of a token is stored; the token itself exists only in the email.
 """
@@ -12,19 +12,38 @@ from app.domain import one_time_codes as otc
 from app.repositories import OneTimeCodeRepository
 
 
-def issue_link(db: Session, user: User, purpose: str, now: datetime) -> str:
-    """Add a fresh link for the user and return its token (to put in the email)."""
+def issue_link(db: Session, user: User, purpose: str, now: datetime, code: str | None = None) -> str:
+    """Add a fresh link for the user, with the typed code of the same email, and return its token."""
     token = otc.new_link_token()
     OneTimeCodeRepository(db).add(
         OneTimeCode(
             user_id=user.id,
             purpose=purpose,
             token_hash=otc.digest(token),
+            code_hash=_code_digest(user.id, code) if code else None,
             expires_at=otc.link_expiry(now),
-            created_at=now,
+            sent_at=now,
         )
     )
     return token
+
+
+def _code_digest(user_id: int, code: str) -> str:
+    """The stored form of a typed code: the account is part of it, so a code only works where it was sent."""
+    return otc.digest(f"{user_id}:{code}")
+
+
+def check_code(db: Session, user_id: int, code: str, now: datetime) -> tuple[otc.CodeCheck, int]:
+    """Check a typed code against the newest email and count a wrong try. Also returns the wrong tries before it."""
+    row = OneTimeCodeRepository(db).newest_open(user_id, otc.EMAIL_VERIFY)
+    if row is None:
+        return otc.CodeCheck(otc.CodeStatus.EXPIRED, 0), 0
+    before = row.attempts
+    result = otc.check_code(
+        f"{user_id}:{code}", row.code_hash, expires_at=otc.code_expiry(row.sent_at), attempts=before, now=now
+    )
+    row.attempts = result.attempts
+    return result, before
 
 
 def invalidate_open_links(db: Session, user_id: int, purpose: str, now: datetime) -> None:
@@ -37,7 +56,7 @@ def find_valid_link(db: Session, token: str, purpose: str, now: datetime) -> One
     row = OneTimeCodeRepository(db).by_digest(otc.digest(token), purpose)
     if row is None:
         return None
-    status = otc.link_status(expires_at=row.expires_at, used_at=row.used_at, now=now)
+    status = otc.link_status(expires_at=row.expires_at, used_at=row.consumed_at, now=now)
     return row if status is otc.CodeStatus.VALID else None
 
 
