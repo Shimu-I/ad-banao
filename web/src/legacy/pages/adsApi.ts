@@ -282,9 +282,7 @@ export function createAdsApi(
     },
     logoUrl: (brandId: number) => `${base}/brands/${brandId}/logo?t=${Date.now()}`,
 
-    // TODO(P2-08): use longWork, once E2E-AD-001 no longer reads the new ad from this request's own answer.
-    createAd: (productId: number, choices: AdChoices) =>
-      request<Ad>(`/products/${productId}/ads`, json("POST", choices)),
+    createAd: (productId: number, choices: AdChoices) => longWork(`/products/${productId}/ads`, choices),
     updateAd: (id: number, changes: Partial<AdChoices> & AdText) => request<Ad>(`/ads/${id}`, json("PATCH", changes)),
     aiBackgrounds: () =>
       request<{ available: boolean; daily_limit: number; moods: { key: string; label: string }[] }>("/ai/backgrounds"),

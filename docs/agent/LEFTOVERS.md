@@ -375,10 +375,8 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 ## P2-08 Jobs
 - UT-JOB-001, IT-JOB-001/002 and API-JOB-001/002 pass. "Result links ad version" is `ad_id` plus `content_hash` until P3-07
   gives versions an id.
-- Open, needs the user: the create page still waits inside the request when it creates an ad. E2E-AD-001 records the page's
-  `POST /products/{id}/ads` answer and expects the ad in it; with polling that answer is the job. The recorder in
-  `tests/e2e/test_ads.py` would have to read the finished ad instead (expected result unchanged: status Draft). Then
-  `createAd` in `adsApi.ts` becomes `longWork`. Only a PostgreSQL stack shows the conflict (SQLite runs jobs inline).
+- E2E-AD-001's recorder reads the finished ad from `GET /ads/{id}` since the page polls (user approved 2026-12-25; the
+  expected result is unchanged).
 - 202 only with `Prefer: respond-async` (ADR 0019): existing API tests and Postman read the ad from the 201 answer.
 - `POST /products/{id}/generate-copy` still calls the AI inside the request. No page uses it; its result is text, not an ad.
 - A job that dies between saving a new ad and finishing can leave a second draft (ADR 0019); P3-07.

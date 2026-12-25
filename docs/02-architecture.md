@@ -130,4 +130,4 @@ Decision record: [ADR 0009](adr/0009-layered-backend-and-import-contracts.md).
 - `import-linter` enforces both rules (`[tool.importlinter]` in `pyproject.toml`, run by `make lint` and CI). Today's
   exceptions are listed there, each with the task that removes it; the list may only shrink.
 - Web features never import another feature's internals; they use `shared/` or the feature's `index.ts`.
-- Network calls never happen inside an open database transaction; long AI calls run as jobs when the client asks (the create page does for rewrites and AI backgrounds).
+- Network calls never happen inside an open database transaction; long AI calls run as jobs when the client asks (the create page does).

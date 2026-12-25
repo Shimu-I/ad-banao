@@ -12,8 +12,8 @@ from support.stack import SESSION_COOKIE
 RECORD_CREATED_AD = """
 const realFetch = window.fetch;
 window.fetch = (input, init) => realFetch(input, init).then(r => {
-  const createsAd = init && init.method === 'POST' && /\\/products\\/\\d+\\/ads$/.test(String(input));
-  if (createsAd) r.clone().json().then(a => { window.__createdAd = a; });
+  const readsAd = (!init || !init.method || init.method === 'GET') && /\\/ads\\/\\d+$/.test(String(input));
+  if (readsAd && r.ok) r.clone().json().then(a => { window.__createdAd ??= a; });
   return r;
 });
 """
@@ -21,7 +21,7 @@ window.fetch = (input, init) => realFetch(input, init).then(r => {
 
 def _first_ad(driver, base_url, photo, steps) -> CreatePage:
     create = CreatePage(driver, base_url).open()
-    driver.execute_script(RECORD_CREATED_AD)  # keeps the server's answer to "create ad", before the page checks it
+    driver.execute_script(RECORD_CREATED_AD)  # keeps the ad its job made, as first read, before the page checks it
     steps.shot("create page")
     create.fill_product("Shonar Gram", "Mustard Oil", "285", photo)
     steps.shot("product filled in")

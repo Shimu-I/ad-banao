@@ -180,7 +180,7 @@ describe("long work as a job", () => {
       [200, job("succeeded", { result: { ad_id: 9, content_hash: "x" } })],
       [200, { id: 9, headline: "Done" }],
     ]);
-    const ad = await api.rewriteText(9, "headline");
+    const ad = await api.createAd(5, { size: "fb", template: "forest", background: null, language: "en" });
     expect(ad).toMatchObject({ id: 9, headline: "Done" });
     expect(headers[0]).toMatchObject({ Prefer: "respond-async" });
     expect(calls.map((c) => c.url).slice(1)).toEqual([
