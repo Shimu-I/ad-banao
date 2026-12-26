@@ -94,6 +94,7 @@ class UserFactory(ModelFactory[User]):
     status = "active"
     canonical_email = None
     phone = None
+    suspended_at = None
 
     @classmethod
     def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
