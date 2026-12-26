@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.db.conventions import utcnow
-from app.db.models import Ad, AdPostText, AdRender, AdStatus, AdVersion, File
+from app.db.models import Ad, AdPostText, AdRender, AdVersion, File
 from app.domain.ads import post_texts, scene_copy_source, scene_size
 
 
@@ -19,7 +19,7 @@ class VersionContent:
 
 
 def add_version(ad: Ad, user_id: int, content: VersionContent, *, made_from: AdVersion | None = None) -> AdVersion:
-    """Add the next version and make it the current one; the ad is a draft again.
+    """Add the next version and make it the current one. It has no check and no approval yet, so the ad is a draft.
 
     The ad must be in its workspace already and, unless it is new, locked: two requests must not take one number.
 
@@ -47,6 +47,5 @@ def add_version(ad: Ad, user_id: int, content: VersionContent, *, made_from: AdV
         size = scene_size(content.scene)
         version.renders = [AdRender(workspace_id=ad.workspace_id, size=size, file=content.picture)]
     ad.current_version = version
-    ad.status = AdStatus.DRAFT
     ad.updated_at = utcnow()  # the ad changed, although most of the change is in other tables
     return version

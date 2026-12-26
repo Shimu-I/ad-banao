@@ -3,7 +3,8 @@
 import pytest
 from sqlalchemy import func, select
 
-from app.db.models import Ad, AdApproval, AdPostText, AdRender, AdVersion, File
+from app.db.models import Ad, AdApproval, AdPostText, AdRender, AdVersion, File, VerificationRun
+from app.domain.check_rules import RULES, RULESET_VERSION
 from tests.api.conftest import PASSWORD
 
 ADS = "/api/v1/ads"
@@ -174,3 +175,33 @@ def test_deleting_the_account_removes_the_history_and_its_pictures(user_a, api_a
         assert db_session.scalar(select(func.count()).select_from(model)) == 0
     assert len(keys) == 3  # the photo and two drawings
     assert not [key for key in keys if api_app.state.resources.storage.exists(key)]
+
+
+@pytest.mark.tc("API-VER-001", "IT-DB-007")
+def test_a_check_is_kept_as_a_run_that_names_its_rules(user_a, db_session):
+    ad_id = _ad(user_a)
+
+    answer = user_a.client.post(f"{ADS}/{ad_id}/verify").json()
+
+    run = db_session.scalars(select(VerificationRun)).one()
+    assert (run.ad_version_id, run.outcome.value) == (db_session.get_one(Ad, ad_id).current_version_id, "verified")
+    assert run.ruleset_version == RULESET_VERSION
+    assert run.started_at <= run.finished_at
+    assert [finding.rule_code for finding in run.findings] == [rule.code for rule in RULES]
+    assert [check["module"] for check in answer["checks"]] == [rule.module for rule in RULES]
+
+
+@pytest.mark.tc("API-VER-002")
+def test_a_failed_check_takes_the_approval_back_and_the_status_follows(user_a, db_session):
+    ad_id = _ad(user_a)
+    _approve(user_a, ad_id)
+    assert user_a.client.get(f"{ADS}/{ad_id}").json()["status"] == "approved"
+
+    changed = user_a.client.patch(f"/api/v1/products/{user_a.product['id']}", json={"price": "999"})
+    assert changed.status_code == 200, changed.text
+    assert user_a.client.post(f"{ADS}/{ad_id}/verify").json()["result"] == "issue_found"
+
+    ad = user_a.client.get(f"{ADS}/{ad_id}").json()
+    listed = user_a.client.get(ADS).json()["items"][0]
+    assert (ad["status"], ad["approved"], listed["status"]) == ("needs_fix", False, "needs_fix")
+    assert db_session.scalar(select(func.count(AdApproval.id))) == 0

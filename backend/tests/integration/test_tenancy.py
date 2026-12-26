@@ -16,7 +16,7 @@ from app.api.registry import VERSIONED_ROUTERS
 from app.api.v1.deps import get_workspace
 from app.cli import openapi_document
 from app.core.errors import BadRequestError
-from app.db.models import Ad, Brand, Job, Notification, Product, User, Workspace, WorkspaceMember
+from app.db.models import Ad, Brand, Job, Notification, Product, User, VerificationRun, Workspace, WorkspaceMember
 from app.domain.workspaces import MAY_CHANGE
 from app.repositories import AdRepository, BrandRepository, ProductRepository, WorkspaceRepository
 from app.repositories.base import TenantRepository
@@ -320,6 +320,7 @@ def _asked_for_the_ids_of(ad):
         },
         AdRepository: {
             "get": ((ad.id,), {}),
+            "latest_run": ((ad.id,), {}),
             "list_page": ((), {**page, "product_id": product.id, "before": None}),
             "version": ((ad.id, 1), {}),
             "versions": ((ad.id,), {**page, "before": None}),
@@ -331,6 +332,8 @@ def _asked_for_the_ids_of(ad):
 def test_no_repository_method_finds_a_row_of_another_workspace(db_session, model_factories):
     product = model_factories.ProductFactory.create_sync(image_sha256="a" * 64)
     ad = model_factories.AdFactory.create_sync(product=product)
+    ad.current_version.runs.append(VerificationRun(ruleset_version=1, outcome="verified"))
+    db_session.commit()
     empty = WorkspaceRepository(db_session).open(model_factories.UserFactory.create_sync())
     calls = _asked_for_the_ids_of(ad)
 

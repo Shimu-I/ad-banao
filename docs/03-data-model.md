@@ -33,8 +33,9 @@ erDiagram
     products ||--o{ product_specs : "has (cascade)"
     currencies ||--o{ products : "prices (restrict)"
     products ||--o{ ads : "has (restrict)"
-    ads ||--o{ verification_reports : "is checked (cascade)"
-    verification_reports ||--o{ verification_checks : "contains (cascade)"
+    ad_versions ||--o{ verification_runs : "is checked (cascade)"
+    verification_runs ||--o{ verification_findings : "contains (cascade)"
+    check_rules ||--o{ verification_findings : "is named by (restrict)"
 ```
 
 | Table | Holds | Key columns |
@@ -58,13 +59,15 @@ erDiagram
 | `product_features` | Selling points | `product_id`, `position` (together the key), `text` |
 | `product_claims` | What ads may say about the product | `product_id`, `text`, `created_by` (set null), `created_at`; listed by `id` |
 | `product_specs` | Facts by name | `product_id`, `key` (together the key), `value` (JSON: text, number or boolean) |
-| `ads` | One ad | `workspace_id`, `product_id`, `current_version_id` (one of its own versions; checked at commit), `status`, and copies of the current words: `headline`, `caption`, `description`, `language`, `template_name` |
+| `ads` | One ad | `workspace_id`, `product_id`, `current_version_id` (one of its own versions; checked at commit), and copies of the current words: `headline`, `caption`, `description`, `language`, `template_name` |
 | `ad_versions` | What an ad was after one change; never updated ([ADR 0011](adr/0011-immutable-ad-versions.md), [ADR 0030](adr/0030-ad-versions-in-practice.md)) | `workspace_id`, `ad_id` (cascade), `version_no` (unique per ad), `parent_version_id` (made from), `design_spec_id` (unused until P5), `scene` (JSON), `scene_schema_version`, `renderer_version`, `content_hash`, `copy_source` (CHECK), `created_by`; row-level security on PostgreSQL, like the next three |
 | `ad_renders` | The finished picture of a version | `ad_version_id`, `size` (together the key), `file_id` (RESTRICT) |
 | `ad_post_texts` | The text to post with a version | `ad_version_id`, `platform` (`facebook`, `whatsapp`, `fbreels`, `igreels`; together the key), `body` |
 | `ad_approvals` | Who approved a version | `ad_version_id` (unique), `approved_by`, `approved_at` |
-| `verification_reports` | One check run | `ad_id`, `ad_version_id` (what was checked; empty for content from before P3-07 that is gone), `content_hash` |
-| `verification_checks` | One result | `module` (`price`, `ocr`, `claims`, `brand`, `integrity`, `quality`), `result` (`verified`, `issue_found`, `cannot_verify`), `severity` (`critical`, `warning`, `suggestion`), `message`, `suggestion`, `evidence` (JSON) |
+| `check_rules` | What ads are checked for; the rows come with the schema (`app/domain/check_rules.py`) | `code` (key), `module` (`price`, `ocr`, `claims`, `brand`, `integrity`, `quality`, CHECK), `tier` (1 rules, 2 reading the picture back, 3 an AI's opinion), `default_severity`, `blocking`, `description`; row-level security on PostgreSQL, like the next two |
+| `verification_runs` | One check run ([ADR 0031](adr/0031-check-runs-and-ad-state.md)) | `ad_version_id` (what was checked, cascade), `ruleset_version` (0 for runs from before P3-08), `outcome` (the worst result, CHECK), `started_at`, `finished_at` |
+| `verification_findings` | One result in a run | `run_id` (cascade), `rule_code` (RESTRICT), `result` (`verified`, `issue_found`, `cannot_verify`, CHECK), `severity` (`critical`, `warning`, `suggestion`, CHECK; empty when verified), `message`, `suggestion`, `evidence` (JSON) |
+| `v_ad_state` (view) | The status of every ad, worked out when it is read | `ad_id`, `current_version_id`, `state`: `approved` when the current version has an approval, else from its latest run (`verified`, `needs_fix`), else `draft` |
 | `pending_signups` | A sign-up waiting for its emailed code (no account yet) | `email`, `password_hash`, `code_hash`, `attempts`, `expires_at` |
 | `notifications` | Notices under the bell | `user_id` (cascade), `title` (160), `body` (text, 5000 used), `kind` (`message`, `signup`, `report`), `read_at`; row-level security on PostgreSQL |
 | `issue_reports` | A problem reported from the ad maker | `user_id` (set null), `message`, `page`, `status` (`open`, `resolved`), `reply`, `resolved_at` |
@@ -73,12 +76,12 @@ erDiagram
 | `stored_files` | Uploaded bytes when `STORAGE_BACKEND=database` | `key`, `content_type`, `data`, `size_bytes` |
 
 Migrations so far: `0001` initial schema, `0002` brand owner, `0003` admin roles and activity, `0004` admin secret
-word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger, `0024` citext email, `0025` credentials and admin factors, `0026` account role, status and canonical email, `0027` session details, `0028` one-time code columns, `0029` identity backfill, `0030` workspaces, `0031`-`0033` `workspace_id` (add, fill, require), `0034` catalogue tables, `0035` catalogue columns, `0036` catalogue backfill, `0037` catalogue rules, `0038` files and product images, `0039` links to files, `0040` files backfill, `0041` jobs without a person, `0042` ad versions, `0043` links to ad versions, `0044` ad versions backfill. Production is on `0013` (checked in Supabase on 2026-12-22).
+word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger, `0024` citext email, `0025` credentials and admin factors, `0026` account role, status and canonical email, `0027` session details, `0028` one-time code columns, `0029` identity backfill, `0030` workspaces, `0031`-`0033` `workspace_id` (add, fill, require), `0034` catalogue tables, `0035` catalogue columns, `0036` catalogue backfill, `0037` catalogue rules, `0038` files and product images, `0039` links to files, `0040` files backfill, `0041` jobs without a person, `0042` ad versions, `0043` links to ad versions, `0044` ad versions backfill, `0045` check rules, runs and findings, `0046` runs backfill, `0047` `v_ad_state`. Production is on `0013` (checked in Supabase on 2026-12-22).
 
 Columns that are still in the database but no longer used, until P3-11 drops them: `users.password_hash`, `admin_secret_hash`, `avatar_path`,
 `role`, `is_active` and `email_code_*`, `user_sessions.admin_verified`, `one_time_codes.used_at` and `created_at`,
 `brands.primary_colors`, `secondary_colors`, `logo_path` and `is_archived`, `products.image_path`, `image_sha256`, `original_price`, `specs`, `allowed_claims`, `key_features`
-and `is_archived`, `ads.scene`, `rendered_image_path`, `content_hash`, `approved_content_hash` and `approved_at`.
+and `is_archived`, `ads.scene`, `rendered_image_path`, `content_hash`, `approved_content_hash`, `approved_at` and `status`, and the tables `verification_reports` and `verification_checks`.
 
 Planned (task ledger): audit and ad events (P3-10).
 
@@ -88,7 +91,7 @@ Planned (task ledger): audit and ad events (P3-10).
 | --- | --- |
 | Never lose data by accident | Brands and products are archived (`archived_at`), not deleted; foreign keys to them use RESTRICT ([ADR 0006](adr/0006-archive-not-delete.md)) |
 | A workspace never reaches another | `workspace_id` is required on `brands`, `products` and `ads`; composite foreign keys (`workspace_id`, `brand_id`) and (`workspace_id`, `product_id`) refuse a parent from elsewhere; every repository method takes the workspace ([ADR 0010](adr/0010-workspace-tenancy.md), [ADR 0026](adr/0026-workspace-roles-and-triggers.md)) |
-| Children go with their parent | Sessions, reports, checks and the details of brands and products use CASCADE |
+| Children go with their parent | Sessions, check runs, findings and the details of brands and products use CASCADE |
 | A name is used once | Unique indexes on `lower(name)` for active brands and products; the second of two requests gets a 409 ([ADR 0027](adr/0027-catalogue-tables.md)) |
 | A list is changed as a whole | A change of a brand or product locks its row first, because the items are rows of their own |
 | Money is exact | `Numeric(12,2)`, never float |
@@ -102,6 +105,7 @@ Planned (task ledger): audit and ad events (P3-10).
 | Ids do not run out | `bigint` on PostgreSQL |
 | An approval covers one exact ad | Versions are never updated; a check and an approval name one version, and an edit adds the next ([ADR 0030](adr/0030-ad-versions-in-practice.md)) |
 | A file in use stays | Links to `files` use RESTRICT, and carry the workspace, so a file from another one is refused ([ADR 0028](adr/0028-files-catalogue.md)) |
+| An ad's status cannot be wrong | It is not stored: the view `v_ad_state` works it out, with the reader's rights on PostgreSQL so that row-level security holds ([ADR 0031](adr/0031-check-runs-and-ad-state.md)) |
 | Unused pictures go, used ones never | The daily job `files.gc` looks at rows, ads and the age of the bytes; it only reports unless `STORAGE_GC_DELETE=true` ([ADR 0029](adr/0029-file-clean-up.md)) |
 | The original photo is provable | Its SHA-256 is stored in `files` ([ADR 0002](adr/0002-photo-never-regenerated.md)) |
 

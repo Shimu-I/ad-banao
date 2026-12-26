@@ -2,9 +2,10 @@
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.orm import object_session
 
 from app.core.errors import ConflictError
-from app.db.models import ActivityEvent, AdStatus
+from app.db.models import ActivityEvent, AdStatus, VerificationRun
 from app.domain import events
 from app.domain.events import DomainEvent
 from app.services.activity_log import activity_log
@@ -20,8 +21,8 @@ def _service(session, publish) -> AdService:
 def _checked_ad(model_factories, *, checked: bool = True):
     ad = model_factories.AdFactory.create_sync()
     if checked:
-        report = model_factories.VerificationReportFactory.create_sync(ad=ad)
-        model_factories.VerificationCheckFactory.create_sync(report=report)
+        ad.current_version.runs.append(VerificationRun(ruleset_version=1, outcome="verified"))
+        object_session(ad).commit()
     return ad
 
 

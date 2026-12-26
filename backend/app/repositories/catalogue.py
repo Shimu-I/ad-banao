@@ -9,7 +9,17 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import contains_eager, joinedload, selectinload
 from sqlalchemy.orm.interfaces import ORMOption
 
-from app.db.models import Ad, AdRender, AdVersion, Brand, File, Product, ProductImage
+from app.db.models import (
+    Ad,
+    AdRender,
+    AdVersion,
+    Brand,
+    File,
+    Product,
+    ProductImage,
+    VerificationFinding,
+    VerificationRun,
+)
 from app.repositories.base import TenantRepository
 
 
@@ -162,6 +172,18 @@ class AdRepository(TenantRepository[Ad]):
         if before is not None:
             stmt = stmt.where(AdVersion.version_no < before)
         return list(self.session.scalars(stmt.order_by(AdVersion.version_no.desc()).limit(limit)))
+
+    def latest_run(self, workspace_id: int, ad_id: int) -> VerificationRun | None:
+        """The ad's latest check run, of whichever version, with its findings and their rules; None before the first."""
+        findings = selectinload(VerificationRun.findings).joinedload(VerificationFinding.rule)
+        return self.session.scalar(
+            select(VerificationRun)
+            .join(VerificationRun.version)
+            .options(findings)
+            .where(AdVersion.workspace_id == workspace_id, AdVersion.ad_id == ad_id)
+            .order_by(VerificationRun.id.desc())
+            .limit(1)
+        )
 
     @staticmethod
     def _versions(workspace_id: int, ad_id: int) -> Select[AdVersion]:

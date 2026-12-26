@@ -35,6 +35,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0028](0028-files-catalogue.md) | One row per stored picture and workspace | Proposed (P3-05) |
 | [0029](0029-file-clean-up.md) | A daily clean-up that only reports until it is switched on | Proposed (P3-06) |
 | [0030](0030-ad-versions-in-practice.md) | How ads became versions | Proposed (P3-07) |
+| [0031](0031-check-runs-and-ad-state.md) | Check runs name their rules, and an ad's status is worked out by a view | Proposed (P3-08) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

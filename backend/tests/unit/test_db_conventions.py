@@ -54,8 +54,9 @@ def test_constraints_and_indexes_follow_the_naming_convention(table: Table):
 @pytest.mark.tc("LINT-DB-013")
 @pytest.mark.parametrize("table", TABLES, ids=lambda table: table.name)
 def test_ids_are_64_bit_and_json_is_jsonb_on_postgresql(table: Table):
-    # A currency is known by its code (P3-04); every other link is a row number.
-    links = [c for c in table.columns if any(k.target_fullname != "currencies.code" for k in c.foreign_keys)]
+    # A currency (P3-04) and a check rule (P3-08) are known by their code; every other link is a row number.
+    codes = {"currencies.code", "check_rules.code"}
+    links = [c for c in table.columns if any(k.target_fullname not in codes for k in c.foreign_keys)]
     ids = [c for c in table.columns if c.name == "id"] + links
     assert {c.type.compile(PG) for c in ids} <= {"BIGINT"}
     assert {c.type.compile(sqlite.dialect()) for c in ids} <= {"INTEGER"}  # SQLite numbers only INTEGER keys itself

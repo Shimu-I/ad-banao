@@ -22,18 +22,17 @@ from app.core.errors import (
     UpstreamError,
     ValidationFailedError,
 )
+from app.db.conventions import utcnow
 from app.db.models import (
     Ad,
     AdApproval,
-    AdStatus,
     AdVersion,
-    CheckModule,
     CheckResult,
     File,
     Product,
     Severity,
-    VerificationCheck,
-    VerificationReport,
+    VerificationFinding,
+    VerificationRun,
 )
 from app.domain import ai_background, events
 from app.domain.ads import (
@@ -47,6 +46,7 @@ from app.domain.ads import (
     with_texts,
 )
 from app.domain.catalog import AdSize, CopySource, FileKind, Language, Template
+from app.domain.check_rules import RULESET_VERSION, rule_for
 from app.domain.events import DomainEvent
 from app.domain.generation import Provider, generate_copy
 from app.domain.grounding import facts_from_product
@@ -185,9 +185,10 @@ class AdService:
         """The latest check of the ad; "current" is False once the ad has been edited since."""
         with self._units() as uow:
             ad = _owned_ad(uow, scope(uow, user_id), ad_id)
-            if not ad.reports:
+            run = AdRepository(uow.session).latest_run(ad.workspace_id, ad.id)
+            if run is None:
                 raise NotFoundError("This ad has not been checked yet")
-            return verification_read(ad, ad.reports[-1])
+            return verification_read(ad, run)
 
     # --- changes -------------------------------------------------------------------------------------------------
 
@@ -291,7 +292,8 @@ class AdService:
         return self._save_edit(user_id, snapshot, drawing, events.AD_AI_BACKGROUND, snapshot.product_name)
 
     def verify(self, user_id: int, ad_id: int) -> VerificationRead:
-        """Check the ad against the product's details: problems mark it "needs_fix", a clean result "verified"."""
+        """Check the ad against the product's details: problems make it "needs_fix", a clean result "verified"."""
+        started_at = utcnow()
         with self._units() as uow:
             ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             if ad.scene is None:
@@ -308,35 +310,31 @@ class AdService:
             outcomes = verify_ad(
                 ad.scene, product, product.brand, photo_is_stored=photo is not None, photo_is_readable=readable
             )
-            report = _report(ad, outcomes)
-            uow.session.add(report)
             result = overall(outcomes)
-            if ad.status != AdStatus.APPROVED or result != "verified":
-                ad.status = {"issue_found": AdStatus.NEEDS_FIX, "verified": AdStatus.VERIFIED}.get(
-                    result, AdStatus.DRAFT
-                )
+            run = VerificationRun(
+                ad_version_id=ad.current_version_id,
+                ruleset_version=RULESET_VERSION,
+                outcome=CheckResult(result),
+                started_at=started_at,
+                findings=[_finding(outcome) for outcome in outcomes],
+            )
+            uow.session.add(run)
             if result != "verified":
                 _take_back_approval(ad)
             uow.record(DomainEvent(events.AD_VERIFIED, user_id, f"{product.name}: {result}"))
             uow.commit()
-            uow.session.refresh(report)
-            return verification_read(ad, report)
+            uow.session.refresh(run)
+            return verification_read(ad, run)
 
     def approve(self, user_id: int, ad_id: int) -> AdRead:
         """Approve the current version; only when the latest check covers this version and found nothing."""
         with self._units() as uow:
             ad = _owned_ad(uow, scope(uow, user_id), ad_id, lock=True)
-            version, report = ad.current_version, ad.reports[-1] if ad.reports else None
-            if (
-                version is None
-                or report is None
-                or report.ad_version_id != version.id
-                or report.overall_result != CheckResult.VERIFIED
-            ):
+            version, run = ad.current_version, AdRepository(uow.session).latest_run(ad.workspace_id, ad.id)
+            if version is None or run is None or run.ad_version_id != version.id or run.outcome != CheckResult.VERIFIED:
                 raise ConflictError(
                     "Check the ad first. Only an ad whose latest check passed can be approved.", code="not_verified"
                 )
-            ad.status = AdStatus.APPROVED
             if version.approval is None:
                 version.approval = AdApproval(approved_by=user_id)
             uow.record(DomainEvent(events.AD_APPROVED, user_id, ad.product.name))
@@ -474,20 +472,15 @@ def _commit_and_read(uow: UnitOfWork, ad: Ad) -> AdRead:
     return ad_read(ad)
 
 
-def _report(ad: Ad, outcomes: list[Outcome]) -> VerificationReport:
-    report = VerificationReport(ad_id=ad.id, ad_version_id=ad.current_version_id, content_hash=ad.content_hash)
-    report.checks = [
-        VerificationCheck(
-            module=CheckModule(o.module),
-            result=CheckResult(o.result),
-            severity=Severity(o.severity) if o.severity else None,
-            message=o.message,
-            suggestion=o.suggestion,
-            evidence=o.evidence or None,
-        )
-        for o in outcomes
-    ]
-    return report
+def _finding(outcome: Outcome) -> VerificationFinding:
+    return VerificationFinding(
+        rule_code=rule_for(outcome.module).code,
+        result=CheckResult(outcome.result),
+        severity=Severity(outcome.severity) if outcome.severity else None,
+        message=outcome.message,
+        suggestion=outcome.suggestion,
+        evidence=outcome.evidence or None,
+    )
 
 
 def ad_read(ad: Ad) -> AdRead:
@@ -531,23 +524,23 @@ def version_read(version: AdVersion, ad: Ad) -> AdVersionRead:
     )
 
 
-def verification_read(ad: Ad, report: VerificationReport) -> VerificationRead:
+def verification_read(ad: Ad, run: VerificationRun) -> VerificationRead:
     """A check run as the API returns it."""
     return VerificationRead(
         ad_id=ad.id,
-        result=report.overall_result.value,
-        current=report.ad_version_id is not None and report.ad_version_id == ad.current_version_id,
-        checked_at=report.created_at,
+        result=run.outcome.value,
+        current=run.ad_version_id == ad.current_version_id,
+        checked_at=run.finished_at,
         checks=[
             CheckRead(
-                module=c.module.value,
-                result=c.result.value,
-                severity=c.severity.value if c.severity else None,
-                message=c.message,
-                suggestion=c.suggestion,
-                evidence=c.evidence,
+                module=finding.rule.module.value,
+                result=finding.result.value,
+                severity=finding.severity.value if finding.severity else None,
+                message=finding.message,
+                suggestion=finding.suggestion,
+                evidence=finding.evidence,
             )
-            for c in report.checks
+            for finding in run.findings
         ],
         not_checked=NOT_CHECKED,
     )

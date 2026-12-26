@@ -34,13 +34,16 @@ from sqlalchemy import (
     UniqueConstraint,
     event,
     func,
+    select,
+    type_coerce,
 )
 from sqlalchemy import false as sa_false
 from sqlalchemy import text as sa_text
 from sqlalchemy import true as sa_true
 from sqlalchemy.engine import Connection
-from sqlalchemy.orm import Mapped, Mapper, attributes, mapped_column, relationship, synonym
+from sqlalchemy.orm import Mapped, Mapper, attributes, column_property, mapped_column, relationship, synonym
 
+from app.db.ad_state import AD_STATE
 from app.db.catalogue_values import CLAIM_LENGTH, HEX_COLOR, SPEC_NAME_LENGTH, kept_claims
 from app.db.conventions import (
     BIG_ID,
@@ -773,7 +776,7 @@ keep_unmapped(
 
 
 class Ad(PublicIdMixin, TimestampMixin, Base):
-    """One ad: which product it is for, its status and its current version, which holds what it shows."""
+    """One ad: which product it is for and its current version, which holds what it shows."""
 
     __tablename__ = "ads"
     __table_args__ = (
@@ -803,7 +806,10 @@ class Ad(PublicIdMixin, TimestampMixin, Base):
     description: Mapped[str | None] = mapped_column(Text)
     language: Mapped[str] = mapped_column(String(10), default=Language.EN)
     template_name: Mapped[str | None] = mapped_column(String(100))
-    status: Mapped[AdStatus] = mapped_column(_enum(AdStatus), default=AdStatus.DRAFT)
+    # Read only, from the approval and the latest check run of the current version. Setting it stores nothing.
+    status: Mapped[AdStatus] = column_property(
+        select(type_coerce(AD_STATE.c.state, _enum(AdStatus))).where(AD_STATE.c.ad_id == id).scalar_subquery()
+    )
 
     product: Mapped[Product] = relationship(back_populates="ads", primaryjoin="Product.id == foreign(Ad.product_id)")
     current_version: Mapped["AdVersion | None"] = relationship(
@@ -892,6 +898,9 @@ class AdVersion(PublicIdMixin, Base):
     posts: Mapped[list["AdPostText"]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True, order_by="AdPostText.platform"
     )
+    runs: Mapped[list["VerificationRun"]] = relationship(
+        back_populates="version", cascade="all, delete-orphan", passive_deletes=True, order_by="VerificationRun.id"
+    )
     approval: Mapped["AdApproval | None"] = relationship(
         back_populates="version", cascade="all, delete-orphan", passive_deletes=True
     )
@@ -953,9 +962,65 @@ class AdApproval(Base):
     version: Mapped[AdVersion] = relationship(back_populates="approval")
 
 
-# Until P3-11: older code writes these, nothing reads them (ADR 0030).
+class CheckRule(Base):
+    """A rule ads are checked against. The rows come with the schema (app/domain/check_rules.py)."""
+
+    __tablename__ = "check_rules"
+    __table_args__ = (_one_of("module", CheckModule), _one_of("default_severity", Severity))
+
+    code: Mapped[str] = mapped_column(String(50), primary_key=True)
+    module: Mapped[CheckModule] = mapped_column(_enum(CheckModule))
+    tier: Mapped[int] = mapped_column(SmallInteger)
+    default_severity: Mapped[Severity] = mapped_column(_enum(Severity))
+    blocking: Mapped[bool]
+    description: Mapped[str] = mapped_column(Text)
+
+
+class VerificationRun(Base):
+    """One run of all rules on one version of an ad."""
+
+    __tablename__ = "verification_runs"
+    __table_args__ = (
+        _one_of("outcome", CheckResult),
+        Index("ix_verification_runs_ad_version_id_id", "ad_version_id", "id"),  # the latest run of a version
+    )
+
+    id: Mapped[PrimaryKey]
+    ad_version_id: Mapped[int] = mapped_column(ForeignKey("ad_versions.id", ondelete="CASCADE"))
+    ruleset_version: Mapped[int]
+    outcome: Mapped[CheckResult] = mapped_column(_enum(CheckResult))  # the worst finding; never verified without any
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+    finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+    version: Mapped[AdVersion] = relationship(back_populates="runs")
+    findings: Mapped[list["VerificationFinding"]] = relationship(
+        back_populates="run", cascade="all, delete-orphan", passive_deletes=True, order_by="VerificationFinding.id"
+    )
+
+
+class VerificationFinding(Base):
+    """What one rule found in a run, with its severity, reason, suggestion and evidence."""
+
+    __tablename__ = "verification_findings"
+    __table_args__ = (_one_of("result", CheckResult), _one_of("severity", Severity))
+
+    id: Mapped[PrimaryKey]
+    run_id: Mapped[int] = mapped_column(ForeignKey("verification_runs.id", ondelete="CASCADE"), index=True)
+    rule_code: Mapped[str] = mapped_column(ForeignKey("check_rules.code", ondelete="RESTRICT"), index=True)
+    result: Mapped[CheckResult] = mapped_column(_enum(CheckResult))
+    severity: Mapped[Severity | None] = mapped_column(_enum(Severity))  # empty when verified
+    message: Mapped[str] = mapped_column(Text)
+    suggestion: Mapped[str | None] = mapped_column(Text)
+    evidence: Mapped[dict[str, Any] | None] = mapped_column(NULLABLE_JSON_DOCUMENT)  # e.g. expected vs found values
+
+    run: Mapped[VerificationRun] = relationship(back_populates="findings")
+    rule: Mapped[CheckRule] = relationship()
+
+
+# Until P3-11: older code writes these, nothing reads them (ADR 0030 and 0031).
 keep_unmapped(
     Ad,
+    Column("status", _enum(AdStatus), nullable=False, server_default=AdStatus.DRAFT.value),
     Column("rendered_image_path", String(500)),
     Column("scene", JSON_DOCUMENT),
     Column("content_hash", String(64)),
@@ -965,7 +1030,7 @@ keep_unmapped(
 
 
 class VerificationReport(Base):
-    """One run of all checks on one version of an ad."""
+    """A check run from before P3-08; VerificationRun took over. Nothing adds or reads these until P3-11 drops them."""
 
     __tablename__ = "verification_reports"
 
@@ -995,7 +1060,7 @@ class VerificationReport(Base):
 
 
 class VerificationCheck(Base):
-    """One check result with its severity, reason, suggestion and evidence."""
+    """One result of a VerificationReport; VerificationFinding took over."""
 
     __tablename__ = "verification_checks"
 

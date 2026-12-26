@@ -512,7 +512,16 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - A scene still names its photo, logo and background by key, so the clean-up searches the scenes for a key (`ads_naming`).
 - Every automatic save adds a version and nothing is pruned (ADR 0011 allows it later).
 - A backup holds the current version only.
-- `ad_versions.design_spec_id` has no foreign key until the design specs exist (P5). `ads.status` stays until P3-08/P3-11.
+- `ad_versions.design_spec_id` has no foreign key until the design specs exist (P5). `ads.status` stays until P3-11.
 - Raise `RENDERER_VERSION` (`app/rendering/scene.py`) whenever golden pictures change; nothing checks this yet.
 - Existing tests edited, approved by the user (2026-12-26): set-up in test_models.py, test_ads_api.py and test_tenancy.py. No expected result changed.
 - Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
+
+## P3-08 Verification runs
+- `check_rules` has one rule per module, all blocking; P6-01 reads the registry from it and P6-03 splits the claims rule. Nothing reads `tier` or
+  `blocking` yet.
+- Raise `RULESET_VERSION` (`app/domain/check_rules.py`) whenever a rule changes; nothing checks this yet.
+- `VerificationReport`, `VerificationCheck` and their factories stay until P3-11, because UT-INFRA-001 counts nine models.
+- P8-05: the view needs PostgreSQL 15 or newer (`security_invoker`); check the production version before the rehearsal.
+- Existing tests edited, approved by the user (2026-12-26): set-up in test_ad_service_events.py, test_tenancy.py and test_db_conventions.py. No expected
+  result changed.

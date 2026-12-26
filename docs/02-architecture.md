@@ -55,8 +55,8 @@ sequenceDiagram
     A->>R: Scene -> PNG
     U->>W: Edit, verify, approve
     W->>A: PATCH ad (new version, not approved yet)
-    W->>A: POST verify -> report
-    W->>A: POST approve (refused unless the latest report is current and verified)
+    W->>A: POST verify -> check run
+    W->>A: POST approve (refused unless the latest run is current and verified)
     W->>A: GET download (refused unless approved content matches)
 ```
 
@@ -75,7 +75,8 @@ stateDiagram-v2
 ```
 
 Every edit adds an ad version, and a check and an approval belong to one version. Only an approved current version can be
-downloaded. Going back to an earlier version copies it into a new one, which is a draft again
+downloaded. The status is not stored: the view `v_ad_state` works it out from the current version's approval and latest
+check run ([ADR 0031](adr/0031-check-runs-and-ad-state.md)). Going back to an earlier version copies it into a new one, which is a draft again
 ([ADR 0011](adr/0011-immutable-ad-versions.md), [ADR 0030](adr/0030-ad-versions-in-practice.md)).
 
 ## Code layout today

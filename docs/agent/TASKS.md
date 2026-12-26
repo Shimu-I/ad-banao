@@ -76,7 +76,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P3-05 | done | P3-03 | Files catalogue; product_images; logo/avatar FKs; backfill | file FK tests |
 | P3-06 | done | P3-05 | File garbage-collection job | GC test leaves referenced files |
 | P3-07 | done | P3-03 | Ad versions, renders, post texts, approvals; backfill v1; gate export | approval-by-version tests |
-| P3-08 | todo | P3-07 | Verification runs/findings, check_rules, v_ad_state view; backfill | state view tests |
+| P3-08 | done | P3-07 | Verification runs/findings, check_rules, v_ad_state view; backfill | state view tests |
 | P3-09 | todo | P3-03 | ai_usage table + QuotaService (replaces in-memory dict) | quota survives restart test |
 | P3-10 | todo | P3-03 | audit_events (from activity_events) and ad_events | admin activity tests |
 | P3-11 | todo | P3-02..10,P7-01 | Contract: drop duplicated columns, booleans, stored_files bytes | migration + backup done |
