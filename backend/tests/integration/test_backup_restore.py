@@ -22,11 +22,24 @@ PICTURE = bytes(range(256)) * 40
 pytestmark = [pytest.mark.tc("IT-STOR-001"), pytest.mark.enable_socket]
 
 
+def _major(said):
+    """The major version in the answer of `pg_dump --version`."""
+    return int(re.search(r"\(PostgreSQL\) (\d+)", said)[1])
+
+
 def _tool_is_new_enough(server):
     if shutil.which("pg_dump") is None:
         return False
     said = subprocess.run(["pg_dump", "--version"], capture_output=True, text=True, check=True).stdout
-    return int(re.search(r"(\d+)\.?\d*\s*", said.split(")")[-1])[1]) >= server
+    return _major(said) >= server
+
+
+@pytest.mark.parametrize(
+    ("said", "major"),
+    [("pg_dump (PostgreSQL) 18.7\n", 18), ("pg_dump (PostgreSQL) 19.0 (Ubuntu 19.0-2.pgdg26.04+1)\n", 19)],
+)
+def test_the_version_is_read_from_every_package(said, major):
+    assert _major(said) == major
 
 
 @pytest.fixture
