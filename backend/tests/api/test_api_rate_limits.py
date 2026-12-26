@@ -6,7 +6,7 @@ from sqlalchemy import select
 from app.api.registry import VERSIONED_ROUTERS
 from app.api.v1.limits import get_rate_limiter
 from app.core.config import Settings, get_settings
-from app.db.models import ActivityEvent
+from app.db.models import AuditEvent
 
 LOGIN = "/api/v1/auth/login"
 WRONG = "wrong-Pass-1"
@@ -37,8 +37,8 @@ def test_the_eleventh_sign_in_from_one_address_is_refused_and_recorded(anonymous
 
     assert [response.status_code for response in tries[:10]] == [401] * 10
     _refused(tries[10])
-    lines = db_session.scalars(select(ActivityEvent.detail).where(ActivityEvent.event_type == "rate_limited")).all()
-    assert lines == ["auth:login, one address"]
+    lines = db_session.scalars(select(AuditEvent).where(AuditEvent.action == "rate_limited")).all()
+    assert [line.detail for line in lines] == ["auth:login, one address"]
 
 
 @pytest.mark.tc("SEC-AUTHN-002")

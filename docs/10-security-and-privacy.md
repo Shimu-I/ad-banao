@@ -35,7 +35,7 @@ what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md)
 - `ADMIN_EMAILS` works only in development and tests. In production the first admin is made on the command line by
   whoever runs the server (`make admin EMAIL=...`).
 - Suspending ends the person's sessions at once. Nobody can suspend or demote themselves or the last active admin.
-- Every admin action is written to the activity log with the admin's identity.
+- Every admin action is written to the audit log with the admin's identity, the account it was done to and the request id ([ADR 0033](adr/0033-audit-log-and-ad-events.md)).
 
 ## Privacy
 
@@ -45,7 +45,7 @@ what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md)
 - A session remembers the browser's description (user agent) and a digest of its network address. The digest includes the
   session token, which is not stored, so an address cannot be found from it. Both go when the session ends.
 - People can download a backup of their data and delete their account themselves (Profile). Deleting removes the account
-  and everything made with it; the activity log keeps only that an account was deleted, with no name or address
+  and everything made with it; the audit log keeps only that an account was deleted, with no name or address
   ([features/account-data.md](features/account-data.md)).
 - Sign-in, sign-up, codes, password reset and AI routes are limited per network address and per account (429, [ADR 0020](adr/0020-rate-limits-in-postgres.md)).
 - AI backgrounds also have a daily limit per person that a restart does not reset ([ADR 0032](adr/0032-daily-ai-allowance-in-the-database.md)).

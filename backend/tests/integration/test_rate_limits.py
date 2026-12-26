@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.core.errors import RateLimitedError
-from app.db.models import ActivityEvent, RateLimitBucket
+from app.db.models import AuditEvent, RateLimitBucket
 from app.db.session import Base, make_engine, make_sessionmaker
 from app.domain.rate_limits import Caller, Limit, Rate, network_of
 from app.repositories import RateLimitRepository
@@ -62,7 +62,7 @@ def test_one_activity_line_a_window_and_no_address_or_email_is_stored(db_session
         with pytest.raises(RateLimitedError):
             limiter.hit(LIMIT, Caller("203.0.113.7", "victim@example.com"))
 
-    lines = db_session.scalars(select(ActivityEvent).where(ActivityEvent.event_type == "rate_limited")).all()
+    lines = db_session.scalars(select(AuditEvent).where(AuditEvent.action == "rate_limited")).all()
     assert [line.detail for line in lines] == ["test:door, one account"]
     stored = " ".join(db_session.scalars(select(RateLimitBucket.bucket)))
     assert "203.0.113.7" not in stored

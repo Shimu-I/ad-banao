@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, Row, Select, Subquery, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.db.models import ActivityEvent, Ad, Brand, Product, User, UserSession
+from app.db.models import Ad, AuditEvent, Brand, Product, User, UserSession
 from app.domain import events
 from app.domain.catalog import AccountStatus, Language, Role
 from app.repositories.catalogue import ad_details, brand_details, product_details
@@ -127,18 +127,18 @@ class AdminUserRepository:
 
 def _sign_ins() -> Subquery:
     return (
-        select(ActivityEvent.user_id.label("uid"), func.count(ActivityEvent.id).label("n"))
-        .where(ActivityEvent.event_type == events.LOGIN)
-        .group_by(ActivityEvent.user_id)
+        select(AuditEvent.actor_user_id.label("uid"), func.count(AuditEvent.id).label("n"))
+        .where(AuditEvent.action == events.LOGIN)
+        .group_by(AuditEvent.actor_user_id)
         .subquery()
     )
 
 
 def _last_active() -> Subquery:
     return (
-        select(ActivityEvent.user_id.label("uid"), func.max(ActivityEvent.created_at).label("t"))
-        .where(ActivityEvent.event_type.in_(events.USER_ACTIVITY))
-        .group_by(ActivityEvent.user_id)
+        select(AuditEvent.actor_user_id.label("uid"), func.max(AuditEvent.occurred_at).label("t"))
+        .where(AuditEvent.action.in_(events.USER_ACTIVITY))
+        .group_by(AuditEvent.actor_user_id)
         .subquery()
     )
 

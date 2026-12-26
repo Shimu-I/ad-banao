@@ -18,7 +18,10 @@ erDiagram
     workspaces ||--o{ workspace_members : "has (cascade)"
     workspaces ||--o{ brands : "owns (restrict)"
     users ||--o{ brands : "made (restrict)"
-    users ||--o{ activity_events : "is the subject or actor (set null)"
+    users ||--o{ audit_events : "is the actor (set null)"
+    workspaces ||--o{ audit_events : "is where it happened (set null)"
+    ads ||--o{ ad_events : "has (cascade)"
+    ad_versions ||--o{ ad_events : "it happened to (cascade)"
     brands ||--o{ products : "has (restrict)"
     brands ||--o{ brand_colors : "has (cascade)"
     brands ||--o{ brand_traits : "is described by (cascade)"
@@ -45,7 +48,8 @@ erDiagram
 | `admin_factors` | What an admin proves besides the password | `user_id`, `kind` (`secret_word`, CHECK; together the key), `secret_hash` (scrypt), `created_at` |
 | `user_sessions` | Sign-in sessions | `token_hash` (SHA-256 of the cookie token), `expires_at` (14 days), `last_seen_at` (written at most once an hour; 7 idle days end the session), `user_agent`, `ip_hash` (needs the session token, so an address cannot be looked up), `admin_verified_at` (made on the admin sign-in page) |
 | `one_time_codes` | One email that confirms an address or resets a password | `user_id`, `purpose` (`email_verify` or `password_reset`, CHECK), `token_hash` (the link, SHA-256, unique), `code_hash` (the typed code, SHA-256), `attempts`, `sent_at`, `expires_at` (link 30 min; the code works 10 min after `sent_at`), `consumed_at` (single use) |
-| `activity_events` | Who did what | `user_id`, `actor_id`, `event_type`, `detail` (cleaned), `created_at` |
+| `audit_events` | Who did what to which thing ([ADR 0033](adr/0033-audit-log-and-ad-events.md)) | `occurred_at`, `actor_user_id` (set null), `workspace_id` (set null), `subject_type` (`user`, `brand`, `product`, `ad`, CHECK), `subject_public_id` (no foreign key), `action`, `metadata` (JSON; `detail` is the cleaned text), `request_id`; row-level security on PostgreSQL |
+| `ad_events` | The steps of an ad, for product analytics | `ad_id` (cascade), `ad_version_id` (cascade), `event` (`created`, `edited`, `rewritten`, `background_painted`, `reverted`, `checked`, `approved`, `downloaded`, CHECK), `metadata` (JSON), `created_by` (set null), `occurred_at`; row-level security on PostgreSQL |
 | `workspaces` | The tenant: it owns brands, products and ads | `public_id`, `name`, `slug` (unique, random for now), `phone`, `default_locale`, `created_by` (set null), `archived_at`; row-level security on PostgreSQL |
 | `workspace_members` | Who may work in a workspace | `workspace_id`, `user_id` (together the key), `role` (`owner`, `editor`, `viewer`, CHECK), `joined_at`; row-level security on PostgreSQL |
 | `brands` | A seller's brand | `workspace_id`, `user_id` (who made it, until P3-11), `name` (unique among the active ones of a workspace, in any case), `fonts` (JSON), `logo_file_id`, `tone_notes`, `archived_at` |
@@ -77,14 +81,12 @@ erDiagram
 | `stored_files` | Uploaded bytes when `STORAGE_BACKEND=database` | `key`, `content_type`, `data`, `size_bytes` |
 
 Migrations so far: `0001` initial schema, `0002` brand owner, `0003` admin roles and activity, `0004` admin secret
-word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger, `0024` citext email, `0025` credentials and admin factors, `0026` account role, status and canonical email, `0027` session details, `0028` one-time code columns, `0029` identity backfill, `0030` workspaces, `0031`-`0033` `workspace_id` (add, fill, require), `0034` catalogue tables, `0035` catalogue columns, `0036` catalogue backfill, `0037` catalogue rules, `0038` files and product images, `0039` links to files, `0040` files backfill, `0041` jobs without a person, `0042` ad versions, `0043` links to ad versions, `0044` ad versions backfill, `0045` check rules, runs and findings, `0046` runs backfill, `0047` `v_ad_state`, `0048` `ai_usage`. Production is on `0013` (checked in Supabase on 2026-12-22).
+word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger, `0024` citext email, `0025` credentials and admin factors, `0026` account role, status and canonical email, `0027` session details, `0028` one-time code columns, `0029` identity backfill, `0030` workspaces, `0031`-`0033` `workspace_id` (add, fill, require), `0034` catalogue tables, `0035` catalogue columns, `0036` catalogue backfill, `0037` catalogue rules, `0038` files and product images, `0039` links to files, `0040` files backfill, `0041` jobs without a person, `0042` ad versions, `0043` links to ad versions, `0044` ad versions backfill, `0045` check rules, runs and findings, `0046` runs backfill, `0047` `v_ad_state`, `0048` `ai_usage`, `0049` audit and ad events, `0050` audit backfill. Production is on `0013` (checked in Supabase on 2026-12-22).
 
 Columns that are still in the database but no longer used, until P3-11 drops them: `users.password_hash`, `admin_secret_hash`, `avatar_path`,
 `role`, `is_active` and `email_code_*`, `user_sessions.admin_verified`, `one_time_codes.used_at` and `created_at`,
 `brands.primary_colors`, `secondary_colors`, `logo_path` and `is_archived`, `products.image_path`, `image_sha256`, `original_price`, `specs`, `allowed_claims`, `key_features`
-and `is_archived`, `ads.scene`, `rendered_image_path`, `content_hash`, `approved_content_hash`, `approved_at` and `status`, and the tables `verification_reports` and `verification_checks`.
-
-Planned (task ledger): audit and ad events (P3-10).
+and `is_archived`, `ads.scene`, `rendered_image_path`, `content_hash`, `approved_content_hash`, `approved_at` and `status`, and the tables `verification_reports`, `verification_checks` and `activity_events`.
 
 ## Rules behind the schema
 

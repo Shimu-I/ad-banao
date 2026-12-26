@@ -92,7 +92,7 @@ check run ([ADR 0031](adr/0031-check-runs-and-ad-state.md)). Going back to an ea
 | `backend/app/rendering/` | Scene, layout, templates, backgrounds, fonts; `drawing.py` turns a saved scene into a PNG. `render()` returns the PNG and typed warnings (`photo_unreadable`, `background_unreadable`, `logo_unreadable`), which are also logged; any other fault is raised. One ad at a time is drawn inside requests (`AppResources.drawing_turn`) and one in the job worker |
 | `backend/app/verification/` | The ad checks (price, claims, brand, integrity: the ad uses the product's own photo, which is stored and can be read) |
 | `backend/app/storage/` | Photo storage: local folder, database, S3 |
-| `backend/app/db/` | Models, session, URL helper, activity log |
+| `backend/app/db/` | Models, session, URL helper, audit log |
 | `backend/app/core/` | Settings, logging, errors, request-id middleware |
 | `backend/app/schemas/` | Request and response models |
 | `backend/alembic/` | Migrations |

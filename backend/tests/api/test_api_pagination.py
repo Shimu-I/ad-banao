@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.db.models import ActivityEvent, IssueReport, Notification, Product, User
+from app.db.models import AuditEvent, IssueReport, Notification, Product, User
 from app.domain import events
 
 ROWS = 5
@@ -26,7 +26,7 @@ def filled(admin, db_session, model_factories):
         model_factories.AdFactory.create_sync(product=product)
         db_session.add(Notification(user_id=me.id, title=f"Notice {n}"))
         db_session.add(IssueReport(user_id=me.id, message=f"Problem {n}", page="create", status="open"))
-        db_session.add(ActivityEvent(event_type=events.ADMIN_NOTIFIED, detail=f"everyone: {n}"))
+        db_session.add(AuditEvent(action=events.ADMIN_NOTIFIED, facts={"detail": f"everyone: {n}"}))
     db_session.commit()
     return admin
 

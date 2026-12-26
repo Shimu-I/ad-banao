@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import select
 
-from app.db.models import ActivityEvent, Brand, Notification, User, UserSession
+from app.db.models import AuditEvent, Brand, Notification, User, UserSession
 from app.db.session import Base
 from tests.support.plugin import make_app, shared_engine
 
@@ -110,7 +110,7 @@ def test_another_account_can_restore_a_backup_and_its_ads_come_back_as_drafts(ap
     assert (product["name"], product["price"], product["brand_id"]) == ("Oil", "285.50", brand["id"])
     assert restored["status"] == "draft"
     assert other.get(f"/api/v1/ads/{restored['id']}/image").status_code == 200
-    line = rows.scalar(select(ActivityEvent).where(ActivityEvent.event_type == "backup_restored"))
+    line = rows.scalar(select(AuditEvent).where(AuditEvent.action == "backup_restored"))
     assert line.detail == "1 brands, 1 products, 1 ads"
 
 
@@ -159,8 +159,8 @@ def test_deleting_the_account_removes_everything_and_keeps_an_anonymous_line(app
     assert [user.email for user in rows.scalars(select(User))] == ["karim@example.com"]
     assert rows.scalars(select(Brand)).all() == []
     assert len(rows.scalars(select(UserSession)).all()) == 1
-    line = rows.scalar(select(ActivityEvent).where(ActivityEvent.event_type == "account_deleted"))
-    assert (line.user_id, line.actor_id, line.detail) == (None, None, "an account was deleted")
+    line = rows.scalar(select(AuditEvent).where(AuditEvent.action == "account_deleted"))
+    assert (line.subject_public_id, line.actor_user_id, line.detail) == (None, None, "an account was deleted")
     assert other.get("/api/v1/users/me").status_code == 200
 
 

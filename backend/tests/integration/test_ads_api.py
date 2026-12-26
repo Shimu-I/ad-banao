@@ -522,7 +522,7 @@ def test_approve_needs_a_current_verified_check(people):
         row = db.get(models.Ad, ad["id"])
         assert row.approved_content_hash == row.content_hash
         assert row.approved_at is not None
-        events = [e.event_type for e in db.query(models.ActivityEvent).all()]
+        events = [e.action for e in db.query(models.AuditEvent).all()]
     assert "ad_approved" in events
 
 
@@ -578,9 +578,9 @@ def test_a_download_is_written_to_the_activity_log(people):
     rina.post(f"/api/v1/ads/{ad['id']}/approve")
     assert rina.get(f"/api/v1/ads/{ad['id']}/download").status_code == 200
     with SessionLocal() as db:
-        rows = db.query(models.ActivityEvent).filter_by(event_type="ad_downloaded").all()
+        rows = db.query(models.AuditEvent).filter_by(action="ad_downloaded").all()
     assert len(rows) == 1
-    assert rows[0].user_id == rina.get("/api/v1/users/me").json()["id"]
+    assert rows[0].actor_user_id == rina.get("/api/v1/users/me").json()["id"]
 
 
 @pytest.mark.tc("SEC-AUTHZ-004", "REG-002")

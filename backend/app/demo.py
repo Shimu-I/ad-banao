@@ -13,10 +13,12 @@ from typing import NamedTuple
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.db import activity
 from app.db.conventions import utcnow
-from app.db.models import ActivityEvent, Brand, Product, User
+from app.db.models import Brand, Product, User
 from app.domain import events
 from app.domain.catalog import Language, Role
+from app.domain.events import DomainEvent, Subject, SubjectType
 from app.domain.security import hash_password
 from app.repositories import WorkspaceRepository
 
@@ -88,15 +90,17 @@ _USERS: list[DemoUser] = [
 ]
 
 
-def _ev(db: Session, kind: str, user: User, days_ago: float, detail: str | None = None) -> None:
-    db.add(
-        ActivityEvent(
-            user_id=user.id,
-            event_type=kind,
-            detail=events.clean_detail(detail),
-            created_at=utcnow() - timedelta(days=days_ago),
-        )
-    )
+def _ev(db: Session, kind: str, user: User, days_ago: float, detail: str = "") -> None:
+    activity.record(db, DomainEvent(kind, user.id, detail), occurred_at=utcnow() - timedelta(days=days_ago))
+
+
+def _content_ev(db: Session, kind: str, thing: Brand | Product, days_ago: float, detail: str = "") -> None:
+    """A line about a brand or a product; its name is the detail unless another is given."""
+    db.flush()  # gives a new one its public id
+    brand, subject_type = (thing, SubjectType.BRAND) if isinstance(thing, Brand) else (thing.brand, SubjectType.PRODUCT)
+    subject = Subject(subject_type, thing.public_id)
+    event = DomainEvent(kind, brand.user_id, detail or thing.name, workspace_id=thing.workspace_id, subject=subject)
+    activity.record(db, event, occurred_at=utcnow() - timedelta(days=days_ago))
 
 
 def _make_user(db: Session, account: DemoUser, days_ago: float) -> User:
@@ -138,7 +142,7 @@ def seed_demo(db: Session) -> int:
         )
         db.add(brand)
         db.flush()
-        _ev(db, events.BRAND_CREATED, user, days - 0.1, brand_name)
+        _content_ev(db, events.BRAND_CREATED, brand, days - 0.1)
         made = []
         for i, (pname, price, unit, features) in enumerate(products):
             product = Product(
@@ -152,7 +156,7 @@ def seed_demo(db: Session) -> int:
             )
             db.add(product)
             made.append(product)
-            _ev(db, events.PRODUCT_CREATED, user, days - 0.2 - i * 0.3, pname)
+            _content_ev(db, events.PRODUCT_CREATED, product, days - 0.2 - i * 0.3)
         db.flush()
 
         if story == "active":
@@ -160,16 +164,16 @@ def seed_demo(db: Session) -> int:
                 _ev(db, events.LOGIN, user, max(d, 0.05))
             _ev(db, events.LOGIN_FAILED, user, days - 2, "wrong password")
             _ev(db, events.PROFILE_UPDATED, user, days - 1.2, "phone, business name")
-            _ev(db, events.PRODUCT_UPDATED, user, days - 4, made[0].name)
+            _content_ev(db, events.PRODUCT_UPDATED, made[0], days - 4)
             _ev(db, events.LOGOUT, user, days - 1.1)
             if len(made) > 1:
                 made[1].is_archived = True
-                _ev(db, events.PRODUCT_ARCHIVED, user, 3, made[1].name)
+                _content_ev(db, events.PRODUCT_ARCHIVED, made[1], 3)
                 made[1].is_archived = False
-                _ev(db, events.PRODUCT_RESTORED, user, 2.9, made[1].name)
+                _content_ev(db, events.PRODUCT_RESTORED, made[1], 2.9)
             if email.startswith("karim"):
                 _ev(db, events.PASSWORD_CHANGED, user, 6)
-                _ev(db, events.BRAND_UPDATED, user, 5, "tone notes")
+                _content_ev(db, events.BRAND_UPDATED, brand, 5, "tone notes")
         elif story == "newcomer":
             _ev(db, events.LOGIN, user, 1.5)
             _ev(db, events.PROFILE_UPDATED, user, 1.4, "phone")

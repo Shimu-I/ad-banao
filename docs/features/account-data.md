@@ -33,7 +33,7 @@ account. Added in #187 (export, delete), #189 (import) and #190 (tile layout). T
 - **Restored ads are drafts**, because an approval belongs to one ad version and the checks must run again
   ([ADR 0011](../adr/0011-immutable-ad-versions.md)). Only the current version is in a backup, not the history.
 - **Delete removes data in dependency order** (checks, ads, products, brands, notices, problem reports, codes,
-  sessions), blanks the person in the activity log and deletes a stored picture only when no other row uses it. The only
+  sessions), blanks the person in the audit log and deletes a stored picture only when no other row uses it. The only
   active admin cannot delete themselves (409), so the site is never left without an admin.
 - **A wrong password answers 400** and nothing is deleted.
 

@@ -11,6 +11,7 @@ from app.db.models import (
     Ad,
     AdminFactor,
     AiUsage,
+    AuditEvent,
     Brand,
     File,
     IssueReport,
@@ -28,6 +29,7 @@ from app.db.models import (
     WorkspaceMember,
 )
 from app.domain.catalog import WorkspaceRole
+from app.domain.events import SubjectType
 from app.repositories.catalogue import ad_details, brand_details, product_details
 from app.repositories.files import FileRepository
 from app.repositories.unused_files import ads_naming
@@ -94,6 +96,10 @@ class AccountDataRepository:
         for table in (Notification, IssueReport, Job, AiUsage, OneTimeCode, UserSession, AdminFactor, UserCredential):
             session.execute(delete(table).where(table.user_id == user_id))
         session.execute(delete(PendingSignup).where(PendingSignup.email == email))
+        about_them = AuditEvent.subject_type == SubjectType.USER, AuditEvent.subject_public_id == user.public_id
+        session.execute(update(AuditEvent).where(*about_them).values(subject_type=None, subject_public_id=None))
+        session.execute(update(AuditEvent).where(AuditEvent.actor_user_id == user_id).values(actor_user_id=None))
+        # TODO(P3-11): the old log goes; until then it must not name them either.
         session.execute(update(ActivityEvent).where(ActivityEvent.user_id == user_id).values(user_id=None))
         session.execute(update(ActivityEvent).where(ActivityEvent.actor_id == user_id).values(actor_id=None))
         session.expire_all()  # the statements above bypassed the loaded objects

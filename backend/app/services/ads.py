@@ -10,7 +10,7 @@ Every saved change adds a version (services/ad_versions.py). It has no approval 
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from app.core.config import Settings
@@ -46,7 +46,7 @@ from app.domain.ads import (
 )
 from app.domain.catalog import AdSize, CopySource, FileKind, Language, Template
 from app.domain.check_rules import RULESET_VERSION, rule_for
-from app.domain.events import DomainEvent
+from app.domain.events import AdEventKind, AdMoment, DomainEvent, Subject, SubjectType
 from app.domain.generation import Provider, generate_copy
 from app.domain.grounding import facts_from_product
 from app.domain.images import ImageRejected, inspect_image
@@ -106,6 +106,16 @@ class _Snapshot:
     version_id: int
     scene: dict[str, Any]
     product_name: str
+
+
+@dataclass(frozen=True)
+class _Happened:
+    """What a use case did to an ad: the audit action with its text, and the event for product analytics."""
+
+    action: str
+    detail: str
+    kind: AdEventKind
+    facts: dict[str, str | int] = field(default_factory=dict)
 
 
 class AdService:
@@ -228,7 +238,12 @@ class AdService:
         with self._units() as uow:
             ad = AdRepository(uow.session).add(scope(uow, user_id), Ad(product_id=product_id))
             _save_drawing(uow, ad, user_id, drawing)
-            uow.record(DomainEvent(events.AD_CREATED, user_id, product_name))
+            _record(
+                uow,
+                ad,
+                user_id,
+                _Happened(events.AD_CREATED, product_name, AdEventKind.CREATED, {"copy_source": source}),
+            )
             return _commit_and_read(uow, ad)
 
     def edit(self, user_id: int, ad_id: int, command: AdUpdate) -> AdRead:
@@ -249,7 +264,8 @@ class AdService:
         if command.post is not None:
             reject_bad_words("post text", command.post.texts, command.post.info)
         _check_choices(scene["size"], scene["template"], scene.get("background"))
-        return self._save_edit(user_id, snapshot, self._draw(scene), events.AD_UPDATED, snapshot.product_name)
+        edited = _Happened(events.AD_UPDATED, snapshot.product_name, AdEventKind.EDITED)
+        return self._save_edit(user_id, snapshot, self._draw(scene), edited)
 
     def rewrite_field(self, user_id: int, ad_id: int, command: AdRewrite) -> AdRead:
         """Ask an AI for new wording of one text and draw the ad again.
@@ -269,7 +285,8 @@ class AdService:
             )
         scene = rewritten_scene(snapshot.scene, command.field, copy.fields()[command.field], copy.source)
         detail = f"{snapshot.product_name}: {command.field}"
-        return self._save_edit(user_id, snapshot, self._draw(scene), events.AD_REWRITTEN, detail)
+        rewritten = _Happened(events.AD_REWRITTEN, detail, AdEventKind.REWRITTEN, {"field": command.field})
+        return self._save_edit(user_id, snapshot, self._draw(scene), rewritten)
 
     def set_ai_background(self, user_id: int, ad_id: int, command: AdAiBackground) -> AdRead:
         """Paint a background with an AI and use it. The photo, the words and the price are not touched."""
@@ -290,7 +307,9 @@ class AdService:
             raise UpstreamError(str(exc)) from exc
         drawing = self._draw({**snapshot.scene, "background": "ai:" + painted.storage_key})
         drawing = replace(drawing, background=painted)
-        return self._save_edit(user_id, snapshot, drawing, events.AD_AI_BACKGROUND, snapshot.product_name)
+        name, kind = snapshot.product_name, AdEventKind.BACKGROUND_PAINTED
+        happened = _Happened(events.AD_AI_BACKGROUND, name, kind, {"mood": command.mood})
+        return self._save_edit(user_id, snapshot, drawing, happened)
 
     def verify(self, user_id: int, ad_id: int) -> VerificationRead:
         """Check the ad against the product's details: problems make it "needs_fix", a clean result "verified"."""
@@ -322,7 +341,10 @@ class AdService:
             uow.session.add(run)
             if result != "verified":
                 _take_back_approval(ad)
-            uow.record(DomainEvent(events.AD_VERIFIED, user_id, f"{product.name}: {result}"))
+            checked = _Happened(
+                events.AD_VERIFIED, f"{product.name}: {result}", AdEventKind.CHECKED, {"result": result}
+            )
+            _record(uow, ad, user_id, checked)
             uow.commit()
             uow.session.refresh(run)
             return verification_read(ad, run)
@@ -338,7 +360,7 @@ class AdService:
                 )
             if version.approval is None:
                 version.approval = AdApproval(approved_by=user_id)
-            uow.record(DomainEvent(events.AD_APPROVED, user_id, ad.product.name))
+            _record(uow, ad, user_id, _Happened(events.AD_APPROVED, ad.product.name, AdEventKind.APPROVED))
             return _commit_and_read(uow, ad)
 
     def history(self, user_id: int, ad_id: int, query: CursorQuery) -> AdVersionPage:
@@ -366,7 +388,9 @@ class AdService:
             content = VersionContent(old.scene, old.content_hash, old.render, old.renderer_version)
             add_version(ad, user_id, content, made_from=old)
             _copy_words(ad, old.scene)
-            uow.record(DomainEvent(events.AD_UPDATED, user_id, f"{ad.product.name}: version {version_no}"))
+            detail = f"{ad.product.name}: version {version_no}"
+            reverted = _Happened(events.AD_UPDATED, detail, AdEventKind.REVERTED, {"to_version": version_no})
+            _record(uow, ad, user_id, reverted)
             return _commit_and_read(uow, ad)
 
     def download(self, user_id: int, ad_id: int) -> Picture:
@@ -377,10 +401,11 @@ class AdService:
                 raise ConflictError(
                     "Approve the ad before downloading it. Any edit needs a new approval.", code="not_approved"
                 )
-            key, product_name = ad.rendered_image_path, ad.product.name
+            key = ad.rendered_image_path
+            downloaded = _event(ad, user_id, _Happened(events.AD_DOWNLOADED, ad.product.name, AdEventKind.DOWNLOADED))
         png = self._stored_png(key)
         with self._units() as uow:
-            uow.record(DomainEvent(events.AD_DOWNLOADED, user_id, product_name))
+            uow.record(downloaded)
             uow.commit()
         return Picture(png, "image/png", filename=f"adbanao-ad-{ad_id}.png")
 
@@ -397,13 +422,13 @@ class AdService:
         image = StorageService(self._storage).save_render(png, width, height)
         return Drawing(scene, image, content_hash(scene, png))
 
-    def _save_edit(self, user_id: int, snapshot: _Snapshot, drawing: Drawing, event: str, detail: str) -> AdRead:
+    def _save_edit(self, user_id: int, snapshot: _Snapshot, drawing: Drawing, happened: _Happened) -> AdRead:
         with self._units() as uow:
             ad = _owned_ad(uow, scope(uow, user_id), snapshot.ad_id, lock=True)
             if ad.current_version_id != snapshot.version_id:
                 raise ConflictError(CHANGED_MEANWHILE)
             _save_drawing(uow, ad, user_id, drawing)
-            uow.record(DomainEvent(event, user_id, detail))
+            _record(uow, ad, user_id, happened)
             return _commit_and_read(uow, ad)
 
     def _stored_png(self, key: str | None) -> bytes:
@@ -425,6 +450,22 @@ def _owned_ad(uow: UnitOfWork, workspace_id: int, ad_id: int, *, lock: bool = Fa
     if ad is None:
         raise NotFoundError("Ad not found")
     return ad
+
+
+def _event(ad: Ad, user_id: int, happened: _Happened) -> DomainEvent:
+    """The event about the ad and its current version, which must have their numbers already."""
+    moment = None
+    if ad.current_version_id is not None:
+        moment = AdMoment(happened.kind, ad.id, ad.current_version_id, happened.facts)
+    subject = Subject(SubjectType.AD, ad.public_id)
+    return DomainEvent(
+        happened.action, user_id, happened.detail, workspace_id=ad.workspace_id, subject=subject, ad=moment
+    )
+
+
+def _record(uow: UnitOfWork, ad: Ad, user_id: int, happened: _Happened) -> None:
+    uow.session.flush()  # gives a new ad and a new version their numbers
+    uow.record(_event(ad, user_id, happened))
 
 
 def _snapshot(ad: Ad) -> _Snapshot:

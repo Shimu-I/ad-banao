@@ -532,3 +532,10 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - No page shows how many backgrounds are left today.
 - Existing tests edited, approved by the user (2026-12-26): test_ads_api.py (no reset of the old counter; the failed try is checked in `ai_usage`),
   test_ai_background.py (two allowance tests moved to test_quotas.py), test_regressions.py (REG-005 no longer xfail). No expected result changed.
+
+## P3-10 Events
+- Nothing reads `ad_events` yet; the admin analytics still count from the audit log.
+- `ActivityEvent` and its factory stay until P3-11, because UT-INFRA-001 counts nine models.
+- No line is ever deleted: how long the audit log is kept is not decided (P7-09).
+- Existing tests edited, approved by the user (2026-12-26), to read and write `AuditEvent`: test_api_pagination.py, test_api_rate_limits.py,
+  test_rate_limits.py, test_account_data.py, test_ads_api.py, test_demo_seed.py and test_ad_service_events.py. No expected result changed.

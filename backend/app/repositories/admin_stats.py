@@ -11,7 +11,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
-from app.db.models import ActivityEvent, Ad, Brand, Product, User
+from app.db.models import Ad, AuditEvent, Brand, Product, User
 from app.domain import events
 from app.domain.admin_stats import Span, Work, as_utc
 from app.domain.catalog import AccountStatus, Role
@@ -60,27 +60,27 @@ class AdminStatsRepository:
 
     def count_active(self, span: Span) -> int:
         """How many different people used the product in the span."""
-        people = func.count(func.distinct(ActivityEvent.user_id))
-        return self._count(select(people).where(*_used_product(), *_within(ActivityEvent.created_at, span)))
+        people = func.count(func.distinct(AuditEvent.actor_user_id))
+        return self._count(select(people).where(*_used_product(), *_within(AuditEvent.occurred_at, span)))
 
     def count_active_since(self, moment: datetime) -> int:
         """How many different people have used the product since a moment."""
-        people = func.count(func.distinct(ActivityEvent.user_id))
-        return self._count(select(people).where(*_used_product(), ActivityEvent.created_at >= moment))
+        people = func.count(func.distinct(AuditEvent.actor_user_id))
+        return self._count(select(people).where(*_used_product(), AuditEvent.occurred_at >= moment))
 
     def count_sign_ins(self, span: Span) -> int:
         """How many sign-ins there were in the span."""
         return self._count(
-            select(func.count(ActivityEvent.id)).where(
-                ActivityEvent.event_type == events.LOGIN, *_within(ActivityEvent.created_at, span)
+            select(func.count(AuditEvent.id)).where(
+                AuditEvent.action == events.LOGIN, *_within(AuditEvent.occurred_at, span)
             )
         )
 
     def activity(self, span: Span) -> list[tuple[int | None, datetime]]:
         """Who used the product and when, one entry per event; the person is None once their account is gone."""
         rows = self.session.execute(
-            select(ActivityEvent.user_id, ActivityEvent.created_at).where(
-                ActivityEvent.event_type.in_(events.USER_ACTIVITY), *_within(ActivityEvent.created_at, span)
+            select(AuditEvent.actor_user_id, AuditEvent.occurred_at).where(
+                AuditEvent.action.in_(events.USER_ACTIVITY), *_within(AuditEvent.occurred_at, span)
             )
         )
         return [(user_id, as_utc(created)) for user_id, created in rows]
@@ -88,13 +88,13 @@ class AdminStatsRepository:
     def work_per_user(self, span: Span) -> dict[int, Work]:
         """Sign-ins and actions of every account that did either in the span."""
         rows = self.session.execute(
-            select(ActivityEvent.user_id, ActivityEvent.event_type, func.count(ActivityEvent.id))
+            select(AuditEvent.actor_user_id, AuditEvent.action, func.count(AuditEvent.id))
             .where(
-                ActivityEvent.user_id.is_not(None),
-                ActivityEvent.event_type.in_((events.LOGIN, *events.ACTIONS)),
-                *_within(ActivityEvent.created_at, span),
+                AuditEvent.actor_user_id.is_not(None),
+                AuditEvent.action.in_((events.LOGIN, *events.ACTIONS)),
+                *_within(AuditEvent.occurred_at, span),
             )
-            .group_by(ActivityEvent.user_id, ActivityEvent.event_type)
+            .group_by(AuditEvent.actor_user_id, AuditEvent.action)
         )
         work: dict[int, Work] = {}
         for user_id, event_type, count in rows:
@@ -108,11 +108,11 @@ class AdminStatsRepository:
 
     def feature_use(self, span: Span) -> dict[str, int]:
         """How often each product feature was used in the span; unused ones are left out."""
-        return self._feature_counts(_within(ActivityEvent.created_at, span))
+        return self._feature_counts(_within(AuditEvent.occurred_at, span))
 
     def feature_use_by(self, user_id: int) -> dict[str, int]:
         """How often one account used each product feature, ever; unused ones are left out."""
-        return self._feature_counts([ActivityEvent.user_id == user_id])
+        return self._feature_counts([AuditEvent.actor_user_id == user_id])
 
     # --- ads -----------------------------------------------------------------------------------------------------
 
@@ -154,9 +154,9 @@ class AdminStatsRepository:
 
     def _feature_counts(self, conditions: Iterable[ColumnElement[bool]]) -> dict[str, int]:
         rows = self.session.execute(
-            select(ActivityEvent.event_type, func.count(ActivityEvent.id))
-            .where(ActivityEvent.event_type.in_(events.FEATURES), *conditions)
-            .group_by(ActivityEvent.event_type)
+            select(AuditEvent.action, func.count(AuditEvent.id))
+            .where(AuditEvent.action.in_(events.FEATURES), *conditions)
+            .group_by(AuditEvent.action)
         )
         return {event_type: int(count) for event_type, count in rows}
 
@@ -166,4 +166,4 @@ def _within(column: InstrumentedAttribute[datetime], span: Span) -> list[ColumnE
 
 
 def _used_product() -> list[ColumnElement[bool]]:
-    return [ActivityEvent.event_type.in_(events.USER_ACTIVITY), ActivityEvent.user_id.is_not(None)]
+    return [AuditEvent.action.in_(events.USER_ACTIVITY), AuditEvent.actor_user_id.is_not(None)]

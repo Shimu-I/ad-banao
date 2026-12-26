@@ -412,7 +412,7 @@ class AccountDataService:
             document, keys = backup_document(owned), file_keys(owned)
         data = _backup_zip(document, keys, self._storage)
         with self._units() as uow:
-            uow.record(DomainEvent(events.BACKUP_DOWNLOADED, user_id))
+            uow.record(DomainEvent(events.BACKUP_DOWNLOADED, user_id, workspace_id=scope(uow, user_id)))
             uow.commit()
         return Picture(data, "application/zip", filename=f"adbanao-backup-{datetime.now(UTC):%Y-%m-%d}.zip")
 
@@ -439,7 +439,7 @@ class AccountDataService:
             except IntegrityError as exc:
                 raise ConflictError(NAME_TAKEN_MEANWHILE) from exc
             detail = f"{counts['brands']} brands, {counts['products']} products, {counts['ads']} ads"
-            uow.record(DomainEvent(events.BACKUP_RESTORED, user_id, detail))
+            uow.record(DomainEvent(events.BACKUP_RESTORED, user_id, detail, workspace_id=workspace_id))
             uow.commit()
         return counts
 

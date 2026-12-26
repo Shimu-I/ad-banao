@@ -6,7 +6,8 @@ workspace's active brands and a brand's active products by unique indexes. The c
 two requests race, the index refuses the second and its `IntegrityError` becomes the same 409 Conflict.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -18,7 +19,7 @@ from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
 from app.db.models import Brand, Product
 from app.domain import events
 from app.domain.catalog import FileKind
-from app.domain.events import DomainEvent
+from app.domain.events import DomainEvent, Subject, SubjectType
 from app.domain.generation import Provider, generate_copy
 from app.domain.grounding import facts_from_product
 from app.domain.images import (
@@ -109,8 +110,7 @@ class CatalogueService:
                 raise ConflictError(BRAND_NAME_TAKEN)
             reject_bad_words("brand details", command.name, command.tone_notes)
             brand = brands.add(workspace_id, Brand(user_id=user_id, **command.model_dump()))
-            uow.record(DomainEvent(events.BRAND_CREATED, user_id, brand.name))
-            return _commit_brand(uow, brand)
+            return _commit_brand(uow, brand, user_id, events.BRAND_CREATED)
 
     def list_brands(self, user_id: int, query: BrandListQuery) -> BrandPage:
         """One page of the workspace's brands in creation order, archived ones only when asked."""
@@ -140,16 +140,14 @@ class CatalogueService:
                 raise ConflictError(BRAND_NAME_TAKEN)
             for field, value in changes.items():
                 setattr(brand, field, value)
-            uow.record(DomainEvent(events.BRAND_UPDATED, user_id, brand.name))
-            return _commit_brand(uow, brand)
+            return _commit_brand(uow, brand, user_id, events.BRAND_UPDATED)
 
     def archive_brand(self, user_id: int, brand_id: int) -> BrandRead:
         """Archive a brand: hidden from lists, kept for the products and ads that point at it."""
         with self._units() as uow:
             brand = _owned_brand(uow, scope(uow, user_id), brand_id)
             brand.is_archived = True
-            uow.record(DomainEvent(events.BRAND_ARCHIVED, user_id, brand.name))
-            return _commit_brand(uow, brand)
+            return _commit_brand(uow, brand, user_id, events.BRAND_ARCHIVED)
 
     def restore_brand(self, user_id: int, brand_id: int) -> BrandRead:
         """Bring an archived brand back, unless an active brand took its name meanwhile."""
@@ -159,8 +157,7 @@ class CatalogueService:
             if brand.is_archived and brands.name_taken(brand.workspace_id, brand.name, exclude_id=brand.id):
                 raise ConflictError(BRAND_NAME_TAKEN)
             brand.is_archived = False
-            uow.record(DomainEvent(events.BRAND_RESTORED, user_id, brand.name))
-            return _commit_brand(uow, brand)
+            return _commit_brand(uow, brand, user_id, events.BRAND_RESTORED)
 
     def brand_logo(self, user_id: int, brand_id: int) -> Picture:
         """The brand's logo as stored."""
@@ -177,8 +174,9 @@ class CatalogueService:
             brand = _editable_brand(uow, scope(uow, user_id), brand_id)
             old, brand.logo_file = brand.logo_file, register(uow, brand.workspace_id, user_id, upload.image)
             replaced(uow, old, brand.logo_file)
-            uow.record(DomainEvent(events.BRAND_LOGO_UPLOADED, user_id, brand.name))
-            return BrandLogoResult(brand=_commit_brand(uow, brand), warnings=upload.warnings)
+            return BrandLogoResult(
+                brand=_commit_brand(uow, brand, user_id, events.BRAND_LOGO_UPLOADED), warnings=upload.warnings
+            )
 
     # --- products ------------------------------------------------------------------------------------------------
 
@@ -193,8 +191,7 @@ class CatalogueService:
             claims = fields.pop("allowed_claims")
             product = ProductRepository(uow.session).add(brand.workspace_id, Product(**fields))
             product.allow_claims(claims, user_id)
-            uow.record(DomainEvent(events.PRODUCT_CREATED, user_id, command.name))
-            return _commit_product(uow, product)
+            return _commit_product(uow, product, user_id, events.PRODUCT_CREATED)
 
     def list_products(self, user_id: int, query: ProductListQuery) -> ProductPage:
         """One page of the workspace's products in creation order, for one brand when brand_id is given."""
@@ -233,16 +230,14 @@ class CatalogueService:
                 product.allow_claims(changes.pop("allowed_claims"), user_id)
             for field, value in changes.items():
                 setattr(product, field, value)
-            uow.record(DomainEvent(events.PRODUCT_UPDATED, user_id, product.name))
-            return _commit_product(uow, product)
+            return _commit_product(uow, product, user_id, events.PRODUCT_UPDATED)
 
     def archive_product(self, user_id: int, product_id: int) -> ProductRead:
         """Archive a product: hidden from lists, kept for the ads that point at it."""
         with self._units() as uow:
             product = _owned_product(uow, scope(uow, user_id), product_id)
             product.is_archived = True
-            uow.record(DomainEvent(events.PRODUCT_ARCHIVED, user_id, product.name))
-            return _commit_product(uow, product)
+            return _commit_product(uow, product, user_id, events.PRODUCT_ARCHIVED)
 
     def restore_product(self, user_id: int, product_id: int) -> ProductRead:
         """Bring an archived product back, once its brand is active and its name is still free."""
@@ -255,8 +250,7 @@ class CatalogueService:
                 if products.name_taken(product.workspace_id, product.brand_id, product.name, exclude_id=product.id):
                     raise ConflictError(PRODUCT_NAME_TAKEN)
             product.is_archived = False
-            uow.record(DomainEvent(events.PRODUCT_RESTORED, user_id, product.name))
-            return _commit_product(uow, product)
+            return _commit_product(uow, product, user_id, events.PRODUCT_RESTORED)
 
     def product_photo(self, user_id: int, product_id: int) -> Picture:
         """The original photo exactly as it was uploaded."""
@@ -284,8 +278,9 @@ class CatalogueService:
                 warnings.insert(len(upload.info.warnings), ImageWarningRead(code="duplicate_image", message=message))
             old, product.photo = product.photo, register(uow, product.workspace_id, user_id, upload.image)
             replaced(uow, old, product.photo)
-            uow.record(DomainEvent(events.PRODUCT_PHOTO_UPLOADED, user_id, product.name))
-            return ProductImageResult(product=_commit_product(uow, product), warnings=warnings)
+            return ProductImageResult(
+                product=_commit_product(uow, product, user_id, events.PRODUCT_PHOTO_UPLOADED), warnings=warnings
+            )
 
     def readiness(self, user_id: int, product_id: int) -> Readiness:
         """Which facts are missing before an ad can be made."""
@@ -312,9 +307,11 @@ class CatalogueService:
                     details={"issues": [asdict(i) for i in issues if i.blocks == "generation"]},
                 )
             facts, name = facts_from_product(product, product.brand), product.name
+            home, subject = product.workspace_id, Subject(SubjectType.PRODUCT, product.public_id)
         copy = generate_copy(facts, self._providers, language)
         with self._units() as uow:
-            uow.record(DomainEvent(events.COPY_GENERATED, user_id, f"{name} ({copy.source})"))
+            detail = f"{name} ({copy.source})"
+            uow.record(DomainEvent(events.COPY_GENERATED, user_id, detail, workspace_id=home, subject=subject))
             uow.commit()
         return GeneratedCopyRead(
             description=copy.description,
@@ -391,26 +388,37 @@ def _check_product_words(fields: dict[str, Any]) -> None:
     )
 
 
-def _commit(uow: UnitOfWork, name_taken: str) -> None:
-    """Commit; a duplicate the database itself refuses is the same Conflict the code check raises.
+@contextmanager
+def _unique_name(taken: str) -> Iterator[None]:
+    """A duplicate the database itself refuses is the same Conflict the code check raises.
 
     The name is the only value a person chooses that must be unique. Any other broken rule is a bug and stays an error.
     """
     try:
-        uow.commit()
+        yield
     except IntegrityError as exc:
         if "unique constraint" not in str(exc.orig).lower():
             raise
-        raise ConflictError(name_taken) from exc
+        raise ConflictError(taken) from exc
 
 
-def _commit_brand(uow: UnitOfWork, brand: Brand) -> BrandRead:
-    _commit(uow, BRAND_NAME_TAKEN)
+def _commit_brand(uow: UnitOfWork, brand: Brand, user_id: int, event: str) -> BrandRead:
+    """Save the brand with the event that says what was done to it."""
+    with _unique_name(BRAND_NAME_TAKEN):
+        uow.session.flush()  # a new brand gets its public id here
+        subject = Subject(SubjectType.BRAND, brand.public_id)
+        uow.record(DomainEvent(event, user_id, brand.name, workspace_id=brand.workspace_id, subject=subject))
+        uow.commit()
     uow.session.refresh(brand)  # the id and timestamps the database set
     return BrandRead.model_validate(brand)
 
 
-def _commit_product(uow: UnitOfWork, product: Product) -> ProductRead:
-    _commit(uow, PRODUCT_NAME_TAKEN)
+def _commit_product(uow: UnitOfWork, product: Product, user_id: int, event: str) -> ProductRead:
+    """Save the product with the event that says what was done to it."""
+    with _unique_name(PRODUCT_NAME_TAKEN):
+        uow.session.flush()  # a new product gets its public id here
+        subject = Subject(SubjectType.PRODUCT, product.public_id)
+        uow.record(DomainEvent(event, user_id, product.name, workspace_id=product.workspace_id, subject=subject))
+        uow.commit()
     uow.session.refresh(product)
     return ProductRead.model_validate(product)

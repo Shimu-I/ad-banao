@@ -11,6 +11,7 @@ Design rules taken from the project's corner cases:
 """
 
 import enum
+import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -33,6 +34,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    Uuid,
     event,
     func,
     select,
@@ -75,6 +77,7 @@ from app.domain.catalog import (
     Role,
     WordRule,
 )
+from app.domain.events import BY_ADMIN, AdEventKind, SubjectType
 from app.domain.jobs import MAX_ATTEMPTS, JobStatus
 from app.domain.quotas import QuotaKind
 from app.domain.sessions import USER_AGENT_LENGTH
@@ -350,11 +353,7 @@ class PendingSignup(Base):
 
 
 class ActivityEvent(Base):
-    """One line of the activity log.
-
-    `user_id` is who it is about; `actor_id` is set when someone else (an admin) did it. Rows survive if a user is
-    ever removed (SET NULL).
-    """
+    """One line of the old activity log. Nothing reads or writes it any more; P3-11 drops it (ADR 0033)."""
 
     __tablename__ = "activity_events"
 
@@ -367,6 +366,76 @@ class ActivityEvent(Base):
 
     user: Mapped["User | None"] = relationship(foreign_keys=[user_id])
     actor: Mapped["User | None"] = relationship(foreign_keys=[actor_id])
+
+
+class AuditEvent(Base):
+    """One line of the audit log: who did what to which thing, where and in which request (migration 0049).
+
+    A line outlives what it is about, so the subject is named by its public id and is no foreign key.
+    """
+
+    __tablename__ = "audit_events"
+    __table_args__ = (
+        _one_of("subject_type", SubjectType),
+        CheckConstraint("(subject_type is null) = (subject_public_id is null)", name="subject"),
+        # Read backwards for the newest first; a descending index would give the same.
+        Index("ix_audit_events_workspace_id_occurred_at", "workspace_id", "occurred_at"),
+        Index("ix_audit_events_actor_user_id_occurred_at", "actor_user_id", "occurred_at"),
+    )
+
+    id: Mapped[PrimaryKey]
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now(), index=True
+    )
+    actor_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    workspace_id: Mapped[int | None] = mapped_column(ForeignKey("workspaces.id", ondelete="SET NULL"))
+    subject_type: Mapped[SubjectType | None] = mapped_column(_enum(SubjectType))
+    subject_public_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)
+    action: Mapped[str] = mapped_column(String(40), index=True)
+    facts: Mapped[dict[str, Any]] = mapped_column("metadata", JSON_DOCUMENT, default=dict, server_default="{}")
+    request_id: Mapped[str | None] = mapped_column(String(64))
+
+    actor: Mapped["User | None"] = relationship(foreign_keys=[actor_user_id])
+    subject_user: Mapped["User | None"] = relationship(
+        primaryjoin="and_(AuditEvent.subject_type == 'user', foreign(AuditEvent.subject_public_id) == User.public_id)",
+        viewonly=True,
+    )
+
+    @property
+    def detail(self) -> str | None:
+        """The short text for the admin pages."""
+        detail: str | None = self.facts.get("detail")
+        return detail
+
+    @property
+    def user(self) -> "User | None":
+        """The account the line concerns: the one it was done to, else the one that acted."""
+        if self.subject_type == SubjectType.USER or self.action in BY_ADMIN:
+            return self.subject_user
+        return self.actor
+
+    @property
+    def admin(self) -> "User | None":
+        """The admin who did it, when it was done to an account."""
+        return self.actor if self.action in BY_ADMIN else None
+
+
+class AdEvent(Base):
+    """What happened to a version of an ad, for product analytics (migration 0049). It goes with the ad."""
+
+    __tablename__ = "ad_events"
+    __table_args__ = (
+        _one_of("event", AdEventKind),
+        Index("ix_ad_events_event_occurred_at", "event", "occurred_at"),
+    )
+
+    id: Mapped[PrimaryKey]
+    ad_id: Mapped[int] = mapped_column(ForeignKey("ads.id", ondelete="CASCADE"), index=True)
+    ad_version_id: Mapped[int] = mapped_column(ForeignKey("ad_versions.id", ondelete="CASCADE"), index=True)
+    event: Mapped[AdEventKind] = mapped_column(_enum(AdEventKind))
+    facts: Mapped[dict[str, Any]] = mapped_column("metadata", JSON_DOCUMENT, default=dict, server_default="{}")
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
 
 
 class File(PublicIdMixin, Base):

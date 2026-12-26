@@ -37,6 +37,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0030](0030-ad-versions-in-practice.md) | How ads became versions | Proposed (P3-07) |
 | [0031](0031-check-runs-and-ad-state.md) | Check runs name their rules, and an ad's status is worked out by a view | Proposed (P3-08) |
 | [0032](0032-daily-ai-allowance-in-the-database.md) | The daily AI allowance of a person is counted in the database | Proposed (P3-09) |
+| [0033](0033-audit-log-and-ad-events.md) | The audit log says who did what to which thing, and ads have events of their own | Proposed (P3-10) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

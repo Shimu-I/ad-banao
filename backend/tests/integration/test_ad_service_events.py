@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import object_session
 
 from app.core.errors import ConflictError
-from app.db.models import ActivityEvent, AdStatus, VerificationRun
+from app.db.models import AdStatus, AuditEvent, VerificationRun
 from app.domain import events
 from app.domain.events import DomainEvent
 from app.services.activity_log import activity_log
@@ -27,7 +27,7 @@ def _checked_ad(model_factories, *, checked: bool = True):
 
 
 def _audit_lines(session) -> int:
-    return session.scalar(select(func.count(ActivityEvent.id)).where(ActivityEvent.event_type == events.AD_APPROVED))
+    return session.scalar(select(func.count(AuditEvent.id)).where(AuditEvent.action == events.AD_APPROVED))
 
 
 @pytest.mark.tc("IT-UOW-002")
@@ -35,17 +35,18 @@ def test_approve_writes_the_audit_event_only_after_the_approval_is_committed(db_
     ad = _checked_ad(model_factories)
     owner_id = ad.product.brand.user_id
     write_audit = activity_log(db_session)
-    seen: list[tuple[list[DomainEvent], bool, int]] = []
+    seen: list[tuple[list[tuple[str, int | None, str]], bool, int]] = []
 
     def publish(published) -> None:
         # At publish time the approval's transaction is over and no audit line exists yet.
-        seen.append((list(published), db_session.in_transaction(), _audit_lines(db_session)))
+        lines = [(event.name, event.user_id, event.detail) for event in published]
+        seen.append((lines, db_session.in_transaction(), _audit_lines(db_session)))
         write_audit(published)
 
     approved = _service(db_session, publish).approve(owner_id, ad.id)
 
     assert approved.approved is True
-    assert seen == [([DomainEvent(events.AD_APPROVED, owner_id, ad.product.name)], False, 0)]
+    assert seen == [([(events.AD_APPROVED, owner_id, ad.product.name)], False, 0)]
     assert _audit_lines(db_session) == 1
 
 

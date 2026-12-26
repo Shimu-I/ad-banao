@@ -1,6 +1,49 @@
-"""Names of the things we record in the activity log, and the domain event a use case collects. Pure data."""
+"""Names of the things we record in the audit log, and the domain event a use case collects. Pure data."""
 
-from dataclasses import dataclass
+import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+
+class SubjectType(StrEnum):
+    """What kind of thing an audit line can be about."""
+
+    USER = "user"
+    BRAND = "brand"
+    PRODUCT = "product"
+    AD = "ad"
+
+
+@dataclass(frozen=True)
+class Subject:
+    """The one thing an event is about, named by its public id because the row itself may be gone later."""
+
+    type: SubjectType
+    public_id: uuid.UUID
+
+
+class AdEventKind(StrEnum):
+    """What happened to an ad, for product analytics (ad_events)."""
+
+    CREATED = "created"
+    EDITED = "edited"
+    REWRITTEN = "rewritten"
+    BACKGROUND_PAINTED = "background_painted"
+    REVERTED = "reverted"
+    CHECKED = "checked"
+    APPROVED = "approved"
+    DOWNLOADED = "downloaded"
+
+
+@dataclass(frozen=True)
+class AdMoment:
+    """Something that happened to one version of an ad; it becomes a line of ad_events next to the audit line."""
+
+    kind: AdEventKind
+    ad_id: int
+    version_id: int
+    facts: Mapping[str, str | int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -12,12 +55,18 @@ class DomainEvent:
         user_id: The account it concerns, when there is one.
         detail: A short text for the activity log.
         actor_id: The admin who did it, when it was done to someone else's account.
+        workspace_id: The workspace it happened in, when it is about business data.
+        subject: What it is about; without one it is about the account.
+        ad: What happened to an ad, when it is about one.
     """
 
     name: str
     user_id: int | None = None
     detail: str = ""
     actor_id: int | None = None
+    workspace_id: int | None = None
+    subject: Subject | None = None
+    ad: AdMoment | None = None
 
 
 SIGNUP = "signup"
@@ -94,6 +143,10 @@ GROUPS: dict[str, tuple[str, ...]] = {
         ADMIN_LOGIN, ADMIN_LOGIN_FAILED,
     ),
 }  # fmt: skip
+
+# Done to an account by somebody else: an admin, or nobody when it came from the server settings or the command line.
+# In every other event the account it concerns is also the one that acted.
+BY_ADMIN = frozenset(GROUPS["admin"]) - {ADMIN_LOGIN, ADMIN_LOGIN_FAILED}
 
 # Events that show a person actually used the product. Failed or blocked sign-ins and things
 # an admin did *to* someone do not make that person "active".

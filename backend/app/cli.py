@@ -32,6 +32,7 @@ from app.db.models import User
 from app.db.session import make_engine, make_sessionmaker
 from app.domain import events
 from app.domain.catalog import AccountStatus, Role
+from app.domain.events import DomainEvent
 from app.domain.roles import secret_word_problem
 from app.domain.security import hash_password, normalize_email
 from app.factory import create_app
@@ -75,7 +76,7 @@ def _make_admin(email: str, word: str | None) -> int:
         if (word is not None or not user.admin_secret_hash) and not _set_secret(user, word):
             return 1
         if user.role != Role.ADMIN:
-            activity.record(db, events.ADMIN_ROLE_CHANGED, user.id, detail="user -> admin (command line)")
+            activity.record(db, DomainEvent(events.ADMIN_ROLE_CHANGED, user.id, "user -> admin (command line)"))
             user.role = Role.ADMIN
         db.commit()
         print(f"{user.email} is an admin and can sign in on the admin page.")
@@ -118,7 +119,7 @@ def _remove_admin(email: str) -> int:
         if others is None:
             print("Refusing: this is the last active admin.", file=sys.stderr)
             return 1
-        activity.record(db, events.ADMIN_ROLE_CHANGED, user.id, detail="admin -> user (command line)")
+        activity.record(db, DomainEvent(events.ADMIN_ROLE_CHANGED, user.id, "admin -> user (command line)"))
         user.role = Role.USER
         user.admin_secret_hash = None
         for s in user.sessions:

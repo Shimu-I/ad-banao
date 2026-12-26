@@ -78,7 +78,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P3-07 | done | P3-03 | Ad versions, renders, post texts, approvals; backfill v1; gate export | approval-by-version tests |
 | P3-08 | done | P3-07 | Verification runs/findings, check_rules, v_ad_state view; backfill | state view tests |
 | P3-09 | done | P3-03 | ai_usage table + QuotaService (replaces in-memory dict) | quota survives restart test |
-| P3-10 | todo | P3-03 | audit_events (from activity_events) and ad_events | admin activity tests |
+| P3-10 | done | P3-03 | audit_events (from activity_events) and ad_events | admin activity tests |
 | P3-11 | todo | P3-02..10,P7-01 | Contract: drop duplicated columns, booleans, stored_files bytes | migration + backup done |
 | P3-12 | todo | P3-08 | Data-model doc and ERD generated from metadata in CI | ERD diff check |
 | P3-13 | wip | P3-02 | Genuine email policy: syntax, MX/null-MX DNS check, disposable blocklist (CC0) + refresh job, typo hints | UT-EMAIL, API-EMAIL-001/002 |

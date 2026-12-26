@@ -8,7 +8,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
-from app.db.models import ActivityEvent, Ad, IssueReport, User
+from app.db.models import Ad, AuditEvent, IssueReport, User
 from app.domain import events
 from app.domain.admin_stats import whole_days
 from app.domain.catalog import Role
@@ -207,7 +207,7 @@ class AdminService:
         with self._units() as uow:
             found = ActivityRepository(uow.session).sent_messages(before=query.cursor, limit=query.limit + 1)
             lines, next_cursor = cut_page(found, query.limit, lambda line: line.id)
-            items = [SentNotification(at=line.created_at, detail=line.detail or "") for line in lines]
+            items = [SentNotification(at=line.occurred_at, detail=line.detail or "") for line in lines]
         return SentNotificationPage(items=items, next_cursor=next_cursor)
 
     def list_reports(self, query: ReportListQuery) -> AdminReportList:
@@ -287,12 +287,12 @@ class AdminService:
                 (
                     (
                         line.id,
-                        line.created_at.isoformat(),
-                        line.event_type,
+                        line.occurred_at.isoformat(),
+                        line.action,
                         line.detail,
-                        line.user_id,
+                        line.user.id if line.user else None,
                         line.user.email if line.user else "",
-                        line.actor.email if line.actor else "",
+                        line.admin.email if line.admin else "",
                     )
                     for line in lines
                 ),
@@ -397,14 +397,14 @@ def _content_ad(ad: Ad, product_name: str) -> ContentAd:
     )
 
 
-def _event(event: ActivityEvent) -> EventRead:
+def _event(event: AuditEvent) -> EventRead:
     return EventRead(
         id=event.id,
-        created_at=event.created_at,
-        event_type=event.event_type,
+        created_at=event.occurred_at,
+        event_type=event.action,
         detail=event.detail,
         user=user_brief(event.user) if event.user else None,
-        actor=user_brief(event.actor) if event.actor else None,
+        actor=user_brief(event.admin) if event.admin else None,
     )
 
 

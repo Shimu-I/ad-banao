@@ -45,15 +45,15 @@ def test_creates_three_users_and_a_suspended_user_but_no_admin(db):
 
 def test_running_it_again_adds_nothing(db):
     seed_demo(db)
-    users, events_n = _count(db, models.User), _count(db, models.ActivityEvent)
+    users, events_n = _count(db, models.User), _count(db, models.AuditEvent)
     assert seed_demo(db) == 0
     assert _count(db, models.User) == users
-    assert _count(db, models.ActivityEvent) == events_n
+    assert _count(db, models.AuditEvent) == events_n
 
 
 def test_there_is_history_to_show(db):
     seed_demo(db)
-    kinds = set(db.scalars(select(models.ActivityEvent.event_type)))
+    kinds = set(db.scalars(select(models.AuditEvent.action)))
     for needed in (
         events.SIGNUP,
         events.LOGIN,
@@ -66,8 +66,8 @@ def test_there_is_history_to_show(db):
         events.ADMIN_SUSPENDED,
     ):
         assert needed in kinds, needed
-    oldest = db.scalar(select(func.min(models.ActivityEvent.created_at)))
-    newest = db.scalar(select(func.max(models.ActivityEvent.created_at)))
+    oldest = db.scalar(select(func.min(models.AuditEvent.occurred_at)))
+    newest = db.scalar(select(func.max(models.AuditEvent.occurred_at)))
     assert (newest - oldest).days >= 7  # spread over days, not all at one moment
 
 
