@@ -135,6 +135,18 @@ Render's free service sleeps after about 15 minutes idle. The GitHub workflow `k
 
 The workflow `exception-watch.yml` runs every Monday and looks on PyPI for a fix for the two open security exceptions (Pillow, and wcmatch through Semgrep). It turns red, and GitHub emails the owner, when a fix is possible; then upgrade and delete the row in `docs/testing/security.md`.
 
+## The list of disposable email domains
+
+The workflow `blocklist.yml` runs every Monday (`make blocklist`) and opens a pull request when the list of temporary mail domains changed.
+Close and reopen that pull request to start its checks, because GitHub starts none for a pull request made by a workflow; then merge it.
+While one is open, no second one is made. The run turns red when the new list names a common provider or a whole country's domains, holds
+something that is no domain, or lost more than a tenth of its entries: look at the list upstream before doing anything.
+
+It needs one repository setting: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests". It starts once
+the workflow file is on the default branch.
+
+When a real address was refused, add its domain to `backend/app/data/disposable_email_allowlist.conf`.
+
 ## Health checks and logs
 
 | Address | Says |

@@ -71,7 +71,6 @@ what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md)
 | Security pipeline: Semgrep, pip-audit, osv-scanner, npm audit, gitleaks, Trivy, Hadolint, ZAP | P1-17 |
 | `npm audit` reports high and critical findings in the Newman test tooling (dev only, not shipped) | P1-17 |
 | Workspaces: tenant isolation by `workspace_id` | P3-03 |
-| Refuse disposable and undeliverable email domains at sign-up | P3-13 |
 | Revoke every key used during development and turn Renovate on | P8-03 |
 
 The earlier table is in the archive: [11-security-and-legal.md](archive/11-security-and-legal.md).

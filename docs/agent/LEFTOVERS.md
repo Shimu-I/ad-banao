@@ -287,8 +287,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - P2-12 done: SEC-HDR-001 and SEC-CSRF-001 tagged and passing (backend/tests/api/test_api_headers_csrf.py, 22 tests).
   Checked again on 2026-12-25 after P2-01..11; the 500 answer now carries the headers too. PR #165 merged with its `parity` check failing; that check was
   removed in #195, and the follow-up #186 passed every check.
-- P3-13 / P3-14 still wip: email policy (domain/services email_policy.py, providers/dns.py) and the emailed sign-up code
-  (#166) exist. Mail goes through Gmail, not Brevo as the P3-14 title says (needs a plan update or ADR).
+- P3-14 still wip: the emailed sign-up code (#166) exists. Mail goes through Gmail, not Brevo as the P3-14 title says (needs a plan update or ADR).
 - P4-04 wip: React sign-up code step, forgot/reset pages (#166, #168, #184); not RHF + Zod, no features/auth split.
 - P4-05 wip: Home.tsx in React (#153, #162, #173); web/src/legacy/home.html still exists.
 - P4-10 wip: admin pages in React (analytics, users, notify, reports, content: #160, #161, #174, #182).
@@ -544,3 +543,10 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - No catalogue case existed. Proposed row for docs/testing/lint-static.md (needs human approval; its tests carry LINT-DB-013 for now):
   LINT-DOC-024 Data model document | P1 | `python scripts/erd.py --check` | exit 0 when the diagram and migration list match the models and revisions; exit 1 with the difference otherwise
 - The diagram shows the columns and tables that P3-11 drops until then. The view `v_ad_state`, CHECK rules and indexes are not in it.
+
+## P3-13 Genuine email policy
+- The workflow blocklist.yml has never run on GitHub: it starts once it is on the default branch, and the owner must first allow Actions to create
+  pull requests (docs/07-operations.md).
+- The rules apply at sign-up only. There is no email change and no OAuth sign-up (cut by the owner); either one must call `EmailPolicy` when it is built.
+- Proposed row for docs/testing/unit.md (needs human approval; its tests carry SEC-EMAIL-002 for now):
+  UT-EMAIL-013 Refresh of the disposable list | P3 | list naming gmail.com or com.bd, with a malformed line, or without 11% of its entries | refused, files unchanged
