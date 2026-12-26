@@ -28,7 +28,7 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - name: Install the app's packages (the script reads the app's list of common providers)
-        run: pip install --require-hashes -r backend/requirements.txt
+        run: pip install --only-binary :all: --require-hashes -r backend/requirements.txt  # wheels only: no setup script runs
       - name: make blocklist
         run: make blocklist PY=python
       - name: Open a pull request when the list changed
