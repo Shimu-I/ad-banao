@@ -26,6 +26,7 @@ what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md)
 | Backups and imports | A backup ZIP uploaded by a person is treated as untrusted: size, entry-count and per-file limits, only named files read, pictures accepted only if their SHA-256 matches the name and they decode as the right image type |
 | Dependencies | Pinned lock files with hashes; Renovate updates with security fixes at once ([09-contributing.md](09-contributing.md#dependencies)) |
 | Emailed links | Random 256-bit tokens, stored only as SHA-256, single use, 30 minutes ([ADR 0034](adr/0034-emailed-links-are-stored-tokens.md)); online they begin with the site's own address, never with the request's Host header |
+| Pictures in a bucket | The bucket is private. After the session and owner checks the browser gets an address signed for that one picture, valid for 5 minutes ([ADR 0035](adr/0035-signed-picture-links.md)) |
 | Unconfirmed accounts | Cannot create or import content or use the AI (403) |
 
 ## Admin access

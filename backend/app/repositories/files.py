@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, or_, select, update
+from sqlalchemy import ColumnElement, delete, func, or_, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
@@ -47,6 +47,24 @@ class FileRepository:
         """Delete those rows. What the workspaces made of them must be gone already."""
         self.session.execute(update(User).where(User.id == user_id).values(avatar_file_id=None))
         self.session.execute(delete(File).where(_of(user_id, workspace_ids)))
+
+    def lacks_facts(self, key: str) -> bool:
+        """True when a row of this picture, in any workspace, has an empty hash, size or dimension."""
+        return self.session.scalar(select(File.id).where(File.storage_key == key, _LACKS_FACTS).limit(1)) is not None
+
+    def fill_facts(self, key: str, facts: dict[str, str | int]) -> int:
+        """Fill the empty ones of these columns in every row of the picture, in any workspace; what is known stays.
+
+        Returns:
+            How many rows had something to fill.
+        """
+        empty = or_(*(File.__table__.c[name].is_(None) for name in facts))
+        values = {name: func.coalesce(File.__table__.c[name], value) for name, value in facts.items()}
+        rows = update(File).where(File.storage_key == key, empty).values(values).returning(File.id)
+        return len(self.session.scalars(rows.execution_options(synchronize_session=False)).all())
+
+
+_LACKS_FACTS = or_(File.sha256.is_(None), File.byte_size.is_(None), File.width.is_(None), File.height.is_(None))
 
 
 def _of(user_id: int, workspace_ids: Sequence[int]) -> ColumnElement[bool]:

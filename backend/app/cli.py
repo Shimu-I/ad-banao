@@ -5,6 +5,7 @@
     python -m app.cli remove-admin someone@example.com
     python -m app.cli list-admins
     python -m app.cli clean-files [--delete]
+    python -m app.cli copy-files
     python -m app.cli openapi [--write]
 
 This is the way to create the first admin in production, where the ADMIN_EMAILS list is ignored.
@@ -14,6 +15,8 @@ command asks for it (typing is hidden), which keeps it out of your shell history
 
 `clean-files` counts the stored pictures that nothing uses; with --delete it deletes them (docs/07-operations.md).
 
+`copy-files` copies the pictures kept in the database to the bucket and checks every copy (docs/07-operations.md).
+
 `openapi` prints the API's OpenAPI document as JSON; with --write (`make openapi`) it updates the reviewed copy.
 """
 
@@ -21,6 +24,7 @@ import argparse
 import getpass
 import json
 import sys
+from collections.abc import Callable
 from typing import Any
 
 from sqlalchemy import select
@@ -38,7 +42,9 @@ from app.domain.security import hash_password, normalize_email
 from app.factory import create_app
 from app.resources import build_resources
 from app.services.file_cleanup import FileCleanup
+from app.services.file_copy import FileCopy
 from app.services.uow import UnitOfWork
+from app.storage import DatabaseStorage, build_bucket
 
 CONTRACT_FILE = ENV_FILE.parent / "tests" / "contract" / "openapi.json"
 """The reviewed OpenAPI document (LINT-API-014)."""
@@ -129,6 +135,14 @@ def _remove_admin(email: str) -> int:
         return 0
 
 
+def _list_admins() -> int:
+    with _open_session() as db:
+        for u in db.scalars(select(User).where(User.role == Role.ADMIN).order_by(User.id)):
+            state = "active" if u.is_active else "suspended"
+            print(f"{u.email}\t{state}\t{'secret word set' if u.admin_secret_hash else 'NO secret word'}")
+    return 0
+
+
 def _clean_files(*, delete: bool) -> int:
     resources = build_resources(get_settings())
     try:
@@ -140,6 +154,29 @@ def _clean_files(*, delete: bool) -> int:
         f"{done} {found.rows} rows and {found.objects} of {found.objects_seen} stored pictures ({found.bytes} bytes)."
     )
     return 0
+
+
+def _copy_files() -> int:
+    settings = get_settings()
+    bucket = settings.storage
+    if not (bucket.s3_bucket and bucket.s3_access_key_id and bucket.s3_secret_access_key):
+        print("Set S3_BUCKET, S3_ENDPOINT_URL, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY first.", file=sys.stderr)
+        return 1
+    engine = make_engine(settings.database.url)
+    sessions = make_sessionmaker(engine)
+    try:
+        report = FileCopy(lambda: UnitOfWork(sessions), DatabaseStorage(sessions), build_bucket(settings)).run()
+    finally:
+        engine.dispose()
+    print(
+        f"Copied {report.copied} pictures, {report.present} were there already; "
+        f"filled in the size of {report.described} rows."
+    )
+    for key in report.damaged:
+        print(f"NOT COPIED, damaged in the database: {key}", file=sys.stderr)
+    for key in report.unverified:
+        print(f"NOT VERIFIED, the bucket gave back something else: {key}", file=sys.stderr)
+    return 0 if report.complete else 1
 
 
 def openapi_document() -> dict[str, Any]:
@@ -167,24 +204,20 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("remove-admin").add_argument("email")
     sub.add_parser("list-admins")
     sub.add_parser("clean-files").add_argument("--delete", action="store_true")
+    sub.add_parser("copy-files")
     sub.add_parser("openapi").add_argument("--write", action="store_true")
     args = parser.parse_args(argv)
 
-    if args.cmd == "openapi":
-        return _export_openapi(write=args.write)
-    if args.cmd == "clean-files":
-        return _clean_files(delete=args.delete)
-    if args.cmd == "make-admin":
-        return _make_admin(args.email, args.secret_word)
-    if args.cmd == "set-secret":
-        return _set_secret_cmd(args.email, args.secret_word)
-    if args.cmd == "remove-admin":
-        return _remove_admin(args.email)
-    with _open_session() as db:
-        for u in db.scalars(select(User).where(User.role == Role.ADMIN).order_by(User.id)):
-            state = "active" if u.is_active else "suspended"
-            print(f"{u.email}\t{state}\t{'secret word set' if u.admin_secret_hash else 'NO secret word'}")
-    return 0
+    commands: dict[str, Callable[[], int]] = {
+        "make-admin": lambda: _make_admin(args.email, args.secret_word),
+        "set-secret": lambda: _set_secret_cmd(args.email, args.secret_word),
+        "remove-admin": lambda: _remove_admin(args.email),
+        "list-admins": _list_admins,
+        "clean-files": lambda: _clean_files(delete=args.delete),
+        "copy-files": _copy_files,
+        "openapi": lambda: _export_openapi(write=args.write),
+    }
+    return commands[args.cmd]()
 
 
 if __name__ == "__main__":

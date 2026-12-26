@@ -8,7 +8,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Query, Response, UploadFile
 
-from app.api.v1.common import UPLOADED_IMAGE, PathId, binary_route, created_links, read_upload
+from app.api.v1.common import UPLOADED_IMAGE, PathId, binary_route, created_links, picture_response, read_upload
 from app.api.v1.deps import Catalogue, SignedIn, Verified
 from app.api.v1.limits import by_user, limit
 from app.db.models import User
@@ -90,13 +90,12 @@ def upload_product_image(
 @router.get(
     "/{product_id}/photo",
     operation_id="get_product_photo",
-    **binary_route(*UPLOADED_IMAGE, description="The original photo."),
+    **binary_route(*UPLOADED_IMAGE, description="The original photo.", linked=True),
 )
 def get_product_photo(product_id: PathId, catalogue: Catalogue, user: User = SignedIn) -> Response:
     """The original photo exactly as it was uploaded (the create page shows it when a saved draft is reopened)."""
     picture = catalogue.product_photo(user.id, product_id)
-    headers = {"Cache-Control": "private, no-cache"}
-    return Response(content=picture.data, media_type=picture.media_type, headers=headers)
+    return picture_response(picture)
 
 
 @router.get("/{product_id}/readiness", operation_id="get_product_readiness", response_model=Readiness)

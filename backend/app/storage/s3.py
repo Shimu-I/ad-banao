@@ -1,39 +1,56 @@
-"""Storage in an S3-compatible bucket (Cloudflare R2, AWS S3, moto in tests)."""
+"""Storage in an S3-compatible bucket (Supabase Storage online, moto in tests; ADR 0014)."""
 
 from collections.abc import Iterator
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from app.storage.errors import StorageUnavailableError
 from app.storage.keys import check_key
 from app.storage.objects import StoredObject
 
+LINK_SECONDS = 300
+"""How long a signed address works. Whoever has it can read that one picture until then, signed in or not."""
 
+
+@dataclass
 class S3Storage:
-    """Any S3-compatible service: Cloudflare R2, AWS S3, moto (the fake S3 server the CI test uses)."""
+    """Any S3-compatible service: Supabase Storage, Cloudflare R2, AWS S3 or moto (the S3 server of the tests).
 
-    def __init__(
-        self,
-        bucket: str,
-        endpoint_url: str | None,
-        access_key: str,
-        secret_key: str,
-        region: str = "auto",
-    ) -> None:
+    `endpoint_url` None means AWS. `path_style` True puts the bucket in the path (host/bucket/key), which Supabase
+    Storage needs; False puts it in the host name (bucket.host/key).
+    """
+
+    bucket: str
+    endpoint_url: str | None
+    access_key: str = field(repr=False)
+    secret_key: str = field(repr=False)
+    region: str = "auto"
+    path_style: bool = True
+
+    def __post_init__(self) -> None:
         """Connect to the bucket; boto3 is imported only here."""
         import boto3  # imported here so local development never needs a bucket
         from botocore.config import Config
 
-        self.bucket = bucket
         account = {
-            "endpoint_url": endpoint_url,
-            "aws_access_key_id": access_key,
-            "aws_secret_access_key": secret_key,
-            "region_name": region,
+            "endpoint_url": self.endpoint_url,
+            "aws_access_key_id": self.access_key,
+            "aws_secret_access_key": self.secret_key,
+            "region_name": self.region,
         }
-        patient = Config(signature_version="s3v4", retries={"max_attempts": 3}, connect_timeout=5, read_timeout=15)
+        addressing = {"addressing_style": "path" if self.path_style else "virtual"}
+        patient = Config(
+            signature_version="s3v4", s3=addressing, retries={"max_attempts": 3}, connect_timeout=5, read_timeout=15
+        )
         self._client = boto3.client("s3", **account, config=patient)
         # The readiness check must answer within seconds, also when the bucket does not.
-        quick = Config(signature_version="s3v4", retries={"total_max_attempts": 1}, connect_timeout=3, read_timeout=5)
+        quick = Config(
+            signature_version="s3v4",
+            s3=addressing,
+            retries={"total_max_attempts": 1},
+            connect_timeout=3,
+            read_timeout=5,
+        )
         self._probe = boto3.client("s3", **account, config=quick)
 
     def put(self, key: str, data: bytes, content_type: str = "application/octet-stream") -> None:
@@ -87,6 +104,17 @@ class S3Storage:
             return False
         self.delete(key)
         return True
+
+    def link(self, key: str) -> str | None:
+        """An address signed for this one key, valid for LINK_SECONDS; made here, without asking the bucket.
+
+        None without an endpoint: the page's image policy then has no host to allow (StorageSettings.image_origin).
+        """
+        if self.endpoint_url is None:
+            return None
+        wanted = {"Bucket": self.bucket, "Key": check_key(key)}
+        address: str = self._client.generate_presigned_url("get_object", Params=wanted, ExpiresIn=LINK_SECONDS)
+        return address
 
     def check(self) -> None:
         """Raise StorageUnavailableError unless the bucket exists and lets this app in."""

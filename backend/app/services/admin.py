@@ -51,6 +51,7 @@ from app.schemas.reports import AdminReport, AdminReportList, ReportListQuery, R
 from app.services import notifications as notes
 from app.services.admin_periods import chosen_days, user_brief
 from app.services.uow import UnitOfWork
+from app.services.uploads import PICTURE_MISSING, Picture, stored_picture
 from app.storage import Storage
 
 EXPORT_LIMIT = 50_000
@@ -152,15 +153,12 @@ class AdminService:
                 ad_total=made.ad_total,
             )
 
-    def ad_picture(self, ad_id: int) -> bytes:
+    def ad_picture(self, ad_id: int) -> Picture:
         """The rendered PNG of any user's ad. Reading it is not a download and is not logged as one."""
         with self._units() as uow:
             ad = uow.repository(Ad).get(ad_id)
             key = ad.rendered_image_path if ad is not None else None
-        png = self._storage.get(key) if key else None
-        if png is None:
-            raise NotFoundError("The picture of this ad is missing")
-        return png
+        return stored_picture(self._storage, key, PICTURE_MISSING)
 
     # --- controls ------------------------------------------------------------------------------------------------
 

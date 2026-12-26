@@ -13,6 +13,7 @@ arguments and attributes of `Settings` (`Settings(ai_fake=True).groq_model`), fo
 from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
+from urllib.parse import urlsplit
 
 from pydantic import AliasChoices, Field, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -80,20 +81,30 @@ class StorageSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="STORAGE_", env_file=ENV_FILE, extra="ignore", populate_by_name=True)
 
     # "local" (a folder, development), "database" (inside the app database, no extra account),
-    # or "s3" (Cloudflare R2 or any S3-compatible bucket).
+    # or "s3" (Supabase Storage or any S3-compatible bucket).
     backend: str = "local"
     upload_dir: str = Field(default="./uploads", validation_alias=_env("storage_upload_dir", "upload_dir"))
     s3_bucket: str = Field(default="", validation_alias=_env("storage_s3_bucket", "s3_bucket"))
-    # R2: https://<account id>.r2.cloudflarestorage.com
+    # Supabase Storage: https://<project ref>.storage.supabase.co/storage/v1/s3
     s3_endpoint_url: str = Field(default="", validation_alias=_env("storage_s3_endpoint_url", "s3_endpoint_url"))
     s3_access_key_id: str = Field(default="", validation_alias=_env("storage_s3_access_key_id", "s3_access_key_id"))
     s3_secret_access_key: str = Field(
         default="", validation_alias=_env("storage_s3_secret_access_key", "s3_secret_access_key")
     )
     s3_region: str = Field(default="auto", validation_alias=_env("storage_s3_region", "s3_region"))
+    # True: https://host/bucket/key, which Supabase Storage needs. False: https://bucket.host/key.
+    s3_path_style: bool = Field(default=True, validation_alias=_env("storage_s3_path_style", "s3_path_style"))
     # STORAGE_GC_DELETE=true: the daily clean-up deletes pictures that nothing uses. Otherwise it only logs what it
     # would delete. Leave it off where several databases share one folder or bucket: each sees only its own pictures.
     gc_delete: bool = False
+
+    @property
+    def image_origin(self) -> str:
+        """The origin that signed picture addresses point to, for the page's image policy; empty when there are none."""
+        address = urlsplit(self.s3_endpoint_url)
+        if self.backend != "s3" or not address.netloc:
+            return ""
+        return f"{address.scheme}://{'' if self.s3_path_style else self.s3_bucket + '.'}{address.netloc}"
 
 
 class AiSettings(BaseSettings):
@@ -322,6 +333,8 @@ class Settings:
             problems.append(
                 "S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required with STORAGE_BACKEND=s3."
             )
+        elif storage.backend == "database" and storage.s3_bucket:
+            problems.append("STORAGE_BACKEND must be s3 once S3_BUCKET is set (new photos would miss the bucket).")
         if self.auth.admin_emails:
             problems.append("ADMIN_EMAILS must be empty (it is ignored online; create admins another way).")
         if self.ai.fake:

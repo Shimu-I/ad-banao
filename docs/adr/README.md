@@ -39,6 +39,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0032](0032-daily-ai-allowance-in-the-database.md) | The daily AI allowance of a person is counted in the database | Proposed (P3-09) |
 | [0033](0033-audit-log-and-ad-events.md) | The audit log says who did what to which thing, and ads have events of their own | Proposed (P3-10) |
 | [0034](0034-emailed-links-are-stored-tokens.md) | Emailed links carry a random token that is stored as a digest, not a signature | Proposed (P3-14) |
+| [0035](0035-signed-picture-links.md) | Pictures in the bucket are shown through signed links that work for five minutes | Proposed (P7-01) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

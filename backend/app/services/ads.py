@@ -77,7 +77,7 @@ from app.services.files import StorageService, StoredImage, register
 from app.services.quotas import QuotaService
 from app.services.text_checks import reject_bad_words
 from app.services.uow import UnitOfWork
-from app.services.uploads import Picture
+from app.services.uploads import PICTURE_MISSING, Picture, stored_picture
 from app.services.workspaces import scope
 from app.storage import Storage
 from app.verification.ads import Outcome, overall, verify_ad
@@ -85,7 +85,6 @@ from app.verification.ads import Outcome, overall, verify_ad
 NOT_CHECKED = ["Reading the words back out of the finished picture (OCR) is not built yet."]
 NO_SCENE = "This ad has no saved design and cannot be edited"
 CHANGED_MEANWHILE = "This ad was changed while it was being drawn. Reload it and try again."
-BACKGROUND_MEDIA = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 
 
 @dataclass(frozen=True)
@@ -172,7 +171,7 @@ class AdService:
         with self._units() as uow:
             ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             key, etag = ad.rendered_image_path, ad.content_hash or ""
-        return Picture(self._stored_png(key), "image/png", etag=etag)
+        return stored_picture(self._storage, key, PICTURE_MISSING, etag)
 
     def background_image(self, user_id: int, ad_id: int) -> Picture:
         """The AI background of the ad."""
@@ -180,10 +179,7 @@ class AdService:
             key = (_owned_ad(uow, scope(uow, user_id), ad_id).scene or {}).get("background") or ""
         if not ai_background.KEY_PATTERN.match(key):
             raise NotFoundError("This ad has no AI background")
-        data = self._storage.get(key[3:])
-        if data is None:
-            raise NotFoundError("The AI background is missing")
-        return Picture(data, BACKGROUND_MEDIA[key.rsplit(".", 1)[1]])
+        return stored_picture(self._storage, key[3:], "The AI background is missing")
 
     def background_options(self) -> dict[str, Any]:
         """Whether AI backgrounds are switched on for this site, and the moods to choose from."""
@@ -434,7 +430,7 @@ class AdService:
     def _stored_png(self, key: str | None) -> bytes:
         png = self._storage.get(key) if key else None
         if png is None:
-            raise NotFoundError("The picture of this ad is missing")
+            raise NotFoundError(PICTURE_MISSING)
         return png
 
 

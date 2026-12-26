@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query, Response
 from fastapi.responses import JSONResponse
 
-from app.api.v1.common import UPLOADED_IMAGE, PathId, binary_route
+from app.api.v1.common import UPLOADED_IMAGE, PathId, binary_route, picture_response
 from app.api.v1.deps import Ads, Background, SignedIn, Verified
 from app.api.v1.limits import by_user, limit
 from app.db.models import User
@@ -71,13 +71,14 @@ def get_ad(ad_id: PathId, ads: Ads, user: User = SignedIn) -> AdRead:
 
 
 @router.get(
-    "/ads/{ad_id}/image", operation_id="get_ad_image", **binary_route("image/png", description="The rendered ad.")
+    "/ads/{ad_id}/image",
+    operation_id="get_ad_image",
+    **binary_route("image/png", description="The rendered ad.", linked=True),
 )
 def get_ad_image(ad_id: PathId, ads: Ads, user: User = SignedIn) -> Response:
     """Return the ad's rendered PNG."""
     picture = ads.image(user.id, ad_id)
-    headers = {"Cache-Control": "private, no-cache", "ETag": f'"{picture.etag}"'}
-    return Response(content=picture.data, media_type=picture.media_type, headers=headers)
+    return picture_response(picture)
 
 
 @router.patch("/ads/{ad_id}", operation_id="update_ad", response_model=AdRead, responses=JOB_ANSWER)
@@ -117,13 +118,12 @@ def make_ai_background(
 @router.get(
     "/ads/{ad_id}/background",
     operation_id="get_ad_background",
-    **binary_route(*UPLOADED_IMAGE, description="The AI background."),
+    **binary_route(*UPLOADED_IMAGE, description="The AI background.", linked=True),
 )
 def ad_background_image(ad_id: PathId, ads: Ads, user: User = SignedIn) -> Response:
     """The AI background of this ad (only for its owner)."""
     picture = ads.background_image(user.id, ad_id)
-    headers = {"Cache-Control": "private, max-age=3600"}
-    return Response(content=picture.data, media_type=picture.media_type, headers=headers)
+    return picture_response(picture, "private, max-age=3600")
 
 
 @router.post(

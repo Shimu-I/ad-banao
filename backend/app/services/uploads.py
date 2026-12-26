@@ -12,28 +12,37 @@ from app.storage import Storage
 NOT_CHECKED_MESSAGE = (
     "The photo could not be checked for inappropriate content right now. It was saved; please make sure it is suitable."
 )
+PICTURE_MISSING = "The picture of this ad is missing"
 
 
 @dataclass(frozen=True)
 class Picture:
-    """Stored picture bytes with what the response needs to serve them."""
+    """A stored picture with what the response needs: its bytes, or a short-lived link to them (data is then empty)."""
 
     data: bytes
     media_type: str
     etag: str = ""
     filename: str = ""
+    link: str | None = None
 
 
-def stored_picture(storage: Storage, key: str | None, missing: str) -> Picture:
-    """Read an uploaded picture back; storage may be remote, so never call it inside a transaction.
+def stored_picture(storage: Storage, key: str | None, missing: str, etag: str = "") -> Picture:
+    """A stored picture for showing; storage may be remote, so never call it inside a transaction.
+
+    With a bucket the answer is a link, made without asking the bucket: a key with no file behind it then fails when
+    the browser follows the link.
 
     Raises:
-        NotFoundError: There is no key or no file behind it; the message is `missing`.
+        NotFoundError: There is no key, or the app serves the file and it is not there; the message is `missing`.
     """
-    data = storage.get(key) if key else None
-    if key is None or data is None:
+    if not key:
         raise NotFoundError(missing)
-    return Picture(data, CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream"))
+    media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
+    link = storage.link(key)
+    data = b"" if link else storage.get(key)
+    if data is None:
+        raise NotFoundError(missing)
+    return Picture(data, media_type, etag=etag, link=link)
 
 
 def image_error(exc: ImageRejected) -> AppError:

@@ -74,6 +74,9 @@ class LocalStorage:
         self.delete(key)
         return True
 
+    def link(self, key: str) -> None:
+        """No address of its own: the app serves the bytes."""
+
     def check(self) -> None:
         """Raise StorageUnavailableError unless files can be written to the folder."""
         try:

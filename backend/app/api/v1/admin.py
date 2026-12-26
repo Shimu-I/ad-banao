@@ -9,7 +9,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from app.api.v1.common import PathId, binary_route
+from app.api.v1.common import PathId, binary_route, picture_response
 from app.api.v1.deps import Admin, AdminStats, VerifiedAdmin, require_admin
 from app.db.models import User
 from app.schemas.admin import (
@@ -69,12 +69,11 @@ def user_content(user_id: PathId, admin: Admin) -> AdminUserContent:
 @router.get(
     "/ads/{ad_id}/image",
     operation_id="get_user_ad_image",
-    **binary_route("image/png", description="One user's ad picture, for an admin."),
+    **binary_route("image/png", description="One user's ad picture, for an admin.", linked=True),
 )
 def admin_ad_image(ad_id: PathId, admin: Admin) -> Response:
     """The rendered picture of any user's ad. Reading it is not a download and is not logged as one."""
-    png = admin.ad_picture(ad_id)
-    return Response(content=png, media_type="image/png", headers={"Cache-Control": "private, no-store"})
+    return picture_response(admin.ad_picture(ad_id), "private, no-store")
 
 
 @router.patch("/users/{user_id}", operation_id="update_user", response_model=AdminUserRow)

@@ -16,8 +16,8 @@ from app.storage.objects import StoredObject
 class DatabaseStorage:
     """Keeps files in the application database (table ``stored_files``). No extra account is needed.
 
-    Fine for a demo with a few dozen photos (the free Neon database holds 1 GB for everything).
-    Switch to a bucket (STORAGE_BACKEND=s3) when there are many photos.
+    Fine for a demo with a few dozen photos: they share the free database's space with everything else.
+    `python -m app.cli copy-files` copies them to a bucket (STORAGE_BACKEND=s3).
     """
 
     def __init__(self, session_factory: Callable[[], Session]) -> None:
@@ -75,6 +75,15 @@ class DatabaseStorage:
             removed = db.scalar(old.returning(StoredFile.key)) is not None
             db.commit()
         return removed
+
+    def listing(self) -> list[tuple[str, str]]:
+        """The key and content type of everything stored, in the order of the keys and without the bytes."""
+        with self._session() as db:
+            rows = db.execute(select(StoredFile.key, StoredFile.content_type).order_by(StoredFile.key)).all()
+        return [(key, content_type) for key, content_type in rows]
+
+    def link(self, key: str) -> None:
+        """No address of its own: the app serves the bytes."""
 
     def check(self) -> None:
         """Raise StorageUnavailableError unless the table of files can be read."""

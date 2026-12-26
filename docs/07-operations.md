@@ -88,7 +88,7 @@ Settings online (secret values are typed into Render, never committed):
 | `APP_ENV` | `production` (set by the image): secure cookie, no bootstrap from `ADMIN_EMAILS`, tables only by migrations |
 | `DATABASE_URL` | The Supabase connection string |
 | `FRONTEND_ORIGIN` | The service's own `https://` address; the links in confirmation and reset emails begin with it |
-| `STORAGE_BACKEND` | `database` (photos in PostgreSQL) or `s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL`, `S3_REGION`; never `local` online |
+| `STORAGE_BACKEND` | `database` (photos in PostgreSQL) or `s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL`, `S3_REGION`; never `local` online, and not `database` once `S3_BUCKET` is set ([below](#moving-the-photos-to-a-bucket)) |
 | `STORAGE_GC_DELETE` | `true` lets the daily clean-up delete unused pictures; default `false`, it only logs them ([below](#unused-pictures)) |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Mail: [below](#sending-email) |
 | `APP_CLIENT_IP_HEADER` | The header in which the host's proxy writes the visitor's address, used by the rate limits. Check at go-live that a made-up value is overwritten (Render sits behind Cloudflare, whose header is `CF-Connecting-IP`); empty = the first `X-Forwarded-For` entry |
@@ -101,7 +101,7 @@ Settings are grouped by concern in `backend/app/core/config.py` (P2-02): `APP_*`
 
 With `APP_ENV=production` the API refuses to start, and says why, if `FRONTEND_ORIGIN` is not `https://`,
 `DATABASE_URL` is not PostgreSQL or still has the development password, storage is `local` (or `s3` without its
-settings), `ADMIN_EMAILS` is set, or `APP_RATE_LIMITS` is off. The container runs `alembic upgrade head` before serving; set
+settings, or `database` with `S3_BUCKET` set), `ADMIN_EMAILS` is set, or `APP_RATE_LIMITS` is off. The container runs `alembic upgrade head` before serving; set
 `RUN_MIGRATIONS=false` when several copies start at once and migrate as a separate step.
 
 The free plan sleeps after 15 minutes idle; the first visit then takes about a minute. The first-deployment walkthrough
@@ -161,6 +161,22 @@ more than 7 days ago ([ADR 0029](adr/0029-file-clean-up.md)). It logs one line, 
 
 By hand, from `backend/`: `python -m app.cli clean-files` counts, `python -m app.cli clean-files --delete` deletes. Never delete where several databases share
 one upload folder or bucket: each knows only its own pictures. With `s3` the key needs permission to list the bucket.
+
+## Moving the photos to a bucket
+
+The live site keeps its photos in the database. `copy-files` copies them to an S3 bucket; how they are shown from there is
+[ADR 0035](adr/0035-signed-picture-links.md). The order at go-live (P8-06; rehearsed first in P8-05):
+
+1. Make a private bucket and an access key that may list, read, write and delete in it. For Supabase, `S3_ENDPOINT_URL` is
+   `https://<project ref>.storage.supabase.co/storage/v1/s3` and `S3_REGION` the project's region.
+2. After the migrations, from `backend/` on your own computer, with `DATABASE_URL` and the `S3_*` settings of production: `python -m app.cli copy-files`.
+   It checks every copy, deletes nothing, and ends with exit code 1 and the keys when a picture could not be copied.
+3. On the host set the `S3_*` settings and `STORAGE_BACKEND=s3` in one step, then open a page with photos.
+4. Run `copy-files` again, for photos uploaded between steps 2 and 3. "Copied 0 pictures" means nothing was left behind.
+
+To go back, set `STORAGE_BACKEND=database` and empty `S3_BUCKET`. Photos uploaded to the bucket meanwhile are then missing.
+
+To try it locally: `make s3-test-server`, then the settings it prints as `S3_*` with `S3_REGION=us-east-1`.
 
 ## Keeping the free server awake
 

@@ -9,7 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Depends, File, Query, Request, Response, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from app.api.v1.common import UPLOADED_IMAGE, binary_route, read_upload
+from app.api.v1.common import UPLOADED_IMAGE, binary_route, picture_response, read_upload
 from app.api.v1.deps import (
     SESSION_COOKIE,
     Auth,
@@ -178,13 +178,14 @@ def upload_avatar(profile: Profile, file: UploadFile = File(...), user: User = S
 
 
 @router.get(
-    "/users/me/avatar", operation_id="get_avatar", **binary_route(*UPLOADED_IMAGE, description="The profile photo.")
+    "/users/me/avatar",
+    operation_id="get_avatar",
+    **binary_route(*UPLOADED_IMAGE, description="The profile photo.", linked=True),
 )
 def read_avatar(profile: Profile, user: User = SignedIn) -> Response:
     """Return the signed-in user's profile photo."""
     picture = profile.photo(user.id)
-    headers = {"Cache-Control": "private, no-cache"}
-    return Response(content=picture.data, media_type=picture.media_type, headers=headers)
+    return picture_response(picture)
 
 
 @router.delete("/users/me/avatar", operation_id="delete_avatar", response_model=UserRead)

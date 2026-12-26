@@ -294,8 +294,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   (home.html, pages/, css), LEGACY_PAGE_REDIRECTS in backend/app/main.py, SPA still mounted at /next, not /.
 - P4-13 / P4-14 new rows: notifications and problem reports were built without their own catalogue cases; the team
   must add cases (invariant 9) before they can be done.
-- P7-01 wip: backend/app/storage/s3.py targets R2 / AWS S3 / moto; the plan says MinIO locally and Neon at go-live.
-  No blob copy script or presigned GET yet. Dependency P3-05 is done.
 - P7-03 wip: route splitting, caching and compression (#167), keep-warm ping (#191); no Lighthouse check yet.
 - P7-09 wip: privacy and terms pages in en and bn (#155, #188), backup download, restore and self-delete on Profile
   (#187, #189, #199). No workspaces yet, so no workspace erasure (P3-03).
@@ -495,7 +493,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - One line added to two existing tests, approved by the user (2026-12-25): the P3-02 and P3-04 migration tests upgrade to head before
   they read rows with the models. The user allows this exact line in other migration tests when a later P3 task needs it; list
   each one in the pull request. No expected result changed.
-- `width`, `height` and mostly `byte_size` are empty for files from before P3-05. The blob copy of P7-01 reads every file and can fill them.
+- `width`, `height` and mostly `byte_size` are empty for files from before P3-05. `python -m app.cli copy-files` (P7-01) fills them.
 - Pictures uploaded to the old server during the deploy are stored but not linked; the old columns still name them until P3-11.
 - Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
 
@@ -556,3 +554,12 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Online the Apps Script is the only working sender until the project has a domain of its own (docs/07-operations.md, Sending email).
 - `FRONTEND_ORIGIN` on Render must be the address people use, or emailed links do not work: check in P8-04.
 - mail.py imports httpx when it sends, because the IT-MAIL-001 tests swap the module; changing that means editing those tests.
+
+## P7-01 Object storage
+- The AC names a MinIO container. MinIO is archived and its downloads are gone, so the tests use moto (ADR 0035). moto does not check
+  signatures: try a wrong and an expired link against Supabase in P8-04.
+- The copy has run on test data only; a copy of production is P8-05.
+- Signed links change at every view, so browsers load pictures again each time: P7-02.
+- Proposed rows for docs/testing (need human approval; the tests carry IT-STOR-001 and SEC-CFG-001 for now):
+  IT-STOR-003 Copy to the bucket | P3 | copy twice; a damaged row; a wrong object in the bucket | copied once, verified, reported, nothing deleted
+  API-IMG-001 Signed picture links | P3 | owner, other user, admin with a bucket | 307 with a 5 minute address; 404 for others

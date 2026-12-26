@@ -12,7 +12,6 @@ _COMMON = (
     "default-src 'self'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
-    "img-src 'self' data: blob:",
     "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
@@ -37,12 +36,14 @@ def inline_script_hashes(html: str) -> list[str]:
     ]
 
 
-def app_csp(index_html: Path | None) -> str:
+def app_csp(index_html: Path | None, image_origin: str = "") -> str:
     """The policy for the React app, the API and the health check.
 
     Args:
         index_html: The built React app's index.html, whose inline scripts are allowed by hash; None when the app is
             not built.
+        image_origin: Where signed picture addresses point to (the bucket); empty when the app serves every picture.
     """
     hashes = inline_script_hashes(index_html.read_text(encoding="utf-8")) if index_html and index_html.is_file() else []
-    return "; ".join(("script-src " + " ".join(["'self'", *hashes]), *_COMMON))
+    images = " ".join(filter(None, ("img-src 'self' data: blob:", image_origin)))
+    return "; ".join(("script-src " + " ".join(["'self'", *hashes]), images, *_COMMON))

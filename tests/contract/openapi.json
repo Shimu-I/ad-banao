@@ -4172,6 +4172,18 @@
             },
             "description": "One user's ad picture, for an admin."
           },
+          "307": {
+            "description": "The file is in a bucket; the address works for 5 minutes.",
+            "headers": {
+              "Location": {
+                "description": "The signed address.",
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/json": {
@@ -6032,6 +6044,18 @@
             },
             "description": "The AI background."
           },
+          "307": {
+            "description": "The file is in a bucket; the address works for 5 minutes.",
+            "headers": {
+              "Location": {
+                "description": "The signed address.",
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/json": {
@@ -6175,6 +6199,18 @@
               }
             },
             "description": "The rendered ad."
+          },
+          "307": {
+            "description": "The file is in a bucket; the address works for 5 minutes.",
+            "headers": {
+              "Location": {
+                "description": "The signed address.",
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "content": {
@@ -7776,6 +7812,18 @@
             },
             "description": "The brand logo."
           },
+          "307": {
+            "description": "The file is in a bucket; the address works for 5 minutes.",
+            "headers": {
+              "Location": {
+                "description": "The signed address.",
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/json": {
@@ -8996,6 +9044,18 @@
             },
             "description": "The original photo."
           },
+          "307": {
+            "description": "The file is in a bucket; the address works for 5 minutes.",
+            "headers": {
+              "Location": {
+                "description": "The signed address.",
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
           "422": {
             "content": {
               "application/json": {
@@ -9466,6 +9526,18 @@
               }
             },
             "description": "The profile photo."
+          },
+          "307": {
+            "description": "The file is in a bucket; the address works for 5 minutes.",
+            "headers": {
+              "Location": {
+                "description": "The signed address.",
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
           },
           "422": {
             "content": {

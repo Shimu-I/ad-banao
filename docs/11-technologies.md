@@ -19,7 +19,7 @@ All paid options were rejected on purpose: the product runs on free tiers with n
 | python-multipart | Reads uploaded files (logos, photos, backup ZIPs) | Needed by FastAPI for forms and files |
 | **Pillow** | Checks uploads (real image? size? pixel limit), reads photos, and **draws the final ad** (photo, logo, text, blur, shadow) in `app/domain/images.py`, `app/providers/vision.py`, `app/rendering/render.py` | The server-drawn image is the verified one ([ADR 0001](adr/0001-ad-stored-as-layers.md)). Alternatives need system programs or lack text drawing; see below |
 | httpx | Calls to Gemini, Groq, Cloudflare and the mail script over HTTPS | One client for every provider; tests fake it |
-| boto3 | S3-compatible storage, optional (`STORAGE_BACKEND=s3`) | Kept so photos can move to a free bucket later; the live site stores photos in the database |
+| boto3 | S3-compatible storage, optional (`STORAGE_BACKEND=s3`) | Photos move to a free bucket at go-live (`python -m app.cli copy-files`); until then the live site stores them in the database |
 | email-validator (+ dnspython) | Sign-up address syntax and MX lookup (`app/domain/email_policy.py`) | Rejects typos and throw-away addresses before a code is sent |
 | hashlib.scrypt, secrets, hmac (standard library) | Password hashing, random tokens, constant-time compare (`app/domain/security.py`, `one_time_codes.py`) | No password library or sign-in provider to depend on |
 | smtplib, Google Apps Script web app | Sending mail (sign-up code, password reset): the owner's Gmail through a small Apps Script over HTTPS; SMTP, Mailjet and Brevo as fallbacks (`app/providers/mail.py`) | Render's free plan blocks SMTP ports, so HTTPS to Apps Script is the free route |

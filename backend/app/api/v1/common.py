@@ -4,9 +4,11 @@ from typing import Annotated, Any
 
 from fastapi import Path, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import RedirectResponse
 
 from app.domain.images import MAX_BYTES
 from app.schemas.types import MAX_ID
+from app.services.uploads import Picture
 
 PathId = Annotated[int, Path(ge=1, le=MAX_ID)]
 """An id in the URL path; out of range is 422, never a database error (REG-014)."""
@@ -42,18 +44,39 @@ async def refuse_nul_characters(request: Request) -> None:
         raise RequestValidationError([{"type": "nul_character", "loc": found, "msg": "Remove the NUL character."}])
 
 
-def binary_route(*media_types: str, description: str) -> dict[str, Any]:
+def binary_route(*media_types: str, description: str, linked: bool = False) -> dict[str, Any]:
     """Route settings for an answer that is a file, so the OpenAPI document names its real media types.
 
     Args:
         *media_types: What the 200 answer can be, such as "image/png".
         description: What the file is.
+        linked: True when the answer can also be a redirect to the bucket (see picture_response).
 
     Returns:
         Keyword arguments for the route decorator.
     """
     content: dict[str, Any] = {media: {"schema": {"type": "string", "format": "binary"}} for media in media_types}
-    return {"response_class": Response, "responses": {200: {"description": description, "content": content}}}
+    responses: dict[int, dict[str, Any]] = {200: {"description": description, "content": content}}
+    if linked:
+        location = {"description": "The signed address.", "schema": {"type": "string", "format": "uri"}}
+        responses[307] = {
+            "description": "The file is in a bucket; the address works for 5 minutes.",
+            "headers": {"Location": location},
+        }
+    return {"response_class": Response, "responses": responses}
+
+
+def picture_response(picture: Picture, cache_control: str = "private, no-cache") -> Response:
+    """Send a stored picture, or the browser to its signed address when it is in a bucket (ADR 0035).
+
+    The redirect itself is never kept: its address stops working after a few minutes.
+    """
+    if picture.link:
+        return RedirectResponse(picture.link, headers={"Cache-Control": "private, no-store"})
+    headers = {"Cache-Control": cache_control}
+    if picture.etag:
+        headers["ETag"] = f'"{picture.etag}"'
+    return Response(content=picture.data, media_type=picture.media_type, headers=headers)
 
 
 def created_links(parameter: str, *operations: str) -> dict[int | str, dict[str, Any]]:

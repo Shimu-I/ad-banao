@@ -214,7 +214,7 @@ def create_app(settings: Settings, resources: AppResources | None = None) -> Fas
     )
     app.add_middleware(
         SecurityHeadersMiddleware,
-        csp=app_csp(web / "index.html"),
+        csp=app_csp(web / "index.html", settings.storage.image_origin),
         hsts=production,  # development runs on plain http
     )
     app.add_middleware(RequestIdMiddleware)

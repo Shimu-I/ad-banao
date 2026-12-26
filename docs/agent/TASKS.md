@@ -79,7 +79,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P3-08 | done | P3-07 | Verification runs/findings, check_rules, v_ad_state view; backfill | state view tests |
 | P3-09 | done | P3-03 | ai_usage table + QuotaService (replaces in-memory dict) | quota survives restart test |
 | P3-10 | done | P3-03 | audit_events (from activity_events) and ad_events | admin activity tests |
-| P3-11 | todo | P3-02..10,P7-01 | Contract: drop duplicated columns, booleans, stored_files bytes | migration + backup done |
+| P3-11 | todo | P3-02..10,P7-01,P7-04 | Contract: drop duplicated columns, booleans, stored_files bytes | migration + backup done |
 | P3-12 | done | P3-08 | Data-model doc and ERD generated from metadata in CI | ERD diff check |
 | P3-13 | done | P3-02 | Genuine email policy: syntax, MX/null-MX DNS check, disposable blocklist (CC0) + refresh job, typo hints | UT-EMAIL, API-EMAIL-001/002 |
 | P3-14 | done | P3-13 | Email verification v2 (code + link), resend cooldown, attempts, password reset, Gmail sender setup (Apps Script / SMTP; Mailjet, Brevo fallback) | API-EMAIL-003..011 |
@@ -122,10 +122,10 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P6-08 | todo | P6-01 | Product region pixel-hash integrity check | rule test |
 | P6-09 | todo | P5-10,P6-07 | Evaluation harness: 50 briefs, rubric, blind rating | report in docs |
 | P6-10 | todo | P6-03 | Contact checks accept phone numbers and links that appear in the entered facts (brand, contact) | proposed UT case passes |
-| P7-01 | wip | P3-05 | S3 storage (MinIO locally, Supabase Storage S3 API at go-live, ADR 0014); blob copy script; presigned GET | storage tests on local MinIO |
+| P7-01 | done | P3-05 | S3 storage (MinIO locally, Supabase Storage S3 API at go-live, ADR 0014); blob copy script; presigned GET | storage tests on local MinIO |
 | P7-02 | todo | P7-01 | Shrink on upload, WebP renders, cache headers and ETags | image tests |
 | P7-03 | wip | P4-12 | Static asset caching and compression; optional static host | Lighthouse |
-| P7-04 | todo | P3-11 | Backup and restore scripts; timed restore drill on local Postgres (nightly Action: P8-11) | drill log |
+| P7-04 | todo | P7-01 | Backup and restore scripts; timed restore drill on local Postgres (nightly Action: P8-11) | drill log |
 | P7-05 | todo | P2-13 | Provider failure alerts, daily admin summary; Sentry/uptime wiring behind settings (accounts: P8-11) | alert test |
 | P7-06 | todo | P5,P6 | Load test in a local 512 MB container (Locust/k6); fix hotspots | p95 and memory report |
 | P7-07 | todo | P4-12 | Selenium suite complete to catalogue (all E2E cases), desktop + mobile; post-deploy smoke: P8-09 | 100% E2E cases pass |

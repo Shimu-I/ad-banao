@@ -8,7 +8,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Query, Response, UploadFile
 
-from app.api.v1.common import UPLOADED_IMAGE, PathId, binary_route, created_links, read_upload
+from app.api.v1.common import UPLOADED_IMAGE, PathId, binary_route, created_links, picture_response, read_upload
 from app.api.v1.deps import Catalogue, SignedIn, Verified
 from app.api.v1.limits import by_user, limit
 from app.db.models import User
@@ -61,13 +61,14 @@ def restore_brand(brand_id: PathId, catalogue: Catalogue, user: User = SignedIn)
 
 
 @router.get(
-    "/{brand_id}/logo", operation_id="get_brand_logo", **binary_route(*UPLOADED_IMAGE, description="The brand logo.")
+    "/{brand_id}/logo",
+    operation_id="get_brand_logo",
+    **binary_route(*UPLOADED_IMAGE, description="The brand logo.", linked=True),
 )
 def get_logo(brand_id: PathId, catalogue: Catalogue, user: User = SignedIn) -> Response:
     """Return the brand's logo image."""
     picture = catalogue.brand_logo(user.id, brand_id)
-    headers = {"Cache-Control": "private, no-cache"}
-    return Response(content=picture.data, media_type=picture.media_type, headers=headers)
+    return picture_response(picture)
 
 
 @router.post(
