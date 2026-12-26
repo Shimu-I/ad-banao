@@ -10,6 +10,9 @@ from typing import Any
 
 from app.domain.catalog import AdSize, Template
 
+RENDERER_VERSION = 1
+"""Kept with every ad version. Raise it when the same scene would be drawn differently (the golden pictures change)."""
+
 # key -> (width, height, label)
 SIZES: dict[str, tuple[int, int, str]] = {
     AdSize.FB: (1200, 630, "Facebook post"),

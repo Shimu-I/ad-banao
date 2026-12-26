@@ -4,8 +4,8 @@ Design rules taken from the project's corner cases:
 
 * Brands and products are archived, never hard-deleted while ads still use them
   (foreign keys use RESTRICT).
-* An approval is tied to the exact ad content that was approved. If the ad is
-  edited afterwards, the approval stops being valid.
+* An approval belongs to one version of an ad. An edit adds a version, which
+  has no approval yet; a stored version never changes.
 * Every verification check returns one of three results: verified, issue found
   or cannot verify. An empty or partly unverifiable report is never "verified".
 """
@@ -32,12 +32,14 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
     func,
 )
 from sqlalchemy import false as sa_false
 from sqlalchemy import text as sa_text
 from sqlalchemy import true as sa_true
-from sqlalchemy.orm import Mapped, attributes, mapped_column, relationship, synonym
+from sqlalchemy.engine import Connection
+from sqlalchemy.orm import Mapped, Mapper, attributes, mapped_column, relationship, synonym
 
 from app.db.catalogue_values import CLAIM_LENGTH, HEX_COLOR, SPEC_NAME_LENGTH, kept_claims
 from app.db.conventions import (
@@ -54,14 +56,18 @@ from app.db.conventions import (
 )
 from app.db.session import Base
 from app.db.workspace_triggers import WorkspaceFromTrigger
+from app.domain.ads import SCENE_VERSION
 from app.domain.catalog import (
     AccountStatus,
+    AdSize,
     BrandTrait,
     ColorRole,
+    CopySource,
     Currency,
     FactorKind,
     FileKind,
     Language,
+    PostPlatform,
     Role,
     WordRule,
 )
@@ -767,35 +773,42 @@ keep_unmapped(
 
 
 class Ad(PublicIdMixin, TimestampMixin, Base):
-    """One ad: its words, scene, status, content hash and approval."""
+    """One ad: which product it is for, its status and its current version, which holds what it shows."""
 
     __tablename__ = "ads"
     __table_args__ = (
         ForeignKeyConstraint(
             ["workspace_id", "product_id"], ["products.workspace_id", "products.id"], ondelete="RESTRICT"
         ),
+        # With the ad's own id, so it cannot be a version of another ad. Asked at the commit: they arrive together.
+        ForeignKeyConstraint(
+            ["id", "current_version_id"],
+            ["ad_versions.ad_id", "ad_versions.id"],
+            deferrable=True,
+            initially="DEFERRED",
+        ),
         UniqueConstraint("workspace_id", "id"),
     )
     __mapper_args__ = _READ_WORKSPACE_BACK
 
-    id: Mapped[PrimaryKey]
+    # Said explicitly, because a column in a foreign key is otherwise not numbered by the database.
+    id: Mapped[int] = mapped_column(BIG_ID, primary_key=True, autoincrement=True)
     workspace_id: Mapped[int] = mapped_column(BIG_ID, server_default=WorkspaceFromTrigger())
     product_id: Mapped[int] = mapped_column(BIG_ID, index=True)
+    # Empty only for an ad that the code before P3-07 made after the migration.
+    current_version_id: Mapped[int | None] = mapped_column(BIG_ID)
+    # Copies of what the current version's scene says, for lists; dropped in P3-11.
     headline: Mapped[str | None] = mapped_column(String(300))
     caption: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
     language: Mapped[str] = mapped_column(String(10), default=Language.EN)
     template_name: Mapped[str | None] = mapped_column(String(100))
-    rendered_image_path: Mapped[str | None] = mapped_column(String(500))
-    # Everything needed to draw the ad again: words, size, colour set, background, price text, photo key.
-    scene: Mapped[dict[str, Any] | None] = mapped_column(JSON_DOCUMENT)
     status: Mapped[AdStatus] = mapped_column(_enum(AdStatus), default=AdStatus.DRAFT)
-    # Hash of the ad's text and rendered image; changes whenever the ad is edited.
-    content_hash: Mapped[str | None] = mapped_column(String(64))
-    approved_content_hash: Mapped[str | None] = mapped_column(String(64))
-    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     product: Mapped[Product] = relationship(back_populates="ads", primaryjoin="Product.id == foreign(Ad.product_id)")
+    current_version: Mapped["AdVersion | None"] = relationship(
+        primaryjoin="AdVersion.id == foreign(Ad.current_version_id)", post_update=True
+    )
     reports: Mapped[list["VerificationReport"]] = relationship(
         back_populates="ad",
         cascade="all, delete-orphan",
@@ -803,23 +816,163 @@ class Ad(PublicIdMixin, TimestampMixin, Base):
     )
 
     @property
+    def scene(self) -> dict[str, Any] | None:
+        """Everything needed to draw the ad again; None for an ad from before scenes were saved."""
+        return self.current_version.scene if self.current_version else None
+
+    @property
+    def content_hash(self) -> str | None:
+        """Fingerprint of the current words, choices and picture."""
+        return self.current_version.content_hash if self.current_version else None
+
+    @property
+    def rendered_image_path(self) -> str | None:
+        """Storage key of the current picture."""
+        render = self.current_version.render if self.current_version else None
+        return render.storage_key if render else None
+
+    @property
     def approval_is_valid(self) -> bool:
-        """True only if the ad is approved and unchanged since that approval."""
-        return (
-            self.status == AdStatus.APPROVED
-            and self.approved_content_hash is not None
-            and self.approved_content_hash == self.content_hash
-        )
+        """Whether the current version is approved; an approval of an earlier one does not count."""
+        return self.approved_at is not None
+
+    @property
+    def approved_at(self) -> datetime | None:
+        """When the current version was approved."""
+        approval = self.current_version.approval if self.current_version else None
+        return approval.approved_at if approval else None
+
+    @property
+    def approved_content_hash(self) -> str | None:
+        """Fingerprint of the approved content, when that is the current version."""
+        return self.content_hash if self.approval_is_valid else None
+
+
+class AdVersion(PublicIdMixin, Base):
+    """What an ad was after one change. A stored version never changes: every edit adds the next one (ADR 0011)."""
+
+    __tablename__ = "ad_versions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "ad_id"],
+            ["ads.workspace_id", "ads.id"],
+            ondelete="CASCADE",
+            use_alter=True,  # ads link back (current_version_id)
+        ),
+        ForeignKeyConstraint(["ad_id", "parent_version_id"], ["ad_versions.ad_id", "ad_versions.id"]),
+        UniqueConstraint("ad_id", "version_no"),
+        UniqueConstraint("ad_id", "id"),
+        UniqueConstraint("workspace_id", "id"),
+        CheckConstraint("version_no > 0", name="version_no"),
+        _one_of("copy_source", CopySource),
+    )
+
+    id: Mapped[PrimaryKey]
+    workspace_id: Mapped[int] = mapped_column(BIG_ID)
+    ad_id: Mapped[int] = mapped_column(BIG_ID)
+    version_no: Mapped[int]  # from 1
+    parent_version_id: Mapped[int | None] = mapped_column(BIG_ID)  # the version this one was made from
+    design_spec_id: Mapped[int | None] = mapped_column(BIG_ID)  # for the design specs of P5; nothing sets it yet
+    # Words, size, colour set, background, price text, photo key. Empty for ads from before scenes were saved.
+    scene: Mapped[dict[str, Any] | None] = mapped_column(NULLABLE_JSON_DOCUMENT)
+    scene_schema_version: Mapped[int] = mapped_column(default=SCENE_VERSION)
+    renderer_version: Mapped[int | None]  # empty when the picture was drawn before this was recorded
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+    copy_source: Mapped[str] = mapped_column(String(20))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+    ad: Mapped[Ad] = relationship(primaryjoin="Ad.id == foreign(AdVersion.ad_id)")
+    renders: Mapped[list["AdRender"]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="AdRender.size",
+        primaryjoin="AdVersion.id == foreign(AdRender.ad_version_id)",
+    )
+    posts: Mapped[list["AdPostText"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="AdPostText.platform"
+    )
+    approval: Mapped["AdApproval | None"] = relationship(
+        back_populates="version", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+    @property
+    def render(self) -> File | None:
+        """The finished picture; today a version is drawn in one size."""
+        return self.renders[0].file if self.renders else None
+
+
+@event.listens_for(AdVersion, "before_update")
+def _refuse_change(mapper: Mapper[AdVersion], connection: Connection, version: AdVersion) -> None:
+    """Keep invariant 2: an approval would otherwise cover content that nobody approved."""
+    if any(attributes.get_history(version, column.key).has_changes() for column in mapper.column_attrs):
+        raise RuntimeError("A stored ad version never changes; add a new one.")
+
+
+class AdRender(Base):
+    """The finished picture of a version in one size."""
+
+    __tablename__ = "ad_renders"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "ad_version_id"], ["ad_versions.workspace_id", "ad_versions.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(["workspace_id", "file_id"], ["files.workspace_id", "files.id"], ondelete="RESTRICT"),
+        _one_of("size", AdSize),
+    )
+
+    ad_version_id: Mapped[int] = mapped_column(BIG_ID, primary_key=True)
+    size: Mapped[str] = mapped_column(String(10), primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(BIG_ID)
+    file_id: Mapped[int] = mapped_column(BIG_ID, index=True)
+
+    file: Mapped[File] = relationship(primaryjoin="File.id == foreign(AdRender.file_id)")
+
+
+class AdPostText(Base):
+    """The text to post with a version on one platform."""
+
+    __tablename__ = "ad_post_texts"
+    __table_args__ = (_one_of("platform", PostPlatform),)
+
+    ad_version_id: Mapped[int] = mapped_column(ForeignKey("ad_versions.id", ondelete="CASCADE"), primary_key=True)
+    platform: Mapped[str] = mapped_column(String(20), primary_key=True)
+    body: Mapped[str] = mapped_column(Text)
+
+
+class AdApproval(Base):
+    """Who approved a version, and when. Taken back by deleting it; the activity log keeps the line."""
+
+    __tablename__ = "ad_approvals"
+
+    id: Mapped[PrimaryKey]
+    ad_version_id: Mapped[int] = mapped_column(ForeignKey("ad_versions.id", ondelete="CASCADE"), unique=True)
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+    version: Mapped[AdVersion] = relationship(back_populates="approval")
+
+
+# Until P3-11: older code writes these, nothing reads them (ADR 0030).
+keep_unmapped(
+    Ad,
+    Column("rendered_image_path", String(500)),
+    Column("scene", JSON_DOCUMENT),
+    Column("content_hash", String(64)),
+    Column("approved_content_hash", String(64)),
+    Column("approved_at", DateTime(timezone=True)),
+)
 
 
 class VerificationReport(Base):
-    """One run of all checks on one content hash of an ad."""
+    """One run of all checks on one version of an ad."""
 
     __tablename__ = "verification_reports"
 
     id: Mapped[PrimaryKey]
     ad_id: Mapped[int] = mapped_column(ForeignKey("ads.id", ondelete="CASCADE"), index=True)
-    # The ad version this report covers, so stale reports can be recognised.
+    # The version that was checked, so stale reports can be recognised; empty when it was edited away before P3-07.
+    ad_version_id: Mapped[int | None] = mapped_column(ForeignKey("ad_versions.id", ondelete="CASCADE"), index=True)
     content_hash: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

@@ -121,3 +121,12 @@ class CopySource(StrEnum):
     OPENROUTER = "openrouter"
     CLOUDFLARE = "cloudflare"
     FAKE = "fake"
+
+
+class PostPlatform(StrEnum):
+    """Where the text that goes with an ad is posted."""
+
+    FACEBOOK = "facebook"
+    WHATSAPP = "whatsapp"
+    FACEBOOK_REELS = "fbreels"
+    INSTAGRAM_REELS = "igreels"

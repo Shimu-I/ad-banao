@@ -14,8 +14,19 @@ from app.api.v1.deps import Ads, Background, SignedIn, Verified
 from app.api.v1.limits import by_user, limit
 from app.db.models import User
 from app.domain.rate_limits import AI
-from app.schemas.ads import AdAiBackground, AdCreate, AdListQuery, AdPage, AdRead, AdRewrite, AdUpdate, VerificationRead
+from app.schemas.ads import (
+    AdAiBackground,
+    AdCreate,
+    AdListQuery,
+    AdPage,
+    AdRead,
+    AdRewrite,
+    AdUpdate,
+    AdVersionPage,
+    VerificationRead,
+)
 from app.schemas.jobs import JobAccepted
+from app.schemas.pagination import CursorQuery
 
 router = APIRouter(tags=["ads"])
 
@@ -149,7 +160,7 @@ def get_verification(ad_id: PathId, ads: Ads, user: User = SignedIn) -> Verifica
 
 @router.post("/ads/{ad_id}/approve", operation_id="approve_ad", response_model=AdRead)
 def approve_ad(ad_id: PathId, ads: Ads, user: User = Verified) -> AdRead:
-    """Approve the ad as it is now. Allowed only when the latest check covers this exact content and found nothing."""
+    """Approve the current version. Allowed only when the latest check covers this version and found nothing."""
     return ads.approve(user.id, ad_id)
 
 
@@ -159,10 +170,24 @@ def approve_ad(ad_id: PathId, ads: Ads, user: User = Verified) -> AdRead:
     **binary_route("image/png", description="The approved ad as a file."),
 )
 def download_ad(ad_id: PathId, ads: Ads, user: User = SignedIn) -> Response:
-    """The finished picture as a file, only while the approval still matches the ad's content."""
+    """The finished picture as a file, only while the current version is approved."""
     picture = ads.download(user.id, ad_id)
     headers = {
         "Content-Disposition": f'attachment; filename="{picture.filename}"',
         "Cache-Control": "private, no-store",
     }
     return Response(content=picture.data, media_type=picture.media_type, headers=headers)
+
+
+@router.get("/ads/{ad_id}/versions", operation_id="list_ad_versions", response_model=AdVersionPage)
+def list_ad_versions(
+    ad_id: PathId, query: Annotated[CursorQuery, Query()], ads: Ads, user: User = SignedIn
+) -> AdVersionPage:
+    """One page of the ad's history, newest first. Every edit is a version; an approval belongs to one of them."""
+    return ads.history(user.id, ad_id, query)
+
+
+@router.post("/ads/{ad_id}/versions/{version_no}/revert", operation_id="revert_ad", response_model=AdRead)
+def revert_ad(ad_id: PathId, version_no: PathId, ads: Ads, user: User = SignedIn) -> AdRead:
+    """Go back to an earlier version by copying it into a new one, which has to be checked and approved again."""
+    return ads.revert(user.id, ad_id, version_no)

@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from app.db import models
 from app.db.models import (
     Ad,
+    AdApproval,
     AdStatus,
     Brand,
     CheckModule,
@@ -21,6 +22,7 @@ from app.db.models import (
     VerificationReport,
 )
 from app.db.session import Base, make_sessionmaker
+from app.services.ad_versions import VersionContent, add_version
 from tests.support.plugin import shared_engine
 
 engine = shared_engine()
@@ -42,10 +44,16 @@ def make_ad(db):
     owner = User(email="o@example.com", password_hash="x", display_name="O")
     brand = Brand(owner=owner, name="Demo Brand", primary_colors=["#112233"])
     product = Product(brand=brand, name="Demo Tea", price=Decimal("1299.00"), currency="BDT")
-    ad = Ad(product=product, headline="Fresh tea", content_hash="aaa")
+    ad = Ad(product=product, headline="Fresh tea")
     db.add_all([owner, brand, product, ad])
     db.commit()
+    _add_version(db, ad, "aaa")
     return brand, product, ad
+
+
+def _add_version(db, ad, content_hash):
+    add_version(ad, ad.product.brand.user_id, VersionContent(None, content_hash, None, None))
+    db.commit()
 
 
 def test_ad_defaults_and_relationships(db):
@@ -67,10 +75,10 @@ def test_product_with_ads_cannot_be_hard_deleted(db):
 
 def test_approval_is_invalidated_when_ad_changes(db):
     _, _, ad = make_ad(db)
-    ad.status = AdStatus.APPROVED
-    ad.approved_content_hash = "aaa"
+    ad.current_version.approval = AdApproval(approved_by=ad.product.brand.user_id)
+    db.commit()
     assert ad.approval_is_valid
-    ad.content_hash = "bbb"  # ad edited after approval
+    _add_version(db, ad, "bbb")  # ad edited after approval
     assert not ad.approval_is_valid
 
 

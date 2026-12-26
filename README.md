@@ -77,7 +77,7 @@ Reasons for each choice are in [docs/02-architecture.md](docs/02-architecture.md
 
 - Fact-check text read back from the image (OCR).
 - Sign in with Google.
-- Ad versions, so that approval belongs to one exact version.
+- A page that shows the earlier versions of an ad.
 - Better Bangla text quality and more templates.
 - Ownership confirmation for uploaded photos, and warnings for restricted products.
 

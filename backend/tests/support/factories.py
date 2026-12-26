@@ -34,6 +34,7 @@ from app.db.models import (
     VerificationCheck,
     VerificationReport,
 )
+from app.services.ad_versions import VersionContent, add_version
 
 SEED = 20261217
 EARLIEST = datetime(2025, 1, 1, tzinfo=UTC)
@@ -328,18 +329,32 @@ class ProductFactory(ModelFactory[Product]):
 
 
 class AdFactory(ModelFactory[Ad]):
-    """A draft ad with a headline and a content hash, not approved."""
+    """A draft ad with a headline and one version, not approved.
+
+    `scene`, `rendered_image_path` and `content_hash` go to the version, which only a saved ad has.
+    """
 
     __model__ = Ad
     caption = None
     description = None
     language = "en"
     template_name = None
-    rendered_image_path = None
-    scene = None
     status = AdStatus.DRAFT
-    approved_content_hash = None
-    approved_at = None
+
+    @classmethod
+    def create_sync(cls, **kwargs: Any) -> Ad:
+        """Save an ad and its version 1."""
+        scene, key = kwargs.pop("scene", None), kwargs.pop("rendered_image_path", None)
+        content_hash = kwargs.pop("content_hash", None) or cls.sha256()
+        ad = super().create_sync(**kwargs)
+        changed_at, status = ad.updated_at, ad.status
+        picture = None
+        if key is not None:
+            picture = FileFactory.create_sync(workspace_id=ad.workspace_id, kind="ad_render", storage_key=key)
+        add_version(ad, ad.product.brand.user_id, VersionContent(scene, content_hash, picture, None))
+        ad.updated_at, ad.status = changed_at, status
+        cls.__session__.commit()
+        return ad
 
     @classmethod
     def parents(cls) -> dict[str, type[ModelFactory[Any]]]:
@@ -350,11 +365,6 @@ class AdFactory(ModelFactory[Ad]):
     def headline(cls) -> str:
         """A short phrase."""
         return str(cls.__faker__.catch_phrase())[:300]
-
-    @classmethod
-    def content_hash(cls) -> str:
-        """Fingerprint of this version."""
-        return cls.sha256()
 
     @classmethod
     def created_at(cls) -> datetime:
@@ -378,10 +388,16 @@ class VerificationReportFactory(ModelFactory[VerificationReport]):
         """Built when not given: `ad`."""
         return {"ad": AdFactory}
 
+    @classmethod
+    def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
+        """Point the report at the ad's current version, which only a saved ad has."""
+        values = super().process_kwargs(**kwargs)
+        return {**values, "ad_version_id": values["ad"].current_version_id}
+
     @post_generated
     @classmethod
     def content_hash(cls, ad: Ad) -> str | None:
-        """The version the report covers: the ad's current one."""
+        """The content the report covers: the ad's current one."""
         return ad.content_hash
 
     @classmethod

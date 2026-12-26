@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import BadRequestError, ConflictError, NotFoundError
 from app.db.catalogue_values import SPEC_NAME_LENGTH
-from app.db.models import Ad, AdStatus, Brand, File, Product, User
+from app.db.models import Ad, Brand, File, Product, User
 from app.domain import events
 from app.domain.catalog import Currency, Language, Role
 from app.domain.events import DomainEvent
@@ -40,6 +40,7 @@ from app.repositories import (
     WorkspaceRepository,
 )
 from app.schemas.profiles import normalize_hex_color
+from app.services.ad_versions import VersionContent, add_version
 from app.services.files import KIND_OF_FOLDER, StorageService, StoredImage, register
 from app.services.uow import UnitOfWork
 from app.services.uploads import Picture
@@ -376,20 +377,17 @@ def _add_contents(
                 scene["product_id"] = product_map[scene["product_id"]]
             else:
                 scene.pop("product_id", None)
-        session.add(
-            Ad(
-                workspace_id=workspace_id,
-                product_id=product_map[item["product_id"]],
-                headline=_text(item.get("headline"), 300),
-                caption=_text(item.get("caption"), 5000),
-                description=_text(item.get("description"), 5000),
-                language=(_text(item.get("language"), 10) or Language.EN),
-                template_name=_text(item.get("template_name"), 100),
-                rendered_image_path=pictures.key(item.get("rendered_image_key")),
-                scene=scene,
-                status=AdStatus.DRAFT,
-            )
+        ad = Ad(
+            workspace_id=workspace_id,
+            product_id=product_map[item["product_id"]],
+            headline=_text(item.get("headline"), 300),
+            caption=_text(item.get("caption"), 5000),
+            description=_text(item.get("description"), 5000),
+            language=(_text(item.get("language"), 10) or Language.EN),
+            template_name=_text(item.get("template_name"), 100),
         )
+        session.add(ad)
+        add_version(ad, user_id, VersionContent(scene, None, pictures.file(item.get("rendered_image_key")), None))
         added_ads += 1
     return {"brands": len(brand_map), "products": len(product_map), "ads": added_ads}
 

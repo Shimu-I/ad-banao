@@ -169,6 +169,23 @@ class AdPage(CursorPage[AdRead]):
     """One page of the user's ads, newest first."""
 
 
+class AdVersionRead(BaseModel):
+    """One version in the history of an ad."""
+
+    version_no: int  # from 1, in the order the versions were made
+    headline: str | None
+    size: str
+    copy_source: str
+    current: bool  # True for the version the ad shows now
+    approved: bool  # an approval belongs to this version only
+    approved_at: UtcDateTime | None
+    created_at: UtcDateTime
+
+
+class AdVersionPage(CursorPage[AdVersionRead]):
+    """One page of an ad's history, newest first."""
+
+
 class CheckRead(BaseModel):
     """One check result as the API returns it."""
 

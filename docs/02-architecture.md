@@ -54,7 +54,7 @@ sequenceDiagram
     G-->>A: Words (or labelled basic text)
     A->>R: Scene -> PNG
     U->>W: Edit, verify, approve
-    W->>A: PATCH ad (new content hash, approval cleared)
+    W->>A: PATCH ad (new version, not approved yet)
     W->>A: POST verify -> report
     W->>A: POST approve (refused unless the latest report is current and verified)
     W->>A: GET download (refused unless approved content matches)
@@ -74,9 +74,9 @@ stateDiagram-v2
     needs_fix --> draft: any edit
 ```
 
-An approval is valid only while the ad's content hash equals the approved content hash
-([ADR 0004](adr/0004-approval-tied-to-content-hash.md)). Task P3-07 replaces this with immutable ad versions, each with
-its own approval ([ADR 0011](adr/0011-immutable-ad-versions.md)).
+Every edit adds an ad version, and a check and an approval belong to one version. Only an approved current version can be
+downloaded. Going back to an earlier version copies it into a new one, which is a draft again
+([ADR 0011](adr/0011-immutable-ad-versions.md), [ADR 0030](adr/0030-ad-versions-in-practice.md)).
 
 ## Code layout today
 

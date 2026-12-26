@@ -40,7 +40,6 @@ One block per finished task. Remove a line when it is done; name the task that w
 - docs/progress-report.md and CHANGELOG.md still name llama-3.3 (historical text; left as is).
 
 ## P0-03 Minimal server approval
-- Temporary shape marked `TODO(P3-07)`; version-based approval replaces it.
 - `backend/app/schemas/ads.py` unchanged: the existing `AdRead.approved` is enough; `approved_at` is not in the API.
 
 ## P0-05 Hide background removal
@@ -498,15 +497,22 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - One line added to two existing tests, approved by the user (2026-12-25): the P3-02 and P3-04 migration tests upgrade to head before
   they read rows with the models. The user allows this exact line in other migration tests when a later P3 task needs it; list
   each one in the pull request. No expected result changed.
-- Nothing sets `files.deleted_at` yet: a replaced photo or logo may still be shown by an ad. P3-07 links ads to files; then unused rows
-  can be marked, and P3-06 deletes them.
 - `width`, `height` and mostly `byte_size` are empty for files from before P3-05. The blob copy of P7-01 reads every file and can fill them.
 - Pictures uploaded to the old server during the deploy are stored but not linked; the old columns still name them until P3-11.
 - Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
 
 ## P3-06 File clean-up
 - It only reports until `STORAGE_GC_DELETE=true` is set online. P8 (go-live): read the numbers first, then the user decides (docs/07-operations.md).
-- Nothing sets `files.deleted_at` yet (see P3-05). P3-07 should mark pictures that no product, brand or ad version uses.
-- P3-07 replaces `ads_naming` and P3-11 drops `OLD_NAMES`, both in `app/repositories/unused_files.py`.
+- P3-11 drops `OLD_NAMES` and the old half of `ads_naming` in `app/repositories/unused_files.py`.
 - With S3 an upload in the milliseconds between the age check and the delete could lose its bytes (ADR 0029).
 - Proposed catalogue rows are in the pull request; their tests carry IT-STOR-002 for now.
+
+## P3-07 Ad versions
+- No page shows the history or the revert yet, and the API has no picture of an earlier version; both belong to the editor (P4-09).
+- A scene still names its photo, logo and background by key, so the clean-up searches the scenes for a key (`ads_naming`).
+- Every automatic save adds a version and nothing is pruned (ADR 0011 allows it later).
+- A backup holds the current version only.
+- `ad_versions.design_spec_id` has no foreign key until the design specs exist (P5). `ads.status` stays until P3-08/P3-11.
+- Raise `RENDERER_VERSION` (`app/rendering/scene.py`) whenever golden pictures change; nothing checks this yet.
+- Existing tests edited, approved by the user (2026-12-26): set-up in test_models.py, test_ads_api.py and test_tenancy.py. No expected result changed.
+- Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.

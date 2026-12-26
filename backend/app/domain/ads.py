@@ -10,7 +10,7 @@ import hashlib
 import json
 from typing import Any
 
-from app.domain.catalog import CopySource
+from app.domain.catalog import AdSize, CopySource, PostPlatform
 from app.domain.generation import money
 from app.domain.records import BlobStore, BrandRecord, ProductRecord
 
@@ -95,6 +95,28 @@ def rewritten_scene(scene: dict[str, Any], field: str, text: str, source: str) -
     """
     before = scene.get("copy_source", CopySource.BASIC)
     return {**scene, field: text, "copy_source": source if before == source else CopySource.MIXED}
+
+
+def scene_size(scene: dict[str, Any] | None) -> AdSize:
+    """The size the scene is drawn in; a scene from a backup may name none that we know."""
+    found = (scene or {}).get("size")
+    return next((size for size in AdSize if size == found), AdSize.FB)
+
+
+def scene_copy_source(scene: dict[str, Any] | None) -> CopySource:
+    """Who wrote the words, as one of the values we store; a name we do not know counts as a mix."""
+    found = (scene or {}).get("copy_source", CopySource.BASIC)
+    return next((source for source in CopySource if source == found), CopySource.MIXED)
+
+
+def post_texts(scene: dict[str, Any] | None) -> dict[PostPlatform, str]:
+    """The texts to post with the ad, for the platforms we know, without the blank ones."""
+    post = (scene or {}).get("post")
+    texts = post.get("texts") if isinstance(post, dict) else None
+    if not isinstance(texts, dict):
+        return {}
+    found = {platform: texts.get(platform.value) for platform in PostPlatform}
+    return {platform: text for platform, text in found.items() if isinstance(text, str) and text.strip()}
 
 
 def content_hash(scene: dict[str, Any], png: bytes) -> str:

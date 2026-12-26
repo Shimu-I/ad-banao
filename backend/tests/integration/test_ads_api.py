@@ -223,13 +223,13 @@ def test_the_post_text_is_saved_with_the_ad(people):
 @pytest.mark.tc("API-AD-004")
 def test_an_edit_cancels_an_approval(people):
     rina, _ = people
-    from app.db.models import Ad, AdStatus
+    from app.db.models import Ad, AdApproval, AdStatus
 
     product = _product(rina)
     ad = rina.post(f"/api/v1/products/{product['id']}/ads", json={}).json()
     with SessionLocal() as db:  # approval is built in a later step; here it is set directly
         row = db.get(Ad, ad["id"])
-        row.status, row.approved_content_hash = AdStatus.APPROVED, row.content_hash
+        row.status, row.current_version.approval = AdStatus.APPROVED, AdApproval()
         db.commit()
     assert rina.get(f"/api/v1/ads/{ad['id']}").json()["approved"] is True
     edited = rina.patch(f"/api/v1/ads/{ad['id']}", json={"tagline": "Changed after approval"}).json()

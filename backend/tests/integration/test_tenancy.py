@@ -20,6 +20,7 @@ from app.db.models import Ad, Brand, Job, Notification, Product, User, Workspace
 from app.domain.workspaces import MAY_CHANGE
 from app.repositories import AdRepository, BrandRepository, ProductRepository, WorkspaceRepository
 from app.repositories.base import TenantRepository
+from app.services.ad_versions import VersionContent, add_version
 from app.services.uow import request_units
 from app.services.workspaces import WorkspaceService
 from tests.api.conftest import (  # noqa: F401  (fixtures)
@@ -90,7 +91,9 @@ def shop(user_a, api_app, db_session):  # noqa: F811
     key = f"backgrounds/{hashlib.sha256(backdrop).hexdigest()}.jpg"
     storage.put(key, backdrop, "image/jpeg")
     ad = db_session.get(Ad, ad_id)
-    ad.scene = {**ad.scene, "background": f"ai:{key}"}
+    painted = {**ad.scene, "background": f"ai:{key}"}
+    picture = ad.current_version.render
+    add_version(ad, user_a.user["id"], VersionContent(painted, "a" * 64, picture, None))
     db_session.commit()
     assert client.post(f"/api/v1/ads/{ad_id}/verify").status_code == 200
     queued = client.patch(f"/api/v1/ads/{ad_id}", json={"tagline": "Pure"}, headers={"Prefer": "respond-async"})
@@ -100,7 +103,7 @@ def shop(user_a, api_app, db_session):  # noqa: F811
     db_session.commit()
     return {
         "brand_id": brand_id, "product_id": product_id, "ad_id": ad_id, "job_id": queued.json()["job_id"],
-        "notification_id": note.id,
+        "notification_id": note.id, "version_no": 1,
     }  # fmt: skip
 
 
@@ -318,6 +321,8 @@ def _asked_for_the_ids_of(ad):
         AdRepository: {
             "get": ((ad.id,), {}),
             "list_page": ((), {**page, "product_id": product.id, "before": None}),
+            "version": ((ad.id, 1), {}),
+            "versions": ((ad.id,), {**page, "before": None}),
         },
     }
 

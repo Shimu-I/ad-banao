@@ -27,7 +27,7 @@ from app.db.models import (
     WorkspaceMember,
 )
 from app.domain.catalog import WorkspaceRole
-from app.repositories.catalogue import brand_details, product_details
+from app.repositories.catalogue import ad_details, brand_details, product_details
 from app.repositories.files import FileRepository
 from app.repositories.unused_files import ads_naming
 
@@ -60,11 +60,16 @@ class AccountDataRepository:
             .where(Product.workspace_id.in_(workspace_ids))
             .order_by(Product.id)
         )
-        ads = self.session.scalars(select(Ad).where(Ad.workspace_id.in_(workspace_ids)).order_by(Ad.id))
+        ads = self.session.scalars(
+            select(Ad).options(*ad_details(picture=True)).where(Ad.workspace_id.in_(workspace_ids)).order_by(Ad.id)
+        )
         return OwnedRows(user, list(brands), list(products), list(ads))
 
     def erase(self, user: User, workspace_ids: Sequence[int]) -> None:
-        """Delete the account and these workspaces; activity lines stay but no longer point at the person."""
+        """Delete the account and these workspaces; activity lines stay but no longer point at the person.
+
+        The versions of an ad, with their pictures, texts and approvals, go with the ad.
+        """
         session, user_id, email = self.session, user.id, user.email
         ad_ids = select(Ad.id).where(Ad.workspace_id.in_(workspace_ids))
         report_ids = select(VerificationReport.id).where(VerificationReport.ad_id.in_(ad_ids))
@@ -96,4 +101,4 @@ class AccountDataRepository:
     def picture_in_use(self, key: str) -> bool:
         """Whether any row still points at this stored file (the same picture is shared by its hash)."""
         uses = select(File.id).where(File.storage_key == key)
-        return self.session.scalar(uses.union_all(ads_naming(key)).limit(1)) is not None
+        return self.session.scalar(uses.union_all(*ads_naming(key)).limit(1)) is not None

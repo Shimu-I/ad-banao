@@ -58,8 +58,12 @@ erDiagram
 | `product_features` | Selling points | `product_id`, `position` (together the key), `text` |
 | `product_claims` | What ads may say about the product | `product_id`, `text`, `created_by` (set null), `created_at`; listed by `id` |
 | `product_specs` | Facts by name | `product_id`, `key` (together the key), `value` (JSON: text, number or boolean) |
-| `ads` | One ad | `workspace_id`, `product_id`, `headline`, `caption`, `description`, `language`, `template_name`, `scene` (JSON), `status`, `content_hash`, `approved_content_hash`, `approved_at` |
-| `verification_reports` | One check run | `ad_id`, `content_hash` (what was checked) |
+| `ads` | One ad | `workspace_id`, `product_id`, `current_version_id` (one of its own versions; checked at commit), `status`, and copies of the current words: `headline`, `caption`, `description`, `language`, `template_name` |
+| `ad_versions` | What an ad was after one change; never updated ([ADR 0011](adr/0011-immutable-ad-versions.md), [ADR 0030](adr/0030-ad-versions-in-practice.md)) | `workspace_id`, `ad_id` (cascade), `version_no` (unique per ad), `parent_version_id` (made from), `design_spec_id` (unused until P5), `scene` (JSON), `scene_schema_version`, `renderer_version`, `content_hash`, `copy_source` (CHECK), `created_by`; row-level security on PostgreSQL, like the next three |
+| `ad_renders` | The finished picture of a version | `ad_version_id`, `size` (together the key), `file_id` (RESTRICT) |
+| `ad_post_texts` | The text to post with a version | `ad_version_id`, `platform` (`facebook`, `whatsapp`, `fbreels`, `igreels`; together the key), `body` |
+| `ad_approvals` | Who approved a version | `ad_version_id` (unique), `approved_by`, `approved_at` |
+| `verification_reports` | One check run | `ad_id`, `ad_version_id` (what was checked; empty for content from before P3-07 that is gone), `content_hash` |
 | `verification_checks` | One result | `module` (`price`, `ocr`, `claims`, `brand`, `integrity`, `quality`), `result` (`verified`, `issue_found`, `cannot_verify`), `severity` (`critical`, `warning`, `suggestion`), `message`, `suggestion`, `evidence` (JSON) |
 | `pending_signups` | A sign-up waiting for its emailed code (no account yet) | `email`, `password_hash`, `code_hash`, `attempts`, `expires_at` |
 | `notifications` | Notices under the bell | `user_id` (cascade), `title` (160), `body` (text, 5000 used), `kind` (`message`, `signup`, `report`), `read_at`; row-level security on PostgreSQL |
@@ -69,15 +73,14 @@ erDiagram
 | `stored_files` | Uploaded bytes when `STORAGE_BACKEND=database` | `key`, `content_type`, `data`, `size_bytes` |
 
 Migrations so far: `0001` initial schema, `0002` brand owner, `0003` admin roles and activity, `0004` admin secret
-word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger, `0024` citext email, `0025` credentials and admin factors, `0026` account role, status and canonical email, `0027` session details, `0028` one-time code columns, `0029` identity backfill, `0030` workspaces, `0031`-`0033` `workspace_id` (add, fill, require), `0034` catalogue tables, `0035` catalogue columns, `0036` catalogue backfill, `0037` catalogue rules, `0038` files and product images, `0039` links to files, `0040` files backfill, `0041` jobs without a person. Production is on `0013` (checked in Supabase on 2026-12-22).
+word, `0005` stored files, `0006` ad scene, `0007` email verification, `0008` user avatar, `0009` one-time codes (email links and password reset), `0010` pending sign-ups, `0011` suspension note, `0012` notifications, `0013` issue reports, `0014` jobs, `0015` rate limit buckets, `0016` constraint names, `0017` bigint ids, `0018` JSONB, `0019`-`0021` public ids (add, fill, require), `0022` timestamp defaults, `0023` updated_at trigger, `0024` citext email, `0025` credentials and admin factors, `0026` account role, status and canonical email, `0027` session details, `0028` one-time code columns, `0029` identity backfill, `0030` workspaces, `0031`-`0033` `workspace_id` (add, fill, require), `0034` catalogue tables, `0035` catalogue columns, `0036` catalogue backfill, `0037` catalogue rules, `0038` files and product images, `0039` links to files, `0040` files backfill, `0041` jobs without a person, `0042` ad versions, `0043` links to ad versions, `0044` ad versions backfill. Production is on `0013` (checked in Supabase on 2026-12-22).
 
 Columns that are still in the database but no longer used, until P3-11 drops them: `users.password_hash`, `admin_secret_hash`, `avatar_path`,
 `role`, `is_active` and `email_code_*`, `user_sessions.admin_verified`, `one_time_codes.used_at` and `created_at`,
 `brands.primary_colors`, `secondary_colors`, `logo_path` and `is_archived`, `products.image_path`, `image_sha256`, `original_price`, `specs`, `allowed_claims`, `key_features`
-and `is_archived`.
+and `is_archived`, `ads.scene`, `rendered_image_path`, `content_hash`, `approved_content_hash` and `approved_at`.
 
-Planned (task ledger): ad versions, renders, post texts and approvals per version (P3-07, [ADR 0011](adr/0011-immutable-ad-versions.md)), audit and ad
-events (P3-10).
+Planned (task ledger): audit and ad events (P3-10).
 
 ## Rules behind the schema
 
@@ -97,13 +100,14 @@ events (P3-10).
 | `updated_at` is always right | The app sets it; on PostgreSQL a trigger advances it for any UPDATE that does not |
 | Constraints have predictable names | `pk_`, `fk_`, `uq_`, `ck_` and `ix_` plus table and columns, from the naming convention in `app/db/conventions.py` |
 | Ids do not run out | `bigint` on PostgreSQL |
+| An approval covers one exact ad | Versions are never updated; a check and an approval name one version, and an edit adds the next ([ADR 0030](adr/0030-ad-versions-in-practice.md)) |
 | A file in use stays | Links to `files` use RESTRICT, and carry the workspace, so a file from another one is refused ([ADR 0028](adr/0028-files-catalogue.md)) |
 | Unused pictures go, used ones never | The daily job `files.gc` looks at rows, ads and the age of the bytes; it only reports unless `STORAGE_GC_DELETE=true` ([ADR 0029](adr/0029-file-clean-up.md)) |
 | The original photo is provable | Its SHA-256 is stored in `files` ([ADR 0002](adr/0002-photo-never-regenerated.md)) |
 
 ## The ad scene
 
-The scene (`ads.scene`, read by `app/rendering/scene.py`) is what the renderer draws and the checks read. The photo is
+The scene (`ad_versions.scene`, read by `app/rendering/scene.py`) is what the renderer draws and the checks read. The photo is
 referenced, never embedded; its bytes are only cropped for display.
 
 | Field | Meaning |
@@ -116,8 +120,8 @@ referenced, never embedded; its bytes are only cropped for display.
 | `layout` | The user's own placement of each part, as percentages of the canvas |
 | background | A plain template colour, a built-in picture, or an AI-painted backdrop |
 
-The content hash is the SHA-256 of the scene JSON plus the rendered PNG (`content_hash` in `app/domain/ads.py`): any
-change to the words, the choices or the picture gives a new hash and clears approval.
+The content hash is the SHA-256 of the scene JSON plus the rendered PNG (`content_hash` in `app/domain/ads.py`). It tags the
+picture for browsers and names what a job made; approval follows the version, not the hash.
 
 ## Working with the database
 

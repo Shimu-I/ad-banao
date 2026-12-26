@@ -559,6 +559,101 @@
         "title": "AdUpdate",
         "type": "object"
       },
+      "AdVersionPage": {
+        "description": "One page of an ad's history, newest first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdVersionRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send it as `cursor` for the next page; null on the last one.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "AdVersionPage",
+        "type": "object"
+      },
+      "AdVersionRead": {
+        "description": "One version in the history of an ad.",
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "copy_source": {
+            "title": "Copy Source",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "size": {
+            "title": "Size",
+            "type": "string"
+          },
+          "version_no": {
+            "title": "Version No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version_no",
+          "headline",
+          "size",
+          "copy_source",
+          "current",
+          "approved",
+          "approved_at",
+          "created_at"
+        ],
+        "title": "AdVersionRead",
+        "type": "object"
+      },
       "AdminLoginRequest": {
         "description": "The admin sign-in form, with the secret word.",
         "properties": {
@@ -5811,7 +5906,7 @@
     },
     "/api/v1/ads/{ad_id}/approve": {
       "post": {
-        "description": "Approve the ad as it is now. Allowed only when the latest check covers this exact content and found nothing.",
+        "description": "Approve the current version. Allowed only when the latest check covers this version and found nothing.",
         "operationId": "approve_ad",
         "parameters": [
           {
@@ -5966,7 +6061,7 @@
     },
     "/api/v1/ads/{ad_id}/download": {
       "get": {
-        "description": "The finished picture as a file, only while the approval still matches the ad's content.",
+        "description": "The finished picture as a file, only while the current version is approved.",
         "operationId": "download_ad",
         "parameters": [
           {
@@ -6352,6 +6447,191 @@
           }
         },
         "summary": "Verify Ad Route",
+        "tags": [
+          "ads"
+        ]
+      }
+    },
+    "/api/v1/ads/{ad_id}/versions": {
+      "get": {
+        "description": "One page of the ad's history, newest first. Every edit is a version; an approval belongs to one of them.",
+        "operationId": "list_ad_versions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ad_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Ad Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The `next_cursor` of the page before; none for the first.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 16,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next_cursor` of the page before; none for the first.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdVersionPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "List Ad Versions",
+        "tags": [
+          "ads"
+        ]
+      }
+    },
+    "/api/v1/ads/{ad_id}/versions/{version_no}/revert": {
+      "post": {
+        "description": "Go back to an earlier version by copying it into a new one, which has to be checked and approved again.",
+        "operationId": "revert_ad",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ad_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Ad Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_no",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Version No",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Revert Ad",
         "tags": [
           "ads"
         ]

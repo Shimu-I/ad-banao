@@ -33,11 +33,11 @@ abbreviations except id, url, api, ai, db).
 | Check | One verification of one aspect of an ad (`price`, `claims`, `brand`, `integrity`; `ocr` and `quality` reserved) |
 | Result | The outcome of a check: `verified`, `issue_found` or `cannot_verify` ("not enough evidence"). An empty run is never `verified` |
 | Severity | How serious an issue is: `critical`, `warning`, `suggestion` |
-| Verification report | One run of all checks on one content hash |
-| Content hash | SHA-256 of an ad's scene and render. Changes on any edit |
-| Approval | A person's decision that one exact ad content may be published. Valid only while the content hash matches |
+| Verification report | One run of all checks on one ad version |
+| Content hash | SHA-256 of a version's scene and render |
+| Approval | A person's decision that one ad version may be published. The next edit makes a version without one |
 | Ad status | `draft`, `needs_fix`, `verified`, `approved` |
-| Ad version | (Planned, P3-07) an immutable snapshot of an ad; approval will belong to one version |
+| Ad version | An immutable snapshot of an ad: scene, picture, post texts. Every edit adds one; an approval belongs to one |
 
 ## People and access
 

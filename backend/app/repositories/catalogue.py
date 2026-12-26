@@ -9,7 +9,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import contains_eager, joinedload, selectinload
 from sqlalchemy.orm.interfaces import ORMOption
 
-from app.db.models import Ad, Brand, File, Product, ProductImage
+from app.db.models import Ad, AdRender, AdVersion, Brand, File, Product, ProductImage
 from app.repositories.base import TenantRepository
 
 
@@ -22,6 +22,15 @@ def product_details() -> list[ORMOption]:
     """Load the pictures, features, claims and specs together with the products."""
     lists = (Product.features, Product.claims, Product.spec_rows)
     return [selectinload(Product.images).joinedload(ProductImage.file), *(selectinload(one) for one in lists)]
+
+
+def ad_details(*, picture: bool = False) -> list[ORMOption]:
+    """Load the current version and its approval together with the ads, and its picture when asked."""
+    version = joinedload(Ad.current_version)
+    details: list[ORMOption] = [version.joinedload(AdVersion.approval)]
+    if picture:
+        details.append(version.selectinload(AdVersion.renders).joinedload(AdRender.file))
+    return details
 
 
 class BrandRepository(TenantRepository[Brand]):
@@ -119,7 +128,7 @@ class ProductRepository(TenantRepository[Product]):
 
 
 class AdRepository(TenantRepository[Ad]):
-    """A workspace's ads, each with its product and brand loaded."""
+    """A workspace's ads, each with its product, brand and current version loaded."""
 
     @staticmethod
     def _within(workspace_id: int) -> Select[Ad]:
@@ -127,13 +136,36 @@ class AdRepository(TenantRepository[Ad]):
             select(Ad)
             .join(Ad.product)
             .join(Product.brand)
-            .options(contains_eager(Ad.product).contains_eager(Product.brand))
+            .options(contains_eager(Ad.product).contains_eager(Product.brand), *ad_details())
             .where(Ad.workspace_id == workspace_id)
         )
 
-    def get(self, workspace_id: int, ad_id: int) -> Ad | None:
-        """The ad with its product and brand if it is in this workspace, else None."""
-        return self.session.scalar(self._within(workspace_id).where(Ad.id == ad_id))
+    def get(self, workspace_id: int, ad_id: int, *, lock: bool = False) -> Ad | None:
+        """The ad with its product, brand and current version if it is in this workspace, else None.
+
+        With `lock`, a second request that locks the same ad waits until this one is done. The row is locked by a
+        statement of its own: only a statement that starts after the wait sees the version the first request added.
+        """
+        stmt = self._within(workspace_id).where(Ad.id == ad_id)
+        if lock:
+            self.session.execute(select(Ad.id).where(Ad.id == ad_id, Ad.workspace_id == workspace_id).with_for_update())
+            stmt = stmt.execution_options(populate_existing=True)
+        return self.session.scalar(stmt)
+
+    def version(self, workspace_id: int, ad_id: int, version_no: int) -> AdVersion | None:
+        """One version of an ad by its number, else None."""
+        return self.session.scalar(self._versions(workspace_id, ad_id).where(AdVersion.version_no == version_no))
+
+    def versions(self, workspace_id: int, ad_id: int, *, before: int | None, limit: int) -> list[AdVersion]:
+        """The ad's versions with a number below `before`, newest first, each with its approval."""
+        stmt = self._versions(workspace_id, ad_id).options(joinedload(AdVersion.approval))
+        if before is not None:
+            stmt = stmt.where(AdVersion.version_no < before)
+        return list(self.session.scalars(stmt.order_by(AdVersion.version_no.desc()).limit(limit)))
+
+    @staticmethod
+    def _versions(workspace_id: int, ad_id: int) -> Select[AdVersion]:
+        return select(AdVersion).where(AdVersion.workspace_id == workspace_id, AdVersion.ad_id == ad_id)
 
     def list_page(self, workspace_id: int, *, product_id: int | None, before: int | None, limit: int) -> list[Ad]:
         """The workspace's ads older than `before`, newest first, for one product when product_id is given."""

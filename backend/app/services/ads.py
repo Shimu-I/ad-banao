@@ -1,17 +1,16 @@
 """AdService: the ad use cases (make a draft, edit, rewrite one text, paint a background, check, approve, download).
 
 Each use case reads what it needs in one short transaction, calls the AI and draws the picture with no transaction
-open, then saves in a second transaction. When a change is saved the ad must still be the one that was drawn from
-(same content hash), else the request is refused as a conflict instead of overwriting someone else's edit.
+open, then saves in a second transaction. When a change is saved the ad must still have the version that was drawn
+from, else the request is refused as a conflict instead of overwriting someone else's edit.
 
-Every saved change goes through `_record_edit`, which also takes back an earlier approval: an approval belongs to one
-exact content (invariant 2). Activity lines are domain events, written only after the change commits.
+Every saved change adds a version (services/ad_versions.py). It has no approval yet: an approval belongs to one version
+(invariant 2). Activity lines are domain events, written only after the change commits.
 """
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict, dataclass, replace
-from datetime import UTC, datetime
 from typing import Any
 
 from app.core.config import Settings
@@ -25,9 +24,12 @@ from app.core.errors import (
 )
 from app.db.models import (
     Ad,
+    AdApproval,
     AdStatus,
+    AdVersion,
     CheckModule,
     CheckResult,
+    File,
     Product,
     Severity,
     VerificationCheck,
@@ -41,6 +43,7 @@ from app.domain.ads import (
     content_hash,
     edited_scene,
     rewritten_scene,
+    scene_size,
     with_texts,
 )
 from app.domain.catalog import AdSize, CopySource, FileKind, Language, Template
@@ -53,7 +56,7 @@ from app.domain.profile_checks import blocked_for, check_product
 from app.providers import backgrounds
 from app.rendering.drawing import check_choices, render_scene
 from app.rendering.render import can_read_photo
-from app.rendering.scene import SIZES
+from app.rendering.scene import RENDERER_VERSION, SIZES
 from app.repositories import AdRepository, ProductRepository
 from app.schemas.ads import (
     AdAiBackground,
@@ -63,9 +66,13 @@ from app.schemas.ads import (
     AdRead,
     AdRewrite,
     AdUpdate,
+    AdVersionPage,
+    AdVersionRead,
     CheckRead,
     VerificationRead,
 )
+from app.schemas.pagination import CursorQuery
+from app.services.ad_versions import VersionContent, add_version
 from app.services.files import StorageService, StoredImage, register
 from app.services.text_checks import reject_bad_words
 from app.services.uow import UnitOfWork
@@ -95,8 +102,8 @@ class _Snapshot:
     """What a change reads from the ad in its first transaction."""
 
     ad_id: int
+    version_id: int
     scene: dict[str, Any]
-    content_hash: str | None
     product_name: str
 
 
@@ -144,7 +151,7 @@ class AdService:
             return ad_read(_owned_ad(uow, scope(uow, user_id), ad_id))
 
     def content_hash(self, user_id: int, ad_id: int) -> str | None:
-        """Which content the ad has now; an approval and a finished job name it."""
+        """Which content the ad has now; a finished job names it."""
         with self._units() as uow:
             return _owned_ad(uow, scope(uow, user_id), ad_id).content_hash
 
@@ -216,11 +223,8 @@ class AdService:
             source = copy.source
         drawing = self._draw(with_texts(blank, texts, source))
         with self._units() as uow:
-            ad = Ad(product_id=product_id, status=AdStatus.DRAFT)
-            workspace_id = scope(uow, user_id)
-            _register_pictures(uow, workspace_id, user_id, drawing)
-            _apply(ad, drawing)
-            AdRepository(uow.session).add(workspace_id, ad)
+            ad = AdRepository(uow.session).add(scope(uow, user_id), Ad(product_id=product_id))
+            _save_drawing(uow, ad, user_id, drawing)
             uow.record(DomainEvent(events.AD_CREATED, user_id, product_name))
             return _commit_and_read(uow, ad)
 
@@ -292,13 +296,13 @@ class AdService:
             ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             if ad.scene is None:
                 raise ConflictError("This ad has no saved design and cannot be checked")
-            expected, photo_key = ad.content_hash, ad.scene.get("photo_key")
+            expected, photo_key = ad.current_version_id, ad.scene.get("photo_key")
         photo = self._storage.get(photo_key) if photo_key else None
         with self._drawing_turn:  # decoding a photo takes as much memory as drawing it
             readable = photo is not None and can_read_photo(photo)
         with self._units() as uow:
-            ad = _owned_ad(uow, scope(uow, user_id), ad_id)
-            if ad.content_hash != expected or ad.scene is None:
+            ad = _owned_ad(uow, scope(uow, user_id), ad_id, lock=True)
+            if ad.current_version_id != expected or ad.scene is None:
                 raise ConflictError(CHANGED_MEANWHILE)
             product = ad.product
             outcomes = verify_ad(
@@ -318,28 +322,56 @@ class AdService:
             uow.session.refresh(report)
             return verification_read(ad, report)
 
-    # TODO(P3-07): approval moves to immutable ad versions; this stores it on the ad, bound to its content hash.
     def approve(self, user_id: int, ad_id: int) -> AdRead:
-        """Approve the ad as it is now; only when the latest check covers this exact content and found nothing."""
+        """Approve the current version; only when the latest check covers this version and found nothing."""
         with self._units() as uow:
-            ad = _owned_ad(uow, scope(uow, user_id), ad_id)
-            report = ad.reports[-1] if ad.reports else None
+            ad = _owned_ad(uow, scope(uow, user_id), ad_id, lock=True)
+            version, report = ad.current_version, ad.reports[-1] if ad.reports else None
             if (
-                report is None
-                or report.content_hash != ad.content_hash
+                version is None
+                or report is None
+                or report.ad_version_id != version.id
                 or report.overall_result != CheckResult.VERIFIED
             ):
                 raise ConflictError(
                     "Check the ad first. Only an ad whose latest check passed can be approved.", code="not_verified"
                 )
             ad.status = AdStatus.APPROVED
-            ad.approved_content_hash = ad.content_hash
-            ad.approved_at = datetime.now(UTC)
+            if version.approval is None:
+                version.approval = AdApproval(approved_by=user_id)
             uow.record(DomainEvent(events.AD_APPROVED, user_id, ad.product.name))
             return _commit_and_read(uow, ad)
 
+    def history(self, user_id: int, ad_id: int, query: CursorQuery) -> AdVersionPage:
+        """One page of the ad's versions, newest first."""
+        with self._units() as uow:
+            ad = _owned_ad(uow, scope(uow, user_id), ad_id)
+            found = AdRepository(uow.session).versions(
+                ad.workspace_id, ad.id, before=query.cursor, limit=query.limit + 1
+            )
+            versions, next_cursor = cut_page(found, query.limit, lambda version: version.version_no)
+            items = [version_read(version, ad) for version in versions]
+            return AdVersionPage(items=items, next_cursor=next_cursor)
+
+    def revert(self, user_id: int, ad_id: int, version_no: int) -> AdRead:
+        """Go back to an earlier version by copying it, picture included, into a new one. The history stays."""
+        with self._units() as uow:
+            ad = _owned_ad(uow, scope(uow, user_id), ad_id, lock=True)
+            old = AdRepository(uow.session).version(ad.workspace_id, ad.id, version_no)
+            if old is None:
+                raise NotFoundError("Version not found")
+            if old.id == ad.current_version_id:
+                raise ConflictError("The ad already shows this version.")
+            if old.scene is None:
+                raise ConflictError(NO_SCENE)
+            content = VersionContent(old.scene, old.content_hash, old.render, old.renderer_version)
+            add_version(ad, user_id, content, made_from=old)
+            _copy_words(ad, old.scene)
+            uow.record(DomainEvent(events.AD_UPDATED, user_id, f"{ad.product.name}: version {version_no}"))
+            return _commit_and_read(uow, ad)
+
     def download(self, user_id: int, ad_id: int) -> Picture:
-        """The finished picture as a file, only while the approval still matches the ad's content."""
+        """The finished picture as a file, only while the current version is approved."""
         with self._units() as uow:
             ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             if not ad.approval_is_valid:
@@ -368,11 +400,10 @@ class AdService:
 
     def _save_edit(self, user_id: int, snapshot: _Snapshot, drawing: Drawing, event: str, detail: str) -> AdRead:
         with self._units() as uow:
-            ad = _owned_ad(uow, scope(uow, user_id), snapshot.ad_id)
-            if ad.content_hash != snapshot.content_hash:
+            ad = _owned_ad(uow, scope(uow, user_id), snapshot.ad_id, lock=True)
+            if ad.current_version_id != snapshot.version_id:
                 raise ConflictError(CHANGED_MEANWHILE)
-            _register_pictures(uow, ad.workspace_id, user_id, drawing)
-            _record_edit(ad, drawing)
+            _save_drawing(uow, ad, user_id, drawing)
             uow.record(DomainEvent(event, user_id, detail))
             return _commit_and_read(uow, ad)
 
@@ -390,17 +421,18 @@ def _owned_product(uow: UnitOfWork, workspace_id: int, product_id: int) -> Produ
     return product
 
 
-def _owned_ad(uow: UnitOfWork, workspace_id: int, ad_id: int) -> Ad:
-    ad = AdRepository(uow.session).get(workspace_id, ad_id)
+def _owned_ad(uow: UnitOfWork, workspace_id: int, ad_id: int, *, lock: bool = False) -> Ad:
+    ad = AdRepository(uow.session).get(workspace_id, ad_id, lock=lock)
     if ad is None:
         raise NotFoundError("Ad not found")
     return ad
 
 
 def _snapshot(ad: Ad) -> _Snapshot:
-    if ad.scene is None:
+    version = ad.current_version
+    if version is None or version.scene is None:
         raise ConflictError(NO_SCENE)
-    return _Snapshot(ad.id, dict(ad.scene), ad.content_hash, ad.product.name)
+    return _Snapshot(ad.id, version.id, dict(version.scene), ad.product.name)
 
 
 def _check_choices(size: str, template: str, background: str | None) -> None:
@@ -410,36 +442,30 @@ def _check_choices(size: str, template: str, background: str | None) -> None:
         raise ValidationFailedError(str(exc)) from exc
 
 
-def _register_pictures(uow: UnitOfWork, workspace_id: int, user_id: int, drawing: Drawing) -> None:
-    """List the drawn pictures as the workspace's files; without a row the clean-up would take them for leftovers."""
-    for image in (drawing.image, drawing.background):
-        if image is not None:
-            register(uow, workspace_id, user_id, image)
+def _save_drawing(uow: UnitOfWork, ad: Ad, user_id: int, drawing: Drawing) -> None:
+    """Make the drawing the ad's next version, and list its pictures as the workspace's files.
+
+    Without a row in files the clean-up would take a picture for a leftover.
+    """
+    if drawing.background is not None:
+        register(uow, ad.workspace_id, user_id, drawing.background)
+    picture: File = register(uow, ad.workspace_id, user_id, drawing.image)
+    add_version(ad, user_id, VersionContent(drawing.scene, drawing.content_hash, picture, RENDERER_VERSION))
+    _copy_words(ad, drawing.scene)
 
 
-def _apply(ad: Ad, drawing: Drawing) -> None:
-    """Copy the drawn scene's values onto the ad."""
-    scene = drawing.scene
-    ad.scene = scene
-    ad.headline = scene["headline"]
-    ad.caption = scene["tagline"]
-    ad.description = scene["description"]
-    ad.language = scene["language"]
-    ad.template_name = scene["template"]
-    ad.rendered_image_path = drawing.image.storage_key
-    ad.content_hash = drawing.content_hash
+def _copy_words(ad: Ad, scene: dict[str, Any]) -> None:
+    """Keep the ad's own columns in step with its current version until P3-11 drops them."""
+    ad.headline = scene.get("headline")
+    ad.caption = scene.get("tagline")
+    ad.description = scene.get("description")
+    ad.language = scene.get("language") or ad.language
+    ad.template_name = scene.get("template")
 
 
 def _take_back_approval(ad: Ad) -> None:
-    ad.approved_content_hash = None
-    ad.approved_at = None
-
-
-def _record_edit(ad: Ad, drawing: Drawing) -> None:
-    """Save an edit: the new scene and picture, and the ad back to draft, since any edit needs a new check."""
-    _apply(ad, drawing)
-    ad.status = AdStatus.DRAFT
-    _take_back_approval(ad)
+    if ad.current_version is not None:
+        ad.current_version.approval = None
 
 
 def _commit_and_read(uow: UnitOfWork, ad: Ad) -> AdRead:
@@ -449,7 +475,7 @@ def _commit_and_read(uow: UnitOfWork, ad: Ad) -> AdRead:
 
 
 def _report(ad: Ad, outcomes: list[Outcome]) -> VerificationReport:
-    report = VerificationReport(ad_id=ad.id, content_hash=ad.content_hash)
+    report = VerificationReport(ad_id=ad.id, ad_version_id=ad.current_version_id, content_hash=ad.content_hash)
     report.checks = [
         VerificationCheck(
             module=CheckModule(o.module),
@@ -490,12 +516,27 @@ def ad_read(ad: Ad) -> AdRead:
     )
 
 
+def version_read(version: AdVersion, ad: Ad) -> AdVersionRead:
+    """One line of the ad's history as the API returns it."""
+    approval = version.approval
+    return AdVersionRead(
+        version_no=version.version_no,
+        headline=(version.scene or {}).get("headline"),
+        size=scene_size(version.scene),
+        copy_source=version.copy_source,
+        current=version.id == ad.current_version_id,
+        approved=approval is not None,
+        approved_at=approval.approved_at if approval else None,
+        created_at=version.created_at,
+    )
+
+
 def verification_read(ad: Ad, report: VerificationReport) -> VerificationRead:
     """A check run as the API returns it."""
     return VerificationRead(
         ad_id=ad.id,
         result=report.overall_result.value,
-        current=report.content_hash == ad.content_hash,
+        current=report.ad_version_id is not None and report.ad_version_id == ad.current_version_id,
         checked_at=report.created_at,
         checks=[
             CheckRead(

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.db.models import ActivityEvent, Ad, Brand, Product, User, UserSession
 from app.domain import events
 from app.domain.catalog import AccountStatus, Language, Role
-from app.repositories.catalogue import brand_details, product_details
+from app.repositories.catalogue import ad_details, brand_details, product_details
 
 SORT_COLUMNS = ("joined", "last_active", "name", "email", "sign_ins", "brands", "products", "ads")
 """What the user list can be sorted by."""
@@ -101,6 +101,7 @@ class AdminUserRepository:
         )
         ads = (
             select(Ad, Product.name)
+            .options(*ad_details(picture=True))
             .join(Product, Ad.product_id == Product.id)
             .join(Brand, Product.brand_id == Brand.id)
             .where(owned)

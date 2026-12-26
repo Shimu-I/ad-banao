@@ -8,14 +8,14 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0001](0001-ad-stored-as-layers.md) | The ad is stored as layers, and the server render is final | Accepted |
 | [0002](0002-photo-never-regenerated.md) | The original product photo is never regenerated | Accepted |
 | [0003](0003-three-state-results.md) | Every check returns Verified, Issue found or Cannot verify | Accepted |
-| [0004](0004-approval-tied-to-content-hash.md) | Approval is tied to a content hash | Accepted; replaced by 0011 when P3-07 is done |
+| [0004](0004-approval-tied-to-content-hash.md) | Approval is tied to a content hash | Replaced by 0011 and 0030 |
 | [0005](0005-vite-spa-frontend.md) | Vite single-page app for the frontend | Accepted |
 | [0006](0006-archive-not-delete.md) | Archive, do not delete | Accepted |
 | [0007](0007-ad-engine-ai-designer.md) | The AI proposes the design, our code renders and checks it | Accepted |
 | [0008](0008-production-base-and-early-deployment.md) | Production base first, with automatic deployment | Proposed; its "deploy on every merge" part replaced by 0013, platform choices kept |
 | [0009](0009-layered-backend-and-import-contracts.md) | A layered backend, enforced by import contracts | Accepted |
 | [0010](0010-workspace-tenancy.md) | Workspaces own all business data | Accepted |
-| [0011](0011-immutable-ad-versions.md) | Immutable ad versions; approval belongs to one version | Accepted (replaces 0004 at P3-07) |
+| [0011](0011-immutable-ad-versions.md) | Immutable ad versions; approval belongs to one version | Accepted (replaces 0004) |
 | [0012](0012-postgres-job-queue.md) | A PostgreSQL job queue instead of a message broker | Accepted |
 | [0013](0013-local-first-single-go-live.md) | Build and verify locally first, go live once at the end | Accepted; amended by 0014 (merged PRs deploy app code) |
 | [0014](0014-supabase-gmail-and-deploy-on-merge.md) | Supabase and Gmail replace Neon and Brevo; merged pull requests deploy | Accepted |
@@ -34,6 +34,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0027](0027-catalogue-tables.md) | Details of brands and products in tables, and names the database keeps unique | Proposed (P3-04) |
 | [0028](0028-files-catalogue.md) | One row per stored picture and workspace | Proposed (P3-05) |
 | [0029](0029-file-clean-up.md) | A daily clean-up that only reports until it is switched on | Proposed (P3-06) |
+| [0030](0030-ad-versions-in-practice.md) | How ads became versions | Proposed (P3-07) |
 
 Template (from `docs/agent/STANDARDS.md`):
 
