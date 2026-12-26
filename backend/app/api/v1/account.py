@@ -3,7 +3,7 @@
 from fastapi import APIRouter, File, Response, UploadFile
 
 from app.api.v1.common import binary_route
-from app.api.v1.deps import SESSION_COOKIE, AccountData, Backups, RequestSettings, SignedIn
+from app.api.v1.deps import SESSION_COOKIE, AccountData, Backups, RequestSettings, SignedIn, Verified
 from app.db.models import User
 from app.schemas.auth import AccountDelete
 from app.services.account_data import MAX_ZIP_BYTES
@@ -33,6 +33,6 @@ def delete_my_account(
 
 
 @router.post("/import", operation_id="restore_from_backup")
-def restore_from_backup(backups: Backups, file: UploadFile = File(...), user: User = SignedIn) -> dict[str, int]:
+def restore_from_backup(backups: Backups, file: UploadFile = File(...), user: User = Verified) -> dict[str, int]:
     """Put a backup ZIP back: its brands, products and ads are added to this account (ads come back as drafts)."""
     return backups.restore(user.id, file.file.read(MAX_ZIP_BYTES + 1))  # one byte more shows that it is too large

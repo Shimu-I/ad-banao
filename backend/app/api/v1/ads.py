@@ -106,7 +106,7 @@ def ai_background_options(ads: Ads, user: User = SignedIn) -> dict[str, Any]:
     dependencies=[limit(AI, by_user)],
 )
 def make_ai_background(
-    ad_id: PathId, payload: AdAiBackground, ads: Ads, background: Background, user: User = SignedIn
+    ad_id: PathId, payload: AdAiBackground, ads: Ads, background: Background, user: User = Verified
 ) -> AdRead | JSONResponse:
     """Paint a creative background for this ad with an AI and use it. The photo, words and price are not touched."""
     if background is not None:
@@ -134,7 +134,7 @@ def ad_background_image(ad_id: PathId, ads: Ads, user: User = SignedIn) -> Respo
     dependencies=[limit(AI, by_user)],
 )
 def rewrite_ad_text(
-    ad_id: PathId, payload: AdRewrite, ads: Ads, background: Background, user: User = SignedIn
+    ad_id: PathId, payload: AdRewrite, ads: Ads, background: Background, user: User = Verified
 ) -> AdRead | JSONResponse:
     """Ask an AI for new wording of one text and draw the ad again.
 

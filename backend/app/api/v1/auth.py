@@ -4,6 +4,8 @@ HTTP only: each route calls one method of AuthService (app/services/auth.py) or 
 (app/services/profile.py) and maps the result, including the session cookie.
 """
 
+from typing import Annotated
+
 from fastapi import APIRouter, Cookie, Depends, File, Query, Request, Response, UploadFile
 from fastapi.responses import JSONResponse, RedirectResponse
 
@@ -42,6 +44,18 @@ from app.services import auth as auth_service
 router = APIRouter(tags=["auth"])
 
 FORGOT_MESSAGE = "If an account uses this address, we emailed a link to set a new password. It works for 30 minutes."
+
+
+def link_base(request: Request, settings: RequestSettings) -> str:
+    """The address that emailed links start with.
+
+    Online it is the site's own address from the settings. The request's Host header is the sender's to choose, so a
+    stranger could make a reset link, with a working token, lead to another site.
+    """
+    return settings.app.frontend_origin if settings.app.env == "production" else str(request.base_url)
+
+
+LinkBase = Annotated[str, Depends(link_base)]
 
 
 def _with_cookie(response: Response, settings: Settings, signed_in: auth_service.SignedIn) -> UserRead:
@@ -188,9 +202,9 @@ def change_password(body: PasswordChange, auth: Auth, session: UserSession = Dep
 @router.post(
     "/auth/email/send", operation_id="send_email_code", status_code=204, dependencies=[limit(EMAIL_CODE, by_user)]
 )
-def send_code(request: Request, auth: Auth, user: User = SignedIn) -> Response:
+def send_code(base_url: LinkBase, auth: Auth, user: User = SignedIn) -> Response:
     """Email a new confirmation code and link to the signed-in user (one a minute, five a day)."""
-    auth.send_email_code(user.id, str(request.base_url))
+    auth.send_email_code(user.id, base_url)
     return Response(status_code=204)
 
 
@@ -225,9 +239,9 @@ def verify_link(auth: Auth, token: str = Query(max_length=200)) -> RedirectRespo
     status_code=202,
     dependencies=[limit(PASSWORD_RESET, by_email)],
 )
-def forgot_password(body: ForgotPasswordRequest, request: Request, auth: Auth) -> MessageRead:
+def forgot_password(body: ForgotPasswordRequest, base_url: LinkBase, auth: Auth) -> MessageRead:
     """Email a reset link when the address has an account. The answer is the same either way, so it leaks nothing."""
-    auth.request_password_reset(body.email, str(request.base_url))
+    auth.request_password_reset(body.email, base_url)
     return MessageRead(detail=FORGOT_MESSAGE)
 
 

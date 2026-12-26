@@ -287,7 +287,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - P2-12 done: SEC-HDR-001 and SEC-CSRF-001 tagged and passing (backend/tests/api/test_api_headers_csrf.py, 22 tests).
   Checked again on 2026-12-25 after P2-01..11; the 500 answer now carries the headers too. PR #165 merged with its `parity` check failing; that check was
   removed in #195, and the follow-up #186 passed every check.
-- P3-14 still wip: the emailed sign-up code (#166) exists. Mail goes through Gmail, not Brevo as the P3-14 title says (needs a plan update or ADR).
 - P4-04 wip: React sign-up code step, forgot/reset pages (#166, #168, #184); not RHF + Zod, no features/auth split.
 - P4-05 wip: Home.tsx in React (#153, #162, #173); web/src/legacy/home.html still exists.
 - P4-10 wip: admin pages in React (analytics, users, notify, reports, content: #160, #161, #174, #182).
@@ -464,7 +463,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 ## P3-02 Identity split
 - Four edits of existing tests, approved by the user (2026-12-25): where they find a code's times and `consumed_at`, and a name helper
   that skips tables of later revisions. No expected result changed.
-- `one_time_codes.token_hash` stays until P3-14 replaces stored links with signed ones.
+- `one_time_codes.token_hash` stays for good: links are stored tokens, not signed ones (ADR 0034).
 - The privacy page does not mention the user agent and address digest of a session yet; the wording is the owner's.
 - SEC-AUTHN-004 (common passwords) is due with P3 and has no task or test yet.
 - Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
@@ -550,3 +549,10 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The rules apply at sign-up only. There is no email change and no OAuth sign-up (cut by the owner); either one must call `EmailPolicy` when it is built.
 - Proposed row for docs/testing/unit.md (needs human approval; its tests carry SEC-EMAIL-002 for now):
   UT-EMAIL-013 Refresh of the disposable list | P3 | list naming gmail.com or com.bd, with a malformed line, or without 11% of its entries | refused, files unchanged
+
+## P3-14 Email verification v2 and password reset
+- An account that never confirmed its address (made before email was set up) can still edit, check and download what it already has; the AC
+  names creating and the AI only.
+- Online the Apps Script is the only working sender until the project has a domain of its own (docs/07-operations.md, Sending email).
+- `FRONTEND_ORIGIN` on Render must be the address people use, or emailed links do not work: check in P8-04.
+- mail.py imports httpx when it sends, because the IT-MAIL-001 tests swap the module; changing that means editing those tests.

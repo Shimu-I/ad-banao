@@ -77,7 +77,7 @@ def get_logo(brand_id: PathId, catalogue: Catalogue, user: User = SignedIn) -> R
     dependencies=[limit(AI, by_user)],
 )
 def upload_logo(
-    brand_id: PathId, catalogue: Catalogue, file: UploadFile = File(...), user: User = SignedIn
+    brand_id: PathId, catalogue: Catalogue, file: UploadFile = File(...), user: User = Verified
 ) -> BrandLogoResult:
     """Upload a brand logo after checking the image."""
     return catalogue.upload_logo(user.id, brand_id, read_upload(file))

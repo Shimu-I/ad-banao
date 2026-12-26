@@ -77,7 +77,9 @@ pressing **Report not spam** teaches Gmail, and later codes usually land in the 
    default to `smtp.gmail.com` and `587`. Works on your own computer; **not** on Render's free plan.
 2. **Mailjet** – `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, `MAIL_FROM_EMAIL`. Mailjet asks for a domain you own, so the
    shared `onrender.com` address is not accepted.
-3. **Brevo** – `BREVO_API_KEY`, `MAIL_FROM_EMAIL`.
+3. **Brevo** – `BREVO_API_KEY`, `MAIL_FROM_EMAIL`. It replaces a Gmail sender with an address of its own, so it needs a domain too.
+
+Why (SPF, DKIM and DMARC), and what to set up once there is a domain: [07-operations.md](../07-operations.md#sending-email).
 
 With none of these set, email is off and sign-up creates the account at once, with no code.
 

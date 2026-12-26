@@ -87,10 +87,10 @@ Settings online (secret values are typed into Render, never committed):
 | --- | --- |
 | `APP_ENV` | `production` (set by the image): secure cookie, no bootstrap from `ADMIN_EMAILS`, tables only by migrations |
 | `DATABASE_URL` | The Supabase connection string |
-| `FRONTEND_ORIGIN` | The service's own `https://` address |
+| `FRONTEND_ORIGIN` | The service's own `https://` address; the links in confirmation and reset emails begin with it |
 | `STORAGE_BACKEND` | `database` (photos in PostgreSQL) or `s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL`, `S3_REGION`; never `local` online |
 | `STORAGE_GC_DELETE` | `true` lets the daily clean-up delete unused pictures; default `false`, it only logs them ([below](#unused-pictures)) |
-| `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Known issue: `httpx` is missing from `backend/requirements.txt`, so these cannot run in the image yet (P1-22) |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Mail: [below](#sending-email) |
 | `APP_CLIENT_IP_HEADER` | The header in which the host's proxy writes the visitor's address, used by the rate limits. Check at go-live that a made-up value is overwritten (Render sits behind Cloudflare, whose header is `CF-Connecting-IP`); empty = the first `X-Forwarded-For` entry |
 | `SENTRY_DSN` | Optional: where error reports go (a free Sentry project). Empty = none. What is sent: [10-security-and-privacy.md](10-security-and-privacy.md#privacy) |
 | `LOG_JSON`, `LOG_LEVEL`, `PORT`, `WEB_CONCURRENCY`, `RUN_MIGRATIONS` | Logging and process settings |
@@ -107,6 +107,39 @@ settings), `ADMIN_EMAILS` is set, or `APP_RATE_LIMITS` is off. The container run
 The free plan sleeps after 15 minutes idle; the first visit then takes about a minute. The first-deployment walkthrough
 and the image details are in the archive: [30-first-deployment.md](archive/30-first-deployment.md),
 [29-deploying-the-api.md](archive/29-deploying-the-api.md), [27-production-plan.md](archive/27-production-plan.md).
+
+## Sending email
+
+Sign-up codes and password resets are sent from a Gmail account that the team owns and keeps for this only. Everyone who runs the site needs
+a way back into it: note the recovery address, and turn on 2-step verification. The app tries every way that is set up, in this order,
+until one works; the reason of each failure is in the log line "Could not send the ...".
+
+| Way | Settings | Works on Render free |
+| --- | --- | --- |
+| 1. Gmail through a Google Apps Script | `GMAIL_SCRIPT_URL`, `GMAIL_SCRIPT_SECRET` | yes; about 100 emails a day |
+| 2. Gmail SMTP with an app password | `SMTP_USERNAME`, `SMTP_PASSWORD` | no, its SMTP ports are blocked; for your own computer |
+| 3. Mailjet | `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, `MAIL_FROM_EMAIL` | yes, with a domain of our own |
+| 4. Brevo | `BREVO_API_KEY`, `MAIL_FROM_EMAIL` | yes, with a domain of our own |
+
+Setup, step by step: [mail/gmail-apps-script.md](mail/gmail-apps-script.md). With none set, email is off and sign-up makes the account at
+once, unconfirmed; never leave it so online.
+
+### Why the fallbacks need a domain of our own
+
+Mail services check that the domain in the From line is the one that sent the message: SPF lists the servers that may send for a domain,
+DKIM signs the message, and DMARC says what to do when neither matches the From line.
+
+- **Ways 1 and 2 pass.** The message leaves from Gmail itself, so Google's SPF and DKIM match `gmail.com`. There is nothing to set up,
+  and nothing we can: the DNS of `gmail.com` is Google's.
+- **Ways 3 and 4 do not, with a Gmail address in `MAIL_FROM_EMAIL`.** The message leaves from Mailjet or Brevo, which cannot sign for
+  `gmail.com`. Brevo [replaces such a sender](https://help.brevo.com/hc/en-us/articles/14925263522578) with an address of its own, and Mailjet
+  [advises against it](https://documentation.mailjet.com/hc/en-us/articles/19308800104091). Google's DMARC policy only asks for reports today
+  (`p=none`, looked up on 2026-12-26), so the mail may arrive, often in Spam. A `yahoo.com` sender is refused outright (`p=reject`).
+
+So a fallback is worth setting up only with a domain: add it in Mailjet or Brevo, copy the SPF and DKIM records they show into its DNS, add
+a TXT record `_dmarc` with `v=DMARC1; p=none; rua=mailto:<our address>`, and set `MAIL_FROM_EMAIL` to an address on that domain. The project has no
+domain (free resources only), so today the Apps Script is the only way online: when its daily allowance is used up, sign-up answers 502
+until the next day.
 
 ## Backups
 

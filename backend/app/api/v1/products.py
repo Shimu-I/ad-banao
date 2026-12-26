@@ -81,7 +81,7 @@ def restore_product(product_id: PathId, catalogue: Catalogue, user: User = Signe
     dependencies=[limit(AI, by_user)],
 )
 def upload_product_image(
-    product_id: PathId, catalogue: Catalogue, file: UploadFile = File(...), user: User = SignedIn
+    product_id: PathId, catalogue: Catalogue, file: UploadFile = File(...), user: User = Verified
 ) -> ProductImageResult:
     """Upload the original product photo after checking it; the bytes are stored unchanged."""
     return catalogue.upload_product_photo(user.id, product_id, read_upload(file))
@@ -112,7 +112,7 @@ def product_readiness(product_id: PathId, catalogue: Catalogue, user: User = Sig
     dependencies=[limit(AI, by_user)],
 )
 def generate_product_copy(
-    product_id: PathId, catalogue: Catalogue, payload: GenerateCopyRequest | None = None, user: User = SignedIn
+    product_id: PathId, catalogue: Catalogue, payload: GenerateCopyRequest | None = None, user: User = Verified
 ) -> GeneratedCopyRead:
     """Write the description, headline, tagline and button text from the entered facts.
 
