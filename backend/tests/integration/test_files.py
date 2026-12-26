@@ -327,3 +327,57 @@ def test_two_uploads_of_one_picture_at_the_same_moment_share_a_file(db_url):  # 
         assert len(session.scalars(select(File)).all()) == 1
         assert session.scalars(select(Product)).all() == []
     engine.dispose()
+
+
+# --- pictures that nothing uses any more ----------------------------------------------------------------------------
+
+
+def _marks(rows, kind):
+    """Which pictures of this kind are marked as deleted, in the order they were stored."""
+    return [file.deleted_at is not None for file in _files(rows, kind)]
+
+
+@pytest.mark.tc("IT-STOR-002")
+def test_a_replaced_photo_is_marked_and_comes_back_when_it_is_used_again(app, rows):
+    rina = Seller(app, "rina")
+    first, second = png(), png((1, 2, 3))
+    product = rina.product("Oil", first)
+    rina.upload(f"products/{product}/image", first)  # the same one again is no replacement
+    assert _marks(rows, "product_photo") == [False]
+
+    rina.upload(f"products/{product}/image", second)
+    assert _marks(rows, "product_photo") == [True, False]
+    rina.upload(f"products/{product}/image", first)
+    assert _marks(rows, "product_photo") == [False, True]
+
+
+@pytest.mark.tc("IT-STOR-002")
+def test_a_replaced_photo_that_an_ad_or_another_product_shows_is_not_marked(app, rows):
+    rina, karim = Seller(app, "rina"), Seller(app, "karim")
+    in_an_ad, shared, new = png(), png((1, 2, 3)), png((4, 5, 6))
+    oil, jam, _ = rina.product("Oil", in_an_ad), rina.product("Jam", shared), rina.product("Tea", shared)
+    other = karim.product("Oil", in_an_ad)
+    ad = rina.ad(oil)
+
+    rina.upload(f"products/{oil}/image", new)
+    rina.upload(f"products/{jam}/image", new)
+    assert rina.client.patch(f"/api/v1/ads/{ad}", json={"size": "story"}).status_code == 200
+    karim.upload(f"products/{other}/image", new)  # no ad of this shop shows the old one
+
+    marked = {(file.created_by, file.sha256) for file in _files(rows, "product_photo") if file.deleted_at is not None}
+    assert marked == {(karim.id, inspect_image(in_an_ad).sha256)}
+    assert not any(_marks(rows, "ad_render"))  # the history shows every drawing
+
+
+@pytest.mark.tc("IT-STOR-002")
+def test_replaced_logos_and_profile_photos_are_marked(app, rows):
+    rina = Seller(app, "rina")
+    first, second = png(size=(300, 300)), png((1, 2, 3), (300, 300))
+    for data in (first, second):
+        rina.upload(f"brands/{rina.brand}/logo", data)
+        rina.upload("users/me/avatar", data)
+    assert (_marks(rows, "logo"), _marks(rows, "avatar")) == ([True, False], [True, False])
+
+    assert rina.client.delete("/api/v1/users/me/avatar").status_code == 200
+
+    assert _marks(rows, "avatar") == [True, True]

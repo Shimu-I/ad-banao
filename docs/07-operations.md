@@ -115,6 +115,9 @@ and the image details are in the archive: [30-first-deployment.md](archive/30-fi
 
 ## Unused pictures
 
+A photo or logo that was replaced is marked as deleted when nothing shows it any more. Every version of an ad counts, so a photo that an ad
+once showed stays as long as the ad.
+
 Once a day the server looks for pictures that nothing uses: bytes older than a day without a row in `files`, and files marked as deleted
 more than 7 days ago ([ADR 0029](adr/0029-file-clean-up.md)). It logs one line, for example
 `file clean-up: deleted=False rows=0 objects=3 bytes=812345 objects_seen=240`, and deletes nothing until `STORAGE_GC_DELETE=true`.

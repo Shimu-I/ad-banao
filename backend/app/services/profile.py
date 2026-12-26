@@ -12,7 +12,7 @@ from app.domain.images import MIN_SIDE_LOGO, ImageRejected, inspect_image
 from app.repositories import UserRepository
 from app.schemas.auth import UserRead, UserUpdate
 from app.services.accounts import read_account
-from app.services.files import StorageService, StoredImage, register
+from app.services.files import StorageService, StoredImage, register, replaced
 from app.services.uow import UnitOfWork
 from app.services.uploads import Picture, image_error, stored_picture
 from app.storage import Storage
@@ -73,14 +73,15 @@ class ProfileService:
         return self._set_photo(user_id, StorageService(self._storage).save(data, info, FileKind.AVATAR), "photo")
 
     def remove_photo(self, user_id: int) -> UserRead:
-        """Take the photo off the account; the file stays, as another upload with the same bytes may share it."""
+        """Take the photo off the account; the clean-up deletes the file later."""
         return self._set_photo(user_id, None, "photo removed")
 
     def _set_photo(self, user_id: int, image: StoredImage | None, detail: str) -> UserRead:
         with self._units() as uow:
             user = _account(uow, user_id)
             if image is not None or user.has_avatar:
-                user.avatar_file = register(uow, None, user_id, image) if image else None
+                old, user.avatar_file = user.avatar_file, register(uow, None, user_id, image) if image else None
+                replaced(uow, old, user.avatar_file)
                 uow.record(DomainEvent(events.PROFILE_UPDATED, user.id, detail))
                 uow.commit()
             return read_account(self._settings, user)

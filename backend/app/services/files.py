@@ -13,7 +13,7 @@ from app.db.models import File
 from app.domain.ads import store_png
 from app.domain.catalog import FileKind
 from app.domain.images import CONTENT_TYPES, ImageInfo, save_image
-from app.repositories import FileRepository
+from app.repositories import FileRepository, UnusedFileRepository
 from app.services.uow import UnitOfWork
 from app.storage import Storage
 
@@ -94,3 +94,9 @@ class StorageService:
 def register(uow: UnitOfWork, workspace_id: int | None, user_id: int, image: StoredImage) -> File:
     """The row of a stored picture in this unit of work; no workspace means the person's own profile photo."""
     return FileRepository(uow.session).put(workspace_id, user_id, asdict(image))
+
+
+def replaced(uow: UnitOfWork, old: File | None, new: File | None) -> None:
+    """Call after a picture took another's place: the old one is marked as deleted if nothing shows it any more."""
+    if old is not None and old is not new:
+        UnusedFileRepository(uow.session).mark_if_unused(old, datetime.now(UTC))

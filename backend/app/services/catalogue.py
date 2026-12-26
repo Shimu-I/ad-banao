@@ -51,7 +51,7 @@ from app.schemas.profiles import (
     Readiness,
     ReadinessIssue,
 )
-from app.services.files import StorageService, StoredImage, register
+from app.services.files import StorageService, StoredImage, register, replaced
 from app.services.text_checks import reject_bad_words
 from app.services.uow import UnitOfWork
 from app.services.uploads import NOT_CHECKED_MESSAGE, Picture, image_error, screen_photo, stored_picture
@@ -175,7 +175,8 @@ class CatalogueService:
         upload = self._store_checked(data, FileKind.LOGO, min_side=MIN_SIDE_LOGO, reject_below=MIN_SIDE_LOGO)
         with self._units() as uow:
             brand = _editable_brand(uow, scope(uow, user_id), brand_id)
-            brand.logo_file = register(uow, brand.workspace_id, user_id, upload.image)
+            old, brand.logo_file = brand.logo_file, register(uow, brand.workspace_id, user_id, upload.image)
+            replaced(uow, old, brand.logo_file)
             uow.record(DomainEvent(events.BRAND_LOGO_UPLOADED, user_id, brand.name))
             return BrandLogoResult(brand=_commit_brand(uow, brand), warnings=upload.warnings)
 
@@ -281,7 +282,8 @@ class CatalogueService:
             if duplicate is not None:
                 message = f"The same photo is already used by product #{duplicate.id} ({duplicate.name})."
                 warnings.insert(len(upload.info.warnings), ImageWarningRead(code="duplicate_image", message=message))
-            product.photo = register(uow, product.workspace_id, user_id, upload.image)
+            old, product.photo = product.photo, register(uow, product.workspace_id, user_id, upload.image)
+            replaced(uow, old, product.photo)
             uow.record(DomainEvent(events.PRODUCT_PHOTO_UPLOADED, user_id, product.name))
             return ProductImageResult(product=_commit_product(uow, product), warnings=warnings)
 
