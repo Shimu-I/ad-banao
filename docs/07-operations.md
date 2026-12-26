@@ -144,7 +144,36 @@ until the next day.
 ## Backups
 
 - **Each person** can download a backup of their own brands, products, ads and pictures and import it again (Profile → Your data and account, [features/account-data.md](features/account-data.md)).
-- **The whole database** is not backed up by us yet; the free Supabase plan keeps no downloadable daily backups. Planned with go-live: a daily database backup to free object storage with one restore tried (P8).
+- **The whole database** is backed up by `make backup` and brought back by `make restore` ([ADR 0036](adr/0036-database-backups.md)). The
+  nightly run on GitHub is written (`backup.yml`) but switched off until go-live (P8-11). Pictures in a bucket are not part of a backup.
+
+Settings come from the environment only, not from `.env`:
+
+| Variable | Meaning |
+| --- | --- |
+| `DATABASE_URL` | What to back up |
+| `RESTORE_DATABASE_URL` | An **empty** database to restore into; one with anything in it is refused |
+| `BACKUP_S3_BUCKET`, `BACKUP_S3_ENDPOINT_URL`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_S3_REGION` | A private bucket for backups only, best in another free project than the one it protects |
+| `BACKUP_DIR` | A folder on this computer instead of the bucket. Keep it out of the repository: a backup holds everybody's data |
+
+`pg_dump` and `pg_restore` must be at least as new as the server, and `pg_restore` as new as the `pg_dump` that made the backup.
+`python scripts/backup_db.py list` shows the backups; `make restore NAME=20261226T172120Z` takes that one instead of the newest. Each backup
+deletes what is too old: the newest of 7 days and of 4 weeks before those stay.
+
+**When the database is lost:** make an empty one, run `make restore` with its address in `RESTORE_DATABASE_URL`, start the app on it, look at
+`/health/ready` and sign in, then change `DATABASE_URL` on the host. What was written after the last backup is gone.
+
+**Before the photos have left the database** use `BACKUP_DIR`: a free Supabase bucket takes files up to 50 MB, and a dump with the photos can be larger.
+
+**Switching the nightly run on (P8-11):** add the five `BACKUP_S3_*` values and `BACKUP_DATABASE_URL` as repository secrets, then the repository
+variable `BACKUP_ENABLED` = `true`, and start it once by hand. The address must be Supabase's *session pooler* (port 5432), because GitHub's machines
+have no IPv6. A failed run turns red and GitHub emails the owner. GitHub stops schedules after 60 days without a commit in a public repository.
+
+Restore drills:
+
+| Date | What | Backup | Restore | Result |
+| --- | --- | --- | --- | --- |
+| 2026-12-26 | Local PostgreSQL 18 to an empty one, through the S3 test server (moto): 30 sellers, 150 ads, 300 pictures in the database, 166 MB | 4.5 s, 168 MB | 2.0 s | All 39 tables had the same 3253 rows; the schema matches the models; the app started on the copy, a seller signed in and their 5 ad pictures were byte for byte the same |
 
 ## Unused pictures
 

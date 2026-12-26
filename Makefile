@@ -17,7 +17,7 @@ LYCHEE_VERSION := 0.24.2
 
 .PHONY: sonar-up sonar-token sonar
 # Targets CI calls (P1-09: every CI job runs a make target, so local and CI runs are the same commands).
-.PHONY: openapi erd blocklist s3-test-server image-check lock-check start-scripts-check commit-messages web-build page-shots
+.PHONY: backup restore openapi erd blocklist s3-test-server image-check lock-check start-scripts-check commit-messages web-build page-shots
 .PHONY: help setup test test-pg lint fix run db-up db-viewer admin admin-secret seed db-down clean demo-tests coverage lock renovate-check docs-links traceability verify-fast verify verify-e2e verify-security security-tools evidence evidence-site evidence-tools mutation goldens-review goldens-approve
 
 help:  ## Show this list
@@ -64,6 +64,12 @@ erd:  ## Update the table diagram and migration list in docs/03-data-model.md af
 
 blocklist:  ## Fetch the newest list of disposable email domains (the workflow blocklist.yml does this every week)
 	$(PY) scripts/refresh_blocklist.py
+
+backup:  ## Back up DATABASE_URL to the bucket in BACKUP_S3_*, all from the environment (docs/07-operations.md)
+	$(PY) scripts/backup_db.py backup
+
+restore:  ## Restore a backup into the empty database RESTORE_DATABASE_URL; NAME= picks one (default: the newest)
+	$(PY) scripts/backup_db.py restore $(NAME)
 
 lock-check:  ## Fail when a backend/requirements*.txt is not the compiled form of its .in (compiled copies in reports/lock/)
 	UV="$(UV)" sh scripts/check_locks.sh

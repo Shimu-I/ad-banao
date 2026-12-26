@@ -17,6 +17,8 @@
 | `check_image.py` | Sends one request from the built API image to a fake provider, with no network (P1-22, REG-018; `make verify-security`) |
 | `image_runtime_check.py` | Runs the API image with production settings against a throw-away PostgreSQL and checks pages, health, accounts, uploads and unsafe settings (`make image-check`; CI docker-image job) |
 | `s3_test_server.py` | Starts (or `--stop`s) a local S3 server (moto) with the test bucket so the S3 storage tests run (`make s3-test-server`) |
+| `backup_db.py` | Backs up the whole database to a bucket (7 daily, 4 weekly), lists the backups, and restores one into an empty database (`make backup`, `make restore`; nightly in `backup.yml`) |
+| `install_pg_client.sh` | Installs the PostgreSQL 19 client tools on a GitHub runner (`pg_dump` must be as new as the server) |
 | `check_locks.sh` | Fails when a `backend/requirements*.txt` is not the compiled form of its `.in`; compiled copies in `reports/lock/` (`make lock-check`) |
 | `install_security_tools.sh` | Downloads osv-scanner, gitleaks, Trivy and Hadolint, pinned and checksum-checked (`make security-tools`) |
 | `approve_goldens.py` | Approval step for golden images: review page, then copy candidates and log who approved and why (`make goldens-review`, `make goldens-approve`) |

@@ -563,3 +563,12 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Proposed rows for docs/testing (need human approval; the tests carry IT-STOR-001 and SEC-CFG-001 for now):
   IT-STOR-003 Copy to the bucket | P3 | copy twice; a damaged row; a wrong object in the bucket | copied once, verified, reported, nothing deleted
   API-IMG-001 Signed picture links | P3 | owner, other user, admin with a bucket | 307 with a 5 minute address; 404 for others
+
+## P7-04 Backups
+- The drill used the S3 test server moto, not MinIO (ADR 0035), and test data. Production is P8-05; the first nightly backup restored is P8-11.
+- backup.yml has never run on GitHub: it starts once it is on the default branch and BACKUP_ENABLED is true.
+- Pictures in the bucket have no second copy. Decide in P8-04 whether they need one.
+- A dump with the photos in it can pass the 50 MB limit of a free Supabase bucket: P8-05 and P8-06 use BACKUP_DIR.
+- Proposed rows for docs/testing/integration.md (need human approval; the tests carry IT-STOR-001 for now):
+  IT-BKP-001 Restore gives the same database | P3 | back up, restore into an empty database | same rows, indexes, views, bytes; a filled or damaged one refused
+  IT-BKP-002 Retention | P3 | 90 nightly backups | 7 days and 4 weeks stay; nothing else in the bucket is touched

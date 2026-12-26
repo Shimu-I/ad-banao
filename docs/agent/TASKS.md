@@ -125,7 +125,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P7-01 | done | P3-05 | S3 storage (MinIO locally, Supabase Storage S3 API at go-live, ADR 0014); blob copy script; presigned GET | storage tests on local MinIO |
 | P7-02 | todo | P7-01 | Shrink on upload, WebP renders, cache headers and ETags | image tests |
 | P7-03 | wip | P4-12 | Static asset caching and compression; optional static host | Lighthouse |
-| P7-04 | todo | P7-01 | Backup and restore scripts; timed restore drill on local Postgres (nightly Action: P8-11) | drill log |
+| P7-04 | done | P7-01 | Backup and restore scripts; timed restore drill on local Postgres (nightly Action: P8-11) | drill log |
 | P7-05 | todo | P2-13 | Provider failure alerts, daily admin summary; Sentry/uptime wiring behind settings (accounts: P8-11) | alert test |
 | P7-06 | todo | P5,P6 | Load test in a local 512 MB container (Locust/k6); fix hotspots | p95 and memory report |
 | P7-07 | todo | P4-12 | Selenium suite complete to catalogue (all E2E cases), desktop + mobile; post-deploy smoke: P8-09 | 100% E2E cases pass |
