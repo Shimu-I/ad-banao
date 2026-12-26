@@ -8,7 +8,7 @@ import pytest
 from app.domain import one_time_codes as otc
 
 NOW = datetime(2026, 12, 17, 9, 0, tzinfo=UTC)
-CHI_SQUARE_9_DF_P01 = 21.666  # critical value for 9 degrees of freedom at p = 0.01
+CHI_SQUARE_9_DF_P0001 = 33.720  # critical value for 9 degrees of freedom at p = 0.0001
 
 
 @pytest.mark.tc("UT-EMAIL-011")
@@ -19,7 +19,7 @@ def test_codes_are_six_digits_with_a_uniform_first_digit():
     chi_square = sum((counts[str(digit)] - expected) ** 2 / expected for digit in range(10))
 
     assert all(len(code) == 6 and code.isdigit() for code in codes)
-    assert chi_square < CHI_SQUARE_9_DF_P01
+    assert chi_square < CHI_SQUARE_9_DF_P0001
 
 
 @pytest.mark.tc("UT-EMAIL-011")

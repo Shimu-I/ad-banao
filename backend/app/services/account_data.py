@@ -1,4 +1,4 @@
-"""A person's own data: a backup they can download, and removing the whole account.
+"""AccountDataService: a person's own data as a backup to download or restore, and removing the whole account.
 
 The backup is a ZIP with ``adbanao-backup.json`` (profile, brands, products, ads) and ``files/<key>`` for every picture
 the account uses. Picture keys are made from the picture's own SHA-256, so putting the same files back in later gives
@@ -10,30 +10,41 @@ import io
 import json
 import re
 import zipfile
+from collections.abc import Callable
+from contextlib import suppress
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_DOWN, Decimal, InvalidOperation
+from functools import partial
 from typing import Any
 
-from sqlalchemy import String, cast, delete, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db import activity
-from app.db.models import (
-    ActivityEvent,
-    Ad,
-    AdStatus,
-    Brand,
-    IssueReport,
-    Notification,
-    OneTimeCode,
-    PendingSignup,
-    Product,
-    User,
-    UserSession,
-    VerificationCheck,
-    VerificationReport,
+from app.core.errors import BadRequestError, ConflictError, NotFoundError
+from app.db.catalogue_values import SPEC_NAME_LENGTH
+from app.db.models import Ad, Brand, File, Product, User
+from app.domain import events
+from app.domain.catalog import Currency, Language, Role
+from app.domain.events import DomainEvent
+from app.domain.images import ImageRejected, inspect_image
+from app.domain.naming import numbered_name
+from app.domain.normalize import price_pair_problem
+from app.domain.security import DUMMY_HASH, verify_password
+from app.repositories import (
+    AccountDataRepository,
+    BrandRepository,
+    FileRepository,
+    OwnedRows,
+    ProductRepository,
+    UserRepository,
+    WorkspaceRepository,
 )
-from app.domain.images import CONTENT_TYPES, ImageRejected, inspect_image
+from app.schemas.profiles import normalize_hex_color
+from app.services.ad_versions import VersionContent, add_version
+from app.services.files import KIND_OF_FOLDER, StorageService, StoredImage, register
+from app.services.uow import UnitOfWork
+from app.services.uploads import Picture
+from app.services.workspaces import scope
 from app.storage import Storage
 
 FORMAT = "adbanao-backup"
@@ -55,34 +66,18 @@ def _scene_files(scene: dict[str, Any] | None) -> list[str]:
     return keys
 
 
-class Account:
-    """Everything one person owns, read once."""
-
-    def __init__(self, db: Session, user: User) -> None:
-        """Load the person's brands, products and ads."""
-        self.user = user
-        self.brands = list(db.scalars(select(Brand).where(Brand.user_id == user.id).order_by(Brand.id)))
-        brand_ids = [b.id for b in self.brands]
-        self.products = list(
-            db.scalars(select(Product).where(Product.brand_id.in_(brand_ids)).order_by(Product.id)) if brand_ids else []
-        )
-        product_ids = [p.id for p in self.products]
-        self.ads = list(
-            db.scalars(select(Ad).where(Ad.product_id.in_(product_ids)).order_by(Ad.id)) if product_ids else []
-        )
-
-    def file_keys(self) -> list[str]:
-        """Every stored picture this account uses, once each."""
-        keys = [self.user.avatar_path, *(b.logo_path for b in self.brands), *(p.image_path for p in self.products)]
-        for ad in self.ads:
-            keys.append(ad.rendered_image_path)
-            keys.extend(_scene_files(ad.scene))
-        return sorted({k for k in keys if k and FILE_KEY.match(k)})
+def file_keys(owned: OwnedRows) -> list[str]:
+    """Every stored picture this account uses, once each."""
+    keys = [owned.user.avatar_path, *(b.logo_path for b in owned.brands), *(p.image_path for p in owned.products)]
+    for ad in owned.ads:
+        keys.append(ad.rendered_image_path)
+        keys.extend(_scene_files(ad.scene))
+    return sorted({k for k in keys if k and FILE_KEY.match(k)})
 
 
-def backup_document(account: Account) -> dict[str, Any]:
+def backup_document(owned: OwnedRows) -> dict[str, Any]:
     """The JSON half of the backup."""
-    user = account.user
+    user = owned.user
     return {
         "format": FORMAT,
         "version": VERSION,
@@ -105,7 +100,7 @@ def backup_document(account: Account) -> dict[str, Any]:
                 "tone_notes": b.tone_notes,
                 "is_archived": b.is_archived,
             }
-            for b in account.brands
+            for b in owned.brands
         ],
         "products": [
             {
@@ -124,7 +119,7 @@ def backup_document(account: Account) -> dict[str, Any]:
                 "image_sha256": p.image_sha256,
                 "is_archived": p.is_archived,
             }
-            for p in account.products
+            for p in owned.products
         ],
         "ads": [
             {
@@ -140,7 +135,7 @@ def backup_document(account: Account) -> dict[str, Any]:
                 "status": a.status.value,
                 "content_hash": a.content_hash,
             }
-            for a in account.ads
+            for a in owned.ads
         ],
     }
 
@@ -153,73 +148,17 @@ _README = (
 )
 
 
-def build_backup(account: Account, storage: Storage) -> bytes:
+def _backup_zip(document: dict[str, Any], keys: list[str], storage: Storage) -> bytes:
     """The whole backup as ZIP bytes (pictures are already compressed, so they are stored as they are)."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr(JSON_NAME, json.dumps(backup_document(account), ensure_ascii=False, indent=2))
+        zf.writestr(JSON_NAME, json.dumps(document, ensure_ascii=False, indent=2))
         zf.writestr("README.txt", _README)
-        for key in account.file_keys():
+        for key in keys:
             data = storage.get(key)
             if data is not None:
                 zf.writestr(zipfile.ZipInfo(f"files/{key}"), data, zipfile.ZIP_STORED)
     return out.getvalue()
-
-
-def _still_used(db: Session, key: str) -> bool:
-    """True when someone else's row still points at this stored file (the same picture can be shared by hash)."""
-    return bool(
-        db.scalar(
-            select(User.id)
-            .where(User.avatar_path == key)
-            .union_all(
-                select(Brand.id).where(Brand.logo_path == key),
-                select(Product.id).where(Product.image_path == key),
-                select(Ad.id).where(or_(Ad.rendered_image_path == key, cast(Ad.scene, String).like(f"%{key}%"))),
-            )
-            .limit(1)
-        )
-    )
-
-
-def delete_account(db: Session, user: User, storage: Storage, event: str) -> int:
-    """Remove the person and everything they made. Returns how many stored pictures were deleted.
-
-    The activity log keeps its lines but loses the link to the person; one line, with no name or email, records that
-    an account was deleted. Pictures go last, and only those no other account still uses.
-    """
-    account = Account(db, user)
-    keys = account.file_keys()
-    ad_ids = [a.id for a in account.ads]
-    product_ids = [p.id for p in account.products]
-    brand_ids = [b.id for b in account.brands]
-    email = user.email
-    if ad_ids:
-        report_ids = select(VerificationReport.id).where(VerificationReport.ad_id.in_(ad_ids))
-        db.execute(delete(VerificationCheck).where(VerificationCheck.report_id.in_(report_ids)))
-        db.execute(delete(VerificationReport).where(VerificationReport.ad_id.in_(ad_ids)))
-        db.execute(delete(Ad).where(Ad.id.in_(ad_ids)))
-    if product_ids:
-        db.execute(delete(Product).where(Product.id.in_(product_ids)))
-    if brand_ids:
-        db.execute(delete(Brand).where(Brand.id.in_(brand_ids)))
-    db.execute(delete(Notification).where(Notification.user_id == user.id))
-    db.execute(delete(IssueReport).where(IssueReport.user_id == user.id))
-    db.execute(delete(OneTimeCode).where(OneTimeCode.user_id == user.id))
-    db.execute(delete(UserSession).where(UserSession.user_id == user.id))
-    db.execute(delete(PendingSignup).where(PendingSignup.email == email))
-    db.execute(update(ActivityEvent).where(ActivityEvent.user_id == user.id).values(user_id=None))
-    db.execute(update(ActivityEvent).where(ActivityEvent.actor_id == user.id).values(actor_id=None))
-    db.expire_all()
-    db.delete(db.get(User, user.id))
-    activity.record(db, event, None, detail="an account was deleted")
-    db.commit()
-    removed = 0
-    for key in keys:
-        if not _still_used(db, key):
-            storage.delete(key)
-            removed += 1
-    return removed
 
 
 MAX_ZIP_BYTES = 60 * 1024 * 1024
@@ -227,10 +166,8 @@ MAX_ENTRIES = 1000
 MAX_ENTRY_BYTES = 15 * 1024 * 1024
 MAX_TOTAL_BYTES = 150 * 1024 * 1024
 MAX_JSON_BYTES = 5 * 1024 * 1024
-
-
-class BackupRejectedError(ValueError):
-    """The uploaded file is not a backup this app can read; the message is safe to show the person."""
+MAX_AMOUNT = Decimal("1e10")
+NAME_TAKEN_MEANWHILE = "Your brands were changed while the backup was being added. Nothing was added; try again."
 
 
 def _text(value: object, limit: int) -> str | None:
@@ -248,35 +185,81 @@ def _money(value: object) -> Decimal | None:
         amount = Decimal(str(value))
     except InvalidOperation:
         return None
-    return amount if amount.is_finite() and 0 <= amount < Decimal("1e10") else None
+    if not amount.is_finite() or not 0 <= amount < MAX_AMOUNT:
+        return None
+    return amount.quantize(Decimal("0.01"), ROUND_DOWN)  # rounded here, so that prices are compared as they are stored
+
+
+def _colors(value: object) -> list[str]:
+    """The colours that are colours, each once, as the database wants them."""
+    found: list[str] = []
+    for item in _strings(value):
+        with suppress(ValueError):
+            found.append(normalize_hex_color(item))
+    return list(dict.fromkeys(found))
+
+
+def _specs(value: object) -> dict[str, Any]:
+    """The facts whose name fits; two names that differ only beyond the limit cannot both stay."""
+    return {k: v for k, v in value.items() if len(k) <= SPEC_NAME_LENGTH} if isinstance(value, dict) else {}
+
+
+def _prices(item: dict[str, Any]) -> dict[str, Any]:
+    """Price, original price and currency as the database accepts them.
+
+    An amount in a currency we do not know is left out: under another currency's sign it would be a wrong price.
+    """
+    currency = _text(item.get("currency"), 3) or Currency.BDT
+    if currency not in set(Currency):
+        return {"price": None, "original_price": None, "currency": Currency.BDT}
+    price, original = _money(item.get("price")), _money(item.get("original_price"))
+    if price_pair_problem(price, original):
+        original = None  # no discount to show
+    return {"price": price, "original_price": original, "currency": currency}
+
+
+class _FreeNames:
+    """Gives a restored row the name it had, or "Name (2)" when an active row already has that one."""
+
+    def __init__(self, limit: int, taken: Callable[[str], bool]) -> None:
+        self._limit = limit
+        self._taken = taken
+        self._next: dict[str, int] = {}  # so that a backup with one name many times does not count from 2 each time
+
+    def __call__(self, name: str) -> str:
+        number = self._next.get(name.lower(), 1)
+        while self._taken(free := numbered_name(name, number, self._limit)):
+            number += 1
+        self._next[name.lower()] = number + 1
+        return free
 
 
 def _read_zip(raw: bytes) -> tuple[dict[str, Any], dict[str, bytes]]:
     """Open the ZIP safely: size limits first, then only the JSON and the picture files that are named right."""
     if len(raw) > MAX_ZIP_BYTES:
-        raise BackupRejectedError("That file is too large to be a backup.")
+        raise BadRequestError("That file is too large to be a backup.")
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw))
     except zipfile.BadZipFile:
-        raise BackupRejectedError("That is not a ZIP file.") from None
+        raise BadRequestError("That is not a ZIP file.") from None
     with zf:
         infos = zf.infolist()
         if len(infos) > MAX_ENTRIES or sum(i.file_size for i in infos) > MAX_TOTAL_BYTES:
-            raise BackupRejectedError("That backup is too large.")
+            raise BadRequestError("That backup is too large.")
         if any(i.file_size > MAX_ENTRY_BYTES for i in infos):
-            raise BackupRejectedError("That backup holds a file that is too large.")
+            raise BadRequestError("That backup holds a file that is too large.")
         try:
             meta = next(i for i in infos if i.filename == JSON_NAME)
         except StopIteration:
-            raise BackupRejectedError("That ZIP is not an AdBanao backup.") from None
+            raise BadRequestError("That ZIP is not an AdBanao backup.") from None
         if meta.file_size > MAX_JSON_BYTES:
-            raise BackupRejectedError("That backup is not readable.")
+            raise BadRequestError("That backup is not readable.")
         try:
             doc = json.loads(zf.read(meta))
         except (ValueError, zipfile.BadZipFile, RuntimeError):
-            raise BackupRejectedError("That backup is not readable.") from None
+            raise BadRequestError("That backup is not readable.") from None
         if not isinstance(doc, dict) or doc.get("format") != FORMAT or doc.get("version") != VERSION:
-            raise BackupRejectedError("That ZIP is not an AdBanao backup.")
+            raise BadRequestError("That ZIP is not an AdBanao backup.")
         files: dict[str, bytes] = {}
         for info in infos:
             name = info.filename
@@ -285,9 +268,10 @@ def _read_zip(raw: bytes) -> tuple[dict[str, Any], dict[str, bytes]]:
     return doc, files
 
 
-def _good_pictures(files: dict[str, bytes], storage: Storage) -> set[str]:
-    """Store each picture that really is the image its name says (SHA-256); return the keys that are safe to use."""
-    good: set[str] = set()
+def _good_pictures(files: dict[str, bytes], storage: Storage) -> dict[str, StoredImage]:
+    """Store each picture that really is the image its name says (SHA-256); return them by key."""
+    pictures = StorageService(storage)
+    good: dict[str, StoredImage] = {}
     for key, data in files.items():
         stem, _, ext = key.rpartition("/")[2].partition(".")
         if hashlib.sha256(data).hexdigest() != stem:
@@ -298,41 +282,56 @@ def _good_pictures(files: dict[str, bytes], storage: Storage) -> set[str]:
             continue
         if info.extension != "." + ext:
             continue
-        if not storage.exists(key):
-            storage.put(key, data, CONTENT_TYPES[info.extension])
-        good.add(key)
+        good[key] = pictures.save(data, info, KIND_OF_FOLDER[key.partition("/")[0]])
     return good
 
 
-def restore_backup(db: Session, user: User, raw: bytes, storage: Storage) -> dict[str, int]:
-    """Add the brands, products and ads from a backup to this account. Nothing existing is changed or removed.
+class _Pictures:
+    """The backup's good pictures; one that is used becomes a file of the workspace."""
 
-    Ads come back as drafts (they have to be checked again). Pictures missing from the ZIP are simply left out.
-    Returns how many brands, products and ads were added.
-    """
-    doc, files = _read_zip(raw)
-    good = _good_pictures(files, storage)
+    def __init__(self, good: dict[str, StoredImage], add: Callable[[StoredImage], File]) -> None:
+        self._good = good
+        self._add = add
+        self._files: dict[str, File] = {}
 
-    def key(value: object) -> str | None:
-        return value if isinstance(value, str) and value in good else None
+    def file(self, key: object) -> File | None:
+        if not isinstance(key, str) or key not in self._good:
+            return None
+        if key not in self._files:
+            self._files[key] = self._add(self._good[key])
+        return self._files[key]
 
+    def key(self, key: object) -> str | None:
+        file = self.file(key)
+        return file.storage_key if file else None
+
+
+def _add_contents(
+    session: Session, workspace_id: int, user_id: int, doc: dict[str, Any], pictures: _Pictures
+) -> dict[str, int]:
+    """Add the document's brands, products and ads to this workspace; only good pictures are kept."""
+    brands, products = BrandRepository(session), ProductRepository(session)
+    brand_name = _FreeNames(200, partial(brands.name_taken, workspace_id))
+    product_names: dict[int, _FreeNames] = {}
     brand_map: dict[Any, int] = {}
     for item in [i for i in doc.get("brands", []) if isinstance(i, dict)]:
         name = _text(item.get("name"), 200)
         if not name:
             continue
+        archived = bool(item.get("is_archived"))
         brand = Brand(
-            user_id=user.id,
-            name=name,
-            primary_colors=_strings(item.get("primary_colors")),
-            secondary_colors=_strings(item.get("secondary_colors")),
+            workspace_id=workspace_id,
+            user_id=user_id,
+            name=name if archived else brand_name(name),
+            primary_colors=_colors(item.get("primary_colors")),
+            secondary_colors=_colors(item.get("secondary_colors")),
             fonts=_strings(item.get("fonts")),
-            logo_path=key(item.get("logo_key")),
+            logo_file=pictures.file(item.get("logo_key")),
             tone_notes=_text(item.get("tone_notes"), 5000),
-            is_archived=bool(item.get("is_archived")),
+            is_archived=archived,
         )
-        db.add(brand)
-        db.flush()
+        session.add(brand)
+        session.flush()
         brand_map[item.get("id")] = brand.id
 
     product_map: dict[Any, int] = {}
@@ -340,24 +339,27 @@ def restore_backup(db: Session, user: User, raw: bytes, storage: Storage) -> dic
         name = _text(item.get("name"), 300)
         if not name or item.get("brand_id") not in brand_map:
             continue
-        specs = item.get("specs")
-        product = Product(
-            brand_id=brand_map[item["brand_id"]],
-            name=name,
-            description=_text(item.get("description"), 5000),
-            price=_money(item.get("price")),
-            original_price=_money(item.get("original_price")),
-            currency=(_text(item.get("currency"), 3) or "BDT"),
-            unit=_text(item.get("unit"), 50),
-            specs=specs if isinstance(specs, dict) else {},
-            allowed_claims=_strings(item.get("allowed_claims")),
-            key_features=_strings(item.get("key_features")),
-            image_path=key(item.get("image_key")),
-            image_sha256=_text(item.get("image_sha256"), 64),
-            is_archived=bool(item.get("is_archived")),
+        brand_id, archived = brand_map[item["brand_id"]], bool(item.get("is_archived"))
+        free_name = product_names.setdefault(
+            brand_id, _FreeNames(300, partial(products.name_taken, workspace_id, brand_id))
         )
-        db.add(product)
-        db.flush()
+        product = Product(
+            workspace_id=workspace_id,
+            brand_id=brand_id,
+            name=name if archived else free_name(name),
+            description=_text(item.get("description"), 5000),
+            **_prices(item),
+            unit=_text(item.get("unit"), 50),
+            specs=_specs(item.get("specs")),
+            key_features=_strings(item.get("key_features")),
+            is_archived=archived,
+        )
+        product.allow_claims(_strings(item.get("allowed_claims")), user_id)
+        photo = pictures.file(item.get("image_key"))
+        if photo is not None:
+            product.photo = photo
+        session.add(product)
+        session.flush()
         product_map[item.get("id")] = product.id
 
     added_ads = 0
@@ -369,24 +371,116 @@ def restore_backup(db: Session, user: User, raw: bytes, storage: Storage) -> dic
             scene = dict(scene)
             for name in ("photo_key", "logo_key", "background"):
                 value = scene.get(name)
-                if isinstance(value, str) and value.removeprefix("ai:") not in good:
+                if isinstance(value, str) and pictures.key(value.removeprefix("ai:")) is None:
                     scene[name] = None
             if scene.get("product_id") in product_map:
                 scene["product_id"] = product_map[scene["product_id"]]
             else:
                 scene.pop("product_id", None)
-        db.add(
-            Ad(
-                product_id=product_map[item["product_id"]],
-                headline=_text(item.get("headline"), 300),
-                caption=_text(item.get("caption"), 5000),
-                description=_text(item.get("description"), 5000),
-                language=(_text(item.get("language"), 10) or "en"),
-                template_name=_text(item.get("template_name"), 100),
-                rendered_image_path=key(item.get("rendered_image_key")),
-                scene=scene,
-                status=AdStatus.DRAFT,
-            )
+        ad = Ad(
+            workspace_id=workspace_id,
+            product_id=product_map[item["product_id"]],
+            headline=_text(item.get("headline"), 300),
+            caption=_text(item.get("caption"), 5000),
+            description=_text(item.get("description"), 5000),
+            language=(_text(item.get("language"), 10) or Language.EN),
+            template_name=_text(item.get("template_name"), 100),
         )
+        session.add(ad)
+        add_version(ad, user_id, VersionContent(scene, None, pictures.file(item.get("rendered_image_key")), None))
         added_ads += 1
     return {"brands": len(brand_map), "products": len(product_map), "ads": added_ads}
+
+
+class AccountDataService:
+    """Backup, restore and account deletion for one request.
+
+    Args:
+        units: Opens a unit of work (one transaction, events published after commit).
+        storage: Where pictures are kept; may be remote, so it is only called between units of work.
+    """
+
+    def __init__(self, units: Callable[[], UnitOfWork], storage: Storage) -> None:
+        """Keep the request's resources."""
+        self._units = units
+        self._storage = storage
+
+    def backup(self, user_id: int) -> Picture:
+        """Everything in the workspace, as a ZIP they can keep and restore later. The password is never in it."""
+        with self._units() as uow:
+            owned = AccountDataRepository(uow.session).owned_by(_account(uow, user_id), [scope(uow, user_id)])
+            document, keys = backup_document(owned), file_keys(owned)
+        data = _backup_zip(document, keys, self._storage)
+        with self._units() as uow:
+            uow.record(DomainEvent(events.BACKUP_DOWNLOADED, user_id, workspace_id=scope(uow, user_id)))
+            uow.commit()
+        return Picture(data, "application/zip", filename=f"adbanao-backup-{datetime.now(UTC):%Y-%m-%d}.zip")
+
+    def restore(self, user_id: int, raw: bytes) -> dict[str, int]:
+        """Add the brands, products and ads from a backup to the workspace. Nothing existing is changed or removed.
+
+        A brand or product whose name is in use comes back as "Name (2)".
+        Ads come back as drafts (they have to be checked again). Pictures missing from the ZIP are simply left out.
+
+        Returns:
+            How many brands, products and ads were added.
+
+        Raises:
+            BadRequestError: The file is not a backup this app can read.
+            ConflictError: Somebody took one of the names while the backup was being added.
+        """
+        doc, files = _read_zip(raw)
+        good = _good_pictures(files, self._storage)
+        with self._units() as uow:
+            try:
+                workspace_id = scope(uow, user_id)
+                pictures = _Pictures(good, partial(register, uow, workspace_id, user_id))
+                counts = _add_contents(uow.session, workspace_id, user_id, doc, pictures)
+            except IntegrityError as exc:
+                raise ConflictError(NAME_TAKEN_MEANWHILE) from exc
+            detail = f"{counts['brands']} brands, {counts['products']} products, {counts['ads']} ads"
+            uow.record(DomainEvent(events.BACKUP_RESTORED, user_id, detail, workspace_id=workspace_id))
+            uow.commit()
+        return counts
+
+    def delete(self, user_id: int, password: str) -> None:
+        """Remove the person and every workspace they own. This cannot be undone.
+
+        The activity log keeps its lines but loses the link to the person; one line, with no name or email, records
+        that an account was deleted. Pictures go last, and only those no other account still uses.
+
+        Raises:
+            BadRequestError: The password is wrong.
+            ConflictError: The person is the only active admin, or owns a workspace that others work in.
+        """
+        with self._units() as uow:
+            user = _account(uow, user_id)
+            if not verify_password(password, user.password_hash or DUMMY_HASH):
+                raise BadRequestError("That password is not right.")
+            if user.role == Role.ADMIN and UserRepository(uow.session).count_active_admins() <= 1:
+                raise ConflictError("You are the only admin. Make someone else an admin before deleting this account.")
+            workspaces = WorkspaceRepository(uow.session)
+            owned_ids = workspaces.owned_ids(user_id)
+            if workspaces.any_shared(owned_ids):
+                raise ConflictError("Other people work in your workspace. Remove them before deleting this account.")
+            accounts = AccountDataRepository(uow.session)
+            keys = set(file_keys(accounts.owned_by(user, owned_ids)))
+            keys.update(FileRepository(uow.session).keys_of(user_id, owned_ids))  # also what no ad shows any more
+            accounts.erase(user, owned_ids)
+            uow.record(DomainEvent(events.ACCOUNT_DELETED, None, "an account was deleted"))
+            uow.commit()
+        for key in sorted(keys):
+            if not self._in_use(key):
+                self._storage.delete(key)
+
+    def _in_use(self, key: str) -> bool:
+        """Asked again for each picture, right before it goes: someone may have uploaded the same one meanwhile."""
+        with self._units() as uow:
+            return AccountDataRepository(uow.session).picture_in_use(key)
+
+
+def _account(uow: UnitOfWork, user_id: int) -> User:
+    user = UserRepository(uow.session).get(user_id)
+    if user is None:
+        raise NotFoundError("User not found")
+    return user

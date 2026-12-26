@@ -11,10 +11,14 @@ pytest.importorskip("httpx")
 from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
-from app.db.models import User
-from app.db.session import Base, SessionLocal, engine
-from app.main import app
+from app.db.models import OneTimeCode, User
+from app.db.session import Base, make_sessionmaker
 from app.providers.mail import MailError
+from tests.support.plugin import make_app, shared_engine
+
+app = make_app()
+engine = shared_engine()
+SessionLocal = make_sessionmaker(engine)
 
 PASSWORD = "blue-River-42"
 
@@ -33,7 +37,7 @@ def mail(monkeypatch):
     get_settings.cache_clear()
     sent = []
     monkeypatch.setattr(
-        "app.api.v1.auth.send_mail", lambda settings, to, subject, text: sent.append((to, subject, text))
+        "app.services.auth.send_mail", lambda settings, to, subject, text: sent.append((to, subject, text))
     )
     yield sent
     get_settings.cache_clear()
@@ -69,7 +73,8 @@ def _code(sent):
 def _age_last_send(email, seconds):
     with SessionLocal() as db:
         user = db.query(User).filter_by(email=email).one()
-        user.email_code_sent_at = datetime.now(UTC) - timedelta(seconds=seconds)
+        for sent in db.query(OneTimeCode).filter_by(user_id=user.id):
+            sent.sent_at = datetime.now(UTC) - timedelta(seconds=seconds)
         db.commit()
 
 
@@ -90,7 +95,7 @@ def test_signup_emails_a_code_and_the_right_code_confirms(mail):
     # until confirmed, nothing can be created
     r = c.post("/api/v1/brands", json={"name": "Shop"})
     assert r.status_code == 403
-    assert "Confirm your email" in r.json()["detail"]
+    assert "Confirm your email" in r.json()["error"]["message"]
     r = c.post("/api/v1/auth/email/verify", json={"code": _code(mail)})
     assert r.status_code == 200
     assert r.json()["needs_email_verification"] is False
@@ -119,11 +124,12 @@ def test_the_code_expires_and_resends_wait_a_minute(mail):
     code = _code(mail)
     with SessionLocal() as db:
         user = db.query(User).filter_by(email="ev_time@example.com").one()
-        user.email_code_expires_at = datetime.now(UTC) - timedelta(minutes=1)
+        sent = db.query(OneTimeCode).filter_by(user_id=user.id).one()
+        sent.sent_at = datetime.now(UTC) - timedelta(minutes=11)  # the code works for 10
         db.commit()
     r = c.post("/api/v1/auth/email/verify", json={"code": code})
     assert r.status_code == 400
-    assert "expired" in r.json()["detail"]
+    assert "expired" in r.json()["error"]["message"]
 
 
 @pytest.mark.tc("API-EMAIL-005")
@@ -137,7 +143,7 @@ def test_if_the_email_cannot_be_sent_sign_up_still_works_and_send_again_says_so(
     def broken(*args):
         raise MailError("the mail key or sender was rejected")
 
-    monkeypatch.setattr("app.api.v1.auth.send_mail", broken)
+    monkeypatch.setattr("app.services.auth.send_mail", broken)
     c, user = _signup("ev_fail")
     assert user["needs_email_verification"] is True
     _age_last_send("ev_fail@example.com", 120)

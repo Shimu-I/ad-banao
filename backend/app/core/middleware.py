@@ -12,6 +12,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.errors import error_body
 from app.core.request_context import REQUEST_ID_HEADER, clean_request_id, request_id_var
 
 access_log = logging.getLogger("app.access")
@@ -19,6 +20,19 @@ access_log = logging.getLogger("app.access")
 # Features no page uses; denying them means an injected script or a framed page cannot ask for them either.
 PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
 HSTS = "max-age=31536000; includeSubDomains"  # one year; no preload, which is hard to undo
+
+
+def _route_template(scope: Scope) -> str | None:
+    """The matched API route with its parameters unfilled (/api/v1/ads/{ad_id}), so lines can be grouped by route.
+
+    FastAPI puts the route without the prefix of its router in the scope, so the prefix is taken from the path.
+    None when no API route matched (a page, a file, an unknown address).
+    """
+    template: str | None = getattr(scope.get("route"), "path", None)
+    if template is None:
+        return None
+    prefix = scope["path"].split("/")[: -template.count("/")]
+    return "/".join(prefix) + template
 
 
 class RequestIdMiddleware:
@@ -49,17 +63,24 @@ class RequestIdMiddleware:
         try:
             await self.app(scope, receive, send_with_id)
         finally:
+            duration_ms = round((time.perf_counter() - started) * 1000, 1)
+            user_id = scope["state"].get("user_id")  # set by get_current_session
             # The path only: a query string can carry things that must not reach the logs.
             access_log.info(
-                "%s %s -> %s",
+                "%s %s -> %s in %s ms, user %s",
                 scope["method"],
                 scope["path"],
                 status,
+                duration_ms,
+                "-" if user_id is None else user_id,
                 extra={
                     "method": scope["method"],
                     "path": scope["path"],
+                    "route": _route_template(scope),
                     "status": status,
-                    "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+                    "duration_ms": duration_ms,
+                    "user_id": user_id,
+                    "user_public_id": scope["state"].get("user_public_id"),
                 },
             )
             request_id_var.reset(token)
@@ -105,7 +126,7 @@ class BodySizeLimitMiddleware:
 
     async def _refuse(self, scope: Scope, send: Send) -> None:
         request_id = scope.get("state", {}).get("request_id", "-")
-        body = json.dumps({"detail": self._detail(), "code": "too_large", "request_id": request_id}).encode()
+        body = json.dumps(error_body(request_id, "too_large", self._detail())).encode()
         headers = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
         # Closing the connection tells the client to stop sending the rest of the body.
         headers.append((b"connection", b"close"))
@@ -132,26 +153,29 @@ class SecurityHeadersMiddleware:
             hsts: Send Strict-Transport-Security (production only).
         """
         self.app = app
-        self.csp = csp
-        self.hsts = hsts
+        self.headers = {
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": csp,
+            "X-Frame-Options": "DENY",  # for browsers that predate frame-ancestors
+            "Referrer-Policy": "strict-origin-when-cross-origin",
+            "Permissions-Policy": PERMISSIONS_POLICY,
+        }
+        if hsts:
+            self.headers["Strict-Transport-Security"] = HSTS
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Pass the call on and add the headers to the response start."""
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        policy = self.csp
+        # The answer to an unexpected error is written outside this middleware; its handler reads the headers here.
+        scope.setdefault("state", {})["security_headers"] = self.headers
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                headers.setdefault("X-Content-Type-Options", "nosniff")
-                headers.setdefault("Content-Security-Policy", policy)
-                headers.setdefault("X-Frame-Options", "DENY")  # for browsers that predate frame-ancestors
-                headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-                headers.setdefault("Permissions-Policy", PERMISSIONS_POLICY)
-                if self.hsts:
-                    headers.setdefault("Strict-Transport-Security", HSTS)
+                for name, value in self.headers.items():
+                    headers.setdefault(name, value)
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
@@ -247,7 +271,7 @@ class CsrfMiddleware:
             return None
         sent = headers.get(CSRF_HEADER)
         if not token or not sent or not secrets.compare_digest(token.encode(), sent.encode()):
-            return "csrf_token"
+            return "csrf_failed"
         return None
 
     def _cookie(self, value: str) -> str:
@@ -260,9 +284,9 @@ class CsrfMiddleware:
         return "; ".join(parts)
 
     async def _refuse(self, scope: Scope, send: Send, code: str, has_token: bool) -> None:
-        detail = "The request did not come from this site's own page. Reload the page and try again."
+        message = "The request did not come from this site's own page. Reload the page and try again."
         request_id = scope.get("state", {}).get("request_id", "-")
-        body = json.dumps({"detail": detail, "code": code, "request_id": request_id}).encode()
+        body = json.dumps(error_body(request_id, code, message)).encode()
         out = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]
         if not has_token:  # a client that lost the cookie gets a new one with the refusal, so its retry can work
             out.append((b"set-cookie", self._cookie(secrets.token_urlsafe(32)).encode()))

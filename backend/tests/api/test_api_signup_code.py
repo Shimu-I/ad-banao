@@ -99,7 +99,7 @@ def test_an_expired_code_is_refused_and_a_new_one_works(anonymous, mail_sink, cl
     done = anonymous.post(VERIFY, json={"signup_token": token, "code": new})
 
     assert expired.status_code == 400
-    assert "expired" in expired.json()["detail"]
+    assert "expired" in expired.json()["error"]["message"]
     assert resent.status_code == 204
     assert done.status_code == 201
     assert _user(db_session, email).email_verified_at is not None
@@ -162,7 +162,7 @@ def test_an_unknown_or_old_attempt_says_to_start_again(anonymous, mail_sink, clo
     assert unknown.status_code == 404
     assert old.status_code == 404
     assert resend_old.status_code == 404
-    assert "Fill in the form again" in old.json()["detail"]
+    assert "Fill in the form again" in old.json()["error"]["message"]
 
 
 def test_an_address_that_already_has_an_account_is_refused_before_any_email(anonymous, new_client, mail_sink):
@@ -182,7 +182,7 @@ def test_when_the_email_cannot_be_sent_nothing_is_kept(anonymous, mail_sink, mon
     def broken(*_args, **_kwargs):
         raise MailError("down")
 
-    monkeypatch.setattr("app.api.v1.auth.send_mail", broken)
+    monkeypatch.setattr("app.services.auth.send_mail", broken)
     email = unique_email("nomail")
 
     response = anonymous.post(SIGNUP, json={"email": email, "password": PASSWORD, "display_name": "Mita"})

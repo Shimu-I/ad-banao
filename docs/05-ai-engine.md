@@ -17,7 +17,7 @@ plain code in the browser from the same facts (`postText.ts`), not by AI.
 
 ## Ad words (grounded generation)
 
-`app/domain/generation.py` (pure) with adapters in `app/providers/llm.py` (the only network code).
+`app/domain/generation.py` (pure) with adapters in `app/providers/llm.py`, called through the AI router (below).
 
 1. Build the **facts** from the product and brand: name, price, original price, discount percent, unit, key features,
    specs, allowed claims, brand tone.
@@ -26,7 +26,8 @@ plain code in the browser from the same facts (`postText.ts`), not by AI.
 4. **Fact check** (`app/domain/grounding.py`): numbers not in the facts (unit conversions and the rounded discount are
    allowed), wrong currency, links, email addresses and phone numbers, risky claims ("best", "cheapest", "guaranteed",
    health claims, free delivery) unless the user wrote them, and rude words.
-5. A reply that fails is rejected and the next provider is tried: Gemini first, then Groq (whichever has a key).
+5. A reply that fails is rejected and the next provider is tried: Gemini, Groq, OpenRouter, then Cloudflare (whichever has a
+   key).
 6. If none passes, plain template text is used and labelled `basic`, with the reasons as warnings.
 
 | Setting | Default | Note |
@@ -34,15 +35,44 @@ plain code in the browser from the same facts (`postText.ts`), not by AI.
 | `GEMINI_API_KEY`, `GROQ_API_KEY` | empty | Free keys, never committed |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Change first if calls fail: providers retire models early |
 | `GROQ_MODEL` | `openai/gpt-oss-120b` | JSON mode; its `reasoning` field is ignored |
+| `OPENROUTER_API_KEY` | empty | Free key, never committed |
+| `OPENROUTER_MODEL` | `google/gemma-4-31b-it:free` | Only ids ending in `:free` are accepted; the free list changes often |
+| `AI_CLOUDFLARE_TEXT_MODEL` | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Must be a model with JSON mode; uses the `CLOUDFLARE_*` keys below |
 | `AI_FAKE` | `false` | Tests and demos: a fake provider, no network |
 
 `GET /health/providers` shows which providers are configured and their model names, without calling them.
 
+## AI router
+
+`app/ai/router.py` decides which provider answers a task (ad words, photo check) and `app/ai/setup.py` builds it from the
+settings. Decision record: [ADR 0021](adr/0021-ai-router-with-daily-budgets-and-health.md).
+
+- **Order:** the task's chain, from left to right; a provider without a key is left out.
+- **Budget:** each call is counted per provider and UTC day before it is made. A used-up provider is not called.
+- **Health:** a provider is skipped for the rest of the day, for that task, after a quota error (HTTP 429) or two failures
+  in a row.
+- **Shape:** each reply must fit the task's Pydantic schema (`app/ai/schemas.py`). One that does not gets one repair call.
+- The counts are in the memory of the process: a restart forgets them until P7-13.
+
+| Setting | Default | Note |
+| --- | --- | --- |
+| `AI_COPY_CHAIN` | `gemini,groq,openrouter,cloudflare` | Ad words |
+| `AI_VISION_CHAIN` | `cloudflare,gemini` | Photo check. Empty turns it off |
+| `AI_GEMINI_DAILY_BUDGET` | `500` | A guess: Google shows the project's real limit only in AI Studio |
+| `AI_GROQ_DAILY_BUDGET` | `100` | Groq's free limit for `gpt-oss-120b` (checked 2026-12-25) |
+| `AI_OPENROUTER_DAILY_BUDGET` | `50` | OpenRouter's free limit for an account that never bought credit |
+| `AI_CLOUDFLARE_DAILY_BUDGET` | `60` | About half of the free 10,000 Neurons; the rest is for backgrounds |
+
 ## Photo check (vision)
 
-`app/providers/vision.py` sends a shrunk copy of an uploaded photo to Gemini and asks whether it is suitable for a
-public ad. Nothing is kept. Without a key, at the free limit or on a network problem the result is "off" or "failed"
-and the upload carries on with a note that the photo was not checked.
+`app/providers/vision.py` sends a shrunk copy of an uploaded photo to Cloudflare (`AI_CLOUDFLARE_VISION_MODEL`,
+default `@cf/meta/llama-3.2-11b-vision-instruct`), or to Gemini if that fails, and asks whether it is suitable for a public
+ad. Nothing is kept. Without a key, at the free limit or on a network problem the result is "off" or "failed"
+and the upload carries on, with a note that the photo was not checked when it failed.
+
+**Once per Cloudflare account:** the owner must accept Meta's licence and use policy for the vision model by sending it the
+prompt `agree` ([steps](https://developers.cloudflare.com/workers-ai/guides/tutorials/llama-vision-tutorial/)). The app never
+does this. Until then Cloudflare refuses the check and Gemini is used, or the photo is marked "not checked".
 
 ## Rude-word filter
 
@@ -51,12 +81,12 @@ text. It tolerates simple disguises and matches whole words. It is a safety net,
 
 ## AI backgrounds (optional)
 
-`app/domain/ai_background.py` asks Cloudflare Workers AI (FLUX.1 schnell) for a backdrop in one of six moods (festive,
+`app/providers/backgrounds.py` asks Cloudflare Workers AI (FLUX.1 schnell) for a backdrop in one of six moods (festive,
 minimal, nature, luxury, summer, watercolour), with "no text, no logos, no people, no products" in every prompt. The
 photo and price are drawn on top by the renderer, unchanged. Off until `CLOUDFLARE_ACCOUNT_ID` and
-`CLOUDFLARE_API_TOKEN` are set; `AI_BACKGROUND_DAILY_LIMIT` (default 5) per person per day; a failed try does not
-count. The fallback is the plain template colour or a built-in picture. The network call moves into a provider
-adapter in P2-11.
+`CLOUDFLARE_API_TOKEN` are set; `AI_BACKGROUND_DAILY_LIMIT` (default 5) per person per UTC day, counted in `ai_usage` by
+`app/services/quotas.py` ([ADR 0032](adr/0032-daily-ai-allowance-in-the-database.md)); a failed try does not
+count. The fallback is the plain template colour or a built-in picture. The moods and the prompt are in `app/domain/ai_background.py` (pure).
 
 ## Free services and tools
 
@@ -65,7 +95,7 @@ the browser or on our free hosting.
 
 | Job | Use | Avoid |
 | --- | --- | --- |
-| Ad words | Gemini and Groq free tiers | Hosting our own model |
+| Ad words | Gemini, Groq, OpenRouter (`:free` models) and Cloudflare Workers AI free tiers | Hosting our own model |
 | Render the ad | Pillow on the server, from the scene | |
 | Backgrounds | Template colours, built-in pictures, optional FLUX schnell | Licences that need a paid "extended" plan |
 | Background removal | BiRefNet-lite (MIT) in the browser; off unless the build sets `VITE_FEATURE_CUTOUT=true` (220 MB first download; hidden since P0-05) | RMBG 2.0 (non-commercial), IMG.LY (AGPL) |
@@ -78,5 +108,5 @@ The full tool survey (licences checked, traps found) and the original options st
 
 ## Planned
 
-The AI router with task chains, health, quotas and adapters (P2-11); a structured planner that proposes a design spec
+A structured planner that proposes a design spec
 with a rules fallback (P5-04); Bangla rendering with Raqm and golden images (P5-05); an advisory vision critic (P6-06).

@@ -1,12 +1,20 @@
-"""Create notifications. The caller commits, so a notification is saved together with what caused it."""
+"""Notifications: creating them for others, and NotificationService for the person who reads them.
 
-from collections.abc import Iterable
+`notify` and `notify_admins` work in the caller's transaction, so a notification is saved together with what caused it.
+"""
 
-from sqlalchemy import select
+from collections.abc import Callable, Iterable
+from datetime import UTC, datetime
+
 from sqlalchemy.orm import Session
 
-from app.db.models import Notification, User
-from app.domain.roles import ROLE_ADMIN
+from app.core.errors import NotFoundError
+from app.db.models import Notification
+from app.domain.catalog import Role
+from app.domain.pagination import cut_page
+from app.repositories import NotificationRepository, UserRepository
+from app.schemas.notifications import NotificationList, NotificationListQuery, NotificationRead
+from app.services.uow import UnitOfWork
 
 KIND_MESSAGE = "message"  # written by an admin
 KIND_SIGNUP = "signup"  # a new person joined (for admins)
@@ -22,12 +30,57 @@ def notify(db: Session, user_ids: Iterable[int], title: str, body: str = "", kin
     return count
 
 
-def active_user_ids(db: Session) -> list[int]:
-    """Every active account."""
-    return list(db.scalars(select(User.id).where(User.is_active.is_(True))))
-
-
 def notify_admins(db: Session, title: str, body: str = "", kind: str = KIND_MESSAGE) -> int:
     """Tell every active admin."""
-    ids = db.scalars(select(User.id).where(User.is_active.is_(True), User.role == ROLE_ADMIN))
-    return notify(db, list(ids), title, body, kind)
+    return notify(db, UserRepository(db).active_ids(Role.ADMIN), title, body, kind)
+
+
+class NotificationService:
+    """The bell for one request: a person's own notifications.
+
+    Args:
+        units: Opens a unit of work (one transaction).
+    """
+
+    def __init__(self, units: Callable[[], UnitOfWork]) -> None:
+        """Keep the unit of work factory."""
+        self._units = units
+
+    def page(self, user_id: int, query: NotificationListQuery) -> NotificationList:
+        """One page of this person's notifications, newest first, and how many are unread in all."""
+        with self._units() as uow:
+            repository = NotificationRepository(uow.session)
+            found = repository.newest(user_id, before=query.cursor, limit=query.limit + 1)
+            notes, next_cursor = cut_page(found, query.limit, lambda note: note.id)
+            items = [
+                NotificationRead(
+                    id=n.id,
+                    title=n.title,
+                    body=n.body,
+                    kind=n.kind,
+                    created_at=n.created_at,
+                    read=n.read_at is not None,
+                )
+                for n in notes
+            ]
+            return NotificationList(items=items, next_cursor=next_cursor, unread=repository.count_unread(user_id))
+
+    def mark_all_read(self, user_id: int) -> None:
+        """Mark every notification of this person read."""
+        with self._units() as uow:
+            NotificationRepository(uow.session).mark_all_read(user_id, datetime.now(UTC))
+            uow.commit()
+
+    def mark_read(self, user_id: int, notification_id: int) -> None:
+        """Mark one notification read; one that was read before keeps its first time.
+
+        Raises:
+            NotFoundError: There is none, or it belongs to someone else.
+        """
+        with self._units() as uow:
+            note = NotificationRepository(uow.session).get(notification_id)
+            if note is None or note.user_id != user_id:
+                raise NotFoundError("Notification not found.")
+            if note.read_at is None:
+                note.read_at = datetime.now(UTC)
+                uow.commit()

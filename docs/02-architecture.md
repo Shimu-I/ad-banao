@@ -13,7 +13,7 @@ flowchart LR
         App[FastAPI API<br/>+ React app at /next/<br/>+ old pages at /]
     end
     App --> DB[(PostgreSQL<br/>Supabase free)]
-    App --> LLM[Gemini, Groq<br/>ad words, photo check]
+    App --> LLM[Gemini, Groq, OpenRouter, Cloudflare<br/>ad words, photo check]
     App --> Img[Cloudflare FLUX<br/>optional backgrounds]
     App --> Mail[Gmail Apps Script, or SMTP, Mailjet, Brevo<br/>sign-up codes]
 ```
@@ -54,9 +54,9 @@ sequenceDiagram
     G-->>A: Words (or labelled basic text)
     A->>R: Scene -> PNG
     U->>W: Edit, verify, approve
-    W->>A: PATCH ad (new content hash, approval cleared)
-    W->>A: POST verify -> report
-    W->>A: POST approve (refused unless the latest report is current and verified)
+    W->>A: PATCH ad (new version, not approved yet)
+    W->>A: POST verify -> check run
+    W->>A: POST approve (refused unless the latest run is current and verified)
     W->>A: GET download (refused unless approved content matches)
 ```
 
@@ -74,21 +74,25 @@ stateDiagram-v2
     needs_fix --> draft: any edit
 ```
 
-An approval is valid only while the ad's content hash equals the approved content hash
-([ADR 0004](adr/0004-approval-tied-to-content-hash.md)). Task P3-07 replaces this with immutable ad versions, each with
-its own approval ([ADR 0011](adr/0011-immutable-ad-versions.md)).
+Every edit adds an ad version, and a check and an approval belong to one version. Only an approved current version can be
+downloaded. The status is not stored: the view `v_ad_state` works it out from the current version's approval and latest
+check run ([ADR 0031](adr/0031-check-runs-and-ad-state.md)). Going back to an earlier version copies it into a new one, which is a draft again
+([ADR 0011](adr/0011-immutable-ad-versions.md), [ADR 0030](adr/0030-ad-versions-in-practice.md)).
 
 ## Code layout today
 
 | Folder | What is in it |
 | --- | --- |
-| `backend/app/api/v1/` | Routers: auth, admin, brands, products, ads, health. Some still hold logic and queries (moved out in P2) |
+| `backend/app/api/v1/` | Routers: auth, admin, brands, products, ads, health. The ads, brands, products, auth and admin routers are HTTP only (P2-05 to P2-07); account, notifications and reports still query the database themselves |
+| `backend/app/services/` | Use cases on a unit of work: `ads.py` (AdService), `catalogue.py` (CatalogueService), `auth.py` (AuthService), `profile.py` (ProfileService), `account_data.py` (AccountDataService: backup, restore, account deletion), `notifications.py` (NotificationService), `reports.py` (ReportService), `admin.py` (AdminService), `admin_stats.py` (AdminStatsService), `uow.py`, `activity_log.py` (events after commit), `uploads.py`, `text_checks.py`, and the helpers behind them |
+| `backend/app/jobs/` | `queue.py` (claim, heartbeat, retry on the `jobs` table) and `worker.py` (one thread started with the app on PostgreSQL); what a job does is in `services/ad_jobs.py` and, for the daily clean-up, `services/file_cleanup.py` |
+| `backend/app/repositories/` | Owner-scoped queries with eager loading: users, sessions, brands, products, ads, emailed codes, notifications, problem reports, `account_data.py` (everything of one person, for backup and deletion); for admins only: `admin_stats.py` (read model behind the dashboard numbers), `admin_users.py`, `activity.py` |
 | `backend/app/domain/` | Pure logic: normalising, grounding, generation, moderation, images, roles, security, records (Protocols) |
-| `backend/app/providers/` | Network adapters: LLM (Gemini, Groq), mail (Gmail Apps Script, SMTP, Mailjet, Brevo), vision (Gemini) |
-| `backend/app/rendering/` | Scene, layout, templates, backgrounds, fonts: scene -> PNG |
-| `backend/app/verification/` | The ad checks (price, claims, brand, integrity) |
+| `backend/app/providers/` | Network adapters: LLM (Gemini, Groq, OpenRouter, Cloudflare), AI backgrounds (Cloudflare), mail (Gmail Apps Script, SMTP, Mailjet, Brevo), vision (Cloudflare, Gemini) |
+| `backend/app/rendering/` | Scene, layout, templates, backgrounds, fonts; `drawing.py` turns a saved scene into a PNG. `render()` returns the PNG and typed warnings (`photo_unreadable`, `background_unreadable`, `logo_unreadable`), which are also logged; any other fault is raised. One ad at a time is drawn inside requests (`AppResources.drawing_turn`) and one in the job worker |
+| `backend/app/verification/` | The ad checks (price, claims, brand, integrity: the ad uses the product's own photo, which is stored and can be read) |
 | `backend/app/storage/` | Photo storage: local folder, database, S3 |
-| `backend/app/db/` | Models, session, URL helper, activity log |
+| `backend/app/db/` | Models, session, URL helper, audit log |
 | `backend/app/core/` | Settings, logging, errors, request-id middleware |
 | `backend/app/schemas/` | Request and response models |
 | `backend/alembic/` | Migrations |
@@ -127,4 +131,4 @@ Decision record: [ADR 0009](adr/0009-layered-backend-and-import-contracts.md).
 - `import-linter` enforces both rules (`[tool.importlinter]` in `pyproject.toml`, run by `make lint` and CI). Today's
   exceptions are listed there, each with the task that removes it; the list may only shrink.
 - Web features never import another feature's internals; they use `shared/` or the feature's `index.ts`.
-- Network calls never happen inside an open database transaction; long AI calls become jobs (P2-08).
+- Network calls never happen inside an open database transaction; long AI calls run as jobs when the client asks (the create page does).

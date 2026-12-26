@@ -22,6 +22,8 @@ from PIL import Image
 from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
 
+from tests.support.plugin import use_ai_providers
+
 PHOTO_WIDTH, PHOTO_HEIGHT = 4928, 3264  # 16.1 MP, the REG-003 photo (as scripts/big_photo_check.py)
 EDITS = 5
 MEMORY_BUDGET = 150 * 1024 * 1024  # REG-003: RSS may grow at most 150 MB over the whole run
@@ -67,9 +69,9 @@ def _product(client, photo: bytes, content_type: str = "image/png", brand_name: 
 
 
 @pytest.fixture
-def no_ai(monkeypatch: pytest.MonkeyPatch) -> None:
+def no_ai(app_client, monkeypatch: pytest.MonkeyPatch) -> None:
     """Basic text only: no AI provider is called."""
-    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [])
+    use_ai_providers(app_client.app, monkeypatch, [])
 
 
 def _rss() -> int | None:
@@ -151,14 +153,14 @@ def test_a_16_megapixel_photo_and_five_edits_stay_within_150_mb(app_client, no_a
 
 
 @pytest.mark.tc("REG-005", "API-QUOTA-001")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="P3-09")
 def test_the_ai_background_quota_survives_a_restart(app_client, no_ai, monkeypatch):
     from app.core.config import get_settings
     from app.domain import ai_background
+    from app.providers import backgrounds
 
     monkeypatch.setattr(ai_background, "_used", {}, raising=False)  # start clean; also after P3-09 removes it
-    monkeypatch.setattr(ai_background, "available", lambda: True)
-    monkeypatch.setattr(ai_background, "generate", lambda prompt: _png((1024, 1024), (200, 160, 40)))
+    monkeypatch.setattr(backgrounds, "available", lambda settings: True)
+    monkeypatch.setattr(backgrounds, "generate", lambda settings, prompt: _png((1024, 1024), (200, 160, 40)))
     client = _signed_up(app_client)
     ad = client.post(f"/api/v1/products/{_product(client, _png())['id']}/ads", json={}).json()
     paint = f"/api/v1/ads/{ad['id']}/ai-background"
@@ -171,14 +173,13 @@ def test_the_ai_background_quota_survives_a_restart(app_client, no_ai, monkeypat
 
     response = client.post(paint, json={"mood": mood})
     assert response.status_code == 429, "the daily limit was forgotten when the process restarted"
-    assert "today" in response.json()["detail"]
+    assert "today" in response.json()["error"]["message"]
 
 
 # --- REG-006 ------------------------------------------------------------------------------------------------------
 
 
 @pytest.mark.tc("REG-006", "IT-DB-004")
-@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception, reason="P3-04")
 def test_the_database_refuses_a_second_brand_with_the_same_name(db_session, model_factories):
     owner = model_factories.UserFactory.create_sync()
     model_factories.BrandFactory.create_sync(owner=owner, name="Rongdhonu")
@@ -192,9 +193,11 @@ def test_the_database_refuses_a_second_brand_with_the_same_name(db_session, mode
 
 
 @pytest.mark.tc("REG-007", "IT-REPO-001")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="P2-04")
 def test_the_ad_list_needs_at_most_three_statements(db_session, model_factories):
     from app.api.v1.ads import list_ads
+    from app.schemas.ads import AdListQuery
+    from app.services.ads import AdService
+    from app.services.uow import request_units
 
     owner = model_factories.UserFactory.create_sync()
     brand = model_factories.BrandFactory.create_sync(owner=owner)
@@ -210,7 +213,9 @@ def test_the_ad_list_needs_at_most_three_statements(db_session, model_factories)
 
     event.listen(db_session.bind, "before_cursor_execute", count)
     try:
-        ads = list_ads(product_id=None, limit=ADS_IN_LIST, offset=0, db=db_session, user=owner)
+        # a list reads no files and calls no AI, so storage, providers and settings stay empty
+        service = AdService(request_units(db_session), storage=None, providers=[], settings=None)
+        ads = list_ads(AdListQuery(limit=ADS_IN_LIST), service, user=owner).items
     finally:
         event.remove(db_session.bind, "before_cursor_execute", count)
 

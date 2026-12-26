@@ -44,6 +44,20 @@ def test_the_same_seed_builds_the_same_values(factory):
     assert first == second
 
 
+@pytest.mark.tc("REG-037")
+@pytest.mark.parametrize("factory", factories.ALL, ids=lambda factory: factory.__model__.__name__)
+def test_the_values_do_not_depend_on_the_clock(factory, clock):
+    def build():
+        factories.reseed(7)
+        row = factory.build()
+        return {column.key: getattr(row, column.key) for column in factory.__model__.__table__.columns}
+
+    first = build()
+    clock.shift(timedelta(days=1, seconds=1))
+
+    assert build() == first
+
+
 @pytest.mark.tc("UT-INFRA-001")
 def test_built_values_fit_the_columns():
     user = factories.UserFactory.build()

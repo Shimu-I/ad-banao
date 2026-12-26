@@ -15,7 +15,7 @@ function setup(handler: (method: string, path: string, body?: unknown) => unknow
 describe("admin: send a notification", () => {
   it("[UT-WEB-003] sends to everyone and clears the form", async () => {
     const { api, toast } = setup((method, path) =>
-      method === "POST" ? { sent: 4 } : path.endsWith("/sent") ? [] : null,
+      method === "POST" ? { sent: 4 } : path.endsWith("/sent") ? { items: [], next_cursor: null } : null,
     );
     fireEvent.change(screen.getByTestId("notify-title"), { target: { value: "Maintenance" } });
     fireEvent.click(screen.getByTestId("notify-send"));
@@ -30,7 +30,7 @@ describe("admin: send a notification", () => {
       if (path.startsWith("/admin/users")) {
         return { items: path.includes("known") ? [{ id: 9, email: "known@example.com", display_name: "K" }] : [] };
       }
-      return [];
+      return { items: [], next_cursor: null };
     });
     fireEvent.click(screen.getByTestId("notify-one"));
     fireEvent.change(screen.getByTestId("notify-title"), { target: { value: "Hi" } });
@@ -44,7 +44,7 @@ describe("admin: send a notification", () => {
   });
 
   it("[UT-WEB-003] asks for a title before sending", async () => {
-    const { api, toast } = setup(() => []);
+    const { api, toast } = setup(() => ({ items: [], next_cursor: null }));
     fireEvent.click(screen.getByTestId("notify-send"));
     await waitFor(() => expect(toast).toHaveBeenCalledWith("n.needTitle", true));
     expect(api).not.toHaveBeenCalledWith("POST", expect.anything(), expect.anything());

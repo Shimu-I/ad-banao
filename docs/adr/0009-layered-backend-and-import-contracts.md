@@ -43,5 +43,6 @@ that can be read and tested on its own. A rule that is only written down drifts;
 - Domain rules can be tested in milliseconds with no database or network, which the 95% domain coverage gate relies on.
 - Routers become short and uniform; error mapping lives in one place (P2-03).
 - More files and indirection: a feature touches a router, a service, a repository and sometimes a provider.
+- Update 2026-12-25 (P2-11): the last ignored imports are gone; the Cloudflare call is in `app/providers/backgrounds.py`.
 - Moving existing code is a series of refactors (P2-01 to P2-07, P2-11); each removes its own ignore entries.
 - Dev dependency: `import-linter` (BSD-2) with `grimp` (2 MB compiled wheel), approved by the owner on 2026-12-16.

@@ -12,8 +12,8 @@ from sqlalchemy import func, select, text
 
 from app.core.config import Settings, get_settings
 from app.db.models import User
-from app.main import create_app
 from app.providers.mail import send_mail
+from tests.support.plugin import make_app
 
 ROLLBACK_EMAIL = "rollback-probe@example.test"
 
@@ -48,7 +48,7 @@ def test_mail_sink_keeps_messages_and_the_test_route_returns_the_latest(mail_sin
     send_mail(settings, "seller@example.test", "Your code", "Code 222222")
     send_mail(settings, "other@example.test", "Hello", "Not for the seller")
 
-    with TestClient(create_app()) as client:
+    with TestClient(make_app()) as client:
         latest = client.get("/test/mail/latest", params={"to": "SELLER@example.test"})
         nobody = client.get("/test/mail/latest", params={"to": "nobody@example.test"})
 
@@ -66,9 +66,9 @@ def test_the_mail_route_does_not_exist_outside_test(monkeypatch, mail_sink, app_
     monkeypatch.setenv("APP_ENV", app_env)
     get_settings.cache_clear()
     if app_env == "production":
-        monkeypatch.setattr("app.main.check_production_settings", lambda settings: None)
+        monkeypatch.setattr("app.factory.check_production_settings", lambda settings: None)
 
-    with TestClient(create_app()) as client:
+    with TestClient(make_app()) as client:
         response = client.get("/test/mail/latest", params={"to": "seller@example.test"})
 
     assert response.status_code == 404

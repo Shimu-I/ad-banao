@@ -26,7 +26,7 @@ describe("report a problem", () => {
   it("[UT-WEB-003] shows the server's reason when the report is refused", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response(JSON.stringify({ detail: "Try again tomorrow." }), { status: 429 })),
+      vi.fn(async () => new Response(JSON.stringify({ error: { message: "Try again tomorrow." } }), { status: 429 })),
     );
     render(<ReportIssue />);
     fireEvent.click(screen.getByTestId("report-open"));

@@ -35,8 +35,8 @@ export function AdminNotify({
   const [recent, setRecent] = useState<Sent[]>([]);
 
   const loadRecent = useCallback(() => {
-    api<Sent[]>("GET", "/admin/notifications/sent")
-      .then((rows) => setRecent(Array.isArray(rows) ? rows : []))
+    api<{ items: Sent[] }>("GET", "/admin/notifications/sent")
+      .then((page) => setRecent(Array.isArray(page.items) ? page.items : []))
       .catch(() => {});
   }, [api]);
 

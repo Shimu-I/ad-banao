@@ -5,6 +5,7 @@ from typing import ClassVar
 
 import pytest
 
+from app.core.config import MailSettings, Settings
 from app.providers import mail
 
 
@@ -37,7 +38,11 @@ def _settings(**over):
         mailjet_secret_key="",
         brevo_api_key="",
     )
-    return SimpleNamespace(**{**base, **over})
+    flat = {**base, **over}
+    enabled = flat.pop("email_enabled")
+    # The settings shape the mail module reads: email_enabled and the mail group, every field at its default.
+    group = MailSettings.model_construct().model_dump() | {Settings.FLAT_NAMES[k][1]: v for k, v in flat.items()}
+    return SimpleNamespace(email_enabled=enabled, mail=SimpleNamespace(**group))
 
 
 @pytest.mark.tc("IT-MAIL-001")

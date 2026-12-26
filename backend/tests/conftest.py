@@ -2,12 +2,13 @@ import os
 import tempfile
 
 # Use a throwaway in-memory database and upload folder for every test run. This must
-# be set before the app modules are imported, because settings and the database
-# engine are created at import time.
+# be set before settings are first read (get_settings caches them); apps build their
+# engine from settings, and tests share one engine (tests.support.plugin.shared_engine).
 # Set TEST_DATABASE_URL (a PostgreSQL URL) to run the whole suite on PostgreSQL. CI runs both.
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "").strip()
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL or "sqlite://"
 os.environ["APP_ENV"] = "test"
+os.environ["APP_JOB_WORKER"] = "false"  # tests run jobs themselves; a worker thread would race with table resets
 os.environ["EMAIL_DNS_CHECK"] = "false"  # no network in tests; cases that need DNS inject a fake resolver
 os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="adbanao-test-uploads-")
 os.environ["ADMIN_EMAILS"] = (
@@ -18,11 +19,13 @@ os.environ["ADMIN_EMAILS"] = (
 for _name in (
     "GEMINI_API_KEY",
     "GROQ_API_KEY",
+    "OPENROUTER_API_KEY",
     "CLOUDFLARE_ACCOUNT_ID",
     "CLOUDFLARE_API_TOKEN",
     "MAILJET_API_KEY",
     "MAILJET_SECRET_KEY",
     "BREVO_API_KEY",
+    "SENTRY_DSN",
 ):
     os.environ[_name] = ""
 
@@ -37,7 +40,10 @@ def _clean_test_database():
         from sqlalchemy import text
 
         from app.db import models  # noqa: F401
-        from app.db.session import Base, engine
+        from app.db.session import Base
+        from tests.support.plugin import shared_engine
+
+        engine = shared_engine()
 
         Base.metadata.drop_all(bind=engine)
         with engine.begin() as conn:

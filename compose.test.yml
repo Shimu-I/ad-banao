@@ -30,6 +30,7 @@ x-api: &api
     GEMINI_API_KEY: ""
     GROQ_API_KEY: ""
     LOG_JSON: "false"
+    APP_RATE_LIMITS: "false"  # the suites sign up dozens of users from one address
     # The e2e admin (Selenium, Newman) and the demo admin (scripts/e2e_admin.py); development and test only.
     ADMIN_EMAILS: e2e-admin@adbanao.test=e2e-secret-word,admin@demo.adbanao.test=banao-demo-secret
 

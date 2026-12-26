@@ -4,7 +4,8 @@ Each check says one of three things: verified, issue found, or cannot verify. No
 - price: the price on the ad is the product's price now (and the unit matches).
 - claims: the words add no number, price, currency, contact or risky claim that the product details do not support.
 - brand: the brand name on the ad is the brand's name now.
-- integrity: the ad is drawn from the product's own photo, and that photo is still stored unchanged.
+- integrity: the ad is drawn from the product's own photo, and that photo is still stored unchanged
+  and can be read (otherwise the ad shows a drawn stand-in).
 Reading the words back out of the finished picture (OCR) is not built yet, so it is not listed and not claimed.
 Pure logic: no database or web imports.
 """
@@ -107,7 +108,9 @@ def _brand(scene: dict[str, Any], brand: BrandRecord) -> Outcome:
     return Outcome("brand", VERIFIED, None, f"Brand name {brand.name!r} matches.")
 
 
-def _integrity(scene: dict[str, Any], product: ProductRecord, photo_is_stored: bool) -> Outcome:
+def _integrity(
+    scene: dict[str, Any], product: ProductRecord, *, photo_is_stored: bool, photo_is_readable: bool
+) -> Outcome:
     if not scene.get("photo_key"):
         return Outcome("integrity", CANNOT, None, "The ad has no product photo to check.")
     if scene["photo_key"] != product.image_path:
@@ -126,18 +129,39 @@ def _integrity(scene: dict[str, Any], product: ProductRecord, photo_is_stored: b
             "The original photo is missing from storage.",
             "Upload the product photo again.",
         )
+    if not photo_is_readable:
+        return Outcome(
+            "integrity",
+            ISSUE,
+            "critical",
+            "The product photo could not be read.",
+            "Upload the product photo again, then create the ad again.",
+        )
     return Outcome("integrity", VERIFIED, None, "The ad uses your original photo, unchanged.")
 
 
 def verify_ad(
-    scene: dict[str, Any], product: ProductRecord, brand: BrandRecord, *, photo_is_stored: bool
+    scene: dict[str, Any],
+    product: ProductRecord,
+    brand: BrandRecord,
+    *,
+    photo_is_stored: bool,
+    photo_is_readable: bool = True,
 ) -> list[Outcome]:
-    """Run every built check on an ad's scene against the product and brand facts."""
+    """Run every built check on an ad's scene against the product and brand facts.
+
+    Args:
+        scene: The saved ad.
+        product: The product's details now.
+        brand: The brand's details now.
+        photo_is_stored: Whether the scene's photo is still in storage.
+        photo_is_readable: Whether the renderer can draw that photo; only looked at when it is stored.
+    """
     return [
         _price(scene, product),
         *_claims(scene, product, brand),
         _brand(scene, brand),
-        _integrity(scene, product, photo_is_stored),
+        _integrity(scene, product, photo_is_stored=photo_is_stored, photo_is_readable=photo_is_readable),
     ]
 
 

@@ -17,7 +17,7 @@ LYCHEE_VERSION := 0.24.2
 
 .PHONY: sonar-up sonar-token sonar
 # Targets CI calls (P1-09: every CI job runs a make target, so local and CI runs are the same commands).
-.PHONY: s3-test-server image-check lock-check start-scripts-check commit-messages web-build page-shots
+.PHONY: openapi s3-test-server image-check lock-check start-scripts-check commit-messages web-build page-shots
 .PHONY: help setup test test-pg lint fix run db-up db-viewer admin admin-secret seed db-down clean demo-tests coverage lock renovate-check docs-links traceability verify-fast verify verify-e2e verify-security security-tools evidence evidence-site evidence-tools mutation goldens-review goldens-approve
 
 help:  ## Show this list
@@ -55,6 +55,9 @@ s3-test-server:  ## Start a local S3 (moto) with the test bucket so the S3 stora
 
 image-check:  ## Build the API image and run it with production settings against a throw-away PostgreSQL (needs Docker)
 	$(PY) scripts/image_runtime_check.py --build
+
+openapi:  ## Update tests/contract/openapi.json after an intended API change (the reviewer sees it in the diff)
+	PYTHONPATH=backend $(PY) -m app.cli openapi --write
 
 lock-check:  ## Fail when a backend/requirements*.txt is not the compiled form of its .in (compiled copies in reports/lock/)
 	UV="$(UV)" sh scripts/check_locks.sh

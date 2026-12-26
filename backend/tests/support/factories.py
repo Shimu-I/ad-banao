@@ -10,6 +10,7 @@ same seed gives the same rows; the `seeded_random` fixture reseeds before every 
 from __future__ import annotations
 
 import hashlib
+import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, ClassVar, TypeVar
@@ -25,6 +26,7 @@ from app.db.models import (
     Brand,
     CheckModule,
     CheckResult,
+    File,
     Product,
     StoredFile,
     User,
@@ -32,6 +34,7 @@ from app.db.models import (
     VerificationCheck,
     VerificationReport,
 )
+from app.services.ad_versions import VersionContent, add_version
 
 SEED = 20261217
 EARLIEST = datetime(2025, 1, 1, tzinfo=UTC)
@@ -64,6 +67,11 @@ class ModelFactory(SQLAlchemyFactory[T]):
         return super().process_kwargs(**kwargs)
 
     @classmethod
+    def public_id(cls) -> uuid.UUID:
+        """A public id from the seeded Random, so the same seed gives the same rows."""
+        return uuid.UUID(int=cls.__random__.getrandbits(128))
+
+    @classmethod
     def moment(cls) -> datetime:
         """A timezone-aware instant in a fixed window, so it does not depend on today's date."""
         return cls.__faker__.date_time_between(EARLIEST, LATEST, tzinfo=UTC)
@@ -78,17 +86,24 @@ class UserFactory(ModelFactory[User]):
     """A normal, active user with a confirmed email address."""
 
     __model__ = User
-    role = "user"
-    language = "en"
-    is_active = True
-    phone = None
-    admin_secret_hash = None
-    avatar_path = None
+    platform_role = "user"
     email_code_hash = None
     email_code_expires_at = None
     email_code_sent_at = None
     email_code_tries = 0
-    password_hash = TEST_PASSWORD_HASH
+    language = "en"
+    status = "active"
+    canonical_email = None
+    phone = None
+    suspended_at = None
+
+    @classmethod
+    def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
+        """Give the account a password; it is kept in its own table, which polyfactory does not fill."""
+        kwargs.setdefault("password_hash", TEST_PASSWORD_HASH)
+        if "role" in kwargs:
+            kwargs["platform_role"] = kwargs.pop("role")
+        return super().process_kwargs(**kwargs)
 
     @classmethod
     def email(cls) -> str:
@@ -127,7 +142,9 @@ class UserSessionFactory(ModelFactory[UserSession]):
     """A signed-in browser, valid for 30 days."""
 
     __model__ = UserSession
-    admin_verified = False
+    admin_verified_at = None
+    user_agent = None
+    ip_hash = None
 
     @classmethod
     def parents(cls) -> dict[str, type[ModelFactory[Any]]]:
@@ -143,6 +160,12 @@ class UserSessionFactory(ModelFactory[UserSession]):
     def created_at(cls) -> datetime:
         """When the session started."""
         return cls.moment()
+
+    @post_generated
+    @classmethod
+    def last_seen_at(cls, created_at: datetime) -> datetime:
+        """Same as created_at."""
+        return created_at
 
     @post_generated
     @classmethod
@@ -170,20 +193,31 @@ class ActivityEventFactory(ModelFactory[ActivityEvent]):
         return cls.moment()
 
 
+def _with_archived_at(kwargs: dict[str, Any]) -> dict[str, Any]:
+    """`is_archived=True` as the tests write it; the column holds when it happened."""
+    if kwargs.pop("is_archived", False):
+        kwargs["archived_at"] = kwargs["archived_at"] or EARLIEST
+    return kwargs
+
+
 class BrandFactory(ModelFactory[Brand]):
     """A brand with one primary colour."""
 
     __model__ = Brand
-    secondary_colors: ClassVar[list[str]] = []
     fonts: ClassVar[list[str]] = []
-    logo_path = None
     tone_notes = None
-    is_archived = False
+    archived_at = None
 
     @classmethod
     def parents(cls) -> dict[str, type[ModelFactory[Any]]]:
         """Built when not given: `owner`."""
         return {"owner": UserFactory}
+
+    @classmethod
+    def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
+        """Give the brand its colours; they are kept in their own table, which polyfactory does not fill."""
+        kwargs.setdefault("primary_colors", cls.primary_colors())
+        return _with_archived_at(super().process_kwargs(**kwargs))
 
     @classmethod
     def name(cls) -> str:
@@ -207,23 +241,60 @@ class BrandFactory(ModelFactory[Brand]):
         return created_at
 
 
+class FileFactory(ModelFactory[File]):
+    """A stored product photo; give it a workspace, or none for a profile photo."""
+
+    __model__ = File
+    kind = "product_photo"
+    mime_type = "image/jpeg"
+    byte_size = 1000
+    width = 800
+    height = 800
+    deleted_at = None
+
+    @post_generated
+    @classmethod
+    def storage_key(cls, sha256: str) -> str:
+        """The key made from the hash."""
+        return f"products/{sha256}.jpg"
+
+    @classmethod
+    def created_at(cls) -> datetime:
+        """When it was stored."""
+        return cls.moment()
+
+
 class ProductFactory(ModelFactory[Product]):
     """A product with a price in taka (2 decimals) and two features."""
 
     __model__ = Product
-    original_price = None
-    currency = "BDT"
+    compare_at_price = None
     unit = None
-    specs: ClassVar[dict[str, Any]] = {}
-    allowed_claims: ClassVar[list[str]] = []
-    image_path = None
-    image_sha256 = None
-    is_archived = False
+    archived_at = None
 
     @classmethod
     def parents(cls) -> dict[str, type[ModelFactory[Any]]]:
         """Built when not given: `brand`."""
         return {"brand": BrandFactory}
+
+    @classmethod
+    def create_sync(cls, **kwargs: Any) -> Product:
+        """Save a product; `image_sha256=...` gives it a photo with that fingerprint, a file of its workspace."""
+        sha256 = kwargs.pop("image_sha256", None)
+        product = super().create_sync(**kwargs)
+        if sha256 is not None:
+            product.photo = FileFactory.create_sync(workspace_id=product.workspace_id, sha256=sha256)
+            cls.__session__.commit()
+        return product
+
+    @classmethod
+    def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
+        """Give the product its features and currency, which polyfactory leaves to other tables."""
+        kwargs.setdefault("currency", "BDT")
+        kwargs.setdefault("key_features", cls.key_features())
+        if "original_price" in kwargs:
+            kwargs["compare_at_price"] = kwargs.pop("original_price")
+        return _with_archived_at(super().process_kwargs(**kwargs))
 
     @classmethod
     def name(cls) -> str:
@@ -258,18 +329,32 @@ class ProductFactory(ModelFactory[Product]):
 
 
 class AdFactory(ModelFactory[Ad]):
-    """A draft ad with a headline and a content hash, not approved."""
+    """A draft ad with a headline and one version, not approved.
+
+    `scene`, `rendered_image_path` and `content_hash` go to the version, which only a saved ad has.
+    """
 
     __model__ = Ad
     caption = None
     description = None
     language = "en"
     template_name = None
-    rendered_image_path = None
-    scene = None
     status = AdStatus.DRAFT
-    approved_content_hash = None
-    approved_at = None
+
+    @classmethod
+    def create_sync(cls, **kwargs: Any) -> Ad:
+        """Save an ad and its version 1."""
+        scene, key = kwargs.pop("scene", None), kwargs.pop("rendered_image_path", None)
+        content_hash = kwargs.pop("content_hash", None) or cls.sha256()
+        ad = super().create_sync(**kwargs)
+        changed_at, status = ad.updated_at, ad.status
+        picture = None
+        if key is not None:
+            picture = FileFactory.create_sync(workspace_id=ad.workspace_id, kind="ad_render", storage_key=key)
+        add_version(ad, ad.product.brand.user_id, VersionContent(scene, content_hash, picture, None))
+        ad.updated_at, ad.status = changed_at, status
+        cls.__session__.commit()
+        return ad
 
     @classmethod
     def parents(cls) -> dict[str, type[ModelFactory[Any]]]:
@@ -280,11 +365,6 @@ class AdFactory(ModelFactory[Ad]):
     def headline(cls) -> str:
         """A short phrase."""
         return str(cls.__faker__.catch_phrase())[:300]
-
-    @classmethod
-    def content_hash(cls) -> str:
-        """Fingerprint of this version."""
-        return cls.sha256()
 
     @classmethod
     def created_at(cls) -> datetime:
@@ -308,10 +388,16 @@ class VerificationReportFactory(ModelFactory[VerificationReport]):
         """Built when not given: `ad`."""
         return {"ad": AdFactory}
 
+    @classmethod
+    def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
+        """Point the report at the ad's current version, which only a saved ad has."""
+        values = super().process_kwargs(**kwargs)
+        return {**values, "ad_version_id": values["ad"].current_version_id}
+
     @post_generated
     @classmethod
     def content_hash(cls, ad: Ad) -> str | None:
-        """The version the report covers: the ad's current one."""
+        """The content the report covers: the ad's current one."""
         return ad.content_hash
 
     @classmethod
@@ -381,7 +467,7 @@ def reseed(seed: int = SEED) -> None:
     """Reset every factory's Random and Faker (they share both) to `seed`."""
     ModelFactory.__faker__.unique.clear()
     ModelFactory.seed_random(seed)
-    for factory in ALL:
+    for factory in (*ALL, FileFactory):  # a file is only made for a product that asks for one
         factory.__random__ = ModelFactory.__random__
 
 

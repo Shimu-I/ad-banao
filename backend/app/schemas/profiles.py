@@ -12,6 +12,7 @@ from typing import Any, Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.domain.normalize import NormalizationError, parse_price, parse_unit, price_pair_problem
+from app.schemas.pagination import CursorPage, CursorQuery
 from app.schemas.types import DbId, UtcDateTime
 
 SUPPORTED_CURRENCIES = ("BDT", "USD", "EUR", "GBP", "INR")
@@ -396,3 +397,24 @@ class GenerateCopyRequest(BaseModel):
         if value not in ("en", "bn"):
             raise ValueError("language must be en or bn")
         return value
+
+
+class BrandListQuery(CursorQuery):
+    """Which of the user's brands to list."""
+
+    include_archived: bool = False
+
+
+class BrandPage(CursorPage[BrandRead]):
+    """One page of the user's brands, in creation order."""
+
+
+class ProductListQuery(CursorQuery):
+    """Which of the user's products to list."""
+
+    brand_id: DbId | None = None
+    include_archived: bool = False
+
+
+class ProductPage(CursorPage[ProductRead]):
+    """One page of the user's products, in creation order."""

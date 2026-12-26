@@ -7,6 +7,7 @@ import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/dashboard.css?raw";
 import { EmailGate } from "@/components/EmailGate";
 import { takeConfirmedNotice } from "@/lib/emailGate";
+import { allPages, type Page } from "@/lib/pages";
 import { I18N } from "./dashboardCopy";
 
 const FONTS = [
@@ -100,7 +101,7 @@ function apiBase(): string {
 /** A list from the API; a person who is not signed in is sent to the sign-in page. */
 async function getList<T>(path: string): Promise<T[]> {
   try {
-    return await request<T[]>("GET", path);
+    return await allPages((page) => request<Page<T>>("GET", page), path);
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) {
       go("/next/#signin");
@@ -189,7 +190,7 @@ export function Dashboard() {
   }, []);
 
   function loadLists() {
-    getList<AdRow>("/ads?limit=200")
+    getList<AdRow>("/ads")
       .then((rows) => {
         const list = rows.map((a) => ({
           id: a.id,
@@ -209,7 +210,7 @@ export function Dashboard() {
           setAds((cur) => cur || []);
         }
       });
-    getList<Brand>("/brands?limit=200")
+    getList<Brand>("/brands")
       .then((b) => {
         seen.brands = b;
         setBrands(b);
@@ -221,7 +222,7 @@ export function Dashboard() {
           setBrands((cur) => cur || []);
         }
       });
-    getList<Product>("/products?limit=200")
+    getList<Product>("/products")
       .then((p) => {
         seen.prods = p;
         setProds(p);

@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
+from app.domain.catalog import Language
 from app.domain.security import is_valid_email, normalize_email, password_problem
 from app.schemas.types import UtcDateTime
 
@@ -136,7 +137,7 @@ class UserUpdate(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=100)
     business_name: str | None = Field(default=None, max_length=200)
     phone: str | None = Field(default=None, max_length=30)
-    language: Literal["en", "bn"] | None = None
+    language: Language | None = None
 
     @field_validator("display_name")
     @classmethod

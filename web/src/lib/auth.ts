@@ -1,15 +1,18 @@
+import { readServerError, type ServerError } from "./apiError";
+
 /** The sign-in calls the pages use. The browser keeps the httpOnly cookie, so no password or token is ever stored here. */
 
 export class ApiError extends Error {
   status: number;
   /** The server's machine-readable reason, such as "email_typo", when it sent one. */
   code?: string;
-  detail?: unknown;
-  constructor(message: string, status: number, code?: string, detail?: unknown) {
+  /** Extra fields of the refusal, such as the `suggestion` of "email_typo". */
+  details?: unknown;
+  constructor(message: string, status: number, code?: string, details?: unknown) {
     super(message);
     this.status = status;
     this.code = code;
-    this.detail = detail;
+    this.details = details;
   }
 }
 
@@ -20,17 +23,15 @@ function apiBase(): string {
   return `${base.replace(/\/$/, "")}/api/v1`;
 }
 
-/** FastAPI sends {detail: "text"} or, for validation, {detail: [{msg: "..."}]}. */
-function messageOf(body: unknown, status: number): string {
-  const d = (body as { detail?: unknown } | null)?.detail;
-  if (typeof d === "string") return d;
-  if (d && typeof (d as { message?: unknown }).message === "string") return (d as { message: string }).message;
-  if (Array.isArray(d) && d.length) {
-    return d
-      .map((e: { msg?: unknown }) => String(e.msg || "").replace(/^Value error, /, ""))
+/** A refused form lists its problems, which say more than the message; otherwise the message. */
+function messageOf({ message, details }: ServerError, status: number): string {
+  if (Array.isArray(details) && details.length) {
+    return (details as { msg?: unknown }[])
+      .map((e) => String(e.msg || "").replace(/^Value error, /, ""))
       .filter(Boolean)
       .join(" ");
   }
+  if (message) return message;
   return status >= 500 ? "Something went wrong on our side. Try again." : "Request failed.";
 }
 
@@ -53,8 +54,8 @@ export async function request<T = unknown>(method: string, path: string, data?: 
   if (res.status === 204) return null as T;
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    const b = body as { code?: string; detail?: unknown } | null;
-    throw new ApiError(messageOf(body, res.status), res.status, b?.code, b?.detail);
+    const error = readServerError(body);
+    throw new ApiError(messageOf(error, res.status), res.status, error.code ?? undefined, error.details);
   }
   return body as T;
 }

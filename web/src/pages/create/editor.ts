@@ -310,8 +310,9 @@ export function makeEditor(paint: () => void) {
       s.copySource = ad.copy_source;
       s.approved = !!ad.approved;
       setSavedPic(ad);
+      if (saveTimer) return; // a newer edit is not stored yet: the page keeps saying "Saving…"
       setSave("Saved to your account.");
-      if (!saveTimer) void runChecks();
+      void runChecks();
     } catch (e) {
       if (mine !== saveSeq) return;
       setSave("Not saved: " + errorText(e), true);

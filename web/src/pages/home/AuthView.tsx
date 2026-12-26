@@ -272,7 +272,7 @@ export function AuthView({ mode, seq, lang, theme, headerRef, onHome, onAuthed }
       if (e.code && EMAIL_CODES.includes(e.code)) {
         setBad((b) => ({ ...b, e2: true }));
         if (e.code === "email_typo") {
-          const d = (e.detail as { suggestion?: string } | null)?.suggestion || "";
+          const d = (e.details as { suggestion?: string } | null)?.suggestion || "";
           setX2({ typo: d });
         } else setX2({ text: t(e.code) });
         return;

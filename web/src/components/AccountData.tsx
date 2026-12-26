@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { serverMessage } from "@/lib/apiError";
 import { apiBase } from "@/lib/auth";
 import { downloadBackup } from "@/lib/backup";
 import { openDeleteDialog } from "./DeleteAccountDialog";
@@ -33,8 +34,8 @@ export function AccountData() {
     body.append("file", file);
     try {
       const res = await fetch(apiBase() + "/users/me/import", { method: "POST", credentials: "include", body });
+      if (!res.ok) throw new Error(await serverMessage(res, "Could not restore that file."));
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Could not restore that file.");
       setRestoreNote(
         `Restored ${data.brands} brands, ${data.products} products and ${data.ads} ads. Restored ads are drafts: open them and check them again.`,
       );

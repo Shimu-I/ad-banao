@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { serverMessage } from "@/lib/apiError";
 import { apiBase } from "@/lib/auth";
 import css from "./reportIssue.css?raw";
 
@@ -69,8 +70,7 @@ export function ReportIssue({ page = "create", lang = "en" }: { page?: string; l
         body: JSON.stringify({ message: text.trim(), page }),
       });
       if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as { detail?: unknown } | null;
-        setError(typeof body?.detail === "string" ? body.detail : w.fail);
+        setError(await serverMessage(res, w.fail));
         return;
       }
       setText("");

@@ -6,6 +6,10 @@ Details and acceptance criteria: docs/agent/phases/P<n>.md, section with the sam
 Local first (ADR 0013): P0-P7 are built and verified on the local stack; nothing goes live until P8. Update 2026-12-20: pull
 requests to the deploy branch (`step-01-repo-setup`; Render deploys it when CI passes) are normal now; do not push to it directly. "In CI" in a Verify cell means the same command
 passes locally now and on GitHub in P8-02.
+Done also needs every CI check on the task's pull request to succeed on GitHub (added 2026-12-24; see the CI gate in each
+phase file).
+Work branch (2026-12-24, CLAUDE.md HARD RULE): after every meaningful change the agent commits and pushes to `agent/work`;
+its one draft PR to `step-01-repo-setup` must show every CI check green before the next change or a `done` status. The user merges.
 
 | ID | St | Deps | Title | Verify |
 |---|---|---|---|---|
@@ -50,49 +54,52 @@ passes locally now and on GitHub in P8-02.
 | P1-29 | todo | - | UT-IMG-006: a product photo under 600 px is accepted with a low_resolution warning; the case says rejected (logos already are, REG-013). Needs the user decision first (it changes what sellers can upload and two legacy tests) | UT-IMG-006 product half passes, or the case is changed by the team |
 | P1-30 | done | - | Pillow deprecation: rendering/render.py uses Image.getdata (removed in Pillow 14, 2027-10); switch to get_flattened_data | no DeprecationWarning in the render tests |
 | P1-31 | todo | P1-28 | Restore backend/tests/goldens/render/ and drop the false 2026-12-19 "x" row in APPROVALS.md (written by the REG-026 test bug from stale Dec 17 candidates): run the golden test, review reports/goldens/review.html, `make goldens-approve REASON="restore after REG-026"`. Needs a person (approval is human) | UT-RND-004 golden test green |
-| P2-01 | todo | P1 | App factory wiring; remove module-level engine/storage/settings singletons | tests override deps |
-| P2-02 | todo | P2-01 | Nested settings groups; catalogue enums (size, template, role, language) | mypy, unit tests |
-| P2-03 | todo | P2-01 | Unit of work, repository base, domain error hierarchy + central mapping | error contract tests |
-| P2-04 | todo | P2-03 | Repositories (user, brand, product, ad) with scoped queries, eager loads | query-count tests (no N+1) |
-| P2-05 | todo | P2-04 | AdService: create, edit, rewrite, background, verify, approve | routers <= 15 lines; tests |
-| P2-06 | todo | P2-04 | CatalogueService for brands/products | tests; routers thin |
-| P2-07 | todo | P2-04 | AuthService, AdminService; admin stats read model | admin tests green |
-| P2-08 | todo | P2-05 | Postgres jobs queue + worker; AI copy/background as jobs; polling API | job tests; request returns <300 ms |
-| P2-09 | todo | P2-03 | Postgres rate limiter on auth and AI routes | 429 tests |
-| P2-10 | todo | P2-05 | Rendering hardening: typed errors, warnings, no silent except | render tests; no bare except |
-| P2-11 | todo | P2-03 | AI router: task chains, health, quotas, model ids in settings, adapters | router unit tests with fakes |
-| P2-12 | todo | P2-01 | Security headers + CSRF double-submit token | header and CSRF tests |
-| P2-13 | todo | P2-01 | Readiness probe, optional Sentry, request metrics in logs | /health/ready test |
-| P2-14 | todo | P2-03 | API conventions: error envelope, cursor pagination, operationIds | OpenAPI snapshot test |
-| P3-01 | todo | P2 | Naming convention, base mixins (public_id UUIDv7, timestamps, archived_at), updated_at trigger | migration up/down/up |
-| P3-02 | todo | P3-01 | Identity split: credentials, admin_factors, one_time_codes, sessions; citext email | auth tests unchanged green |
-| P3-03 | todo | P3-01 | Workspaces + members; backfill; WorkspaceContext; scope all repos | cross-tenant tests 404 |
-| P3-04 | todo | P3-03 | Catalogue normalisation + CHECKs + partial unique indexes + currencies | race test; constraint tests |
-| P3-05 | todo | P3-03 | Files catalogue; product_images; logo/avatar FKs; backfill | file FK tests |
-| P3-06 | todo | P3-05 | File garbage-collection job | GC test leaves referenced files |
-| P3-07 | todo | P3-03 | Ad versions, renders, post texts, approvals; backfill v1; gate export | approval-by-version tests |
-| P3-08 | todo | P3-07 | Verification runs/findings, check_rules, v_ad_state view; backfill | state view tests |
-| P3-09 | todo | P3-03 | ai_usage table + QuotaService (replaces in-memory dict) | quota survives restart test |
-| P3-10 | todo | P3-03 | audit_events (from activity_events) and ad_events | admin activity tests |
+| P2-01 | done | P1 | App factory wiring; remove module-level engine/storage/settings singletons | tests override deps |
+| P2-02 | done | P2-01 | Nested settings groups; catalogue enums (size, template, role, language) | mypy, unit tests |
+| P2-03 | done | P2-01 | Unit of work, repository base, domain error hierarchy + central mapping | error contract tests |
+| P2-04 | done | P2-03 | Repositories (user, brand, product, ad) with scoped queries, eager loads | query-count tests (no N+1) |
+| P2-05 | done | P2-04 | AdService: create, edit, rewrite, background, verify, approve | routers <= 15 lines; tests |
+| P2-06 | done | P2-04 | CatalogueService for brands/products | tests; routers thin |
+| P2-07 | done | P2-04 | AuthService, AdminService; admin stats read model | admin tests green |
+| P2-08 | done | P2-05 | Postgres jobs queue + worker; AI copy/background as jobs; polling API | job tests; request returns <300 ms |
+| P2-09 | done | P2-03 | Postgres rate limiter on auth and AI routes | 429 tests |
+| P2-10 | done | P2-05 | Rendering hardening: typed errors, warnings, no silent except | render tests; no bare except |
+| P2-11 | done | P2-03 | AI router: task chains, health, quotas, model ids in settings, adapters | router unit tests with fakes |
+| P2-12 | done | P2-01 | Security headers + CSRF double-submit token | header and CSRF tests |
+| P2-13 | done | P2-01 | Readiness probe, optional Sentry, request metrics in logs | /health/ready test |
+| P2-14 | done | P2-03 | API conventions: error envelope, cursor pagination, operationIds | OpenAPI snapshot test |
+| P2-15 | done | P2-07,P2-14 | Exit gate fixes: account, reports and notifications behind services; no storage call in an open transaction; finished-task Ruff exceptions | routes <= 15 lines; transaction test on Postgres |
+| P3-01 | done | P2 | Naming convention, base mixins (public_id UUIDv7, timestamps, archived_at), updated_at trigger | migration up/down/up |
+| P3-02 | done | P3-01 | Identity split: credentials, admin_factors, one_time_codes, sessions; citext email | auth tests unchanged green |
+| P3-03 | done | P3-01 | Workspaces + members; backfill; WorkspaceContext; scope all repos | cross-tenant tests 404 |
+| P3-04 | done | P3-03 | Catalogue normalisation + CHECKs + partial unique indexes + currencies | race test; constraint tests |
+| P3-05 | done | P3-03 | Files catalogue; product_images; logo/avatar FKs; backfill | file FK tests |
+| P3-06 | done | P3-05 | File garbage-collection job | GC test leaves referenced files |
+| P3-07 | done | P3-03 | Ad versions, renders, post texts, approvals; backfill v1; gate export | approval-by-version tests |
+| P3-08 | done | P3-07 | Verification runs/findings, check_rules, v_ad_state view; backfill | state view tests |
+| P3-09 | done | P3-03 | ai_usage table + QuotaService (replaces in-memory dict) | quota survives restart test |
+| P3-10 | done | P3-03 | audit_events (from activity_events) and ad_events | admin activity tests |
 | P3-11 | todo | P3-02..10,P7-01 | Contract: drop duplicated columns, booleans, stored_files bytes | migration + backup done |
 | P3-12 | todo | P3-08 | Data-model doc and ERD generated from metadata in CI | ERD diff check |
 | P3-13 | wip | P3-02 | Genuine email policy: syntax, MX/null-MX DNS check, disposable blocklist (CC0) + refresh job, typo hints | UT-EMAIL, API-EMAIL-001/002 |
-| P3-14 | wip | P3-13 | Email verification v2 (code + link), resend cooldown, attempts, password reset, Brevo sender setup | API-EMAIL-003..011 |
-| P3-15 | todo | P3-02 | Google sign-in (OIDC code + PKCE, state, nonce, JWKS validation) + oauth_accounts | UT-OAUTH, API-OAUTH |
-| P3-16 | todo | P3-15 | Account linking settings: link/unlink, safe link rules, last-method protection | API-OAUTH-006..008, SEC-OAUTH |
-| P3-17 | todo | P3-16 | Facebook Login (optional, flag off by default) | same cases with provider facebook |
+| P3-14 | wip | P3-13 | Email verification v2 (code + link), resend cooldown, attempts, password reset, Gmail sender setup (Apps Script / SMTP; Mailjet, Brevo fallback) | API-EMAIL-003..011 |
+| P3-15 | skip | P3-02 | Google sign-in (OIDC code + PKCE, state, nonce, JWKS validation) + oauth_accounts | UT-OAUTH, API-OAUTH |
+| P3-16 | skip | P3-15 | Account linking settings: link/unlink, safe link rules, last-method protection | API-OAUTH-006..008, SEC-OAUTH |
+| P3-17 | skip | P3-16 | Facebook Login (optional, flag off by default) | same cases with provider facebook |
 | P4-01 | todo | P2-14 | Frontend architecture: app/features/shared, ESLint boundaries, Prettier | lint boundaries |
 | P4-02 | todo | P4-01 | Generated OpenAPI client + Query hooks + error handling | contract test in CI |
 | P4-03 | todo | P4-01 | Design system tokens and base components; Bangla fonts; dark mode | component tests, axe |
-| P4-04 | todo | P4-02 | Auth pages and route guards; remove AdBanaoAuth global | e2e auth |
-| P4-05 | todo | P4-03 | Home page in React; delete home.ts/home.html | visual check |
+| P4-04 | wip | P4-02 | Auth pages and route guards; remove AdBanaoAuth global | e2e auth |
+| P4-05 | wip | P4-03 | Home page in React; delete home.ts/home.html | visual check |
 | P4-06 | todo | P4-02 | Render spec API + server previews; delete duplicated constants/assets | preview == download test |
 | P4-07 | todo | P4-06 | Editor rewrite: state machine, undo/redo, keyboard a11y, versions | editor tests |
 | P4-08 | todo | P4-03 | Brands and products pages (RHF + Zod) | form tests |
 | P4-09 | todo | P4-07 | Dashboard, gallery, scorecard and approve flow | e2e approve |
-| P4-10 | todo | P4-03 | Admin console rewrite | e2e admin |
+| P4-10 | wip | P4-03 | Admin console rewrite | e2e admin |
 | P4-11 | todo | P4-04..10 | i18n completeness, axe audit, PWA manifest | locale test; axe 0 serious |
-| P4-12 | todo | P4-04..11 | Delete web/src/legacy, frontend/, redirects; SPA at / | no legacy refs (rg) |
+| P4-12 | wip | P4-04..11 | Delete web/src/legacy, frontend/, redirects; SPA at / | no legacy refs (rg) |
+| P4-13 | wip | P4-03 | Notifications: bell for every user, admin sends to one user or all (merged #183, #190, #192) | catalogue cases needed (team) |
+| P4-14 | wip | P4-03 | Report a problem from the ad maker; admin Reports page (merged #185) | catalogue cases needed (team) |
 | P5-01 | todo | P3-04,P4-08 | Brand profile: vision, traits, palette, fonts, word rules, contact | API + UI tests |
 | P5-02 | todo | P5-01 | Audiences and briefs; free-text extraction; inferred chips | brief tests |
 | P5-03 | todo | - | Playbook v1 JSON + schema + loader + tests | schema validation in CI |
@@ -115,23 +122,24 @@ passes locally now and on GitHub in P8-02.
 | P6-08 | todo | P6-01 | Product region pixel-hash integrity check | rule test |
 | P6-09 | todo | P5-10,P6-07 | Evaluation harness: 50 briefs, rubric, blind rating | report in docs |
 | P6-10 | todo | P6-03 | Contact checks accept phone numbers and links that appear in the entered facts (brand, contact) | proposed UT case passes |
-| P7-01 | todo | P3-05 | S3 storage (MinIO locally, Neon Object Storage at go-live); blob copy script; presigned GET | storage tests on local MinIO |
+| P7-01 | wip | P3-05 | S3 storage (MinIO locally, Supabase Storage S3 API at go-live, ADR 0014); blob copy script; presigned GET | storage tests on local MinIO |
 | P7-02 | todo | P7-01 | Shrink on upload, WebP renders, cache headers and ETags | image tests |
-| P7-03 | todo | P4-12 | Static asset caching and compression; optional static host | Lighthouse |
+| P7-03 | wip | P4-12 | Static asset caching and compression; optional static host | Lighthouse |
 | P7-04 | todo | P3-11 | Backup and restore scripts; timed restore drill on local Postgres (nightly Action: P8-11) | drill log |
 | P7-05 | todo | P2-13 | Provider failure alerts, daily admin summary; Sentry/uptime wiring behind settings (accounts: P8-11) | alert test |
 | P7-06 | todo | P5,P6 | Load test in a local 512 MB container (Locust/k6); fix hotspots | p95 and memory report |
 | P7-07 | todo | P4-12 | Selenium suite complete to catalogue (all E2E cases), desktop + mobile; post-deploy smoke: P8-09 | 100% E2E cases pass |
 | P7-08 | todo | P7-07 | Postman collection complete to catalogue; live read-only run: P8-09 | 100% PM cases pass |
-| P7-09 | todo | P3-03 | Privacy, terms, data export and workspace erasure | erasure test |
+| P7-09 | wip | P3-03 | Privacy, terms, data export and workspace erasure | erasure test |
 | P7-10 | todo | P7-01..09 | Security review: ASVS L2 auth/session/access, ZAP full scan on the local stack, manual pentest checklist; fix all | 0 known high/critical |
 | P7-11 | todo | P4-12 | Web performance budgets and PWA | budget check in CI |
 | P7-12 | todo | P7 | Release candidate: changelog, docs, demo script, go-live checklist (tag: P8-14) | RC checklist complete locally |
+| P7-13 | todo | P3-09 | AI router: calls per provider and day in the database, so a restart does not forget the budgets | budget survives restart test |
 | P8-01 | todo | P7 | Go-live readiness: full verify, e2e and security green locally; production settings and data plan written | readiness checklist ticked |
 | P8-02 | todo | P8-01 | Push; CI green on GitHub; rename default branch to main (render.yaml, CI triggers); branch protection; SARIF upload | PR blocked without checks |
 | P8-03 | todo | P8-02 | Renovate on GitHub; revoke or rotate every key used during development | Renovate PR opens; keys rotated |
-| P8-04 | todo | P8-03 | Production settings: Render env, Neon Object Storage bucket, mail sender, OAuth production redirects, Sentry DSN | production settings check passes |
-| P8-05 | todo | P8-04 | Production data rehearsal: backup + restore drill; whole migration chain and blob copy on a Neon branch of production | branch migrated; timings recorded |
+| P8-04 | todo | P8-03 | Production settings: Render env, Supabase Storage bucket, Gmail mail sender, Sentry DSN | production settings check passes |
+| P8-05 | todo | P8-04 | Production data rehearsal: backup + restore drill; whole migration chain and blob copy on a restored copy of production (local Postgres or a second free Supabase project) | branch migrated; timings recorded |
 | P8-06 | todo | P8-05 | Go-live deploy: merge to the deploy branch, run migrations and blob copy, rollback plan ready | /health/ready green; rollback written |
 | P8-07 | todo | P8-06 | Live AI smoke (was P0-02's live run) | copy_source != basic on live |
 | P8-08 | todo | P8-06 | Live 16 MP photo check and Render memory graph (was P0-06's live run) | no 502; memory < 450 MB |

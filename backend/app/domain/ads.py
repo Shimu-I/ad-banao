@@ -1,21 +1,18 @@
-"""Turning a saved ad into a picture, and back.
+"""The saved ad scene: building it, changing it, and the hash an approval is tied to.
 
 An ad is saved as a *scene*: a small JSON dictionary with everything needed to draw it again (the words, the size,
 the colour set, the chosen background, the price as it was when the ad was made, and the key of the user's photo).
 The rendered PNG is stored next to it. Editing an ad changes the scene and draws it again, so the original photo is
-never touched and nothing depends on a flattened image.
+never touched and nothing depends on a flattened image. Drawing a scene is app/rendering/drawing.py.
 """
 
 import hashlib
 import json
 from typing import Any
 
-from app.domain.ai_background import KEY_PATTERN
+from app.domain.catalog import AdSize, CopySource, PostPlatform
 from app.domain.generation import money
 from app.domain.records import BlobStore, BrandRecord, ProductRecord
-from app.rendering.backgrounds import BACKGROUNDS, load_background
-from app.rendering.render import render_ad
-from app.rendering.scene import SIZES, TEMPLATES, AdScene
 
 SCENE_VERSION = 1
 TEXT_FIELDS = ("headline", "tagline", "cta", "description")
@@ -66,52 +63,60 @@ def build_scene(
     }
 
 
-def check_choices(size: str, template: str, background: str | None) -> None:
-    """Raise SceneError unless the size, colour set and background are ones the renderer knows."""
-    if size not in SIZES:
-        raise SceneError(f"Unknown size {size!r}. Choose one of: {', '.join(SIZES)}.")
-    if template not in TEMPLATES:
-        raise SceneError(f"Unknown colour set {template!r}. Choose one of: {', '.join(TEMPLATES)}.")
-    if background is not None and background not in BACKGROUNDS and not KEY_PATTERN.match(background):
-        raise SceneError(f"Unknown background {background!r}. Choose one of: {', '.join(BACKGROUNDS)}.")
+def with_texts(scene: dict[str, Any], texts: dict[str, str], copy_source: str) -> dict[str, Any]:
+    """The scene with its four texts and their source replaced (texts must name every field in TEXT_FIELDS)."""
+    return {**scene, **{name: texts[name] for name in TEXT_FIELDS}, "copy_source": copy_source}
 
 
-def _background_bytes(key: str | None, storage: BlobStore) -> bytes | None:
-    if not key:
-        return None
-    if KEY_PATTERN.match(key):  # a picture an AI painted for this ad
-        data = storage.get(key[3:])
-        if data is None:
-            raise SceneError("The AI background is missing. Choose another background.")
-        return data
-    return load_background(key)
+def edited_scene(scene: dict[str, Any], changes: dict[str, Any], *, logo_key: str | None) -> dict[str, Any]:
+    """The scene after a user's edit.
+
+    Args:
+        scene: The saved scene.
+        changes: The fields the user sent. A "layout" key replaces the saved layout, and None removes it.
+        logo_key: The brand's logo now, so a logo added since the ad was made shows up on the next draw.
+    """
+    edited = {**scene, **{name: value for name, value in changes.items() if name != "layout"}, "logo_key": logo_key}
+    if "layout" in changes:
+        edited.pop("layout", None)
+        if changes["layout"] is not None:
+            edited["layout"] = changes["layout"]
+    elif "size" in changes and changes["size"] != scene.get("size"):
+        edited.pop("layout", None)  # positions are percentages of one size; another size starts from its own default
+    if any(name in changes and changes[name] != scene.get(name) for name in TEXT_FIELDS):
+        edited["copy_source"] = CopySource.YOU  # the words are no longer purely AI or basic text
+    return edited
 
 
-def render_scene(scene: dict[str, Any], storage: BlobStore) -> bytes:
-    """Draw the saved scene as PNG bytes."""
-    check_choices(scene["size"], scene["template"], scene.get("background"))
-    photo = storage.get(scene["photo_key"]) if scene.get("photo_key") else None
-    if photo is None:
-        raise SceneError("The product photo is missing. Add the photo again.")
-    background = _background_bytes(scene.get("background"), storage)
-    logo = storage.get(scene["logo_key"]) if scene.get("logo_key") else None
-    return render_ad(
-        AdScene(
-            headline=scene["headline"],
-            tagline=scene["tagline"],
-            cta=scene["cta"],
-            price=scene["price"],
-            brand_name=scene["brand_name"],
-            original_price=scene.get("original_price", ""),
-            unit=scene.get("unit", ""),
-            size=scene["size"],
-            template=scene["template"],
-            photo=photo,
-            background=background,
-            logo=logo,
-            layout=scene.get("layout"),
-        )
-    )
+def rewritten_scene(scene: dict[str, Any], field: str, text: str, source: str) -> dict[str, Any]:
+    """The scene with one text replaced by an AI's rewrite.
+
+    The label stays the AI's only if the whole ad was already written by this AI; otherwise it becomes a mix.
+    """
+    before = scene.get("copy_source", CopySource.BASIC)
+    return {**scene, field: text, "copy_source": source if before == source else CopySource.MIXED}
+
+
+def scene_size(scene: dict[str, Any] | None) -> AdSize:
+    """The size the scene is drawn in; a scene from a backup may name none that we know."""
+    found = (scene or {}).get("size")
+    return next((size for size in AdSize if size == found), AdSize.FB)
+
+
+def scene_copy_source(scene: dict[str, Any] | None) -> CopySource:
+    """Who wrote the words, as one of the values we store; a name we do not know counts as a mix."""
+    found = (scene or {}).get("copy_source", CopySource.BASIC)
+    return next((source for source in CopySource if source == found), CopySource.MIXED)
+
+
+def post_texts(scene: dict[str, Any] | None) -> dict[PostPlatform, str]:
+    """The texts to post with the ad, for the platforms we know, without the blank ones."""
+    post = (scene or {}).get("post")
+    texts = post.get("texts") if isinstance(post, dict) else None
+    if not isinstance(texts, dict):
+        return {}
+    found = {platform: texts.get(platform.value) for platform in PostPlatform}
+    return {platform: text for platform, text in found.items() if isinstance(text, str) and text.strip()}
 
 
 def content_hash(scene: dict[str, Any], png: bytes) -> str:

@@ -1,9 +1,79 @@
-"""Names of the things we record in the activity log. Pure data and tiny helpers."""
+"""Names of the things we record in the audit log, and the domain event a use case collects. Pure data."""
+
+import uuid
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+
+class SubjectType(StrEnum):
+    """What kind of thing an audit line can be about."""
+
+    USER = "user"
+    BRAND = "brand"
+    PRODUCT = "product"
+    AD = "ad"
+
+
+@dataclass(frozen=True)
+class Subject:
+    """The one thing an event is about, named by its public id because the row itself may be gone later."""
+
+    type: SubjectType
+    public_id: uuid.UUID
+
+
+class AdEventKind(StrEnum):
+    """What happened to an ad, for product analytics (ad_events)."""
+
+    CREATED = "created"
+    EDITED = "edited"
+    REWRITTEN = "rewritten"
+    BACKGROUND_PAINTED = "background_painted"
+    REVERTED = "reverted"
+    CHECKED = "checked"
+    APPROVED = "approved"
+    DOWNLOADED = "downloaded"
+
+
+@dataclass(frozen=True)
+class AdMoment:
+    """Something that happened to one version of an ad; it becomes a line of ad_events next to the audit line."""
+
+    kind: AdEventKind
+    ad_id: int
+    version_id: int
+    facts: Mapping[str, str | int] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class DomainEvent:
+    """Something that happened in a use case; the unit of work publishes it only after its transaction commits.
+
+    Attributes:
+        name: One of the event names below (for example AD_APPROVED).
+        user_id: The account it concerns, when there is one.
+        detail: A short text for the activity log.
+        actor_id: The admin who did it, when it was done to someone else's account.
+        workspace_id: The workspace it happened in, when it is about business data.
+        subject: What it is about; without one it is about the account.
+        ad: What happened to an ad, when it is about one.
+    """
+
+    name: str
+    user_id: int | None = None
+    detail: str = ""
+    actor_id: int | None = None
+    workspace_id: int | None = None
+    subject: Subject | None = None
+    ad: AdMoment | None = None
+
 
 SIGNUP = "signup"
 LOGIN = "login"
 LOGIN_FAILED = "login_failed"
 LOGIN_BLOCKED = "login_blocked"  # right password, but the account is suspended
+RATE_LIMITED = "rate_limited"  # too many tries from one address or on one account; once per window
 LOGOUT = "logout"
 PASSWORD_CHANGED = "password_changed"
 PASSWORD_RESET = "password_reset"  # set a new password from an emailed link
@@ -43,8 +113,8 @@ ADMIN_LOGIN = "admin_login"
 ADMIN_LOGIN_FAILED = "admin_login_failed"
 
 ALL_EVENTS = (
-    SIGNUP, LOGIN, LOGIN_FAILED, LOGIN_BLOCKED, LOGOUT, PASSWORD_CHANGED, PASSWORD_RESET, EMAIL_VERIFIED,
-    PROFILE_UPDATED,
+    SIGNUP, LOGIN, LOGIN_FAILED, LOGIN_BLOCKED, RATE_LIMITED, LOGOUT, PASSWORD_CHANGED, PASSWORD_RESET,
+    EMAIL_VERIFIED, PROFILE_UPDATED,
     BRAND_CREATED, BRAND_UPDATED, BRAND_ARCHIVED, BRAND_RESTORED,
     PRODUCT_CREATED, PRODUCT_UPDATED, PRODUCT_ARCHIVED, PRODUCT_RESTORED,
     AD_CREATED, AD_UPDATED, AD_VERIFIED, AD_APPROVED, AD_DOWNLOADED, AD_AI_BACKGROUND, AD_REWRITTEN,
@@ -56,7 +126,7 @@ ALL_EVENTS = (
 
 # Filter groups shown in the admin page.
 GROUPS: dict[str, tuple[str, ...]] = {
-    "signin": (LOGIN, LOGIN_FAILED, LOGIN_BLOCKED, LOGOUT, SIGNUP),
+    "signin": (LOGIN, LOGIN_FAILED, LOGIN_BLOCKED, RATE_LIMITED, LOGOUT, SIGNUP),
     "content": (
         BRAND_CREATED, BRAND_UPDATED, BRAND_ARCHIVED, BRAND_RESTORED,
         PRODUCT_CREATED, PRODUCT_UPDATED, PRODUCT_ARCHIVED, PRODUCT_RESTORED,
@@ -74,9 +144,13 @@ GROUPS: dict[str, tuple[str, ...]] = {
     ),
 }  # fmt: skip
 
+# Done to an account by somebody else: an admin, or nobody when it came from the server settings or the command line.
+# In every other event the account it concerns is also the one that acted.
+BY_ADMIN = frozenset(GROUPS["admin"]) - {ADMIN_LOGIN, ADMIN_LOGIN_FAILED}
+
 # Events that show a person actually used the product. Failed or blocked sign-ins and things
 # an admin did *to* someone do not make that person "active".
-_NOT_USER_ACTIVITY = {LOGIN_FAILED, LOGIN_BLOCKED, *GROUPS["admin"]}
+_NOT_USER_ACTIVITY = {LOGIN_FAILED, LOGIN_BLOCKED, RATE_LIMITED, *GROUPS["admin"]}
 USER_ACTIVITY = tuple(e for e in ALL_EVENTS if e not in _NOT_USER_ACTIVITY)
 
 # Events that count as an "action" in the Top users list (work done, not just signing in).

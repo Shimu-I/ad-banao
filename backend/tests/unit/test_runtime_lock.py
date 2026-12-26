@@ -48,3 +48,9 @@ def test_runtime_lock_pins_every_package_the_app_imports():
     lock = (ROOT / "backend" / "requirements.txt").read_text(encoding="utf-8")
 
     assert missing_from_lock(lock) == set()
+
+
+@pytest.mark.tc("REG-029", "SEC-LOG-001")
+def test_the_container_does_not_log_query_strings():
+    entrypoint = (ROOT / "backend" / "docker-entrypoint.sh").read_text(encoding="utf-8")
+    assert "--no-access-log" in entrypoint

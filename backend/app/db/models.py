@@ -4,40 +4,83 @@ Design rules taken from the project's corner cases:
 
 * Brands and products are archived, never hard-deleted while ads still use them
   (foreign keys use RESTRICT).
-* An approval is tied to the exact ad content that was approved. If the ad is
-  edited afterwards, the approval stops being valid.
+* An approval belongs to one version of an ad. An edit adds a version, which
+  has no approval yet; a stored version never changes.
 * Every verification check returns one of three results: verified, issue found
   or cannot verify. An empty or partly unverifiable report is never "verified".
 """
 
 import enum
-from datetime import UTC, datetime
+import uuid
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
-    JSON,
+    BigInteger,
+    Boolean,
     CheckConstraint,
+    Column,
+    Date,
     DateTime,
     Enum,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     LargeBinary,
     Numeric,
+    SmallInteger,
     String,
     Text,
+    UniqueConstraint,
+    Uuid,
+    event,
+    func,
+    select,
+    type_coerce,
 )
 from sqlalchemy import false as sa_false
+from sqlalchemy import text as sa_text
 from sqlalchemy import true as sa_true
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.engine import Connection
+from sqlalchemy.orm import Mapped, Mapper, attributes, column_property, mapped_column, relationship, synonym
 
+from app.db.ad_state import AD_STATE
+from app.db.catalogue_values import CLAIM_LENGTH, HEX_COLOR, SPEC_NAME_LENGTH, kept_claims
+from app.db.conventions import (
+    BIG_ID,
+    EMAIL_ADDRESS,
+    JSON_DOCUMENT,
+    NULLABLE_JSON_DOCUMENT,
+    ArchiveMixin,
+    PrimaryKey,
+    PublicIdMixin,
+    TimestampMixin,
+    keep_unmapped,
+    utcnow,
+)
 from app.db.session import Base
-
-
-def utcnow() -> datetime:
-    """Return the current time in UTC."""
-    return datetime.now(UTC)
+from app.db.workspace_triggers import WorkspaceFromTrigger
+from app.domain.ads import SCENE_VERSION
+from app.domain.catalog import (
+    AccountStatus,
+    AdSize,
+    BrandTrait,
+    ColorRole,
+    CopySource,
+    Currency,
+    FactorKind,
+    FileKind,
+    Language,
+    PostPlatform,
+    Role,
+    WordRule,
+)
+from app.domain.events import BY_ADMIN, AdEventKind, SubjectType
+from app.domain.jobs import MAX_ATTEMPTS, JobStatus
+from app.domain.quotas import QuotaKind
+from app.domain.sessions import USER_AGENT_LENGTH
 
 
 class AdStatus(str, enum.Enum):
@@ -86,50 +129,132 @@ def _enum(enum_cls: type[enum.Enum]) -> Enum:
     )
 
 
-class User(Base):
-    """An account: sign-in details, profile, role and email verification state."""
+# When the triggers chose the workspace, it is read again on first use: SQLite's RETURNING gives the value before them.
+_READ_WORKSPACE_BACK = {"eager_defaults": False}
+
+
+def _one_of(column: str, values: type[enum.Enum]) -> CheckConstraint:
+    allowed = ", ".join(f"'{one.value}'" for one in values)
+    return CheckConstraint(f"{column} in ({allowed})", name=column)
+
+
+class User(PublicIdMixin, TimestampMixin, Base):
+    """An account: profile, role, status and whether the email is confirmed.
+
+    What proves who somebody is lives in its own tables (UserCredential, AdminFactor); `password_hash` and
+    `admin_secret_hash` read and write them.
+    """
 
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("platform_role in ('user', 'admin')", name="platform_role"),
+        CheckConstraint("status in ('active', 'suspended')", name="status"),
+    )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    email: Mapped[str] = mapped_column(String(254), unique=True, index=True)  # stored lower-case
-    password_hash: Mapped[str] = mapped_column(String(300))
+    id: Mapped[PrimaryKey]
+    email: Mapped[str] = mapped_column(EMAIL_ADDRESS, unique=True, index=True)  # stored lower-case
+    # One mailbox, one account: Gmail without dots and +tag. Empty for accounts that were not made by signing up, and
+    # for the younger ones of several that shared a mailbox before this was checked.
+    canonical_email: Mapped[str | None] = mapped_column(EMAIL_ADDRESS, unique=True, index=True)
     display_name: Mapped[str] = mapped_column(String(100))
     business_name: Mapped[str | None] = mapped_column(String(200))
     phone: Mapped[str | None] = mapped_column(String(30))
-    language: Mapped[str] = mapped_column(String(5), default="en")  # "en" or "bn"
-    role: Mapped[str] = mapped_column(String(10), default="user", server_default="user")
-    is_active: Mapped[bool] = mapped_column(default=True, server_default=sa_true())
+    language: Mapped[str] = mapped_column(String(5), default=Language.EN)
+    platform_role: Mapped[str] = mapped_column(String(10), default=Role.USER, server_default=Role.USER.value)
+    role: Mapped[str] = synonym("platform_role")
+    status: Mapped[str] = mapped_column(
+        String(10), default=AccountStatus.ACTIVE, server_default=AccountStatus.ACTIVE.value
+    )
     # Set by an admin's suspension, cleared on reactivation. The note is only shown to admins.
     suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     suspended_reason: Mapped[str | None] = mapped_column(String(300))
-    # scrypt hash of the admin's secret word (second sign-in factor). Empty for normal users.
-    admin_secret_hash: Mapped[str | None] = mapped_column(String(300))
     # Set when the person typed the code we emailed. Empty = the address was never confirmed.
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    avatar_path: Mapped[str | None] = mapped_column(
-        String(300)
-    )  # the person's own profile photo, already cropped by them
-    email_code_hash: Mapped[str | None] = mapped_column(String(64))
-    email_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    email_code_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    email_code_tries: Mapped[int] = mapped_column(default=0, server_default="0")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    avatar_file_id: Mapped[int | None] = mapped_column(ForeignKey("files.id", ondelete="RESTRICT"), index=True)
+    # TODO(P3-11): drop these four. Typed codes live in one_time_codes since migration 0029; nothing reads these.
+    email_code_hash: Mapped[str | None] = mapped_column(String(64), deferred=True)
+    email_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), deferred=True)
+    email_code_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), deferred=True)
+    email_code_tries: Mapped[int] = mapped_column(server_default="0", deferred=True)
 
-    @property
-    def needs_email_verification(self) -> bool:
-        """True only when email is set up on the server and this address has not been confirmed."""
-        from app.core.config import get_settings
-
-        return get_settings().email_enabled and self.email_verified_at is None
+    sessions: Mapped[list["UserSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    credential: Mapped["UserCredential | None"] = relationship(cascade="all, delete-orphan")
+    factors: Mapped[list["AdminFactor"]] = relationship(cascade="all, delete-orphan")
+    avatar_file: Mapped["File | None"] = relationship(foreign_keys=[avatar_file_id])
 
     @property
     def has_avatar(self) -> bool:
         """True when the user has a stored profile photo."""
-        return self.avatar_path is not None
+        return self.avatar_file_id is not None
 
-    sessions: Mapped[list["UserSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    @property
+    def avatar_path(self) -> str | None:
+        """Storage key of the person's own profile photo, already cropped by them."""
+        return self.avatar_file.storage_key if self.avatar_file else None
+
+    @property
+    def is_active(self) -> bool:
+        """False while the account is suspended. Queries compare `status`."""
+        return self.status == AccountStatus.ACTIVE
+
+    @is_active.setter
+    def is_active(self, active: bool) -> None:
+        self.status = AccountStatus.ACTIVE if active else AccountStatus.SUSPENDED
+
+    @property
+    def password_hash(self) -> str | None:
+        """The scrypt hash of the password; None for an account that has none."""
+        return self.credential.password_hash if self.credential else None
+
+    @password_hash.setter
+    def password_hash(self, value: str) -> None:
+        if self.credential is None:
+            self.credential = UserCredential(password_hash=value)
+        else:
+            self.credential.password_hash = value
+            self.credential.changed_at = utcnow()
+
+    @property
+    def admin_secret_hash(self) -> str | None:
+        """The scrypt hash of the admin's secret word (second sign-in factor); None for normal users."""
+        factor = self._secret_word()
+        return factor.secret_hash if factor else None
+
+    @admin_secret_hash.setter
+    def admin_secret_hash(self, value: str | None) -> None:
+        factor = self._secret_word()
+        if value is None:
+            if factor is not None:
+                self.factors.remove(factor)
+        elif factor is None:
+            self.factors.append(AdminFactor(kind=FactorKind.WORD, secret_hash=value))
+        else:
+            factor.secret_hash, factor.created_at = value, utcnow()
+
+    def _secret_word(self) -> "AdminFactor | None":
+        return next((factor for factor in self.factors if factor.kind == FactorKind.WORD), None)
+
+
+class UserCredential(Base):
+    """The password of an account. An account without a row cannot sign in with one."""
+
+    __tablename__ = "user_credentials"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    password_hash: Mapped[str] = mapped_column(String(300))
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
+class AdminFactor(Base):
+    """What an admin proves besides the password: for now a secret word, of which only the scrypt hash is stored."""
+
+    __tablename__ = "admin_factors"
+    __table_args__ = (CheckConstraint("kind in ('secret_word')", name="kind"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)
+    secret_hash: Mapped[str] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
 
 
 class UserSession(Base):
@@ -137,38 +262,69 @@ class UserSession(Base):
 
     __tablename__ = "user_sessions"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    # True only when this browser signed in on the admin page with the secret word.
-    admin_verified: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+    # Written at most once an hour (app/domain/sessions.py), so it can be up to an hour behind.
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+    user_agent: Mapped[str | None] = mapped_column(String(USER_AGENT_LENGTH))
+    ip_hash: Mapped[str | None] = mapped_column(String(64))  # see app/domain/sessions.py: not searchable by address
+    # Set only when this browser signed in on the admin page with the secret word.
+    admin_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     user: Mapped["User"] = relationship(back_populates="sessions")
 
+    @property
+    def admin_verified(self) -> bool:
+        """True when this session may open the admin area."""
+        return self.admin_verified_at is not None
+
+    @admin_verified.setter
+    def admin_verified(self, verified: bool) -> None:
+        self.admin_verified_at = utcnow() if verified else None
+
 
 class OneTimeCode(Base):
-    """An emailed link for confirming an address or resetting a password (P3-14, migration 0009).
+    """One email that confirms an address or resets a password (P3-02).
 
-    Only the SHA-256 of the token is stored. A row works once (`used_at`) and until `expires_at`. Typed 6-digit
-    confirmation codes still live on users.email_code_* until the identity split (P3-02).
+    It carries a link (`token_hash`) and, to confirm an address, also a code to type (`code_hash`). Only SHA-256 digests
+    are stored. Using either one consumes the row. The link works until `expires_at`, the code for a shorter time after
+    `sent_at` (app/domain/one_time_codes.py); `attempts` counts wrong codes.
     """
 
     __tablename__ = "one_time_codes"
     __table_args__ = (
-        CheckConstraint("purpose in ('email_verify', 'password_reset')", name="ck_one_time_codes_purpose"),
+        CheckConstraint("purpose in ('email_verify', 'password_reset')", name="purpose"),
         Index("ix_one_time_codes_user_purpose", "user_id", "purpose"),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     purpose: Mapped[str] = mapped_column(String(20))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    code_hash: Mapped[str | None] = mapped_column(String(64))
     attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# TODO(P3-11): drop these. Migration 0029 copied them; its downgrade copies the current values back.
+keep_unmapped(
+    User,
+    Column("password_hash", String(300)),
+    Column("admin_secret_hash", String(300)),
+    Column("role", String(10), nullable=False, server_default=Role.USER.value),
+    Column("is_active", Boolean, nullable=False, server_default=sa_true()),
+)
+keep_unmapped(UserSession, Column("admin_verified", Boolean, nullable=False, server_default=sa_false()))
+keep_unmapped(
+    OneTimeCode,
+    Column("used_at", DateTime(timezone=True)),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+)
 
 
 class PendingSignup(Base):
@@ -182,7 +338,7 @@ class PendingSignup(Base):
     __tablename__ = "pending_signups"
     __table_args__ = (Index("ix_pending_signups_email", "email"),)
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     email: Mapped[str] = mapped_column(String(254))  # stored lower-case, like users.email
     password_hash: Mapped[str] = mapped_column(String(300))
@@ -197,15 +353,11 @@ class PendingSignup(Base):
 
 
 class ActivityEvent(Base):
-    """One line of the activity log.
-
-    `user_id` is who it is about; `actor_id` is set when someone else (an admin) did it. Rows survive if a user is
-    ever removed (SET NULL).
-    """
+    """One line of the old activity log. Nothing reads or writes it any more; P3-11 drops it (ADR 0033)."""
 
     __tablename__ = "activity_events"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     event_type: Mapped[str] = mapped_column(String(40), index=True)
@@ -216,79 +368,524 @@ class ActivityEvent(Base):
     actor: Mapped["User | None"] = relationship(foreign_keys=[actor_id])
 
 
-class Brand(Base):
+class AuditEvent(Base):
+    """One line of the audit log: who did what to which thing, where and in which request (migration 0049).
+
+    A line outlives what it is about, so the subject is named by its public id and is no foreign key.
+    """
+
+    __tablename__ = "audit_events"
+    __table_args__ = (
+        _one_of("subject_type", SubjectType),
+        CheckConstraint("(subject_type is null) = (subject_public_id is null)", name="subject"),
+        # Read backwards for the newest first; a descending index would give the same.
+        Index("ix_audit_events_workspace_id_occurred_at", "workspace_id", "occurred_at"),
+        Index("ix_audit_events_actor_user_id_occurred_at", "actor_user_id", "occurred_at"),
+    )
+
+    id: Mapped[PrimaryKey]
+    occurred_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now(), index=True
+    )
+    actor_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    workspace_id: Mapped[int | None] = mapped_column(ForeignKey("workspaces.id", ondelete="SET NULL"))
+    subject_type: Mapped[SubjectType | None] = mapped_column(_enum(SubjectType))
+    subject_public_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)
+    action: Mapped[str] = mapped_column(String(40), index=True)
+    facts: Mapped[dict[str, Any]] = mapped_column("metadata", JSON_DOCUMENT, default=dict, server_default="{}")
+    request_id: Mapped[str | None] = mapped_column(String(64))
+
+    actor: Mapped["User | None"] = relationship(foreign_keys=[actor_user_id])
+    subject_user: Mapped["User | None"] = relationship(
+        primaryjoin="and_(AuditEvent.subject_type == 'user', foreign(AuditEvent.subject_public_id) == User.public_id)",
+        viewonly=True,
+    )
+
+    @property
+    def detail(self) -> str | None:
+        """The short text for the admin pages."""
+        detail: str | None = self.facts.get("detail")
+        return detail
+
+    @property
+    def user(self) -> "User | None":
+        """The account the line concerns: the one it was done to, else the one that acted."""
+        if self.subject_type == SubjectType.USER or self.action in BY_ADMIN:
+            return self.subject_user
+        return self.actor
+
+    @property
+    def admin(self) -> "User | None":
+        """The admin who did it, when it was done to an account."""
+        return self.actor if self.action in BY_ADMIN else None
+
+
+class AdEvent(Base):
+    """What happened to a version of an ad, for product analytics (migration 0049). It goes with the ad."""
+
+    __tablename__ = "ad_events"
+    __table_args__ = (
+        _one_of("event", AdEventKind),
+        Index("ix_ad_events_event_occurred_at", "event", "occurred_at"),
+    )
+
+    id: Mapped[PrimaryKey]
+    ad_id: Mapped[int] = mapped_column(ForeignKey("ads.id", ondelete="CASCADE"), index=True)
+    ad_version_id: Mapped[int] = mapped_column(ForeignKey("ad_versions.id", ondelete="CASCADE"), index=True)
+    event: Mapped[AdEventKind] = mapped_column(_enum(AdEventKind))
+    facts: Mapped[dict[str, Any]] = mapped_column("metadata", JSON_DOCUMENT, default=dict, server_default="{}")
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
+class File(PublicIdMixin, Base):
+    """A stored picture: what it is and who it belongs to. The bytes are in the storage under `storage_key`.
+
+    The key is made from the content, so the same photo in two workspaces is stored once and has a row in each.
+    """
+
+    __tablename__ = "files"
+    __table_args__ = (
+        _one_of("kind", FileKind),
+        UniqueConstraint("workspace_id", "id"),
+        UniqueConstraint("workspace_id", "storage_key"),
+        Index(
+            "ix_files_created_by_storage_key",
+            "created_by",
+            "storage_key",
+            unique=True,
+            postgresql_where=sa_text("workspace_id IS NULL"),
+            sqlite_where=sa_text("workspace_id IS NULL"),
+        ),
+    )
+
+    id: Mapped[PrimaryKey]
+    # Empty for what belongs to no workspace: profile photos (created_by says whose) and the app's own backgrounds.
+    workspace_id: Mapped[int | None] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(20))
+    storage_key: Mapped[str] = mapped_column(String(500), index=True)
+    mime_type: Mapped[str] = mapped_column(String(100))
+    # Known for every file stored since P3-05; empty where the migration could not tell without reading the bytes.
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    byte_size: Mapped[int | None] = mapped_column(BigInteger)
+    width: Mapped[int | None]
+    height: Mapped[int | None]
+    created_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", use_alter=True),  # users link back to files (avatar_file_id)
+        index=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Workspace(PublicIdMixin, TimestampMixin, ArchiveMixin, Base):
+    """The tenant: it owns brands, products and ads (ADR 0010). Everybody has their own; others can be members."""
+
+    __tablename__ = "workspaces"
+
+    id: Mapped[PrimaryKey]
+    name: Mapped[str] = mapped_column(String(200))
+    slug: Mapped[str] = mapped_column(String(60), unique=True)  # for web addresses; random until somebody chooses one
+    phone: Mapped[str | None] = mapped_column(String(30))
+    default_locale: Mapped[str] = mapped_column(String(5), default=Language.EN, server_default=Language.EN.value)
+    created_by: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", use_alter=True),  # users link to files, which link to workspaces
+        index=True,
+    )
+
+
+class WorkspaceMember(Base):
+    """One person's role in one workspace."""
+
+    __tablename__ = "workspace_members"
+    __table_args__ = (CheckConstraint("role in ('owner', 'editor', 'viewer')", name="role"),)
+
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    role: Mapped[str] = mapped_column(String(10))
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
+def _touch(row: "Brand | Product") -> None:
+    """A change of a list is a change of its brand or product, although it is stored in another table."""
+    if attributes.instance_state(row).persistent:
+        row.updated_at = utcnow()
+
+
+class _Archivable(ArchiveMixin):
+    """`is_archived` as the app and the API know it; what is stored is when it happened."""
+
+    @property
+    def is_archived(self) -> bool:
+        """Whether the row is hidden and closed for changes."""
+        return self.archived_at is not None
+
+    @is_archived.setter
+    def is_archived(self, archived: bool) -> None:
+        if archived != self.is_archived:
+            self.archived_at = utcnow() if archived else None
+
+
+class Brand(PublicIdMixin, TimestampMixin, _Archivable, Base):
     """A seller's brand: name, colours, fonts, logo and tone notes."""
 
     __tablename__ = "brands"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id"),
+        ForeignKeyConstraint(["workspace_id", "logo_file_id"], ["files.workspace_id", "files.id"], ondelete="RESTRICT"),
+        Index(
+            "ix_brands_workspace_id_lower_name",
+            "workspace_id",
+            sa_text("lower(name)"),
+            unique=True,
+            postgresql_where=sa_text("archived_at IS NULL"),
+            sqlite_where=sa_text("archived_at IS NULL"),
+        ),
+    )
+    __mapper_args__ = _READ_WORKSPACE_BACK
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    # The owner. Products and ads belong to a user through their brand.
+    id: Mapped[PrimaryKey]
+    workspace_id: Mapped[int] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="RESTRICT"), server_default=WorkspaceFromTrigger()
+    )
+    # Who made it. It decides nothing any more; the admin console counts by it until P3-11 drops it.
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     name: Mapped[str] = mapped_column(String(200), index=True)
-    primary_colors: Mapped[list[str]] = mapped_column(JSON, default=list)  # hex codes
-    secondary_colors: Mapped[list[str]] = mapped_column(JSON, default=list)
-    fonts: Mapped[list[str]] = mapped_column(JSON, default=list)
-    logo_path: Mapped[str | None] = mapped_column(String(500))
+    fonts: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
+    logo_file_id: Mapped[int | None] = mapped_column(BIG_ID, index=True)
     tone_notes: Mapped[str | None] = mapped_column(Text)
-    is_archived: Mapped[bool] = mapped_column(default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     owner: Mapped["User"] = relationship()
-    products: Mapped[list["Product"]] = relationship(back_populates="brand")
+    products: Mapped[list["Product"]] = relationship(
+        back_populates="brand", primaryjoin="Brand.id == foreign(Product.brand_id)"
+    )
+    colors: Mapped[list["BrandColor"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="BrandColor.position"
+    )
+    logo_file: Mapped["File | None"] = relationship(primaryjoin="File.id == foreign(Brand.logo_file_id)")
+
+    @property
+    def logo_path(self) -> str | None:
+        """Storage key of the logo."""
+        return self.logo_file.storage_key if self.logo_file else None
+
+    @property
+    def primary_colors(self) -> list[str]:
+        """The main colours as #RRGGBB, in the order given."""
+        return self._colors_of(ColorRole.PRIMARY)
+
+    @primary_colors.setter
+    def primary_colors(self, values: list[str]) -> None:
+        self._set_colors(ColorRole.PRIMARY, values)
+
+    @property
+    def secondary_colors(self) -> list[str]:
+        """The supporting colours as #RRGGBB, in the order given."""
+        return self._colors_of(ColorRole.SECONDARY)
+
+    @secondary_colors.setter
+    def secondary_colors(self, values: list[str]) -> None:
+        self._set_colors(ColorRole.SECONDARY, values)
+
+    def _colors_of(self, role: ColorRole) -> list[str]:
+        return [color.hex.upper() for color in self.colors if color.role == role]
+
+    def _set_colors(self, role: ColorRole, values: list[str]) -> None:
+        if [value.upper() for value in values] == self._colors_of(role):
+            return
+        others = [color for color in self.colors if color.role != role]
+        new = [BrandColor(role=role, position=place, hex=value.lower()) for place, value in enumerate(values)]
+        self.colors = others + new
+        _touch(self)
 
 
-class Product(Base):
+class BrandColor(Base):
+    """One colour of a brand."""
+
+    __tablename__ = "brand_colors"
+    __table_args__ = (_one_of("role", ColorRole), CheckConstraint(HEX_COLOR, name="hex"))
+
+    brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id", ondelete="CASCADE"), primary_key=True)
+    role: Mapped[str] = mapped_column(String(10), primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)  # from 0, within its role
+    hex: Mapped[str] = mapped_column(String(7))  # lower case
+
+
+class BrandTraitRow(Base):
+    """One word for the brand's character. Written by P5-01."""
+
+    __tablename__ = "brand_traits"
+    __table_args__ = (_one_of("trait", BrandTrait),)
+
+    brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id", ondelete="CASCADE"), primary_key=True)
+    trait: Mapped[str] = mapped_column(String(20), primary_key=True)
+
+
+class BrandWordRule(Base):
+    """A phrase the brand's ads always or never use. Written by P5-01."""
+
+    __tablename__ = "brand_word_rules"
+    __table_args__ = (_one_of("kind", WordRule),)
+
+    brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10), primary_key=True)
+    phrase: Mapped[str] = mapped_column(String(100), primary_key=True)
+
+
+class KnownCurrency(Base):
+    """A currency a price may be in. The rows come with the schema (app/db/catalogue_values.py)."""
+
+    __tablename__ = "currencies"
+
+    code: Mapped[str] = mapped_column(String(3), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(5))
+    minor_units: Mapped[int] = mapped_column(SmallInteger)  # decimals of an amount
+
+
+class Product(PublicIdMixin, TimestampMixin, _Archivable, Base):
     """One product's facts and its original photo."""
 
     __tablename__ = "products"
+    __table_args__ = (
+        ForeignKeyConstraint(["workspace_id", "brand_id"], ["brands.workspace_id", "brands.id"], ondelete="RESTRICT"),
+        UniqueConstraint("workspace_id", "id"),
+        CheckConstraint("price >= 0", name="price"),
+        CheckConstraint("compare_at_price IS NULL OR compare_at_price > price", name="compare_at_price"),
+        Index(
+            "ix_products_brand_id_lower_name",
+            "brand_id",
+            sa_text("lower(name)"),
+            unique=True,
+            postgresql_where=sa_text("archived_at IS NULL"),
+            sqlite_where=sa_text("archived_at IS NULL"),
+        ),
+    )
+    __mapper_args__ = _READ_WORKSPACE_BACK
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id", ondelete="RESTRICT"), index=True)
+    id: Mapped[PrimaryKey]
+    workspace_id: Mapped[int] = mapped_column(BIG_ID, server_default=WorkspaceFromTrigger())
+    brand_id: Mapped[int] = mapped_column(BIG_ID, index=True)
     name: Mapped[str] = mapped_column(String(300))
     description: Mapped[str | None] = mapped_column(Text)
     # Price is nullable so an incomplete profile can be saved; generation is blocked later.
     price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    original_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    currency: Mapped[str] = mapped_column(String(3), default="BDT")
+    compare_at_price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))  # shown struck through
+    currency: Mapped[str] = mapped_column(
+        String(3), ForeignKey("currencies.code", ondelete="RESTRICT"), default=Currency.BDT
+    )
     unit: Mapped[str | None] = mapped_column(String(50))  # e.g. "500g", "1L"
-    specs: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-    allowed_claims: Mapped[list[str]] = mapped_column(JSON, default=list)
-    key_features: Mapped[list[str]] = mapped_column(JSON, default=list)  # selling points typed by the user
-    image_path: Mapped[str | None] = mapped_column(String(500))
-    image_sha256: Mapped[str | None] = mapped_column(String(64))  # original photo fingerprint
-    is_archived: Mapped[bool] = mapped_column(default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
-    brand: Mapped[Brand] = relationship(back_populates="products")
-    ads: Mapped[list["Ad"]] = relationship(back_populates="product")
+    original_price: Mapped[Decimal | None] = synonym("compare_at_price")  # its name in the API
+
+    # Joined by id alone: the workspace is never copied from a parent, the composite key checks that it is the same.
+    brand: Mapped[Brand] = relationship(back_populates="products", primaryjoin="Brand.id == foreign(Product.brand_id)")
+    ads: Mapped[list["Ad"]] = relationship(back_populates="product", primaryjoin="Product.id == foreign(Ad.product_id)")
+    features: Mapped[list["ProductFeature"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="ProductFeature.position"
+    )
+    claims: Mapped[list["ProductClaim"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="ProductClaim.id"
+    )
+    spec_rows: Mapped[list["ProductSpec"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="ProductSpec.key"
+    )
+
+    images: Mapped[list["ProductImage"]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="ProductImage.position",
+        primaryjoin="Product.id == foreign(ProductImage.product_id)",
+    )
+
+    @property
+    def photo(self) -> "File | None":
+        """The original photo the ads show."""
+        return next((image.file for image in self.images if image.is_primary), None)
+
+    @photo.setter
+    def photo(self, file: "File") -> None:
+        image = next((image for image in self.images if image.is_primary), None)
+        if image is None:
+            place = max((image.position for image in self.images), default=-1) + 1
+            self.images.append(ProductImage(workspace_id=file.workspace_id, position=place, is_primary=True, file=file))
+        elif image.file is not file:
+            image.file = file
+        else:
+            return
+        _touch(self)
+
+    @property
+    def image_path(self) -> str | None:
+        """Storage key of the photo."""
+        return self.photo.storage_key if self.photo else None
+
+    @property
+    def image_sha256(self) -> str | None:
+        """Fingerprint of the original photo."""
+        return self.photo.sha256 if self.photo else None
+
+    @property
+    def key_features(self) -> list[str]:
+        """Selling points typed by the user, in the order given."""
+        return [feature.text for feature in self.features]
+
+    @key_features.setter
+    def key_features(self, values: list[str]) -> None:
+        if values != self.key_features:
+            self.features = [ProductFeature(position=place, text=value) for place, value in enumerate(values)]
+            _touch(self)
+
+    @property
+    def allowed_claims(self) -> list[str]:
+        """What ads may say about the product, in the order given."""
+        return [claim.text for claim in self.claims]
+
+    @allowed_claims.setter
+    def allowed_claims(self, values: list[str]) -> None:
+        self.allow_claims(values, None)
+
+    def allow_claims(self, values: list[str], user_id: int | None) -> None:
+        """Replace the claims; one that stays keeps who allowed it and when, a new one gets this person."""
+        if values == self.allowed_claims:
+            return
+        kept = kept_claims(self.allowed_claims, values)
+        new = [ProductClaim(text=value, created_by=user_id) for value in values[len(kept) :]]
+        self.claims = [self.claims[place] for place in kept] + new
+        _touch(self)
+
+    @property
+    def specs(self) -> dict[str, Any]:
+        """Facts by name; a value is a text, a number or a boolean."""
+        return {row.key: row.value for row in self.spec_rows}
+
+    @specs.setter
+    def specs(self, values: dict[str, Any]) -> None:
+        if repr(sorted(values.items())) != repr(sorted(self.specs.items())):  # repr: 1, 1.0 and True are equal
+            self.spec_rows = [ProductSpec(key=key, value=value) for key, value in values.items()]
+            _touch(self)
 
 
-class Ad(Base):
-    """One ad: its words, scene, status, content hash and approval."""
+class ProductImage(Base):
+    """A picture of a product. One is the primary: the original photo, which ads show."""
+
+    __tablename__ = "product_images"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "product_id"], ["products.workspace_id", "products.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(["workspace_id", "file_id"], ["files.workspace_id", "files.id"], ondelete="RESTRICT"),
+        UniqueConstraint("product_id", "file_id"),
+        Index(
+            "ix_product_images_product_id_primary",
+            "product_id",
+            unique=True,
+            postgresql_where=sa_text("is_primary"),
+            sqlite_where=sa_text("is_primary"),
+        ),
+    )
+
+    product_id: Mapped[int] = mapped_column(BIG_ID, primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)  # from 0
+    workspace_id: Mapped[int] = mapped_column(BIG_ID)
+    file_id: Mapped[int] = mapped_column(BIG_ID, index=True)
+    is_primary: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
+
+    file: Mapped[File] = relationship(primaryjoin="File.id == foreign(ProductImage.file_id)")
+
+
+class ProductFeature(Base):
+    """One selling point."""
+
+    __tablename__ = "product_features"
+
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)  # from 0
+    text: Mapped[str] = mapped_column(String(CLAIM_LENGTH))
+
+
+class ProductClaim(Base):
+    """One claim the seller vouches for. They are listed by id, so the order is the order of the ids."""
+
+    __tablename__ = "product_claims"
+
+    id: Mapped[PrimaryKey]
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(String(CLAIM_LENGTH))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
+class ProductSpec(Base):
+    """One fact by name, such as "weight": "500 g"."""
+
+    __tablename__ = "product_specs"
+
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), primary_key=True)
+    key: Mapped[str] = mapped_column(String(SPEC_NAME_LENGTH), primary_key=True)
+    value: Mapped[str | float | bool] = mapped_column(JSON_DOCUMENT)  # JSON keeps 5, "5" and true apart
+
+
+# Until P3-11: older code writes these, nothing reads them (ADR 0027 and 0028).
+keep_unmapped(User, Column("avatar_path", String(300)))
+keep_unmapped(
+    Brand,
+    Column("logo_path", String(500)),
+    Column("primary_colors", JSON_DOCUMENT, nullable=False, server_default="[]"),
+    Column("secondary_colors", JSON_DOCUMENT, nullable=False, server_default="[]"),
+    Column("is_archived", Boolean, nullable=False, server_default=sa_false()),
+)
+keep_unmapped(
+    Product,
+    Column("image_path", String(500)),
+    Column("image_sha256", String(64)),
+    Column("original_price", Numeric(12, 2)),
+    Column("specs", JSON_DOCUMENT, nullable=False, server_default="{}"),
+    Column("allowed_claims", JSON_DOCUMENT, nullable=False, server_default="[]"),
+    Column("key_features", JSON_DOCUMENT, nullable=False, server_default="[]"),
+    Column("is_archived", Boolean, nullable=False, server_default=sa_false()),
+)
+
+
+class Ad(PublicIdMixin, TimestampMixin, Base):
+    """One ad: which product it is for and its current version, which holds what it shows."""
 
     __tablename__ = "ads"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "product_id"], ["products.workspace_id", "products.id"], ondelete="RESTRICT"
+        ),
+        # With the ad's own id, so it cannot be a version of another ad. Asked at the commit: they arrive together.
+        ForeignKeyConstraint(
+            ["id", "current_version_id"],
+            ["ad_versions.ad_id", "ad_versions.id"],
+            deferrable=True,
+            initially="DEFERRED",
+        ),
+        UniqueConstraint("workspace_id", "id"),
+    )
+    __mapper_args__ = _READ_WORKSPACE_BACK
 
-    id: Mapped[int] = mapped_column(primary_key=True)
-    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), index=True)
+    # Said explicitly, because a column in a foreign key is otherwise not numbered by the database.
+    id: Mapped[int] = mapped_column(BIG_ID, primary_key=True, autoincrement=True)
+    workspace_id: Mapped[int] = mapped_column(BIG_ID, server_default=WorkspaceFromTrigger())
+    product_id: Mapped[int] = mapped_column(BIG_ID, index=True)
+    # Empty only for an ad that the code before P3-07 made after the migration.
+    current_version_id: Mapped[int | None] = mapped_column(BIG_ID)
+    # Copies of what the current version's scene says, for lists; dropped in P3-11.
     headline: Mapped[str | None] = mapped_column(String(300))
     caption: Mapped[str | None] = mapped_column(Text)
     description: Mapped[str | None] = mapped_column(Text)
-    language: Mapped[str] = mapped_column(String(10), default="en")
+    language: Mapped[str] = mapped_column(String(10), default=Language.EN)
     template_name: Mapped[str | None] = mapped_column(String(100))
-    rendered_image_path: Mapped[str | None] = mapped_column(String(500))
-    # Everything needed to draw the ad again: words, size, colour set, background, price text, photo key.
-    scene: Mapped[dict[str, Any] | None] = mapped_column(JSON)
-    status: Mapped[AdStatus] = mapped_column(_enum(AdStatus), default=AdStatus.DRAFT)
-    # Hash of the ad's text and rendered image; changes whenever the ad is edited.
-    content_hash: Mapped[str | None] = mapped_column(String(64))
-    approved_content_hash: Mapped[str | None] = mapped_column(String(64))
-    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    # Read only, from the approval and the latest check run of the current version. Setting it stores nothing.
+    status: Mapped[AdStatus] = column_property(
+        select(type_coerce(AD_STATE.c.state, _enum(AdStatus))).where(AD_STATE.c.ad_id == id).scalar_subquery()
+    )
 
-    product: Mapped[Product] = relationship(back_populates="ads")
+    product: Mapped[Product] = relationship(back_populates="ads", primaryjoin="Product.id == foreign(Ad.product_id)")
+    current_version: Mapped["AdVersion | None"] = relationship(
+        primaryjoin="AdVersion.id == foreign(Ad.current_version_id)", post_update=True
+    )
     reports: Mapped[list["VerificationReport"]] = relationship(
         back_populates="ad",
         cascade="all, delete-orphan",
@@ -296,23 +893,222 @@ class Ad(Base):
     )
 
     @property
+    def scene(self) -> dict[str, Any] | None:
+        """Everything needed to draw the ad again; None for an ad from before scenes were saved."""
+        return self.current_version.scene if self.current_version else None
+
+    @property
+    def content_hash(self) -> str | None:
+        """Fingerprint of the current words, choices and picture."""
+        return self.current_version.content_hash if self.current_version else None
+
+    @property
+    def rendered_image_path(self) -> str | None:
+        """Storage key of the current picture."""
+        render = self.current_version.render if self.current_version else None
+        return render.storage_key if render else None
+
+    @property
     def approval_is_valid(self) -> bool:
-        """True only if the ad is approved and unchanged since that approval."""
-        return (
-            self.status == AdStatus.APPROVED
-            and self.approved_content_hash is not None
-            and self.approved_content_hash == self.content_hash
-        )
+        """Whether the current version is approved; an approval of an earlier one does not count."""
+        return self.approved_at is not None
+
+    @property
+    def approved_at(self) -> datetime | None:
+        """When the current version was approved."""
+        approval = self.current_version.approval if self.current_version else None
+        return approval.approved_at if approval else None
+
+    @property
+    def approved_content_hash(self) -> str | None:
+        """Fingerprint of the approved content, when that is the current version."""
+        return self.content_hash if self.approval_is_valid else None
+
+
+class AdVersion(PublicIdMixin, Base):
+    """What an ad was after one change. A stored version never changes: every edit adds the next one (ADR 0011)."""
+
+    __tablename__ = "ad_versions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "ad_id"],
+            ["ads.workspace_id", "ads.id"],
+            ondelete="CASCADE",
+            use_alter=True,  # ads link back (current_version_id)
+        ),
+        ForeignKeyConstraint(["ad_id", "parent_version_id"], ["ad_versions.ad_id", "ad_versions.id"]),
+        UniqueConstraint("ad_id", "version_no"),
+        UniqueConstraint("ad_id", "id"),
+        UniqueConstraint("workspace_id", "id"),
+        CheckConstraint("version_no > 0", name="version_no"),
+        _one_of("copy_source", CopySource),
+    )
+
+    id: Mapped[PrimaryKey]
+    workspace_id: Mapped[int] = mapped_column(BIG_ID)
+    ad_id: Mapped[int] = mapped_column(BIG_ID)
+    version_no: Mapped[int]  # from 1
+    parent_version_id: Mapped[int | None] = mapped_column(BIG_ID)  # the version this one was made from
+    design_spec_id: Mapped[int | None] = mapped_column(BIG_ID)  # for the design specs of P5; nothing sets it yet
+    # Words, size, colour set, background, price text, photo key. Empty for ads from before scenes were saved.
+    scene: Mapped[dict[str, Any] | None] = mapped_column(NULLABLE_JSON_DOCUMENT)
+    scene_schema_version: Mapped[int] = mapped_column(default=SCENE_VERSION)
+    renderer_version: Mapped[int | None]  # empty when the picture was drawn before this was recorded
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+    copy_source: Mapped[str] = mapped_column(String(20))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+    ad: Mapped[Ad] = relationship(primaryjoin="Ad.id == foreign(AdVersion.ad_id)")
+    renders: Mapped[list["AdRender"]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="AdRender.size",
+        primaryjoin="AdVersion.id == foreign(AdRender.ad_version_id)",
+    )
+    posts: Mapped[list["AdPostText"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="AdPostText.platform"
+    )
+    runs: Mapped[list["VerificationRun"]] = relationship(
+        back_populates="version", cascade="all, delete-orphan", passive_deletes=True, order_by="VerificationRun.id"
+    )
+    approval: Mapped["AdApproval | None"] = relationship(
+        back_populates="version", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+    @property
+    def render(self) -> File | None:
+        """The finished picture; today a version is drawn in one size."""
+        return self.renders[0].file if self.renders else None
+
+
+@event.listens_for(AdVersion, "before_update")
+def _refuse_change(mapper: Mapper[AdVersion], connection: Connection, version: AdVersion) -> None:
+    """Keep invariant 2: an approval would otherwise cover content that nobody approved."""
+    if any(attributes.get_history(version, column.key).has_changes() for column in mapper.column_attrs):
+        raise RuntimeError("A stored ad version never changes; add a new one.")
+
+
+class AdRender(Base):
+    """The finished picture of a version in one size."""
+
+    __tablename__ = "ad_renders"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "ad_version_id"], ["ad_versions.workspace_id", "ad_versions.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(["workspace_id", "file_id"], ["files.workspace_id", "files.id"], ondelete="RESTRICT"),
+        _one_of("size", AdSize),
+    )
+
+    ad_version_id: Mapped[int] = mapped_column(BIG_ID, primary_key=True)
+    size: Mapped[str] = mapped_column(String(10), primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(BIG_ID)
+    file_id: Mapped[int] = mapped_column(BIG_ID, index=True)
+
+    file: Mapped[File] = relationship(primaryjoin="File.id == foreign(AdRender.file_id)")
+
+
+class AdPostText(Base):
+    """The text to post with a version on one platform."""
+
+    __tablename__ = "ad_post_texts"
+    __table_args__ = (_one_of("platform", PostPlatform),)
+
+    ad_version_id: Mapped[int] = mapped_column(ForeignKey("ad_versions.id", ondelete="CASCADE"), primary_key=True)
+    platform: Mapped[str] = mapped_column(String(20), primary_key=True)
+    body: Mapped[str] = mapped_column(Text)
+
+
+class AdApproval(Base):
+    """Who approved a version, and when. Taken back by deleting it; the activity log keeps the line."""
+
+    __tablename__ = "ad_approvals"
+
+    id: Mapped[PrimaryKey]
+    ad_version_id: Mapped[int] = mapped_column(ForeignKey("ad_versions.id", ondelete="CASCADE"), unique=True)
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+    version: Mapped[AdVersion] = relationship(back_populates="approval")
+
+
+class CheckRule(Base):
+    """A rule ads are checked against. The rows come with the schema (app/domain/check_rules.py)."""
+
+    __tablename__ = "check_rules"
+    __table_args__ = (_one_of("module", CheckModule), _one_of("default_severity", Severity))
+
+    code: Mapped[str] = mapped_column(String(50), primary_key=True)
+    module: Mapped[CheckModule] = mapped_column(_enum(CheckModule))
+    tier: Mapped[int] = mapped_column(SmallInteger)
+    default_severity: Mapped[Severity] = mapped_column(_enum(Severity))
+    blocking: Mapped[bool]
+    description: Mapped[str] = mapped_column(Text)
+
+
+class VerificationRun(Base):
+    """One run of all rules on one version of an ad."""
+
+    __tablename__ = "verification_runs"
+    __table_args__ = (
+        _one_of("outcome", CheckResult),
+        Index("ix_verification_runs_ad_version_id_id", "ad_version_id", "id"),  # the latest run of a version
+    )
+
+    id: Mapped[PrimaryKey]
+    ad_version_id: Mapped[int] = mapped_column(ForeignKey("ad_versions.id", ondelete="CASCADE"))
+    ruleset_version: Mapped[int]
+    outcome: Mapped[CheckResult] = mapped_column(_enum(CheckResult))  # the worst finding; never verified without any
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+    finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+    version: Mapped[AdVersion] = relationship(back_populates="runs")
+    findings: Mapped[list["VerificationFinding"]] = relationship(
+        back_populates="run", cascade="all, delete-orphan", passive_deletes=True, order_by="VerificationFinding.id"
+    )
+
+
+class VerificationFinding(Base):
+    """What one rule found in a run, with its severity, reason, suggestion and evidence."""
+
+    __tablename__ = "verification_findings"
+    __table_args__ = (_one_of("result", CheckResult), _one_of("severity", Severity))
+
+    id: Mapped[PrimaryKey]
+    run_id: Mapped[int] = mapped_column(ForeignKey("verification_runs.id", ondelete="CASCADE"), index=True)
+    rule_code: Mapped[str] = mapped_column(ForeignKey("check_rules.code", ondelete="RESTRICT"), index=True)
+    result: Mapped[CheckResult] = mapped_column(_enum(CheckResult))
+    severity: Mapped[Severity | None] = mapped_column(_enum(Severity))  # empty when verified
+    message: Mapped[str] = mapped_column(Text)
+    suggestion: Mapped[str | None] = mapped_column(Text)
+    evidence: Mapped[dict[str, Any] | None] = mapped_column(NULLABLE_JSON_DOCUMENT)  # e.g. expected vs found values
+
+    run: Mapped[VerificationRun] = relationship(back_populates="findings")
+    rule: Mapped[CheckRule] = relationship()
+
+
+# Until P3-11: older code writes these, nothing reads them (ADR 0030 and 0031).
+keep_unmapped(
+    Ad,
+    Column("status", _enum(AdStatus), nullable=False, server_default=AdStatus.DRAFT.value),
+    Column("rendered_image_path", String(500)),
+    Column("scene", JSON_DOCUMENT),
+    Column("content_hash", String(64)),
+    Column("approved_content_hash", String(64)),
+    Column("approved_at", DateTime(timezone=True)),
+)
 
 
 class VerificationReport(Base):
-    """One run of all checks on one content hash of an ad."""
+    """A check run from before P3-08; VerificationRun took over. Nothing adds or reads these until P3-11 drops them."""
 
     __tablename__ = "verification_reports"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     ad_id: Mapped[int] = mapped_column(ForeignKey("ads.id", ondelete="CASCADE"), index=True)
-    # The ad version this report covers, so stale reports can be recognised.
+    # The version that was checked, so stale reports can be recognised; empty when it was edited away before P3-07.
+    ad_version_id: Mapped[int | None] = mapped_column(ForeignKey("ad_versions.id", ondelete="CASCADE"), index=True)
     content_hash: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -335,18 +1131,18 @@ class VerificationReport(Base):
 
 
 class VerificationCheck(Base):
-    """One check result with its severity, reason, suggestion and evidence."""
+    """One result of a VerificationReport; VerificationFinding took over."""
 
     __tablename__ = "verification_checks"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     report_id: Mapped[int] = mapped_column(ForeignKey("verification_reports.id", ondelete="CASCADE"), index=True)
     module: Mapped[CheckModule] = mapped_column(_enum(CheckModule))
     result: Mapped[CheckResult] = mapped_column(_enum(CheckResult))
     severity: Mapped[Severity | None] = mapped_column(_enum(Severity))  # empty when verified
     message: Mapped[str] = mapped_column(Text)
     suggestion: Mapped[str | None] = mapped_column(Text)
-    evidence: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # e.g. expected vs found values
+    evidence: Mapped[dict[str, Any] | None] = mapped_column(JSON_DOCUMENT)  # e.g. expected vs found values
 
     report: Mapped[VerificationReport] = relationship(back_populates="checks")
 
@@ -360,7 +1156,7 @@ class StoredFile(Base):
     content_type: Mapped[str] = mapped_column(String(100))
     data: Mapped[bytes] = mapped_column(LargeBinary)
     size_bytes: Mapped[int] = mapped_column(Integer)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Notification(Base):
@@ -368,7 +1164,7 @@ class Notification(Base):
 
     __tablename__ = "notifications"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(160))
     body: Mapped[str] = mapped_column(Text, default="")
@@ -382,7 +1178,7 @@ class IssueReport(Base):
 
     __tablename__ = "issue_reports"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[PrimaryKey]
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     message: Mapped[str] = mapped_column(Text)
     page: Mapped[str] = mapped_column(String(40), default="create")
@@ -390,3 +1186,66 @@ class IssueReport(Base):
     reply: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RateLimitBucket(Base):
+    """How often one address or account used a group of routes in one fixed window (migration 0015).
+
+    `bucket` is the group, the kind and a digest of the address or account, never the address or email itself.
+    """
+
+    __tablename__ = "rate_limit_buckets"
+
+    bucket: Mapped[str] = mapped_column(String(120), primary_key=True)
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True, index=True)
+    count: Mapped[int]
+
+
+class AiUsage(Base):
+    """What one person used of a daily allowance on one UTC day (migration 0048); app.services.quotas has the limits."""
+
+    __tablename__ = "ai_usage"
+    __table_args__ = (_one_of("kind", QuotaKind), CheckConstraint("units >= 0", name="units"))
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    kind: Mapped[QuotaKind] = mapped_column(_enum(QuotaKind), primary_key=True)
+    units: Mapped[int]
+
+
+class Job(Base):
+    """Long work waiting for, held by, or finished by the job worker (ADR 0012, migration 0014).
+
+    `user_id` is the person who asked, or empty for the app's own daily work (migration 0041).
+    `payload` is what the work needs, `result` what it made, `error` the refusal as the API would have answered it.
+    While it runs, `locked_by` names the claim and `heartbeat_at` says that the worker is still alive.
+    """
+
+    __tablename__ = "jobs"
+    __table_args__ = (
+        CheckConstraint("status in ('queued', 'running', 'succeeded', 'failed')", name="status"),
+        Index("ix_jobs_status_run_after", "status", "run_after"),
+        # Two servers may both find that a daily job is due; only one of them can queue it.
+        Index(
+            "ix_jobs_kind_waiting",
+            "kind",
+            unique=True,
+            postgresql_where=sa_text("user_id IS NULL AND finished_at IS NULL"),
+            sqlite_where=sa_text("user_id IS NULL AND finished_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[PrimaryKey]
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(40))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON_DOCUMENT)
+    status: Mapped[str] = mapped_column(String(20), default=JobStatus.QUEUED, server_default=JobStatus.QUEUED.value)
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    max_attempts: Mapped[int] = mapped_column(default=MAX_ATTEMPTS, server_default=str(MAX_ATTEMPTS))
+    run_after: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    locked_by: Mapped[str | None] = mapped_column(String(64))
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    result: Mapped[dict[str, Any] | None] = mapped_column(NULLABLE_JSON_DOCUMENT)
+    error: Mapped[dict[str, Any] | None] = mapped_column(NULLABLE_JSON_DOCUMENT)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

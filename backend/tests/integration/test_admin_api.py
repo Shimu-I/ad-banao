@@ -9,7 +9,10 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient
 
-from app.main import app
+from tests.support.plugin import make_app, use_ai_providers
+
+app = make_app()
+
 
 PW = "blue-River-42"
 ADMIN_EMAIL = "boss@example.com"
@@ -65,8 +68,8 @@ def _make_ad(member, monkeypatch):
 
     from PIL import Image
 
-    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [])
-    product = member.get("/api/v1/products").json()[0]
+    use_ai_providers(app, monkeypatch, [])
+    product = member.get("/api/v1/products").json()["items"][0]
     member.patch(f"/api/v1/products/{product['id']}", json={"key_features": ["Fresh"], "unit": "1 pc"})
     buf = io.BytesIO()
     Image.new("RGB", (800, 800), (30, 120, 70)).save(buf, "JPEG")
@@ -118,7 +121,7 @@ def test_admin_login_checks_all_three_things(admin):
         ]
         c.post("/api/v1/auth/signup", json={"email": "plain@example.com", "password": PW, "display_name": "P"})
         wrong.append(_admin_login(c, email="plain@example.com", secret="whatever-word"))
-        msgs = {r.json()["detail"] for r in wrong}
+        msgs = {r.json()["error"]["message"] for r in wrong}
         assert [r.status_code for r in wrong] == [401, 401, 401, 401]
         assert msgs == {"Incorrect email, password or secret word."}  # same message for every failure
         assert c.get("/api/v1/admin/overview").status_code == 403  # only a plain-user session exists
@@ -151,7 +154,7 @@ def test_normal_sign_in_is_not_enough_for_an_admin(admin):
         ]:
             r = c.get(path)
             assert r.status_code == 403, path
-            assert r.json()["detail"] == "Admin sign-in required.", path
+            assert r.json()["error"]["message"] == "Admin sign-in required.", path
         assert c.patch("/api/v1/admin/users/1", json={"role": "user"}).status_code == 403
         assert _admin_login(c).status_code == 200
         assert c.get("/api/v1/admin/overview").status_code == 200
@@ -189,7 +192,7 @@ def test_suspended_admin_cannot_sign_in_on_the_admin_page(admin):
         assert _admin_login(c, SECOND_EMAIL, "wrong-secret-9").status_code == 401  # still no hint
         r = _admin_login(c, SECOND_EMAIL, SECOND_SECRET)
         assert r.status_code == 403
-        assert "suspended" in r.json()["detail"]
+        assert "suspended" in r.json()["error"]["message"]
     assert admin.patch(f"/api/v1/admin/users/{second_id}", json={"is_active": True}).status_code == 200
     with _client() as c:
         assert _admin_login(c, SECOND_EMAIL, SECOND_SECRET).status_code == 200
@@ -330,13 +333,13 @@ def test_suspend_blocks_login_ends_sessions_and_can_be_undone(admin, member):
     assert r.json()["is_active"] is False
     refused = member.get("/api/v1/users/me")
     assert refused.status_code == 403  # the open session is refused at once, and says why
-    assert "suspended" in refused.json()["detail"]
+    assert "suspended" in refused.json()["error"]["message"]
     with _client() as c:
         wrong = c.post("/api/v1/auth/login", json={"email": member.user["email"], "password": "wrong-Pass-1"})
         assert wrong.status_code == 401  # does not reveal the account is suspended
         blocked = c.post("/api/v1/auth/login", json={"email": member.user["email"], "password": PW})
         assert blocked.status_code == 403
-        assert "suspended" in blocked.json()["detail"]
+        assert "suspended" in blocked.json()["error"]["message"]
     assert admin.patch(f"/api/v1/admin/users/{uid}", json={"is_active": True}).json()["is_active"] is True
     assert member.get("/api/v1/users/me").status_code == 401  # reactivation does not revive the old session
     with _client() as c:
@@ -434,7 +437,7 @@ def test_suspension_keeps_the_admins_note_and_reactivation_clears_it(admin, memb
     assert r.json()["suspended_at"]
     detail = admin.get(f"/api/v1/admin/users/{uid}").json()
     assert detail["suspended_reason"] == "Spam ads (ToS 4.2)"
-    assert "Spam ads" not in member.get("/api/v1/users/me").json()["detail"]  # the note stays with admins
+    assert "Spam ads" not in str(member.get("/api/v1/users/me").json()["error"])  # the note stays with admins
     ev = admin.get(f"/api/v1/admin/activity?event_type=admin_suspended&user_id={uid}").json()["items"]
     assert ev[0]["detail"] == "Spam ads (ToS 4.2)"
     assert admin.patch(f"/api/v1/admin/users/{uid}", json={"reason": "only a note"}).status_code == 422
@@ -493,7 +496,7 @@ def test_an_admin_message_reaches_one_user_or_everyone_and_the_bell_reads_it(adm
     assert everyone.json()["sent"] >= 2  # the admin and this member
     assert member.post("/api/v1/notifications/read-all").status_code == 204
     assert member.get("/api/v1/notifications").json()["unread"] == 0
-    assert any("To all" in line["detail"] for line in admin.get("/api/v1/admin/notifications/sent").json())
+    assert any("To all" in line["detail"] for line in admin.get("/api/v1/admin/notifications/sent").json()["items"])
 
 
 @pytest.mark.tc("API-ADMIN-001")
@@ -599,8 +602,6 @@ def test_deleting_your_account_removes_everything_but_keeps_pictures_others_stil
 
     from PIL import Image
 
-    from app.storage import get_storage
-
     uid = member.user["id"]
     _make_ad(member, monkeypatch)
     other = _new_member()
@@ -609,7 +610,7 @@ def test_deleting_your_account_removes_everything_but_keeps_pictures_others_stil
     buf = io.BytesIO()
     unique.save(buf, "JPEG")
     pid = member.post(
-        "/api/v1/products", json={"brand_id": member.get("/api/v1/brands").json()[0]["id"], "name": "Own"}
+        "/api/v1/products", json={"brand_id": member.get("/api/v1/brands").json()["items"][0]["id"], "name": "Own"}
     ).json()["id"]
     assert (
         member.post(
@@ -632,7 +633,7 @@ def test_deleting_your_account_removes_everything_but_keeps_pictures_others_stil
     assert admin.get(f"/api/v1/admin/users/{uid}").status_code == 404
     with _client() as c:
         assert c.post("/api/v1/auth/login", json={"email": member.user["email"], "password": PW}).status_code == 401
-    storage = get_storage()
+    storage = app.state.resources.storage
     assert not any(storage.exists(k) for k in only_mine)
     assert all(storage.exists(k) for k in shared)
     assert _backup_keys(other) == theirs  # the other person lost nothing
@@ -652,12 +653,12 @@ def test_a_backup_can_be_restored_into_another_account(member, monkeypatch):
     _make_ad(member, monkeypatch)
     backup = member.get("/api/v1/users/me/export").content
     other = _new_member("Restorer")
-    before = len(other.get("/api/v1/brands").json())
+    before = len(other.get("/api/v1/brands").json()["items"])
     try:
         res = other.post("/api/v1/users/me/import", files={"file": ("b.zip", backup, "application/zip")})
         assert res.status_code == 200, res.text
         assert res.json() == {"brands": 1, "products": 1, "ads": 1}
-        assert len(other.get("/api/v1/brands").json()) == before + 1  # added, nothing replaced
+        assert len(other.get("/api/v1/brands").json()["items"]) == before + 1  # added, nothing replaced
         assert _backup_keys(member) <= _backup_keys(other)  # the pictures came back with the same names
         doc = json.loads(
             zipfile.ZipFile(io.BytesIO(other.get("/api/v1/users/me/export").content)).read("adbanao-backup.json")
@@ -690,7 +691,7 @@ def test_a_backup_can_be_restored_into_another_account(member, monkeypatch):
         r = other.post("/api/v1/users/me/import", files={"file": ("b.zip", fake.getvalue(), "application/zip")})
         assert r.status_code == 200
         assert r.json()["brands"] == 1
-        fakes = [b for b in other.get("/api/v1/brands").json() if b["name"] == "Fake"]
+        fakes = [b for b in other.get("/api/v1/brands").json()["items"] if b["name"] == "Fake"]
         assert fakes
         assert not fakes[0].get("logo_path")
         with _client() as anonymous:

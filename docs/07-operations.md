@@ -89,12 +89,19 @@ Settings online (secret values are typed into Render, never committed):
 | `DATABASE_URL` | The Supabase connection string |
 | `FRONTEND_ORIGIN` | The service's own `https://` address |
 | `STORAGE_BACKEND` | `database` (photos in PostgreSQL) or `s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL`, `S3_REGION`; never `local` online |
-| `GEMINI_API_KEY`, `GROQ_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Known issue: `httpx` is missing from `backend/requirements.txt`, so these cannot run in the image yet (P1-22) |
+| `STORAGE_GC_DELETE` | `true` lets the daily clean-up delete unused pictures; default `false`, it only logs them ([below](#unused-pictures)) |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Known issue: `httpx` is missing from `backend/requirements.txt`, so these cannot run in the image yet (P1-22) |
+| `APP_CLIENT_IP_HEADER` | The header in which the host's proxy writes the visitor's address, used by the rate limits. Check at go-live that a made-up value is overwritten (Render sits behind Cloudflare, whose header is `CF-Connecting-IP`); empty = the first `X-Forwarded-For` entry |
+| `SENTRY_DSN` | Optional: where error reports go (a free Sentry project). Empty = none. What is sent: [10-security-and-privacy.md](10-security-and-privacy.md#privacy) |
 | `LOG_JSON`, `LOG_LEVEL`, `PORT`, `WEB_CONCURRENCY`, `RUN_MIGRATIONS` | Logging and process settings |
+
+Settings are grouped by concern in `backend/app/core/config.py` (P2-02): `APP_*`, `DATABASE_*`, `STORAGE_*`, `AI_*`,
+`MAIL_*` and `AUTH_*`. The names in this table still work. Each also has a prefixed name (`STORAGE_UPLOAD_DIR`,
+`AI_GEMINI_API_KEY`, `AUTH_COOKIE_DOMAIN`, ...), and when both are set the prefixed one wins.
 
 With `APP_ENV=production` the API refuses to start, and says why, if `FRONTEND_ORIGIN` is not `https://`,
 `DATABASE_URL` is not PostgreSQL or still has the development password, storage is `local` (or `s3` without its
-settings), or `ADMIN_EMAILS` is set. The container runs `alembic upgrade head` before serving; set
+settings), `ADMIN_EMAILS` is set, or `APP_RATE_LIMITS` is off. The container runs `alembic upgrade head` before serving; set
 `RUN_MIGRATIONS=false` when several copies start at once and migrate as a separate step.
 
 The free plan sleeps after 15 minutes idle; the first visit then takes about a minute. The first-deployment walkthrough
@@ -106,11 +113,43 @@ and the image details are in the archive: [30-first-deployment.md](archive/30-fi
 - **Each person** can download a backup of their own brands, products, ads and pictures and import it again (Profile → Your data and account, [features/account-data.md](features/account-data.md)).
 - **The whole database** is not backed up by us yet; the free Supabase plan keeps no downloadable daily backups. Planned with go-live: a daily database backup to free object storage with one restore tried (P8).
 
+## Unused pictures
+
+A photo or logo that was replaced is marked as deleted when nothing shows it any more. Every version of an ad counts, so a photo that an ad
+once showed stays as long as the ad.
+
+Once a day the server looks for pictures that nothing uses: bytes older than a day without a row in `files`, and files marked as deleted
+more than 7 days ago ([ADR 0029](adr/0029-file-clean-up.md)). It logs one line, for example
+`file clean-up: deleted=False rows=0 objects=3 bytes=812345 objects_seen=240`, and deletes nothing until `STORAGE_GC_DELETE=true`.
+
+1. Read the numbers for a few days. `objects` should be a small part of `objects_seen`. If it is nearly all of them, the server is connected to
+   the wrong database or folder: do not switch deleting on.
+2. Set `STORAGE_GC_DELETE=true` and restart. Deleted pictures cannot be brought back.
+
+By hand, from `backend/`: `python -m app.cli clean-files` counts, `python -m app.cli clean-files --delete` deletes. Never delete where several databases share
+one upload folder or bucket: each knows only its own pictures. With `s3` the key needs permission to list the bucket.
+
 ## Keeping the free server awake
 
 Render's free service sleeps after about 15 minutes idle. The GitHub workflow `keep-warm.yml` asks `/health` and `/health/db` every 10 minutes, so the first visit does not wait about a minute and the free Supabase database (which pauses after a week without use) keeps being used. Neither is a guarantee: a platform change can bring the sleep back.
 
 The workflow `exception-watch.yml` runs every Monday and looks on PyPI for a fix for the two open security exceptions (Pillow, and wcmatch through Semgrep). It turns red, and GitHub emails the owner, when a fix is possible; then upgrade and delete the row in `docs/testing/security.md`.
+
+## Health checks and logs
+
+| Address | Says |
+| --- | --- |
+| `/health` | The process is up. Asks nothing else; Render's health check and the container use it |
+| `/health/ready` | 200 when the database and the file storage answer, else 503 with the state of each part. For an uptime monitor. `text_shaping: missing` (no Raqm) is only reported until Bangla ads are drawn (P5-05) |
+| `/health/db` | Only the database |
+
+Do not point Render's health check at `/health/ready`: a short database outage would then restart a healthy server.
+With `STORAGE_BACKEND=s3` the check asks for the bucket itself (HeadBucket), so the key needs permission to list the bucket.
+Connecting to the database gives up after 10 seconds; `?connect_timeout=5` in `DATABASE_URL` sets another limit.
+
+Each request writes one line: method, path (never the query string), status, duration and user id. With `LOG_JSON=true` the
+line also has them as fields, plus `user_public_id` and `route` (`/api/v1/ads/{ad_id}`) for grouping. When someone
+quotes a request id, search the log for it: the access line and any traceback carry it, and so does the `request_id` tag of a Sentry report.
 
 ## Costs
 

@@ -8,6 +8,9 @@ On request:
     db_session         a Session inside a transaction that is rolled back after the test (IT-INFRA-002).
     model_factories    tests.support.factories, saving through db_session (`UserFactory.create_sync()`).
     app_client         TestClient of a new app whose requests use db_session.
+
+Helpers (P2-01): `shared_engine()` is the one engine of a test run; `make_app()` builds an app on it;
+`use_ai_providers(app, monkeypatch, [...])` gives an app other AI providers for one test.
     clock              time frozen at 2026-01-01T00:00Z; `clock.shift(timedelta(...))`, `clock.move_to(...)`.
     scripted_ai        `scripted_ai(reply, ProviderError(...), ...)` -> ScriptedProvider.
     fake_dns           FakeResolver with no names.
@@ -32,8 +35,9 @@ import httpx
 import pytest
 import pytest_socket
 import time_machine
+from fastapi import FastAPI
 from sqlalchemy import event
-from sqlalchemy.engine import Connection
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.orm import Session
 
 from tests.support import factories
@@ -42,6 +46,46 @@ from tests.support.fakes import FakeResolver, ScriptedProvider
 SEED = factories.SEED
 FROZEN_AT = datetime(2026, 1, 1, tzinfo=UTC)
 LOCAL_HOSTS = ["127.0.0.1", "::1", "localhost"]
+
+
+_ENGINE: list[Engine] = []
+
+
+def shared_engine() -> Engine:
+    """The engine every app and session of this test run uses (one in-memory SQLite database is one connection)."""
+    if not _ENGINE:
+        from app.core.config import get_settings
+        from app.db.session import make_engine
+
+        _ENGINE.append(make_engine(get_settings().database.url))
+    return _ENGINE[0]
+
+
+def make_app(settings: Any = None) -> FastAPI:
+    """A new app on the shared engine, built from settings (default: the current environment).
+
+    The app reads settings live through get_settings, so fixtures that change the environment after the app was built
+    (mail_sink, monkeypatch.setenv + cache_clear) still apply, as they did before settings moved onto app.state.
+    """
+    from app.api.v1.deps import get_app_settings
+    from app.api.v1.limits import get_rate_limiter
+    from app.core.config import get_settings
+    from app.factory import create_app
+    from app.resources import build_resources
+
+    settings = settings if settings is not None else get_settings()
+    app = create_app(settings, build_resources(settings, engine=shared_engine()))
+    app.dependency_overrides[get_app_settings] = get_settings
+    # Every test client has the same address. The rate limit tests (test_api_rate_limits.py) remove this override.
+    app.dependency_overrides[get_rate_limiter] = lambda: None
+    return app
+
+
+def use_ai_providers(app: FastAPI, monkeypatch: pytest.MonkeyPatch, providers: list[Any]) -> None:
+    """For this test only, the app's routes try these AI providers instead of the configured ones."""
+    from app.api.v1.deps import get_ai_providers
+
+    monkeypatch.setitem(app.dependency_overrides, get_ai_providers, lambda: providers)
 
 
 def pytest_report_header() -> str:
@@ -86,8 +130,9 @@ def db_session() -> Iterator[Session]:
 
     The outer transaction belongs to the connection; the session commits only savepoints inside it.
     """
-    from app.db.session import Base, engine
+    from app.db.session import Base
 
+    engine = shared_engine()
     Base.metadata.create_all(bind=engine)
     connection = engine.connect()
     sqlite = engine.dialect.name == "sqlite"
@@ -131,9 +176,8 @@ def app_client(db_session: Session) -> Iterator[object]:
     from fastapi.testclient import TestClient
 
     from app.db.session import get_db
-    from app.main import create_app
 
-    app = create_app()
+    app = make_app()
 
     def shared_session() -> Iterator[Session]:
         yield db_session

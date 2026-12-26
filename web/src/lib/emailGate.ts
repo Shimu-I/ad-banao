@@ -1,6 +1,7 @@
 /** Small helpers for the "confirm your email" box (components/EmailGate.tsx). */
 
-import { apiBase, ApiError } from "@/legacy/pages/adsApi";
+import { apiBase, ApiError, detailOf } from "@/legacy/pages/adsApi";
+import { readServerError } from "./apiError";
 
 export type Doer = (path: string, body?: unknown) => Promise<unknown>;
 
@@ -15,7 +16,7 @@ export function makePost(fetchFn: typeof fetch = (...a) => fetch(...a), base: st
     });
     if (res.status === 204) return null;
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new ApiError(res.status, (data as { detail?: unknown } | null)?.detail);
+    if (!res.ok) throw new ApiError(res.status, detailOf(readServerError(data)));
     return data;
   };
 }

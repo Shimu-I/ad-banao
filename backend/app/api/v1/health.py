@@ -1,41 +1,39 @@
-"""Health checks probed by the host and monitors: the API, the database and the configured AI providers."""
+"""Health checks probed by the host and monitors: the process, what it needs to work, and the AI providers."""
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from fastapi import APIRouter
 
-from app.core.config import get_settings
-from app.db.session import get_db
-from app.providers.llm import providers_from_settings
+from app.api.v1.deps import AiProviders, Readiness, RequestSettings
+from app.domain.catalog import CopySource
+from app.schemas.health import ServiceReadiness
 
 router = APIRouter(tags=["health"])
 
 
-@router.get("/health")
-def health() -> dict[str, Any]:
-    """Report that the API is up and which environment it runs in."""
-    return {"status": "ok", "environment": get_settings().app_env}
+@router.get("/health", operation_id="get_health")
+def health(settings: RequestSettings) -> dict[str, Any]:
+    """Report that the process is up and which environment it runs in; asks nothing else, so it is always quick."""
+    return {"status": "ok", "environment": settings.app.env}
 
 
-@router.get("/health/db")
-def health_db(db: Session = Depends(get_db)) -> dict[str, Any]:
+@router.get("/health/db", operation_id="get_database_health")
+def health_db(readiness: Readiness) -> dict[str, Any]:
     """Report whether the database answers; 503 without connection details when it does not."""
-    try:
-        db.execute(text("SELECT 1"))
-    except SQLAlchemyError:
-        # Do not leak connection details to the client.
-        raise HTTPException(status_code=503, detail="Database unavailable") from None
+    readiness.require_database()
     return {"status": "ok"}
 
 
-@router.get("/health/providers")
-def health_providers() -> dict[str, Any]:
+@router.get("/health/ready", operation_id="get_readiness")
+def health_ready(readiness: Readiness) -> ServiceReadiness:
+    """Report whether the app can serve requests: database, file storage, text shaping; 503 names the part down."""
+    return ServiceReadiness(checks=readiness.require_ready())
+
+
+@router.get("/health/providers", operation_id="get_provider_health")
+def health_providers(found: AiProviders) -> dict[str, Any]:
     """Which AI services are set up. Nothing is called and no key is shown."""
-    found = providers_from_settings(get_settings())
     return {
         "configured": [{"name": p.name, "model": getattr(p, "model", "")} for p in found],
-        "fallback": "basic",  # without a working provider the text comes from the built-in template
+        "fallback": CopySource.BASIC,  # without a working provider the text comes from the built-in template
     }

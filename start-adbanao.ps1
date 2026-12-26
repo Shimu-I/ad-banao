@@ -22,7 +22,7 @@ function Free-Port($p) {
 }
 function Db-Ok {
   Push-Location backend
-  & $py -c "from app.db.session import engine; engine.connect().close()" 2>$null | Out-Null
+  & $py -c "from app.core.config import get_settings; from app.db.session import make_engine; make_engine(get_settings().database.url).connect().close()" 2>$null | Out-Null
   $ok = ($LASTEXITCODE -eq 0); Pop-Location; return $ok
 }
 

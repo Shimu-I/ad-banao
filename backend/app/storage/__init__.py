@@ -4,12 +4,17 @@ The database stores only a *key* such as ``products/<sha256>.jpg``. The same key
 so moving from disk to a bucket changes no database rows.
 """
 
-from functools import lru_cache
+from collections.abc import Callable, Iterable
+from datetime import datetime
 from typing import Protocol
 
-from app.core.config import Settings, get_settings
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
 from app.storage.database import DatabaseStorage
+from app.storage.errors import StorageUnavailableError as StorageUnavailableError
 from app.storage.local import LocalStorage
+from app.storage.objects import StoredObject as StoredObject
 from app.storage.s3 import S3Storage
 
 
@@ -32,25 +37,33 @@ class Storage(Protocol):
         """Remove what is stored under the key, if anything."""
         ...
 
+    def objects(self, folder: str) -> Iterable[StoredObject]:
+        """Everything whose key is directly in this folder, in no particular order."""
+        ...
 
-def build_storage(settings: Settings) -> Storage:
-    """Return the storage chosen by STORAGE_BACKEND."""
-    if settings.storage_backend == "s3":
+    def stored_at(self, key: str) -> datetime | None:
+        """When the bytes under the key were last written (UTC), or None when there are none."""
+        ...
+
+    def delete_older(self, key: str, before: datetime) -> bool:
+        """Remove the key unless its bytes were written at or after this moment; True when it was removed."""
+        ...
+
+    def check(self) -> None:
+        """Raise StorageUnavailableError when the storage cannot be used right now."""
+        ...
+
+
+def build_storage(settings: Settings, session_factory: Callable[[], Session]) -> Storage:
+    """Return the storage chosen by STORAGE_BACKEND; the database backend opens its sessions from session_factory."""
+    if settings.storage.backend == "s3":
         return S3Storage(
-            bucket=settings.s3_bucket,
-            endpoint_url=settings.s3_endpoint_url or None,
-            access_key=settings.s3_access_key_id,
-            secret_key=settings.s3_secret_access_key,
-            region=settings.s3_region,
+            bucket=settings.storage.s3_bucket,
+            endpoint_url=settings.storage.s3_endpoint_url or None,
+            access_key=settings.storage.s3_access_key_id,
+            secret_key=settings.storage.s3_secret_access_key,
+            region=settings.storage.s3_region,
         )
-    if settings.storage_backend == "database":
-        from app.db.session import SessionLocal
-
-        return DatabaseStorage(SessionLocal)
-    return LocalStorage(settings.upload_dir)
-
-
-@lru_cache
-def get_storage() -> Storage:
-    """Return the app's storage, built once from the settings."""
-    return build_storage(get_settings())
+    if settings.storage.backend == "database":
+        return DatabaseStorage(session_factory)
+    return LocalStorage(settings.storage.upload_dir)

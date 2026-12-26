@@ -111,7 +111,7 @@ describe("makePost", () => {
     const seen: RequestInit[] = [];
     const f = (async (_u: string, init: RequestInit) => {
       seen.push(init);
-      return new Response(JSON.stringify({ detail: "no" }), { status: 400 });
+      return new Response(JSON.stringify({ error: { message: "no" } }), { status: 400 });
     }) as unknown as typeof fetch;
     const post = makePost(f, "/api/v1");
     await expect(post("/auth/email/verify", { code: "123456" })).rejects.toMatchObject({ status: 400, detail: "no" });

@@ -21,7 +21,7 @@ Dependencies point inward. Side effects (DB, network, clock, randomness) are inj
 - Money: `Decimal` only; one formatter `format_price`.
 
 ## 3. Errors and logging
-- Raise `AppError` subclasses from services; routers never raise `HTTPException`.
+- Raise `AppError` subclasses (`app/core/errors.py`, names end in `Error`) from services; routers never raise `HTTPException`.
 - Catch the narrowest exception; when catching broadly at a boundary, log with `exc_info=True` and the request id, then re-raise or
   convert to a typed result. `except Exception: pass` is forbidden.
 - Logs are structured (`logger.info("ad.approved", extra={"ad": public_id})`); never log secrets, tokens, passwords, codes, full prompts with user data.
@@ -91,7 +91,8 @@ TSDoc on every exported symbol (`/** ... @param ... @returns ... */`). React com
 - All user text through i18n keys (en, bn).
 
 ## 10. Git and review
-- Branch `<type>/<task-id>-<slug>`; Conventional Commits with task id; PR <= ~400 changed lines; squash merge.
+- One work branch, `agent/work`, with one standing draft PR to `step-01-repo-setup` (CLAUDE.md HARD RULE); no branch or PR
+  per task. Conventional Commits with task id. The agent never merges, approves or marks the PR ready; the user merges.
 - PR template sections: What, Why (task id), How tested, Screenshots, Migration, Rollback, Checklist (DoD).
 - Review labels: blocking / suggestion / nit. Reviewer checks layering, tests, errors, security, naming, docs.
 

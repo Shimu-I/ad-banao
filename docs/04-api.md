@@ -9,7 +9,7 @@ reference is `/docs` on a running API (OpenAPI, generated from the code); this p
 prefix is one constant (`API_PREFIX` in `backend/app/main.py`), so a version 2 can sit beside it. Pages and scripts
 take the API address without the prefix and add `/api/v1` themselves.
 
-**Sign-in.** An httpOnly, `SameSite=Lax` cookie `adbanao_session` (14 days, `Secure` in production) holds a random
+**Sign-in.** An httpOnly, `SameSite=Lax` cookie `adbanao_session` (14 days, or 7 days without use; `Secure` in production) holds a random
 token; the database keeps only its SHA-256. Creating brands, products and ads and approving ads need a verified email
 address. Admin routes need a session made on the admin sign-in page.
 
@@ -19,23 +19,59 @@ address. Admin routes need a session made on the admin sign-in page.
 **One error format.**
 
 ```json
-{"detail": "An account with this email already exists.", "code": "conflict", "request_id": "3f1c9a..."}
+{"error": {"code": "conflict", "message": "An account with this email already exists.", "details": null, "request_id": "3f1c9a..."}}
 ```
+
+`message` is for the person, `details` holds extra fields for the page (such as `issues` or `suggestion`) or null. Every error
+has this body, also those of unknown addresses, the CSRF and size checks and bugs.
 
 | `code` | Status | Meaning |
 | --- | --- | --- |
 | `not_signed_in` | 401 | No valid session |
 | `forbidden` | 403 | Signed in, not allowed (also: admin area without an admin sign-in) |
+| `csrf_failed`, `csrf_origin` | 403 | The CSRF token is missing or wrong; the request came from another site |
 | `not_found` | 404 | Missing, or owned by someone else (never reveals which) |
 | `conflict` | 409 | Clashes with the current state |
 | `too_large` | 413 | The request body is over the limit (13 MB: the largest photo plus the form); refused before it is read |
-| `validation_error` | 422 | The body does not match the schema; `detail` lists the problems |
-| `rate_limited` | 429 | Too many tries |
+| `validation_error` | 422 | The request does not match the schema; `details` is the list of problems, field by field |
+| `rate_limited` | 429 | Too many tries, or today's AI backgrounds are used up; `Retry-After` says how many seconds to wait. Sign-in, sign-up, code, password reset and AI routes are limited per address and per account ([ADR 0020](adr/0020-rate-limits-in-postgres.md)) |
 | `unavailable` | 503 | A dependency (database, provider) is down |
 | `internal_error` | 500 | A bug: generic message to the client, cause and stack trace only in the log |
 
 Routes that name their own problem keep that name, for example `not_verified` and `not_approved` (409),
 `not_an_image`, `missing_price`, `photo_not_checked`.
+
+In code, services and routers raise the `AppError` classes in `backend/app/core/errors.py` (P2-03), never an HTTP
+exception: `BadRequestError` 400, `UnauthorizedError` 401, `ForbiddenError` 403, `NotFoundError` 404, `ConflictError`
+409, `PayloadTooLargeError` 413, `ValidationFailedError` 422 (`invalid_request`), `RateLimitedError` and
+`QuotaExceededError` 429 (with `retry_after` for the Retry-After header), `UpstreamError` 502, `UnavailableError` 503.
+`ConflictError("...", code="not_approved")` names its own code, and `details={...}` adds fields such as `issues`.
+
+**Lists.** Every list takes `limit` (1 to 200) and `cursor`, and answers one page:
+
+```json
+{"items": [], "next_cursor": "MTI3"}
+```
+
+Send `next_cursor` back as `cursor` for the next page; it is null on the last one. Do not build or read a cursor: what is inside
+may change. Rows added or archived in between never repeat or hide another row. Brands and products come in creation order,
+everything else newest first. An unknown parameter (such as the old `offset`) or a cursor the API did not make answers 422.
+
+| List | Default `limit` | Also takes or answers |
+| --- | --- | --- |
+| `GET /brands` | 50 | `include_archived` |
+| `GET /products` | 50 | `brand_id`, `include_archived` |
+| `GET /ads` | 50 | `product_id` |
+| `GET /notifications` | 30 | answers `unread`, counted over all pages |
+| `GET /admin/reports` | 100 | `status` (`open`, `resolved`, `all`); answers `open`, counted over all pages |
+| `GET /admin/notifications/sent` | 30 | |
+
+Exception ([ADR 0023](adr/0023-api-conventions-envelope-cursors-snapshot.md)): `GET /admin/users` and `GET /admin/activity` keep
+`page` and `per_page` and answer `total`, because those tables show numbered pages.
+
+**Contract file.** `tests/contract/openapi.json` is the reviewed OpenAPI document. A test fails when the API no longer matches it
+(LINT-API-014). After an intended change run `make openapi` and commit the file, so the reviewer sees what changed. Every route
+names its `operation_id` (snake_case, unique); the generated web client uses these names, so do not rename them lightly.
 
 **Validation.** Pydantic models; unknown fields are rejected. Prices are sent and returned as strings with two decimals
 (`"285.00"`).
@@ -44,7 +80,7 @@ Routes that name their own problem keep that name, for example `not_verified` an
 
 | Group | Endpoints |
 | --- | --- |
-| Health | `GET /health`, `GET /health/db` (503 without connection details when down), `GET /health/providers` (which AI services have a key and which model; nothing is called, no key shown) |
+| Health | `GET /health`, `GET /health/ready` (database, file storage and text shaping, each `ok`, `down` or `missing`; 503 `not_ready` when the database or the storage is down), `GET /health/db` (503 without connection details when down), `GET /health/providers` (which AI services have a key and which model; nothing is called, no key shown) |
 | Auth | `POST /auth/signup` (201 account made; 202 with email set up: a code was emailed and no account exists yet), `POST /auth/signup/verify` (the code creates the account), `POST /auth/signup/resend`, `POST /auth/login`, `POST /auth/admin-login`, `POST /auth/logout`, `POST /auth/email/send`, `POST /auth/email/verify` |
 | Me | `GET`/`PATCH /users/me`, `POST`/`GET`/`DELETE /users/me/avatar`, `POST /users/me/password`, `GET /users/me/export` (backup ZIP), `POST /users/me/import` (add a backup's work, ads come back as drafts), `POST /users/me/delete` (password required; 409 for the only active admin) |
 | Notifications | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` (own notices only) |
@@ -53,21 +89,30 @@ Routes that name their own problem keep that name, for example `not_verified` an
 | Products | `POST`/`GET /products`, `GET`/`PATCH /products/{id}`, archive, restore, `POST /products/{id}/image`, `GET /products/{id}/photo`, `GET /products/{id}/readiness`, `POST /products/{id}/generate-copy` |
 | Ads | `POST /products/{id}/ads`, `GET /ads`, `GET`/`PATCH /ads/{id}`, `GET /ads/{id}/image`, `POST /ads/{id}/rewrite` |
 | AI background | `GET /ai/backgrounds` (moods), `POST /ads/{id}/ai-background`, `GET /ads/{id}/background` |
-| Checks and approval | `POST /ads/{id}/verify`, `GET /ads/{id}/verification`, `POST /ads/{id}/approve` (409 `not_verified` unless the latest report is current and verified), `GET /ads/{id}/download` (409 `not_approved` unless the approval matches the current content) |
+| Jobs | `GET /jobs/{id}`: `status`, then `result` (`ad_id`, `content_hash`) or `error` (`status`, `code`, `message`, `details`, as the request would have answered). Made by sending `Prefer: respond-async` with `POST /products/{id}/ads`, `PATCH /ads/{id}`, `POST /ads/{id}/rewrite` or `POST /ads/{id}/ai-background`: the answer is then 202 `{job_id, status}`. Without that header they answer with the ad, as before |
+| Checks and approval | `POST /ads/{id}/verify`, `GET /ads/{id}/verification`, `POST /ads/{id}/approve` (409 `not_verified` unless the latest check run is current and verified), `GET /ads/{id}/download` (409 `not_approved` unless the current version is approved) |
+| Ad history | `GET /ads/{id}/versions` (cursor pages, newest first: `version_no`, `headline`, `size`, `copy_source`, `current`, `approved`, `approved_at`, `created_at`), `POST /ads/{id}/versions/{version_no}/revert` (copies it into a new version, a draft; 404 unknown version, 409 when it is the current one) |
 | Admin | `GET /admin/overview`, `GET /admin/users`, `GET`/`PATCH /admin/users/{id}`, `POST /admin/users/{id}/sign-out`, `GET /admin/activity`, `GET /admin/export/users.csv`, `GET /admin/export/activity.csv`, `POST /admin/notifications` (to one user or all), `GET /admin/notifications/sent`, `GET /admin/reports?status=`, `POST /admin/reports/{id}/resolve` |
 
-All paths above except health are under `/api/v1`. Every query on business data is filtered by the signed-in owner;
-another person's id answers 404.
+All paths above except health are under `/api/v1`. Every query on business data is filtered by the workspace of the request;
+an id from another workspace answers 404.
+
+**Workspace:** the header `X-Workspace` names it by public id. Without it the person's only workspace is used; who belongs to
+several gets 400 `workspace_required`. A workspace the person does not belong to is a 404. Owners and editors may change things;
+a viewer gets 403 on everything but `GET` ([ADR 0026](adr/0026-workspace-roles-and-triggers.md)). The header is not in the OpenAPI
+document yet, because nobody can join a second workspace yet.
 
 ## Rules for new routes
 
 - A router parses the request, calls one service method and maps the result: 5 to 15 lines (target after P2-05).
 - No SQL or business rules in routers; no HTTP types in services.
-- Long AI work runs as a job and the client polls (P2-08, [ADR 0012](adr/0012-postgres-job-queue.md)); a request returns in
-  under 300 ms.
-- Lists take `limit` and `cursor`; approve and download are safe to repeat.
+- Long AI work can be asked for as a job (`Prefer: respond-async`) and polled ([ADR 0012](adr/0012-postgres-job-queue.md),
+  [ADR 0019](adr/0019-jobs-on-request-and-final-refusals.md)); such a request returns in under 300 ms.
+- Lists use `CursorQuery` and `CursorPage` (`backend/app/schemas/pagination.py`); approve and download are safe to repeat.
 - Every new error case gets a stable `code`.
-- Request and response schemas are the contract for the generated web client: change them on purpose, with tests.
+- Request and response schemas are the contract for the generated web client: change them on purpose, with tests
+  and `make openapi`.
+- Every route sets an `operation_id`.
 
 ## Logs
 
@@ -79,6 +124,7 @@ line). Secrets and personal data never go into logs.
 
 Model names are settings because providers retire models. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite` and
 `GROQ_MODEL` to `openai/gpt-oss-120b` (Groq's named replacement for `llama-3.3-70b-versatile`, shut down 2026-08-16).
+The order of the services and their daily budgets are settings too (`AI_COPY_CHAIN`, `AI_GROQ_DAILY_BUDGET`, ...).
 Without a working provider the words come from the built-in template (source `basic`). Details in
 [05-ai-engine.md](05-ai-engine.md).
 

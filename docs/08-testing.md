@@ -106,15 +106,16 @@ exist only when `APP_ENV=test`.
   product with a photo; `.client`, `.user`, `.brand`, `.product`), `admin` (signed in on the admin page with the secret
   word), `new_client()` for more clients, `no_ai`. Requests go in-process through `db_session`, so nothing is kept.
 - Every response is checked against the OpenAPI document: the status must be documented for the operation (errors are
-  documented as `422` and `default`, body `ErrorBody` = `{detail, code, request_id}`), and the body and media type must
+  documented as `422` and `default`, body `ErrorBody` = `{error: {code, message, details, request_id}}`), and the body and media type must
   match it. A test fails on an undocumented status even when its own assertion would pass.
 - `pytest backend/tests/api --base-url https://host` runs only the tests marked `readonly` against that server (with its
   own OpenAPI document); every other test is skipped there because it writes data.
 - `test_api_fuzz.py` (API-FUZZ-001, marker `fuzz`): Schemathesis generates requests for every operation in-process, with a
-  new admin-verified session per example and email on (mail sink); checks `not_a_server_error`,
+  new admin-verified session and its CSRF token per example and email on (mail sink); checks `not_a_server_error`,
   `status_code_conformance`, `content_type_conformance` and `response_schema_conformance`. It is the `schemathesis` step
   of `make verify` and `make verify-security` (JUnit in `reports/junit/schemathesis.xml`); the other backend steps run
-  with `-m "not fuzz"`.
+  with `-m "not fuzz"`. API-FUZZ-002 in the same file follows the OpenAPI links of a new brand and a new product to read
+  and change it, and fails when no link was followed.
 
 ## One runner: make verify
 
@@ -128,6 +129,9 @@ Every check goes through `scripts/verify.py` (wrapped by make), so a local run a
 | `make verify-security` | security | SEC-SCAN-001..010: Ruff `S`, Semgrep, pip-audit, osv-scanner, npm audit, gitleaks, Trivy, ZAP baseline and API scan, Schemathesis, Hadolint (needs `make security-tools` and Docker) | < 10 min |
 | `make evidence` | evidence | full + e2e, then the evidence site in `reports/site/` (section [Evidence for evaluators](#evidence-for-evaluators)); `make evidence-site` rebuilds only the site from the reports on disk | < 20 min |
 | `make demo-tests` | demo | evaluator mode, `scripts/demo_tests.py` (visible browser, slow-mo) | live |
+
+The backend tests compare the API with `tests/contract/openapi.json` (LINT-API-014). After an intended API change, run
+`make openapi` and commit the file with the change.
 
 - Read `reports/summary.md` (under 40 lines): one row per step, then the first 10 failures as `ID | file:line | reason`,
   where ID is the failing test's case or the gate's LINT/SEC case. Full output per step is in `reports/logs/`, JUnit XML
@@ -171,7 +175,7 @@ Every check goes through `scripts/verify.py` (wrapped by make), so a local run a
   the API's OpenAPI by `python scripts/postman_schemas.py`. After changing a response model, run it again;
   `--check` reports drift without writing.
 - **CSRF:** the collection keeps the newest `csrf_token` cookie and sends it as `X-CSRF-Token` on every POST, PATCH and
-  DELETE, so the collection keeps working when CSRF protection arrives (PM-SEC-004, P2).
+  DELETE; PM-SEC-004 removes it and expects 403.
 - **Environments:** `local` (:8000, the e2e admin of the test stacks), `ci` (:8000, the seeded demo admin) and `live`
   (Smoke folder only; the smoke account is passed with `--env-var`, never saved). The Admin folder skips itself when the
   environment has no admin.
@@ -241,8 +245,8 @@ look in each browser. The animation is covered by a unit test of its direction r
 
 REG-001..007: REG-001 (UT-GEN-014) and REG-002 (API-APPR-001/002, SEC-AUTHZ-004) are fixed and tagged; REG-003 is
 `backend/tests/integration/test_regressions.py` (16 MP photo, 5 edits, RSS growth < 150 MB; Linux and Windows);
-REG-004 is a Selenium journey (`tests/e2e/test_regressions.py`, xfail P5-12); REG-005 (P3-09), REG-006 (P3-04) and
-REG-007 (P2-04) are strict xfails in `test_regressions.py`.
+REG-004 is a Selenium journey (`tests/e2e/test_regressions.py`, xfail P5-12); REG-005,
+REG-006 and REG-007 in `test_regressions.py` are fixed.
 
 **Flaky tests (LINT-ALL-022).** Every pytest step of `scripts/verify.py` records its failures
 (`--failed-ids-out`, plugin `tests.support.rerun`, loaded from pytest.ini). When the step fails, its failed tests (at

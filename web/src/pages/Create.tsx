@@ -48,7 +48,13 @@ function fitBox(t: HTMLTextAreaElement | null) {
   t.style.height = t.scrollHeight + 4 + "px";
 }
 const GUIDE_KEY = "adbanao-guide-hidden";
-const AI_NAMES: Record<string, string> = { groq: "Groq", gemini: "Gemini", fake: "test stand-in, AI_FAKE" };
+const AI_NAMES: Record<string, string> = {
+  groq: "Groq",
+  gemini: "Gemini",
+  openrouter: "OpenRouter",
+  cloudflare: "Cloudflare",
+  fake: "test stand-in, AI_FAKE",
+};
 const CHECK_NAMES: Record<string, string> = {
   price: "Price",
   claims: "Claims",

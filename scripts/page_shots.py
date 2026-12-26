@@ -123,6 +123,7 @@ def start_api(base: str) -> subprocess.Popen[bytes] | None:
         **os.environ,
         "DATABASE_URL": f"sqlite:///{database.as_posix()}",
         "APP_ENV": "development",
+        "APP_RATE_LIMITS": "false",  # one address signs in many times
         "SEED_DEMO": "true",
         "UPLOAD_DIR": str(folder / "uploads"),
         "ADMIN_BOOTSTRAP_EMAIL": email,

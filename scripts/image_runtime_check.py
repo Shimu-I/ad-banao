@@ -237,11 +237,15 @@ def check_basics(report: Report, stack: Stack, base: str) -> None:
     report.check("a signed-out profile page redirects", profile == HTTPStatus.TEMPORARY_REDIRECT, profile)
     health = client.request("GET", "/health")
     report.check("health says production", health.json().get("environment") == "production", health.text)
+    ready = client.request("GET", "/health/ready")
+    report.check("the API is ready", ready.status == HTTPStatus.OK, ready.text)
     report.check("the database answers", client.request("GET", "/health/db").status == HTTPStatus.OK)
     me = client.request("GET", "/api/v1/users/me")
     headers = {name.lower() for name in me.headers}
     report.check("a signed-out call is refused with 401", me.status == HTTPStatus.UNAUTHORIZED, me.status)
-    report.check("errors carry a request id", "request_id" in me.json() and "x-request-id" in headers, me.text)
+    report.check(
+        "errors carry a request id", "request_id" in me.json().get("error", {}) and "x-request-id" in headers, me.text
+    )
     uid = stack.docker("exec", API_CONTAINER, "id", "-u").stdout.strip()
     report.check("the API does not run as root", uid not in ("", "0"), uid)
     report.check("the migrations ran at start", "Applying database migrations" in stack.logs())

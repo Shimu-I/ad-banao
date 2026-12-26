@@ -54,6 +54,14 @@ def _num(value: object, low: float, high: float) -> float | None:
     return min(max(float(value), low), high)
 
 
+def _or(value: float | None, default: float) -> float:
+    return default if value is None else value
+
+
+def _color(value: object) -> str | None:
+    return value if isinstance(value, str) and _COLOR.match(value) else None
+
+
 def apply_layout(
     base_lay: Mapping[str, Sequence[float]], base_pct: Mapping[str, float], layout: Mapping[str, Any] | None
 ) -> tuple[dict[str, list[float]], dict[str, float], Overrides]:
@@ -63,63 +71,58 @@ def apply_layout(
     ov = Overrides()
     layout = layout if isinstance(layout, dict) else {}
 
-    photo = layout.get("photo")
-    if isinstance(photo, dict):
-        if photo.get("hidden") is True:
-            ov.hidden.add("photo")
-        for i, key in enumerate(("x", "y", "w", "h")):
-            n = _num(photo.get(key), 0, 100)
-            if n is not None and (key in {"x", "y"} or n >= _MIN_PHOTO_SIZE):
-                lay["photo"][i] = n
-        fx, fy, zoom = _num(photo.get("fx"), 0, 100), _num(photo.get("fy"), 0, 100), _num(photo.get("zoom"), 1, 4)
-        if fx is not None or fy is not None or zoom is not None:
-            ov.photo_focus = (
-                fx if fx is not None else 50.0,
-                fy if fy is not None else 50.0,
-                zoom if zoom is not None else 1.0,
-            )
+    if isinstance(layout.get("photo"), dict):
+        _place_photo(layout["photo"], lay["photo"], ov)
     for key in ELEMENTS:
-        item = layout.get(key)
-        if not isinstance(item, dict):
-            continue
-        if item.get("hidden") is True:
-            ov.hidden.add(key)
-        for i, name in enumerate(("x", "y")):
-            n = _num(item.get(name), 0, 95)
-            if n is not None:
-                lay[key][i] = n
-        n = _num(item.get("w"), 10, 100)
-        if n is not None and len(lay[key]) > _WIDTH:
-            lay[key][_WIDTH] = n
-        n = _num(item.get("fs"), 1.0, 12.0)
-        if n is not None:
-            pct[key] = n
-        color = item.get("color")
-        if isinstance(color, str) and _COLOR.match(color):
-            ov.colors[key] = color
-        fill = item.get("fill")
-        if key in ("price", "button") and isinstance(fill, str) and _COLOR.match(fill):
-            ov.fills[key] = fill
-    bg_color = layout.get("bg_color")
-    if isinstance(bg_color, str) and _COLOR.match(bg_color):
-        ov.bg_color = bg_color
+        if isinstance(layout.get(key), dict):
+            _place_element(key, layout[key], lay[key], ov)
+            size = _num(layout[key].get("fs"), 1.0, 12.0)
+            if size is not None:
+                pct[key] = size
+    ov.bg_color = _color(layout.get("bg_color"))
     ov.panel = layout.get("panel") is not False
     extras = layout.get("extras")
     if isinstance(extras, list):
-        for e in extras[:MAX_EXTRAS]:
-            if not isinstance(e, dict) or not isinstance(e.get("text"), str) or not e["text"].strip():
-                continue
-            x, y = _num(e.get("x"), 0, 95), _num(e.get("y"), 0, 95)
-            w, fs = _num(e.get("w"), 10, 100), _num(e.get("fs"), 1.0, 12.0)
-            color = e.get("color") if isinstance(e.get("color"), str) and _COLOR.match(e["color"]) else None
-            ov.extras.append(
-                {
-                    "text": e["text"].strip()[:200],
-                    "x": x if x is not None else 10,
-                    "y": y if y is not None else 50,
-                    "w": w if w is not None else 40,
-                    "fs": fs if fs is not None else 2.4,
-                    "color": color,
-                }
-            )
+        ov.extras = [line for line in map(_extra, extras[:MAX_EXTRAS]) if line is not None]
     return lay, pct, ov
+
+
+def _place_photo(photo: Mapping[str, Any], box: list[float], ov: Overrides) -> None:
+    """Move and resize the photo's box in place, and note whether it is hidden and which part of it shows."""
+    if photo.get("hidden") is True:
+        ov.hidden.add("photo")
+    for i, key in enumerate(("x", "y", "w", "h")):
+        n = _num(photo.get(key), 0, 100)
+        if n is not None and (key in {"x", "y"} or n >= _MIN_PHOTO_SIZE):
+            box[i] = n
+    fx, fy, zoom = _num(photo.get("fx"), 0, 100), _num(photo.get("fy"), 0, 100), _num(photo.get("zoom"), 1, 4)
+    if (fx, fy, zoom) != (None, None, None):
+        ov.photo_focus = (_or(fx, 50.0), _or(fy, 50.0), _or(zoom, 1.0))
+
+
+def _place_element(key: str, item: Mapping[str, Any], box: list[float], ov: Overrides) -> None:
+    """Move one piece in place (and widen it, when it has a width), and note whether it is hidden and its colours."""
+    if item.get("hidden") is True:
+        ov.hidden.add(key)
+    box[0] = _or(_num(item.get("x"), 0, 95), box[0])
+    box[1] = _or(_num(item.get("y"), 0, 95), box[1])
+    if len(box) > _WIDTH:
+        box[_WIDTH] = _or(_num(item.get("w"), 10, 100), box[_WIDTH])
+    if color := _color(item.get("color")):
+        ov.colors[key] = color
+    if key in {"price", "button"} and (fill := _color(item.get("fill"))):
+        ov.fills[key] = fill
+
+
+def _extra(item: object) -> ExtraText | None:
+    """One added line of text with the missing numbers filled in, or None when it has no text."""
+    if not isinstance(item, dict) or not isinstance(item.get("text"), str) or not item["text"].strip():
+        return None
+    return {
+        "text": item["text"].strip()[:200],
+        "x": _or(_num(item.get("x"), 0, 95), 10),
+        "y": _or(_num(item.get("y"), 0, 95), 50),
+        "w": _or(_num(item.get("w"), 10, 100), 40),
+        "fs": _or(_num(item.get("fs"), 1.0, 12.0), 2.4),
+        "color": _color(item.get("color")),
+    }

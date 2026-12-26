@@ -17,13 +17,15 @@ type Call = { url: string; method: string; body: unknown; credentials?: RequestC
 /** A fake server: each reply is [status, json]; calls are recorded in order. */
 function fake(replies: Array<[number, unknown]>) {
   const calls: Call[] = [];
+  const headers: Array<HeadersInit | undefined> = [];
   const f = async (url: string, init: RequestInit = {}) => {
     const body = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
     calls.push({ url, method: init.method ?? "GET", body, credentials: init.credentials });
-    const [status, data] = replies.shift() ?? [500, { detail: "no reply" }];
+    headers.push(init.headers);
+    const [status, data] = replies.shift() ?? [500, { error: { message: "no reply" } }];
     return new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
   };
-  return { api: createAdsApi(f, "/api/v1"), calls };
+  return { api: createAdsApi(f, "/api/v1", async () => undefined), calls, headers };
 }
 
 const input = {
@@ -36,16 +38,19 @@ const input = {
   allowed_claims: [],
 };
 
+/** A list the server answers in one page. */
+const page = (items: unknown[]) => ({ items, next_cursor: null });
+
 describe("brand and product", () => {
   it("reuses a brand with the same name in any capitalisation", async () => {
-    const { api, calls } = fake([[200, [{ id: 4, name: "Shonar Gram", is_archived: false }]]]);
+    const { api, calls } = fake([[200, page([{ id: 4, name: "Shonar Gram", is_archived: false }])]]);
     expect((await api.ensureBrand("  shonar gram ")).id).toBe(4);
     expect(calls).toHaveLength(1);
   });
 
   it("makes the brand when it is new, and never reuses an archived one", async () => {
     const { api, calls } = fake([
-      [200, [{ id: 4, name: "Old", is_archived: true }]],
+      [200, page([{ id: 4, name: "Old", is_archived: true }])],
       [201, { id: 9, name: "Old", is_archived: false }],
     ]);
     expect((await api.ensureBrand("Old")).id).toBe(9);
@@ -54,7 +59,7 @@ describe("brand and product", () => {
 
   it("creates a new product, sending empty optional boxes as null", async () => {
     const { api, calls } = fake([
-      [200, []],
+      [200, page([])],
       [201, { id: 5 }],
     ]);
     await api.saveProduct(2, input);
@@ -70,7 +75,7 @@ describe("brand and product", () => {
 
   it("updates the product of the same name instead of making a second one", async () => {
     const { api, calls } = fake([
-      [200, [{ id: 7, name: "mustard oil" }]],
+      [200, page([{ id: 7, name: "mustard oil" }])],
       [200, { id: 7 }],
     ]);
     await api.saveProduct(2, { ...input, unit: "500 g" });
@@ -108,7 +113,7 @@ describe("ads", () => {
   });
 
   it("[UT-WEB-002] turns a server refusal into an ApiError with the detail", async () => {
-    const { api } = fake([[422, { detail: "Unknown size 'huge'." }]]);
+    const { api } = fake([[422, { error: { message: "Unknown size 'huge'." } }]]);
     await expect(api.getAd(1)).rejects.toMatchObject({ status: 422, detail: "Unknown size 'huge'." });
   });
 });
@@ -154,7 +159,7 @@ describe("messages and names", () => {
 describe("rewrite with AI", () => {
   it("asks for one text and shows the server's reason when no AI is available", async () => {
     const { api, calls } = fake([
-      [409, { detail: "The AI could not write new text right now. Your text is unchanged." }],
+      [409, { error: { message: "The AI could not write new text right now. Your text is unchanged." } }],
     ]);
     let message = "";
     try {
@@ -164,6 +169,65 @@ describe("rewrite with AI", () => {
     }
     expect(calls[0]).toMatchObject({ url: "/api/v1/ads/7/rewrite", method: "POST", body: { field: "headline" } });
     expect(message).toContain("unchanged");
+  });
+});
+
+describe("long work as a job", () => {
+  const job = (status: string, more = {}) => ({ id: 3, status, result: null, error: null, ...more });
+
+  it("asks for a job, polls it and returns the finished ad", async () => {
+    const { api, calls, headers } = fake([
+      [202, { job_id: 3, status: "queued" }],
+      [200, job("queued")],
+      [200, job("running")],
+      [200, job("succeeded", { result: { ad_id: 9, content_hash: "x" } })],
+      [200, { id: 9, headline: "Done" }],
+    ]);
+    const ad = await api.createAd(5, { size: "fb", template: "forest", background: null, language: "en" });
+    expect(ad).toMatchObject({ id: 9, headline: "Done" });
+    expect(headers[0]).toMatchObject({ Prefer: "respond-async" });
+    expect(calls.map((c) => c.url).slice(1)).toEqual([
+      "/api/v1/jobs/3",
+      "/api/v1/jobs/3",
+      "/api/v1/jobs/3",
+      "/api/v1/ads/9",
+    ]);
+  });
+
+  it("shows a failed job's reason like a refused request", async () => {
+    const { api } = fake([
+      [202, { job_id: 3, status: "queued" }],
+      [
+        200,
+        job("failed", { error: { status: 429, code: "rate_limited", message: "Try again tomorrow.", details: null } }),
+      ],
+    ]);
+    const error = await api.makeAiBackground(7, "festive").catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 429, code: "rate_limited" });
+    expect(errorText(error)).toBe("Try again tomorrow.");
+  });
+
+  it("survives a short outage while polling, but not a real refusal", async () => {
+    const { api } = fake([
+      [202, { job_id: 3, status: "queued" }],
+      [503, { error: { message: "restarting" } }],
+      [200, job("succeeded", { result: { ad_id: 9, content_hash: "x" } })],
+      [200, { id: 9 }],
+    ]);
+    expect((await api.rewriteText(9, "cta")).id).toBe(9);
+    const gone = fake([
+      [202, { job_id: 3, status: "queued" }],
+      [404, { error: { message: "Job not found" } }],
+    ]);
+    await expect(gone.api.rewriteText(9, "cta")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("stops waiting after five minutes", async () => {
+    const { api } = fake([
+      [202, { job_id: 3, status: "queued" }],
+      ...Array.from({ length: 400 }, (): [number, unknown] => [200, job("running")]),
+    ]);
+    await expect(api.rewriteText(9, "cta")).rejects.toMatchObject({ status: 504 });
   });
 });
 
@@ -211,10 +275,7 @@ describe("verification, approval and download", () => {
   it("asks the server to approve, and keeps its code and request id when it refuses", async () => {
     const { api, calls } = fake([
       [200, { id: 7, approved: true, status: "approved" }],
-      [
-        409,
-        { detail: { code: "not_verified", message: "Check the ad first." }, code: "not_verified", request_id: "rq1" },
-      ],
+      [409, { error: { code: "not_verified", message: "Check the ad first.", request_id: "rq1" } }],
     ]);
     expect((await api.approveAd(7)).approved).toBe(true);
     expect(calls[0]).toMatchObject({ url: "/api/v1/ads/7/approve", method: "POST" });
@@ -233,9 +294,7 @@ describe("verification, approval and download", () => {
       new Response(png, { status: 200, headers: { "Content-Type": "image/png" } }),
       new Response(
         JSON.stringify({
-          detail: { code: "not_approved", message: "Approve the ad first." },
-          code: "not_approved",
-          request_id: "rq2",
+          error: { code: "not_approved", message: "Approve the ad first.", request_id: "rq2" },
         }),
         {
           status: 409,

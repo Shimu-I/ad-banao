@@ -1,13 +1,17 @@
-"""One error format for every failure.
+"""Application errors and the one error format for every failure.
 
-    {"detail": <message or details>, "code": "<machine readable>", "request_id": "<id>"}
+    {"error": {"code": "<stable name>", "message": "<for the user>", "details": <extra or null>, "request_id": "<id>"}}
 
-`detail` is unchanged from before, so existing pages keep working. `code` is new and stable;
+Services and routers raise `AppError` subclasses (`NotFoundError`, `ConflictError`, ...), never an HTTP exception;
+one handler turns them into the body above with the class's status. `details` is an object with extra fields for the
+page (such as `issues`), or the list of field problems when a request does not fit its schema (422 `validation_error`).
 `request_id` is the same id as the X-Request-ID response header and the log lines.
 """
 
 import logging
-from typing import Any
+from collections.abc import Mapping
+from http import HTTPStatus
+from typing import Any, ClassVar
 
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
@@ -16,7 +20,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.core.request_context import REQUEST_ID_HEADER
+from app.core.request_context import REQUEST_ID_HEADER, request_id_var
 
 log = logging.getLogger("app.errors")
 
@@ -33,19 +37,148 @@ _CODES = {
     429: "rate_limited",
     503: "unavailable",
 }
+INVALID_MESSAGE = "Some of what was sent is not valid."
 INTERNAL_MESSAGE = "Something went wrong on our side. If you ask for help, quote the request id."
+
+
+class AppError(Exception):
+    """A failure the user can be told about: a stable code, a message and the status that goes with the class.
+
+    Args:
+        message: What went wrong, in words for the user.
+        code: The machine-readable code; without one it comes from the class (`not_found`, `conflict`, ...).
+        details: Extra fields for the page (for example `issues`).
+    """
+
+    status: ClassVar[int] = 500
+    default_code: ClassVar[str] = "internal_error"
+
+    def __init__(self, message: str, *, code: str | None = None, details: Mapping[str, object] | None = None) -> None:
+        """Keep the message, the code (given or the class default) and the details."""
+        super().__init__(message)
+        self.message = message
+        self.code = code or self.default_code
+        self.details = dict(details) if details else None
+
+    def headers(self) -> dict[str, str] | None:
+        """Extra response headers this error needs; none by default."""
+        return None
+
+
+class BadRequestError(AppError):
+    """The request cannot be used as sent (an expired link, a bad file)."""
+
+    status = 400
+    default_code = "bad_request"
+
+
+class UnauthorizedError(AppError):
+    """Not signed in, or the sign-in is no longer valid."""
+
+    status = 401
+    default_code = "not_signed_in"
+
+
+class ForbiddenError(AppError):
+    """Signed in, but not allowed to do this."""
+
+    status = 403
+    default_code = "forbidden"
+
+
+class NotFoundError(AppError):
+    """The thing does not exist, or belongs to someone else."""
+
+    status = 404
+    default_code = "not_found"
+
+
+class ConflictError(AppError):
+    """The request clashes with the current state (a duplicate name, an ad that is not approved)."""
+
+    status = 409
+    default_code = "conflict"
+
+
+class PayloadTooLargeError(AppError):
+    """The upload is bigger than allowed."""
+
+    status = 413
+    default_code = "too_large"
+
+
+class ValidationFailedError(AppError):
+    """The values are well formed but not acceptable (a product that is not ready, inappropriate text)."""
+
+    status = 422
+    default_code = "invalid_request"
+
+
+class RateLimitedError(AppError):
+    """Too many requests in a short time; `retry_after` says how many seconds to wait.
+
+    Args:
+        message: What to tell the user.
+        retry_after: Seconds until the next try may succeed; sent as the Retry-After header when given.
+        code: As for AppError.
+        details: As for AppError.
+    """
+
+    status = 429
+    default_code = "rate_limited"
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        retry_after: int | None = None,
+        code: str | None = None,
+        details: Mapping[str, object] | None = None,
+    ) -> None:
+        """Keep the wait time as well as the message."""
+        super().__init__(message, code=code, details=details)
+        self.retry_after = retry_after
+
+    def headers(self) -> dict[str, str] | None:
+        """Retry-After, when the wait is known."""
+        return None if self.retry_after is None else {"Retry-After": str(self.retry_after)}
+
+
+class QuotaExceededError(RateLimitedError):
+    """A daily allowance is used up (AI backgrounds, reports); it resets the next day."""
+
+
+class UpstreamError(AppError):
+    """An outside service (an AI provider) failed to answer."""
+
+    status = 502
+    default_code = "http_502"
+
+
+class UnavailableError(AppError):
+    """A feature or dependency is not available right now (not set up, database down)."""
+
+    status = 503
+    default_code = "unavailable"
+
+
+class ErrorInfo(BaseModel):
+    """What went wrong: a stable code, a message for the user, extra details and the id to quote."""
+
+    code: str
+    message: str
+    details: dict[str, Any] | list[Any] | None  # a list only for validation_error: the problems, field by field
+    request_id: str
 
 
 class ErrorBody(BaseModel):
     """The one error body, as the OpenAPI document describes every error answer."""
 
-    detail: Any  # a message, a list of field problems (422), or {"code", "message", ...} from a route
-    code: str
-    request_id: str
+    error: ErrorInfo
 
 
 ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
-    422: {"model": ErrorBody, "description": "The request is not valid; `detail` names the problems."},
+    422: {"model": ErrorBody, "description": "The request is not valid; `error.details` names the problems."},
     "default": {"model": ErrorBody, "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."},
 }
 """Responses documented on every router, so the OpenAPI document matches what the handlers send."""
@@ -55,38 +188,55 @@ def _rid(request: Request) -> str:
     return getattr(request.state, "request_id", "-")
 
 
-def error_body(request: Request, detail: object, code: str) -> dict[str, Any]:
-    """Build the one error body: detail, code and request id."""
-    return {"detail": detail, "code": code, "request_id": _rid(request)}
+def error_body(request_id: str, code: str, message: str, details: object = None) -> dict[str, Any]:
+    """Build the one error body; also used by the middlewares, which answer without a handler."""
+    return {"error": {"code": code, "message": message, "details": details, "request_id": request_id}}
 
 
-def _code_for(status: int, detail: object) -> str:
-    if isinstance(detail, dict) and isinstance(detail.get("code"), str):
-        code: str = detail["code"]  # routes that already name their problem keep their own code
-        return code
-    return _CODES.get(status, f"http_{status}")
+def _http_error_body(request: Request, exc: StarletteHTTPException) -> dict[str, Any]:
+    """The body for an HTTP exception of the framework, or of a route that names its problem in a dict."""
+    detail: object = exc.detail
+    code = _CODES.get(exc.status_code, f"http_{exc.status_code}")
+    if not isinstance(detail, dict):
+        return error_body(_rid(request), code, str(detail))
+    rest = dict(detail)
+    code, message = rest.pop("code", code), rest.pop("message", HTTPStatus(exc.status_code).phrase)
+    return error_body(_rid(request), code, message, rest or None)
 
 
 def install_error_handlers(app: FastAPI) -> None:
     """Register handlers so every error, including bugs, answers with the one error body."""
 
+    @app.exception_handler(AppError)
+    async def app_error(request: Request, exc: AppError) -> JSONResponse:
+        body = error_body(_rid(request), exc.code, exc.message, exc.details)
+        return JSONResponse(body, status_code=exc.status, headers=exc.headers())
+
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         return JSONResponse(
-            error_body(request, exc.detail, _code_for(exc.status_code, exc.detail)),
+            _http_error_body(request, exc),
             status_code=exc.status_code,
             headers=getattr(exc, "headers", None),
         )
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
-        return JSONResponse(error_body(request, jsonable_encoder(exc.errors()), "validation_error"), status_code=422)
+        problems = jsonable_encoder(exc.errors())
+        body = error_body(_rid(request), "validation_error", INVALID_MESSAGE, problems)
+        return JSONResponse(body, status_code=422)
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
-        log.exception("unhandled error on %s %s", request.method, request.url.path)
+        # This runs outside RequestIdMiddleware, which has already let go of the id.
+        token = request_id_var.set(_rid(request))
+        try:
+            log.exception("unhandled error on %s %s", request.method, request.url.path)
+        finally:
+            request_id_var.reset(token)
         return JSONResponse(
-            error_body(request, INTERNAL_MESSAGE, "internal_error"),
+            error_body(_rid(request), "internal_error", INTERNAL_MESSAGE),
             status_code=500,
-            headers={REQUEST_ID_HEADER: _rid(request)},  # this response skips the middleware, so add the header here
+            # This response skips the middleware, so the headers they would set are added here.
+            headers={**getattr(request.state, "security_headers", {}), REQUEST_ID_HEADER: _rid(request)},
         )

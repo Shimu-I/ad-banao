@@ -9,6 +9,8 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
+from app.domain.catalog import Currency
+
 
 class NormalizationError(ValueError):
     """The input cannot be understood without guessing."""
@@ -41,11 +43,11 @@ _THOUSAND = 1000  # g per kg, ml per l, mg per g
 
 # Patterns run on lower-cased text. Alphabetic codes must not sit inside a longer word.
 _CURRENCY_PATTERNS = (
-    ("BDT", re.compile(r"৳|টাকা|(?<![a-z])(?:bdt|tk|taka)(?![a-z])\.?")),
-    ("USD", re.compile(r"us\s*\$|\$|(?<![a-z])usd(?![a-z])")),
-    ("EUR", re.compile(r"€|(?<![a-z])eur(?![a-z])")),
-    ("GBP", re.compile(r"£|(?<![a-z])gbp(?![a-z])")),
-    ("INR", re.compile(r"₹|(?<![a-z])inr(?![a-z])")),
+    (Currency.BDT, re.compile(r"৳|টাকা|(?<![a-z])(?:bdt|tk|taka)(?![a-z])\.?")),
+    (Currency.USD, re.compile(r"us\s*\$|\$|(?<![a-z])usd(?![a-z])")),
+    (Currency.EUR, re.compile(r"€|(?<![a-z])eur(?![a-z])")),
+    (Currency.GBP, re.compile(r"£|(?<![a-z])gbp(?![a-z])")),
+    (Currency.INR, re.compile(r"₹|(?<![a-z])inr(?![a-z])")),
 )
 
 _PREFIX_QUALIFIERS = (
@@ -234,10 +236,12 @@ def price_pair_problem(price: Decimal | None, original: Decimal | None) -> str |
         original: The price before the discount, if known.
 
     Returns:
-        The reason from check_discount, or None when either price is missing or the pair is consistent.
+        The reason from check_discount, or None when either price is missing or the original is the higher one.
     """
     if price is None or original is None:
         return None
+    if price == original:
+        return "the original price must be higher than the sale price"
     check = check_discount(original, price)
     return None if check.consistent else check.reason
 

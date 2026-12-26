@@ -16,8 +16,11 @@ except ImportError:
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app.db.session import Base, engine
-from app.main import app
+from app.db.session import Base
+from tests.support.plugin import make_app, shared_engine
+
+app = make_app()
+engine = shared_engine()
 
 
 def _user(name):
@@ -80,12 +83,12 @@ def test_lists_only_show_your_own_data(people):
     rina, karim, nusrat = people
     _setup(rina, "Rina Pickles", "Mango Pickle")
     _setup(karim, "Karim Fashion", "Classic Panjabi")
-    assert [b["name"] for b in rina.get("/api/v1/brands").json()] == ["Rina Pickles"]
-    assert [b["name"] for b in karim.get("/api/v1/brands").json()] == ["Karim Fashion"]
-    assert nusrat.get("/api/v1/brands").json() == []
-    assert [p["name"] for p in rina.get("/api/v1/products").json()] == ["Mango Pickle"]
-    assert [p["name"] for p in karim.get("/api/v1/products").json()] == ["Classic Panjabi"]
-    assert nusrat.get("/api/v1/products").json() == []
+    assert [b["name"] for b in rina.get("/api/v1/brands").json()["items"]] == ["Rina Pickles"]
+    assert [b["name"] for b in karim.get("/api/v1/brands").json()["items"]] == ["Karim Fashion"]
+    assert nusrat.get("/api/v1/brands").json()["items"] == []
+    assert [p["name"] for p in rina.get("/api/v1/products").json()["items"]] == ["Mango Pickle"]
+    assert [p["name"] for p in karim.get("/api/v1/products").json()["items"]] == ["Classic Panjabi"]
+    assert nusrat.get("/api/v1/products").json()["items"] == []
 
 
 @pytest.mark.tc("SEC-AUTHZ-001")
@@ -127,14 +130,14 @@ def test_cannot_add_a_product_to_someone_elses_brand(people):
     brand, _ = _setup(rina)
     r = karim.post("/api/v1/products", json={"brand_id": brand["id"], "name": "Sneaky"})
     assert r.status_code == 404
-    assert [p["name"] for p in rina.get("/api/v1/products").json()] == ["Mango Pickle"]
+    assert [p["name"] for p in rina.get("/api/v1/products").json()["items"]] == ["Mango Pickle"]
 
 
 @pytest.mark.tc("SEC-AUTHZ-001")
 def test_product_filter_by_foreign_brand_returns_nothing(people):
     rina, karim, _ = people
     brand, _ = _setup(rina)
-    assert karim.get(f"/api/v1/products?brand_id={brand['id']}").json() == []
+    assert karim.get(f"/api/v1/products?brand_id={brand['id']}").json()["items"] == []
 
 
 @pytest.mark.tc("API-BRAND-002")

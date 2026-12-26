@@ -10,8 +10,8 @@ from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
 from app.core.security_policy import app_csp, inline_script_hashes
-from app.main import create_app
 from tests.api.conftest import PASSWORD, sign_up, unique_email
+from tests.support.plugin import make_app
 
 ME = "/api/v1/users/me"
 LOGOUT = "/api/v1/auth/logout"
@@ -63,6 +63,24 @@ def test_headers_error_answers_carry_them_too(api_app):
 
 
 @pytest.mark.tc("SEC-HDR-001")
+def test_headers_an_unexpected_error_carries_the_same_headers():
+    app = make_app()
+
+    @app.get("/_boom")
+    def boom():
+        raise RuntimeError("a bug")
+
+    client = TestClient(app, raise_server_exceptions=False)
+    healthy, broken = client.get("/health"), client.get("/_boom")
+
+    assert broken.status_code == 500
+    for name in ("content-security-policy", "x-content-type-options", "x-frame-options", "referrer-policy"):
+        assert broken.headers[name] == healthy.headers[name]
+    assert broken.headers["permissions-policy"] == healthy.headers["permissions-policy"]
+    assert broken.headers["x-request-id"] == broken.json()["error"]["request_id"]
+
+
+@pytest.mark.tc("SEC-HDR-001")
 def test_headers_hsts_is_sent_in_production_only(monkeypatch, api_app):
     assert "strict-transport-security" not in TestClient(api_app).get("/health").headers
 
@@ -70,8 +88,8 @@ def test_headers_hsts_is_sent_in_production_only(monkeypatch, api_app):
     monkeypatch.setenv("COOKIE_DOMAIN", "")
     get_settings.cache_clear()
     try:
-        monkeypatch.setattr("app.main.check_production_settings", lambda settings: None)
-        production = create_app()
+        monkeypatch.setattr("app.factory.check_production_settings", lambda settings: None)
+        production = make_app()
         header = TestClient(production).get("/health").headers["strict-transport-security"]
     finally:
         get_settings.cache_clear()  # nothing from this test may leak into the next one
@@ -137,7 +155,7 @@ def test_csrf_signed_in_change_without_the_header_is_refused(signed_in, method, 
     response = getattr(signed_in, method)(path, headers={"X-CSRF-Token": ""})
 
     assert response.status_code == 403
-    assert response.json()["code"] == "csrf_token"
+    assert response.json()["error"]["code"] == "csrf_failed"
 
 
 @pytest.mark.tc("SEC-CSRF-001")
@@ -181,7 +199,7 @@ def test_csrf_a_change_from_another_site_is_refused_even_without_a_session(anony
     )
 
     assert response.status_code == 403
-    assert response.json()["code"] == "csrf_origin"
+    assert response.json()["error"]["code"] == "csrf_origin"
 
 
 @pytest.mark.tc("SEC-CSRF-001")
@@ -211,4 +229,4 @@ def test_csrf_the_refusal_carries_the_security_headers_and_request_id(signed_in)
 
     assert response.status_code == 403
     assert response.headers["x-content-type-options"] == "nosniff"
-    assert response.json()["request_id"] == response.headers["x-request-id"]
+    assert response.json()["error"]["request_id"] == response.headers["x-request-id"]

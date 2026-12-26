@@ -4,7 +4,9 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.schemas.types import UtcDateTime
+from app.domain.catalog import Language
+from app.schemas.pagination import CursorPage, CursorQuery
+from app.schemas.types import DbId, UtcDateTime
 
 
 def _clean(value: str | None) -> str | None:
@@ -34,7 +36,7 @@ class AdCreate(_AdText):
     size: str = "fb"
     template: str = "forest"
     background: str | None = None  # a key from app.rendering.backgrounds, or none for the plain colour
-    language: Literal["en", "bn"] = "en"
+    language: Language = Language.EN
 
 
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
@@ -118,7 +120,7 @@ class AdUpdate(_AdText):
     size: str | None = None
     template: str | None = None
     background: str | None = None
-    language: Literal["en", "bn"] | None = None
+    language: Language | None = None
     layout: AdLayout | None = None
     post: PostInfo | None = None
 
@@ -155,6 +157,33 @@ class AdRead(BaseModel):
     approved: bool  # True only while the approval still matches the ad as it is now
     created_at: UtcDateTime
     updated_at: UtcDateTime
+
+
+class AdListQuery(CursorQuery):
+    """Which of the user's ads to list."""
+
+    product_id: DbId | None = None
+
+
+class AdPage(CursorPage[AdRead]):
+    """One page of the user's ads, newest first."""
+
+
+class AdVersionRead(BaseModel):
+    """One version in the history of an ad."""
+
+    version_no: int  # from 1, in the order the versions were made
+    headline: str | None
+    size: str
+    copy_source: str
+    current: bool  # True for the version the ad shows now
+    approved: bool  # an approval belongs to this version only
+    approved_at: UtcDateTime | None
+    created_at: UtcDateTime
+
+
+class AdVersionPage(CursorPage[AdVersionRead]):
+    """One page of an ad's history, newest first."""
 
 
 class CheckRead(BaseModel):

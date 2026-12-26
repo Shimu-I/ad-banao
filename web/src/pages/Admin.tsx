@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { NotificationBell } from "@/components/NotificationBell";
+import { readServerError, sentenceFor } from "@/lib/apiError";
 import { go } from "@/lib/nav";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/admin.css?raw";
@@ -194,6 +195,7 @@ const EV_ICON: Record<string, [string, string]> = {
   login: ["i-in", ""],
   login_failed: ["i-warn", "bad"],
   login_blocked: ["i-ban", "bad"],
+  rate_limited: ["i-ban", "bad"],
   logout: ["i-out", ""],
   password_changed: ["i-edit", "warn"],
   profile_updated: ["i-edit", "warn"],
@@ -573,8 +575,7 @@ export function Admin() {
     if (res.status === 204) return null as T;
     const data = await res.json().catch(() => null);
     if (!res.ok) {
-      const d = data && data.detail;
-      throw new ApiFail(typeof d === "string" ? d : t("t.fail"), res.status);
+      throw new ApiFail(sentenceFor(readServerError(data)) ?? t("t.fail"), res.status);
     }
     return data as T;
   }

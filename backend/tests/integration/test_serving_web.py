@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
-from app.main import create_app
+from tests.support.plugin import make_app
 
 
 @pytest.fixture
@@ -17,7 +17,7 @@ def client(tmp_path, monkeypatch):
     (tmp_path / "assets" / "app.js").write_text("console.log(1)")
     monkeypatch.setenv("WEB_DIR", str(tmp_path))
     get_settings.cache_clear()
-    with TestClient(create_app()) as c:
+    with TestClient(make_app()) as c:
         yield c
     get_settings.cache_clear()
 
@@ -70,7 +70,7 @@ def test_the_api_still_works_beside_the_app(client):
 def test_without_a_build_there_is_no_next_route_and_no_redirects(tmp_path, monkeypatch):
     monkeypatch.setenv("WEB_DIR", str(tmp_path))  # an empty folder: no index.html
     get_settings.cache_clear()
-    with TestClient(create_app()) as c:
+    with TestClient(make_app()) as c:
         assert c.get("/next/").status_code == 404
         assert c.get("/", follow_redirects=False).status_code == 404
     get_settings.cache_clear()

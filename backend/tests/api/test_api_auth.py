@@ -61,7 +61,7 @@ def test_duplicate_email_is_refused_whatever_the_case(anonymous, new_client):
     response = new_client().post(SIGNUP, json={"email": "a@x.co", "password": PASSWORD, "display_name": "Again"})
 
     assert response.status_code == 409
-    assert "already exists" in str(response.json()["detail"])
+    assert "already exists" in str(response.json()["error"]["message"])
 
 
 @pytest.mark.tc("API-AUTH-003")
@@ -69,7 +69,7 @@ def test_weak_password_is_refused_with_the_policy(anonymous):
     response = anonymous.post(SIGNUP, json={"email": unique_email("weak"), "password": "12345678", "display_name": "W"})
 
     assert response.status_code == 422
-    assert "password" in str(response.json()["detail"]).lower()
+    assert "password" in str(response.json()["error"]["details"]).lower()
 
 
 @pytest.mark.tc("API-AUTH-004")
@@ -94,8 +94,8 @@ def test_wrong_password_and_unknown_email_get_the_same_answer(anonymous, new_cli
     unknown = new_client().post(LOGIN, json={"email": unique_email("nobody"), "password": "not-the-Password-1"})
 
     assert wrong.status_code == unknown.status_code == 401
-    assert {k: v for k, v in wrong.json().items() if k != "request_id"} == {
-        k: v for k, v in unknown.json().items() if k != "request_id"
+    assert {k: v for k, v in wrong.json()["error"].items() if k != "request_id"} == {
+        k: v for k, v in unknown.json()["error"].items() if k != "request_id"
     }
 
 
@@ -107,7 +107,7 @@ def test_a_suspended_user_is_refused(user_a, admin):
     response = user_a.client.get(ME)
 
     assert response.status_code == 403
-    assert "suspended" in str(response.json()["detail"]).lower()
+    assert "suspended" in str(response.json()["error"]["message"]).lower()
 
 
 @pytest.mark.tc("API-AUTH-007")
@@ -134,7 +134,7 @@ def test_an_expired_session_is_refused_and_deleted(anonymous, db_session):
     response = anonymous.get(ME)
 
     assert response.status_code == 401
-    assert "Session expired" in str(response.json()["detail"])
+    assert "Session expired" in str(response.json()["error"]["message"])
     assert _sessions(db_session, email) == 0
 
 
@@ -211,8 +211,8 @@ def test_admin_routes_need_an_admin_verified_session(anonymous, user_a, new_clie
     answers = [client.get("/api/v1/admin/overview") for client in (anonymous, user_a.client, plain_admin, admin)]
 
     assert [answer.status_code for answer in answers] == [401, 403, 403, 200]
-    assert answers[1].json()["detail"] == "Admins only."
-    assert answers[2].json()["detail"] == "Admin sign-in required."
+    assert answers[1].json()["error"]["message"] == "Admins only."
+    assert answers[2].json()["error"]["message"] == "Admin sign-in required."
 
 
 @pytest.mark.tc("API-AUTH-013")

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from app.domain.catalog import Currency
 from app.domain.moderation import find_bad_words
 from app.domain.normalize import _BANGLA_DIGITS, NormalizationError, parse_unit
 from app.domain.records import BrandRecord, ProductRecord
@@ -18,11 +19,11 @@ _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _URL = re.compile(r"(?:https?://|www\.)\S+|\b[\w.-]+@[\w-]+\.\w+\b", re.I)
 _PHONE = re.compile(r"(?<!\d)\+?\d[\d\s-]{8,}\d(?!\d)")
 _CURRENCY_MARKS = {
-    "BDT": ("৳", "bdt", "tk", "taka"),
-    "USD": ("$", "usd"),
-    "EUR": ("€", "eur"),
-    "GBP": ("£", "gbp"),
-    "INR": ("₹", "inr"),
+    Currency.BDT: ("৳", "bdt", "tk", "taka"),
+    Currency.USD: ("$", "usd"),
+    Currency.EUR: ("€", "eur"),
+    Currency.GBP: ("£", "gbp"),
+    Currency.INR: ("₹", "inr"),
 }
 
 # Phrases that need support from the user's own text. Matched case-insensitively.
@@ -99,7 +100,7 @@ def facts_from_product(product: ProductRecord, brand: BrandRecord | None = None)
         name=(product.name or "").strip(),
         price=product.price,
         original_price=product.original_price,
-        currency=product.currency or "BDT",
+        currency=product.currency or Currency.BDT,
         unit=product.unit,
         key_features=tuple(getattr(product, "key_features", None) or ()),
         allowed_claims=tuple(product.allowed_claims or ()),
@@ -140,6 +141,19 @@ def allowed_numbers(facts: Facts) -> set[Decimal]:
         except NormalizationError:
             pass
     return allowed
+
+
+def _only_fact_numbers(text: str, phone_like: re.Match[str], allowed: set[Decimal]) -> bool:
+    """Whether a phone-like run of digits is just several of the facts' numbers in a row, such as "285 320 500"."""
+    if phone_like.group(0).startswith("+"):
+        return False
+    numbers = [
+        number.group(0)
+        for number in _NUMBER.finditer(text.translate(_BANGLA_DIGITS))
+        if number.start() < phone_like.end() and number.end() > phone_like.start()
+    ]
+    # A number written with a leading zero ("01711") is a phone number's part, never a price or an amount.
+    return len(numbers) > 1 and all(not re.match(r"0\d", n) and numbers_in(n) <= allowed for n in numbers)
 
 
 def _wrong_currency_marks(text: str, currency: str) -> list[str]:
@@ -201,6 +215,8 @@ def check_generated_text(texts: dict[str, str], facts: Facts) -> list[GroundingI
                 )
             )
         for match in _PHONE.finditer(text):
+            if _only_fact_numbers(text, match, allowed):
+                continue
             issues.append(
                 GroundingIssue(
                     "invented_contact",

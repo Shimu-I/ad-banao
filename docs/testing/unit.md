@@ -89,7 +89,7 @@ Fake providers: `Ok(json)`, `Fail(ProviderError)`, `Invents(json with 199)`.
 | UT-EMAIL-008 | Typo suggestion | P3 | "x@gmial.com", "x@yaho.com" | accepted only after confirmation; suggestion "gmail.com", "yahoo.com" | P2 |
 | UT-EMAIL-009 | Special-use domains | P3 | "x@example.com", "x@test", "x@localhost" | rejected in production; "adbanao.test" allowed only in APP_ENV=test | P1 |
 | UT-EMAIL-010 | Plus addressing | P3 | "a+shop@gmail.com" | accepted; canonical form for duplicate check "a@gmail.com" (gmail dots and plus removed) | P2 |
-| UT-EMAIL-011 | Code generation | P3 | 10,000 codes | 6 digits, uniform first digit (chi-square p > 0.01), stored only as hash | P1 |
+| UT-EMAIL-011 | Code generation | P3 | 10,000 codes | 6 digits, uniform first digit (chi-square p > 0.0001), stored only as hash | P1 |
 | UT-EMAIL-012 | Code expiry and attempts | P3 | consume after 10 min; 6th wrong attempt | expired; locked, code invalidated | P1 |
 
 ## OAUTH (new, P3-15)

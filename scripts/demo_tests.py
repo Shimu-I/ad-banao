@@ -286,7 +286,10 @@ def start_local_stack(base_url: str, *, mail: bool = False) -> subprocess.Popen 
         "UPLOAD_DIR": str(demo / "uploads"),
         "GEMINI_API_KEY": "",
         "GROQ_API_KEY": "",
+        "OPENROUTER_API_KEY": "",
+        "SENTRY_DSN": "",
         "MAIL_SINK": "",
+        "APP_RATE_LIMITS": "false",  # the suites sign up dozens of users from one address
         # Never real email from a test stack, even when .env holds a mail service's keys.
         "MAILJET_API_KEY": "",
         "MAILJET_SECRET_KEY": "",

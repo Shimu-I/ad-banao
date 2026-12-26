@@ -5,6 +5,30 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed (P2-15)
+- Uploading a profile photo, downloading or restoring a backup and deleting an account no longer hold a database connection while pictures are read, stored or deleted.
+
+### Changed (P2-14)
+- **Breaking for direct API callers:** every error body is now `{"error": {"code", "message", "details", "request_id"}}`.
+- **Breaking for direct API callers:** the lists of brands, products, ads and sent messages answer `{"items", "next_cursor"}` and take `cursor` instead of `offset`; notifications and reports have pages too. Admin Users and Activity keep numbered pages.
+- The web app loads every brand, product and ad, not only the first 200.
+- A request without the CSRF token answers code `csrf_failed` (was `csrf_token`).
+
+### Added (P2-14)
+- `tests/contract/openapi.json`, the reviewed API contract, checked by a test and updated with `make openapi`.
+
+### Fixed (P2-14)
+- A NUL character in a text field answered 500 on PostgreSQL; it is refused with 422 on every route now.
+- Numbers from the product's facts next to each other ("285 320 500") were reported as an invented phone number.
+
+### Added (P2-13)
+- `GET /health/ready` says whether the database and the file storage answer (503 names the part that is down).
+- The access log line shows duration and user id, and with `LOG_JSON=true` also the route.
+- Optional error reports to Sentry (`SENTRY_DSN`), without personal data.
+
+### Fixed (P2-13)
+- The log line of an unexpected error carries the request id; database errors no longer log the values of the statement; the container no longer logs query strings, which could hold a password-reset token.
+
 ### Added (December 2026, P4-12)
 - **Notifications:** a bell with unread count in every signed-in top bar (also on the home page), an icon per notice, a two-line preview and a full-message overlay. Admins can send an announcement (up to 5000 characters) to one user or everyone. New table `notifications` (migration `0012`), routes `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all`, `POST /admin/notifications`, `GET /admin/notifications/sent`. See `docs/features/notifications.md`.
 - **Report a problem:** a green flag button at the bottom right of the ad maker; admins read and answer in a new Reports page and the answer reaches the person's bell. New table `issue_reports` (migration `0013`), `POST /reports`, `GET /admin/reports`, `POST /admin/reports/{id}/resolve`. See `docs/features/report-a-problem.md`.
