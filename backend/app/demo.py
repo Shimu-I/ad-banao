@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.db import activity
 from app.db.conventions import utcnow
-from app.db.models import Brand, Product, User
+from app.db.models import Brand, Product, User, Workspace
 from app.domain import events
 from app.domain.catalog import Language, Role
 from app.domain.events import DomainEvent, Subject, SubjectType
@@ -97,9 +97,10 @@ def _ev(db: Session, kind: str, user: User, days_ago: float, detail: str = "") -
 def _content_ev(db: Session, kind: str, thing: Brand | Product, days_ago: float, detail: str = "") -> None:
     """A line about a brand or a product; its name is the detail unless another is given."""
     db.flush()  # gives a new one its public id
-    brand, subject_type = (thing, SubjectType.BRAND) if isinstance(thing, Brand) else (thing.brand, SubjectType.PRODUCT)
+    owner_id = db.get_one(Workspace, thing.workspace_id).created_by
+    subject_type = SubjectType.BRAND if isinstance(thing, Brand) else SubjectType.PRODUCT
     subject = Subject(subject_type, thing.public_id)
-    event = DomainEvent(kind, brand.user_id, detail or thing.name, workspace_id=thing.workspace_id, subject=subject)
+    event = DomainEvent(kind, owner_id, detail or thing.name, workspace_id=thing.workspace_id, subject=subject)
     activity.record(db, event, occurred_at=utcnow() - timedelta(days=days_ago))
 
 
@@ -136,7 +137,6 @@ def seed_demo(db: Session) -> int:
         workspace_id = WorkspaceRepository(db).open(user).workspace_id
         brand = Brand(
             workspace_id=workspace_id,
-            user_id=user.id,
             name=brand_name,
             created_at=utcnow() - timedelta(days=days - 0.1),
         )

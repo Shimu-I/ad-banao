@@ -463,7 +463,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   that skips tables of later revisions. No expected result changed.
 - `one_time_codes.token_hash` stays for good: links are stored tokens, not signed ones (ADR 0034).
 - The privacy page does not mention the user agent and address digest of a session yet; the wording is the owner's.
-- SEC-AUTHN-004 (common passwords) is due with P3 and has no task or test yet.
+- SEC-AUTHN-004 (common passwords) is due with P3 and has no test yet: P3-18. The same goes for PM-AUTH-004 (verify an email in Postman).
 - Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
 
 ## P3-03 Workspaces
@@ -472,7 +472,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Nobody can be added to a workspace yet: no task covers inviting, removing or listing members. Until then `X-Workspace` is read but
   not in the OpenAPI document, and the web app does not send it.
 - `files`, `audiences` and `briefs` do not exist yet; their tasks (P3-05 and later) add `workspace_id` from the start.
-- P3-11 drops `brands.user_id` and the triggers together; the admin console still counts by `brands.user_id`.
 - A queued job keeps running if its sender is removed from the workspace, or made a viewer, before it starts.
 - IT-DB-002 (a dump of schema 0008 up to head) also asks for ad version 1, so it waits for P3-07.
 - The role table of SEC-AUTHZ-002 (ADR 0026) is confirmed by the user (2026-12-25).
@@ -482,8 +481,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Two edits of existing tests, approved by the user (2026-12-25): the link to `currencies.code` is exempt from the 64-bit rule, and
   the REG-006 test lost its expected-failure mark. No expected result changed.
 - User decisions (2026-12-25): the newer of two rows with one name becomes "Name (2)"; an equal original price is refused.
-- What the old server writes to colours, claims, features and specs during the deploy stays in the old columns, unseen. P3-11 can
-  look for rows whose old list is filled and whose table is empty before it drops them.
 - `fonts` stays JSON: P5-01 replaces it with a font pair. P5-01 also confirms the eight brand traits.
 - Brands and products are locked while they are changed; uploads, archiving and restoring change one column and are not.
 - Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
@@ -494,12 +491,10 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   they read rows with the models. The user allows this exact line in other migration tests when a later P3 task needs it; list
   each one in the pull request. No expected result changed.
 - `width`, `height` and mostly `byte_size` are empty for files from before P3-05. `python -m app.cli copy-files` (P7-01) fills them.
-- Pictures uploaded to the old server during the deploy are stored but not linked; the old columns still name them until P3-11.
 - Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
 
 ## P3-06 File clean-up
 - It only reports until `STORAGE_GC_DELETE=true` is set online. P8 (go-live): read the numbers first, then the user decides (docs/07-operations.md).
-- P3-11 drops `OLD_NAMES` and the old half of `ads_naming` in `app/repositories/unused_files.py`.
 - With S3 an upload in the milliseconds between the age check and the delete could lose its bytes (ADR 0029).
 - Proposed catalogue rows are in the pull request; their tests carry IT-STOR-002 for now.
 
@@ -508,7 +503,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - A scene still names its photo, logo and background by key, so the clean-up searches the scenes for a key (`ads_naming`).
 - Every automatic save adds a version and nothing is pruned (ADR 0011 allows it later).
 - A backup holds the current version only.
-- `ad_versions.design_spec_id` has no foreign key until the design specs exist (P5). `ads.status` stays until P3-11.
+- `ad_versions.design_spec_id` has no foreign key until the design specs exist (P5).
 - Raise `RENDERER_VERSION` (`app/rendering/scene.py`) whenever golden pictures change; nothing checks this yet.
 - Existing tests edited, approved by the user (2026-12-26): set-up in test_models.py, test_ads_api.py and test_tenancy.py. No expected result changed.
 - Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
@@ -517,7 +512,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - `check_rules` has one rule per module, all blocking; P6-01 reads the registry from it and P6-03 splits the claims rule. Nothing reads `tier` or
   `blocking` yet.
 - Raise `RULESET_VERSION` (`app/domain/check_rules.py`) whenever a rule changes; nothing checks this yet.
-- `VerificationReport`, `VerificationCheck` and their factories stay until P3-11, because UT-INFRA-001 counts nine models.
 - P8-05: the view needs PostgreSQL 15 or newer (`security_invoker`); check the production version before the rehearsal.
 - Existing tests edited, approved by the user (2026-12-26): set-up in test_ad_service_events.py, test_tenancy.py and test_db_conventions.py. No expected
   result changed.
@@ -531,15 +525,24 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 
 ## P3-10 Events
 - Nothing reads `ad_events` yet; the admin analytics still count from the audit log.
-- `ActivityEvent` and its factory stay until P3-11, because UT-INFRA-001 counts nine models.
 - No line is ever deleted: how long the audit log is kept is not decided (P7-09).
 - Existing tests edited, approved by the user (2026-12-26), to read and write `AuditEvent`: test_api_pagination.py, test_api_rate_limits.py,
   test_rate_limits.py, test_account_data.py, test_ads_api.py, test_demo_seed.py and test_ad_service_events.py. No expected result changed.
 
+## P3-11 Contract
+- The photo bytes in `stored_files` stay: user decision (2026-12-27), now P8-15. Run on local test databases only; production is P8-05 and P8-06.
+- A merge runs the whole chain up to 0053 at once. The old server answers with errors from then until the new one takes over: plan the window in P8-06.
+- 0052 does not say how many earlier prices that were not above the price it drops (ADR 0027 left them behind); count them in the rehearsal (P8-05).
+- A restored backup file with an ad that has no design keeps the picture, not the words.
+- Existing tests edited, approved by the user (2026-12-27); the pull request lists every one. No expected result changed.
+- Proposed row for docs/testing/integration.md (needs human approval; its tests carry IT-DB-001, 003 and 004 for now):
+  IT-DB-010 Contract | P3 | database at 0050 with one of everything -> head -> 0050 -> head; then with a password, version or words missing | only the listed
+  columns and tables go; the downgrade gives the same schema; refused with nothing dropped
+
 ## P3-12 ERD in CI
 - No catalogue case existed. Proposed row for docs/testing/lint-static.md (needs human approval; its tests carry LINT-DB-013 for now):
   LINT-DOC-024 Data model document | P1 | `python scripts/erd.py --check` | exit 0 when the diagram and migration list match the models and revisions; exit 1 with the difference otherwise
-- The diagram shows the columns and tables that P3-11 drops until then. The view `v_ad_state`, CHECK rules and indexes are not in it.
+- The view `v_ad_state`, CHECK rules and indexes are not in it.
 
 ## P3-13 Genuine email policy
 - The workflow blocklist.yml has never run on GitHub: it starts once it is on the default branch, and the owner must first allow Actions to create

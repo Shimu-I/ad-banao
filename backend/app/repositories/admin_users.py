@@ -11,6 +11,7 @@ from app.db.models import Ad, AuditEvent, Brand, Product, User, UserSession
 from app.domain import events
 from app.domain.catalog import AccountStatus, Language, Role
 from app.repositories.catalogue import ad_details, brand_details, product_details
+from app.repositories.workspaces import first_owners
 
 SORT_COLUMNS = ("joined", "last_active", "name", "email", "sign_ins", "brands", "products", "ads")
 """What the user list can be sorted by."""
@@ -90,31 +91,31 @@ class AdminUserRepository:
 
     def made_by(self, user_id: int, limit: int) -> MadeByUser:
         """The account's brands, products and ads, newest first, up to limit of each."""
-        owned = Brand.user_id == user_id
-        brands = select(Brand).options(*brand_details()).where(owned).order_by(Brand.created_at.desc(), Brand.id.desc())
+        owners = first_owners()
+        theirs = select(owners.c.workspace_id).where(owners.c.user_id == user_id)
+        brands = (
+            select(Brand)
+            .options(*brand_details())
+            .where(Brand.workspace_id.in_(theirs))
+            .order_by(Brand.created_at.desc(), Brand.id.desc())
+        )
         products = (
             select(Product, Brand.name)
             .options(*product_details())
             .join(Brand, Product.brand_id == Brand.id)
-            .where(owned)
+            .where(Product.workspace_id.in_(theirs))
             .order_by(Product.created_at.desc(), Product.id.desc())
         )
         ads = (
             select(Ad, Product.name)
             .options(*ad_details(picture=True))
             .join(Product, Ad.product_id == Product.id)
-            .join(Brand, Product.brand_id == Brand.id)
-            .where(owned)
+            .where(Ad.workspace_id.in_(theirs))
             .order_by(Ad.updated_at.desc(), Ad.id.desc())
         )
-        brand_count = select(func.count(Brand.id)).where(owned)
-        product_count = select(func.count(Product.id)).join(Brand, Product.brand_id == Brand.id).where(owned)
-        ad_count = (
-            select(func.count(Ad.id))
-            .join(Product, Ad.product_id == Product.id)
-            .join(Brand, Product.brand_id == Brand.id)
-            .where(owned)
-        )
+        brand_count = select(func.count(Brand.id)).where(Brand.workspace_id.in_(theirs))
+        product_count = select(func.count(Product.id)).where(Product.workspace_id.in_(theirs))
+        ad_count = select(func.count(Ad.id)).where(Ad.workspace_id.in_(theirs))
         return MadeByUser(
             brands=list(self.session.scalars(brands.limit(limit))),
             products=[(product, brand_name) for product, brand_name in self.session.execute(products.limit(limit))],
@@ -143,32 +144,26 @@ def _last_active() -> Subquery:
     )
 
 
-def _brands() -> Subquery:
-    return select(Brand.user_id.label("uid"), func.count(Brand.id).label("n")).group_by(Brand.user_id).subquery()
-
-
-def _products() -> Subquery:
+def _owned(model: type[Brand | Product | Ad]) -> Subquery:
+    """How many of these are in the workspaces of each owner."""
+    owners = first_owners()
     return (
-        select(Brand.user_id.label("uid"), func.count(Product.id).label("n"))
-        .join(Product, Product.brand_id == Brand.id)
-        .group_by(Brand.user_id)
-        .subquery()
-    )
-
-
-def _ads() -> Subquery:
-    return (
-        select(Brand.user_id.label("uid"), func.count(Ad.id).label("n"))
-        .join(Product, Product.brand_id == Brand.id)
-        .join(Ad, Ad.product_id == Product.id)
-        .group_by(Brand.user_id)
+        select(owners.c.user_id.label("uid"), func.count(model.id).label("n"))
+        .join(model, model.workspace_id == owners.c.workspace_id)
+        .group_by(owners.c.user_id)
         .subquery()
     )
 
 
 def _accounts() -> tuple[Select[Any], dict[str, ColumnElement[Any]]]:
     """Every account with its counts, and the expression behind each of SORT_COLUMNS."""
-    sign_ins, last_active, brands, products, ads = _sign_ins(), _last_active(), _brands(), _products(), _ads()
+    sign_ins, last_active, brands, products, ads = (
+        _sign_ins(),
+        _last_active(),
+        _owned(Brand),
+        _owned(Product),
+        _owned(Ad),
+    )
     counts: dict[str, ColumnElement[Any]] = {
         "sign_ins": func.coalesce(sign_ins.c.n, 0),
         "last_active": last_active.c.t,

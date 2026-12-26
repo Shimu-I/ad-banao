@@ -6,9 +6,9 @@ statement under a new name instead.
 
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, Any, cast
+from typing import Annotated
 
-from sqlalchemy import JSON, BigInteger, Column, DateTime, Integer, MetaData, String, Table, Uuid, func
+from sqlalchemy import JSON, BigInteger, DateTime, Integer, MetaData, String, Table, Uuid, func
 from sqlalchemy.dialects.postgresql import CITEXT, JSONB
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.compiler import compiles
@@ -131,16 +131,6 @@ def add_citext(target: MetaData, connection: Connection, tables: list[Table], **
     """Before `create_all`: make sure PostgreSQL knows the type of email columns."""
     if tables and connection.dialect.name == "postgresql":
         connection.exec_driver_sql(CREATE_CITEXT)
-
-
-def keep_unmapped(model: type[Any], *columns: Column[Any]) -> None:
-    """Leave columns in a table that the model no longer reads or writes, until the contract step drops them (P3-11).
-
-    Without them the models and the migrations would disagree.
-    """
-    table = cast("Table", model.__table__)
-    for column in columns:
-        table.append_column(column)
 
 
 def add_updated_at_triggers(target: MetaData, connection: Connection, tables: list[Table], **options: object) -> None:

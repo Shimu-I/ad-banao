@@ -21,8 +21,8 @@ from tests.support.fakes import DnsTimeoutError, FakeResolver, NxDomainError, Sc
 
 ROOT = Path(__file__).resolve().parents[3]
 MODELS = [
-    models.User, models.UserSession, models.ActivityEvent, models.Brand, models.Product, models.Ad,
-    models.VerificationReport, models.VerificationCheck, models.StoredFile,
+    models.User, models.UserSession, models.AuditEvent, models.Brand, models.Product, models.Ad,
+    models.VerificationRun, models.VerificationFinding, models.StoredFile,
 ]  # fmt: skip
 
 
@@ -71,17 +71,17 @@ def test_built_values_fit_the_columns():
     assert product.price == product.price.quantize(Decimal("0.01"))
     assert product.price > 0
     assert product.currency == "BDT"
-    assert product.brand.owner.email
+    assert product.brand.name
 
 
 @pytest.mark.tc("UT-INFRA-001")
 def test_one_of_each_model_persists_and_passes_the_constraints(db_session, model_factories):
-    check = model_factories.VerificationCheckFactory.create_sync()
+    finding = model_factories.VerificationFindingFactory.create_sync()
     model_factories.UserSessionFactory.create_sync()
-    model_factories.ActivityEventFactory.create_sync()
+    model_factories.AuditEventFactory.create_sync()
     model_factories.StoredFileFactory.create_sync()
 
-    assert check.report.ad.product.brand.owner.id is not None
+    assert model_factories.owner_of(finding.run.version.ad.product.brand).id is not None
     for model in MODELS:
         assert db_session.scalar(select(func.count()).select_from(model)) >= 1, model.__name__
 

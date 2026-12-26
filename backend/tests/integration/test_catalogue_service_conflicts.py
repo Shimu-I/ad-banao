@@ -47,7 +47,9 @@ def test_a_product_name_the_database_refuses_is_a_conflict(db_session, model_fac
     _refuse_duplicates(db_session, monkeypatch)
 
     with pytest.raises(ConflictError) as raised:
-        _service(db_session, published).create_product(brand.user_id, ProductCreate(brand_id=brand.id, name="Tea"))
+        _service(db_session, published).create_product(
+            model_factories.owner_of(brand).id, ProductCreate(brand_id=brand.id, name="Tea")
+        )
 
     assert str(raised.value) == PRODUCT_NAME_TAKEN
     assert published == []

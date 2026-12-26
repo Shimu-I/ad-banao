@@ -2,13 +2,23 @@
 
 import secrets
 
-from sqlalchemy import func, select
+from sqlalchemy import Subquery, func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import User, Workspace, WorkspaceMember
 from app.domain.catalog import WorkspaceRole
 from app.domain.workspaces import WorkspaceContext
 from app.repositories.base import Repository
+
+
+def first_owners() -> Subquery:
+    """The owner of every workspace, as `workspace_id` and `user_id`; of several, the oldest account."""
+    return (
+        select(WorkspaceMember.workspace_id, func.min(WorkspaceMember.user_id).label("user_id"))
+        .where(WorkspaceMember.role == WorkspaceRole.OWNER)
+        .group_by(WorkspaceMember.workspace_id)
+        .subquery()
+    )
 
 
 class WorkspaceRepository(Repository[Workspace]):

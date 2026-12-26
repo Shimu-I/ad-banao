@@ -79,13 +79,14 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P3-08 | done | P3-07 | Verification runs/findings, check_rules, v_ad_state view; backfill | state view tests |
 | P3-09 | done | P3-03 | ai_usage table + QuotaService (replaces in-memory dict) | quota survives restart test |
 | P3-10 | done | P3-03 | audit_events (from activity_events) and ad_events | admin activity tests |
-| P3-11 | todo | P3-02..10,P7-01,P7-04 | Contract: drop duplicated columns, booleans, stored_files bytes | migration + backup done |
+| P3-11 | done | P3-02..10,P7-01,P7-04 | Contract: drop duplicated columns, booleans, old tables (stored_files bytes: P8-15) | migration + backup done |
 | P3-12 | done | P3-08 | Data-model doc and ERD generated from metadata in CI | ERD diff check |
 | P3-13 | done | P3-02 | Genuine email policy: syntax, MX/null-MX DNS check, disposable blocklist (CC0) + refresh job, typo hints | UT-EMAIL, API-EMAIL-001/002 |
 | P3-14 | done | P3-13 | Email verification v2 (code + link), resend cooldown, attempts, password reset, Gmail sender setup (Apps Script / SMTP; Mailjet, Brevo fallback) | API-EMAIL-003..011 |
 | P3-15 | skip | P3-02 | Google sign-in (OIDC code + PKCE, state, nonce, JWKS validation) + oauth_accounts | UT-OAUTH, API-OAUTH |
 | P3-16 | skip | P3-15 | Account linking settings: link/unlink, safe link rules, last-method protection | API-OAUTH-006..008, SEC-OAUTH |
 | P3-17 | skip | P3-16 | Facebook Login (optional, flag off by default) | same cases with provider facebook |
+| P3-18 | todo | P3-02 | Refuse the 10,000 most common passwords (local list); Postman case for a verified email; the user decides what happens to the catalogue cases of the cut OAuth tasks | SEC-AUTHN-004, PM-AUTH-004 |
 | P4-01 | todo | P2-14 | Frontend architecture: app/features/shared, ESLint boundaries, Prettier | lint boundaries |
 | P4-02 | todo | P4-01 | Generated OpenAPI client + Query hooks + error handling | contract test in CI |
 | P4-03 | todo | P4-01 | Design system tokens and base components; Bangla fonts; dark mode | component tests, axe |
@@ -149,3 +150,4 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P8-12 | todo | P8-06 | Live security: ZAP baseline (passive) on live, headers and TLS check | 0 known high/critical |
 | P8-13 | todo | P8-07..12 | Live sweep: every done task works on the deployed app; live demo rehearsal checklist | checklist ticked |
 | P8-14 | todo | P8-13 | Release v1.0.0: tag pushed, changelog final | tag pushed |
+| P8-15 | todo | P8-06,P8-11 | Remove the photo bytes from the database (split from P3-11 by the user, 2026-12-27) | second copy finds nothing left; app shows every picture |

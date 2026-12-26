@@ -2,14 +2,17 @@
 
 import json
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import column, create_engine, func, inspect, select, table, text, update
 
 from alembic import command
-from app.db.models import Brand, Job, User
+from app.db.models import Ad, Brand, Job, Product, User
 from app.db.session import Base, make_engine, make_sessionmaker
-from tests.integration.test_migrations import _config, db_url  # noqa: F401  (db_url is a fixture)
+from app.repositories import WorkspaceRepository
+from app.services.ad_versions import VersionContent, add_version
+from tests.integration.test_migrations import LAST_WITH_OLD_COLUMNS, _config, db_url  # noqa: F401  (db_url is a fixture)
 
 BEFORE = "0015"
 PUBLIC = ("users", "brands", "products", "ads")
@@ -49,6 +52,25 @@ def _fill(engine, users=3):
             ),
             {"scene": json.dumps(SCENE), "day": DAY},
         )
+
+
+def _fill_today(engine):
+    """The same rows as the code since P3-11 writes them; every timestamp given too."""
+    day = datetime.fromisoformat(DAY).replace(tzinfo=UTC)
+    with make_sessionmaker(engine)() as session:
+        given = {"created_at": day, "updated_at": day}
+        for number in range(1, 4):
+            session.add(User(email=f"old{number}@example.com", display_name="Old", **given))
+            session.flush()
+        home = WorkspaceRepository(session).own(1).workspace_id
+        brand = Brand(workspace_id=home, name="Old", **given)
+        product = Product(workspace_id=home, brand=brand, name="Tea", **given)
+        ad = Ad(workspace_id=home, product=product, **given)
+        session.add(ad)
+        session.flush()
+        add_version(ad, 1, VersionContent(SCENE, None, None, None))
+        ad.updated_at = day
+        session.commit()
 
 
 def _rows(engine):
@@ -122,7 +144,7 @@ def test_every_old_row_gets_its_own_public_id_in_batches(db_url):  # noqa: F811
 
 @pytest.mark.tc("IT-DB-003")
 def test_the_previous_code_can_still_insert_after_the_migration(db_url):  # noqa: F811
-    command.upgrade(_config(db_url), "head")
+    command.upgrade(_config(db_url), LAST_WITH_OLD_COLUMNS)
     engine = create_engine(db_url)
 
     _fill(engine)
@@ -167,7 +189,7 @@ def test_a_raw_update_advances_updated_at_and_a_given_time_is_kept(db_url, built
     else:
         Base.metadata.create_all(engine)
         Base.metadata.create_all(engine)  # an app start on existing tables adds nothing twice
-    _fill(engine)
+    _fill_today(engine)
 
     with engine.begin() as conn:
         for name in PUBLIC:

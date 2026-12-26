@@ -11,10 +11,11 @@ from typing import Any
 from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
-from app.db.models import Ad, AuditEvent, Brand, Product, User
+from app.db.models import Ad, AuditEvent, User
 from app.domain import events
 from app.domain.admin_stats import Span, Work, as_utc
 from app.domain.catalog import AccountStatus, Role
+from app.repositories.workspaces import first_owners
 
 
 @dataclass(frozen=True)
@@ -126,23 +127,20 @@ class AdminStatsRepository:
         return [as_utc(at) for at in self.session.scalars(select(Ad.created_at).where(*_within(Ad.created_at, span)))]
 
     def count_creators(self) -> int:
-        """How many accounts have made at least one ad."""
-        return self._count(
-            select(func.count(func.distinct(Brand.user_id)))
-            .join(Product, Product.brand_id == Brand.id)
-            .join(Ad, Ad.product_id == Product.id)
-        )
+        """How many accounts own a workspace with at least one ad."""
+        owners = first_owners()
+        people = func.count(func.distinct(owners.c.user_id))
+        return self._count(select(people).join(Ad, Ad.workspace_id == owners.c.workspace_id))
 
     def top_creators(self, span: Span, limit: int) -> list[tuple[int, int]]:
-        """The accounts that made the most ads in the span, with how many."""
-        made = func.count(Ad.id)
+        """The accounts whose workspaces made the most ads in the span, with how many."""
+        owners, made = first_owners(), func.count(Ad.id)
         rows = self.session.execute(
-            select(Brand.user_id, made)
-            .join(Product, Product.brand_id == Brand.id)
-            .join(Ad, Ad.product_id == Product.id)
+            select(owners.c.user_id, made)
+            .join(Ad, Ad.workspace_id == owners.c.workspace_id)
             .where(*_within(Ad.created_at, span))
-            .group_by(Brand.user_id)
-            .order_by(made.desc(), Brand.user_id)
+            .group_by(owners.c.user_id)
+            .order_by(made.desc(), owners.c.user_id)
             .limit(limit)
         )
         return [(user_id, int(count)) for user_id, count in rows]

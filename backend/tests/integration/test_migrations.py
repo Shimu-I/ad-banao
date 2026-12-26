@@ -20,6 +20,8 @@ from app.db import models  # noqa: F401
 from app.db.session import Base
 
 BACKEND = Path(__file__).resolve().parents[2]
+LAST_WITH_OLD_COLUMNS = "0050"
+"""Where tests of older revisions stop that read or write what P3-11 dropped (0051 to 0053)."""
 
 
 def _config(url: str) -> Config:
@@ -98,7 +100,7 @@ def test_old_brands_are_given_to_the_oldest_user(db_url):
     with engine.begin() as conn:
         conn.execute(text(_USER))
         conn.execute(text(_BRAND))
-    command.upgrade(_config(url), "head")
+    command.upgrade(_config(url), LAST_WITH_OLD_COLUMNS)
     with engine.connect() as conn:
         owner = conn.execute(text("select user_id from brands")).scalar()
         uid = conn.execute(text("select id from users")).scalar()
@@ -135,7 +137,7 @@ def test_0004_adds_secret_word_columns_and_unverifies_old_sessions(db_url):
                 "values (1, 'h', '2026-01-01', '2030-01-01')"
             )
         )
-    command.upgrade(_config(url), "head")
+    command.upgrade(_config(url), LAST_WITH_OLD_COLUMNS)
     with engine.connect() as conn:
         assert conn.execute(text("select admin_secret_hash from users")).scalar() is None
         assert bool(conn.execute(text("select admin_verified from user_sessions")).scalar()) is False
@@ -154,7 +156,7 @@ def test_0003_keeps_existing_users_and_logs_their_signup(db_url):
     engine = create_engine(url)
     with engine.begin() as conn:
         conn.execute(text(_USER))
-    command.upgrade(_config(url), "head")
+    command.upgrade(_config(url), LAST_WITH_OLD_COLUMNS)
     with engine.connect() as conn:
         role, active = conn.execute(text("select role, is_active from users")).one()
         events = conn.execute(text("select event_type, user_id from activity_events")).all()

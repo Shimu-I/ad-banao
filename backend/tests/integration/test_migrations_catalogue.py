@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from alembic import command
 from app.db.models import Brand, KnownCurrency, Product, ProductClaim
 from app.db.session import make_engine, make_sessionmaker
-from tests.integration.test_migrations import _config, db_url  # noqa: F401  (db_url is a fixture)
+from tests.integration.test_migrations import LAST_WITH_OLD_COLUMNS, _config, db_url  # noqa: F401  (db_url is a fixture)
 
 BEFORE = "0033"
 DAY = "2026-01-01 00:00:00.000000"
@@ -141,7 +141,7 @@ def test_the_newer_of_two_rows_with_one_name_gets_a_number(db_url):  # noqa: F81
         _brands(conn, *({"name": name} for name in names), {"archived": True})
         _products(conn, {}, {"name": "oil"}, {"brand": 2}, {"archived": True})
 
-    command.upgrade(config, "head")
+    command.upgrade(config, LAST_WITH_OLD_COLUMNS)
 
     with make_sessionmaker(engine)() as session:
         assert session.scalars(select(Brand.name).order_by(Brand.id)).all() == [
@@ -172,7 +172,7 @@ def test_values_the_new_rules_refuse_do_not_stop_the_migration(db_url):  # noqa:
         conn.execute(text("update brands set secondary_colors = 'null'"))
     before = _old_rows(engine)[1]
 
-    command.upgrade(config, "head")
+    command.upgrade(config, LAST_WITH_OLD_COLUMNS)
 
     with make_sessionmaker(engine)() as session:
         assert session.scalars(select(Brand)).one().primary_colors == ["#AABBCC", "#ABCDEF"]

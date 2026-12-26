@@ -109,7 +109,7 @@ class CatalogueService:
             if brands.name_taken(workspace_id, command.name):
                 raise ConflictError(BRAND_NAME_TAKEN)
             reject_bad_words("brand details", command.name, command.tone_notes)
-            brand = brands.add(workspace_id, Brand(user_id=user_id, **command.model_dump()))
+            brand = brands.add(workspace_id, Brand(**command.model_dump()))
             return _commit_brand(uow, brand, user_id, events.BRAND_CREATED)
 
     def list_brands(self, user_id: int, query: BrandListQuery) -> BrandPage:

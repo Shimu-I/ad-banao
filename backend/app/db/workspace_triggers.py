@@ -1,17 +1,14 @@
-"""Triggers that give a brand, product or ad its workspace when the INSERT does not name one (ADR 0026).
+"""Triggers that gave a brand, product or ad its workspace when the INSERT did not name one (ADR 0026).
 
-The code before P3-03 knows only the owner of a brand, and it still serves while a new version starts. A brand goes to
-the workspace its owner opened (made now when there is none), a product to its brand's and an ad to its product's.
-The app itself always names the workspace.
+Only migrations use this: 0033 made the triggers for the code before P3-03, which knew only the owner of a brand, and
+0052 removed them together with brands.user_id. The app always names the workspace.
 
-SQLite cannot change a row before it is stored, so there the column starts as 0 and is corrected in the same statement.
-Rebuilding one of these tables on SQLite (`batch_alter_table`) fails or loses the triggers: drop them first and create
-them again afterwards.
-
-TODO(P3-11): remove these together with brands.user_id.
+SQLite cannot change a row before it is stored, so there the column started as 0 and was corrected in the same
+statement. Rebuilding one of these tables on SQLite (`batch_alter_table`) fails or loses the triggers: drop them first
+and create them again afterwards.
 """
 
-from sqlalchemy import BigInteger, MetaData, Table
+from sqlalchemy import BigInteger
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.compiler import SQLCompiler
@@ -140,9 +137,3 @@ def drop_workspace_triggers(connection: Connection) -> None:
         connection.exec_driver_sql(f"DROP TRIGGER {name}" if sqlite else f"DROP TRIGGER {name} ON {table}")
         if not sqlite:
             connection.exec_driver_sql(f"DROP FUNCTION set_{table}_workspace()")
-
-
-def add_workspace_triggers(target: MetaData, connection: Connection, tables: list[Table], **options: object) -> None:
-    """After `create_all`: give the tables it just made the triggers the migrations would have made."""
-    if set(TABLES) <= {table.name for table in tables}:
-        create_workspace_triggers(connection)

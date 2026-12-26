@@ -97,7 +97,7 @@ def _saved_ad(sessions):
         factories.bind(session)
         try:
             ad = factories.AdFactory.create_sync(scene=SCENE)
-            return ad.product.brand.user_id, ad.id
+            return factories.owner_of(ad.product.brand).id, ad.id
         finally:
             factories.bind(None)
 

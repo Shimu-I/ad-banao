@@ -11,7 +11,7 @@ pytest.importorskip("pydantic")
 
 from PIL import Image
 
-from app.domain.ads import SceneError, build_scene, content_hash, store_png
+from app.domain.ads import SceneError, build_scene, content_hash, scene_text, store_png
 from app.rendering.backgrounds import BACKGROUNDS, load_background
 from app.rendering.drawing import check_choices, render_scene
 from app.schemas.ads import AdCreate, AdUpdate
@@ -95,6 +95,19 @@ def test_a_missing_photo_is_a_clear_error():
     storage.files.clear()
     with pytest.raises(SceneError, match="photo"):
         render_scene(scene, storage)
+
+
+@pytest.mark.tc("UT-AD-001")
+def test_a_text_is_read_from_the_scene_only_when_it_is_a_text():
+    scene = {
+        "headline": "তাজা",
+        "tagline": 5,
+        "description": None,
+        "language": ["en"],
+    }  # a restored file can say anything
+    names = ("headline", "tagline", "description", "language", "template")
+    assert [scene_text(scene, name) for name in names] == ["তাজা", None, None, None, None]
+    assert scene_text(None, "headline") is None
 
 
 @pytest.mark.tc("UT-AD-003")

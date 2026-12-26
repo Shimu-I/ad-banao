@@ -9,7 +9,7 @@ from alembic import command
 from app.db.models import Ad, AdApproval, AdStatus, CheckRule, VerificationFinding, VerificationRun
 from app.db.session import make_engine, make_sessionmaker
 from app.domain.check_rules import RULES
-from tests.integration.test_migrations import _config, db_url  # noqa: F401  (db_url is a fixture)
+from tests.integration.test_migrations import LAST_WITH_OLD_COLUMNS, _config, db_url  # noqa: F401  (db_url is a fixture)
 
 BEFORE = "0044"
 DAY = "2026-01-01 00:00:00.000000"
@@ -109,7 +109,7 @@ def test_old_reports_become_runs_and_go_back(db_url):  # noqa: F811
         command.downgrade(config, "-1")
         assert _old_rows(engine) == before, revision
         command.upgrade(config, revision)
-    command.upgrade(config, "head")
+    command.upgrade(config, LAST_WITH_OLD_COLUMNS)
 
     with make_sessionmaker(engine)() as session:
         ads = session.scalars(select(Ad).order_by(Ad.id)).all()
@@ -129,7 +129,7 @@ def test_old_reports_become_runs_and_go_back(db_url):  # noqa: F811
     command.downgrade(config, BEFORE)
     assert _old_rows(engine) == before
     assert not TABLES & set(inspect(engine).get_table_names())
-    command.upgrade(config, "head")
+    command.upgrade(config, LAST_WITH_OLD_COLUMNS)
     engine.dispose()
 
 
@@ -139,7 +139,7 @@ def test_the_downgrade_gives_the_old_code_the_new_runs_and_statuses(db_url):  # 
     command.upgrade(config, BEFORE)
     with engine.begin() as conn:
         _five_ads(conn)
-    command.upgrade(config, "head")
+    command.upgrade(config, LAST_WITH_OLD_COLUMNS)
     before = _old_rows(engine)
     with make_sessionmaker(engine)() as session:
         for version_id, outcome in ((1, "verified"), (3, "issue_found"), (4, "issue_found")):
@@ -164,7 +164,7 @@ def test_the_downgrade_gives_the_old_code_the_new_runs_and_statuses(db_url):  # 
     ]
     with engine.begin() as conn:
         _report(conn, 1, ("price", "verified", None))  # the old code can go on
-    command.upgrade(config, "head")
+    command.upgrade(config, LAST_WITH_OLD_COLUMNS)
     with make_sessionmaker(engine)() as session:
         assert session.get_one(Ad, 1).status == AdStatus.VERIFIED
         assert session.scalar(select(func.count(VerificationRun.id))) == 10
@@ -185,7 +185,7 @@ def test_the_backfill_of_runs_works_in_batches_and_can_run_again(db_url):  # noq
 
     command.upgrade(config, "0046")
     command.stamp(config, "0045")
-    command.upgrade(config, "head")
+    command.upgrade(config, LAST_WITH_OLD_COLUMNS)
 
     with make_sessionmaker(engine)() as session:
         assert session.scalar(select(func.count(VerificationRun.id))) == 1001

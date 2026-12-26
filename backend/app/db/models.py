@@ -18,9 +18,7 @@ from typing import Any
 
 from sqlalchemy import (
     BigInteger,
-    Boolean,
     CheckConstraint,
-    Column,
     Date,
     DateTime,
     Enum,
@@ -42,7 +40,6 @@ from sqlalchemy import (
 )
 from sqlalchemy import false as sa_false
 from sqlalchemy import text as sa_text
-from sqlalchemy import true as sa_true
 from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Mapped, Mapper, attributes, column_property, mapped_column, relationship, synonym
 
@@ -57,11 +54,9 @@ from app.db.conventions import (
     PrimaryKey,
     PublicIdMixin,
     TimestampMixin,
-    keep_unmapped,
     utcnow,
 )
 from app.db.session import Base
-from app.db.workspace_triggers import WorkspaceFromTrigger
 from app.domain.ads import SCENE_VERSION
 from app.domain.catalog import (
     AccountStatus,
@@ -129,10 +124,6 @@ def _enum(enum_cls: type[enum.Enum]) -> Enum:
     )
 
 
-# When the triggers chose the workspace, it is read again on first use: SQLite's RETURNING gives the value before them.
-_READ_WORKSPACE_BACK = {"eager_defaults": False}
-
-
 def _one_of(column: str, values: type[enum.Enum]) -> CheckConstraint:
     allowed = ", ".join(f"'{one.value}'" for one in values)
     return CheckConstraint(f"{column} in ({allowed})", name=column)
@@ -171,11 +162,6 @@ class User(PublicIdMixin, TimestampMixin, Base):
     # Set when the person typed the code we emailed. Empty = the address was never confirmed.
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     avatar_file_id: Mapped[int | None] = mapped_column(ForeignKey("files.id", ondelete="RESTRICT"), index=True)
-    # TODO(P3-11): drop these four. Typed codes live in one_time_codes since migration 0029; nothing reads these.
-    email_code_hash: Mapped[str | None] = mapped_column(String(64), deferred=True)
-    email_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), deferred=True)
-    email_code_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), deferred=True)
-    email_code_tries: Mapped[int] = mapped_column(server_default="0", deferred=True)
 
     sessions: Mapped[list["UserSession"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     credential: Mapped["UserCredential | None"] = relationship(cascade="all, delete-orphan")
@@ -311,22 +297,6 @@ class OneTimeCode(Base):
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-# TODO(P3-11): drop these. Migration 0029 copied them; its downgrade copies the current values back.
-keep_unmapped(
-    User,
-    Column("password_hash", String(300)),
-    Column("admin_secret_hash", String(300)),
-    Column("role", String(10), nullable=False, server_default=Role.USER.value),
-    Column("is_active", Boolean, nullable=False, server_default=sa_true()),
-)
-keep_unmapped(UserSession, Column("admin_verified", Boolean, nullable=False, server_default=sa_false()))
-keep_unmapped(
-    OneTimeCode,
-    Column("used_at", DateTime(timezone=True)),
-    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-)
-
-
 class PendingSignup(Base):
     """A sign-up waiting for its emailed code (migration 0010). No account exists until the right code is typed.
 
@@ -350,22 +320,6 @@ class PendingSignup(Base):
     attempts: Mapped[int] = mapped_column(default=0, server_default="0")
     sends: Mapped[int] = mapped_column(default=1, server_default="1")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-
-class ActivityEvent(Base):
-    """One line of the old activity log. Nothing reads or writes it any more; P3-11 drops it (ADR 0033)."""
-
-    __tablename__ = "activity_events"
-
-    id: Mapped[PrimaryKey]
-    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
-    actor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
-    event_type: Mapped[str] = mapped_column(String(40), index=True)
-    detail: Mapped[str | None] = mapped_column(String(300))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
-
-    user: Mapped["User | None"] = relationship(foreign_keys=[user_id])
-    actor: Mapped["User | None"] = relationship(foreign_keys=[actor_id])
 
 
 class AuditEvent(Base):
@@ -542,20 +496,14 @@ class Brand(PublicIdMixin, TimestampMixin, _Archivable, Base):
             sqlite_where=sa_text("archived_at IS NULL"),
         ),
     )
-    __mapper_args__ = _READ_WORKSPACE_BACK
 
     id: Mapped[PrimaryKey]
-    workspace_id: Mapped[int] = mapped_column(
-        ForeignKey("workspaces.id", ondelete="RESTRICT"), server_default=WorkspaceFromTrigger()
-    )
-    # Who made it. It decides nothing any more; the admin console counts by it until P3-11 drops it.
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="RESTRICT"))
     name: Mapped[str] = mapped_column(String(200), index=True)
     fonts: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
     logo_file_id: Mapped[int | None] = mapped_column(BIG_ID, index=True)
     tone_notes: Mapped[str | None] = mapped_column(Text)
 
-    owner: Mapped["User"] = relationship()
     products: Mapped[list["Product"]] = relationship(
         back_populates="brand", primaryjoin="Brand.id == foreign(Product.brand_id)"
     )
@@ -660,10 +608,9 @@ class Product(PublicIdMixin, TimestampMixin, _Archivable, Base):
             sqlite_where=sa_text("archived_at IS NULL"),
         ),
     )
-    __mapper_args__ = _READ_WORKSPACE_BACK
 
     id: Mapped[PrimaryKey]
-    workspace_id: Mapped[int] = mapped_column(BIG_ID, server_default=WorkspaceFromTrigger())
+    workspace_id: Mapped[int] = mapped_column(BIG_ID)
     brand_id: Mapped[int] = mapped_column(BIG_ID, index=True)
     name: Mapped[str] = mapped_column(String(300))
     description: Mapped[str | None] = mapped_column(Text)
@@ -825,27 +772,6 @@ class ProductSpec(Base):
     value: Mapped[str | float | bool] = mapped_column(JSON_DOCUMENT)  # JSON keeps 5, "5" and true apart
 
 
-# Until P3-11: older code writes these, nothing reads them (ADR 0027 and 0028).
-keep_unmapped(User, Column("avatar_path", String(300)))
-keep_unmapped(
-    Brand,
-    Column("logo_path", String(500)),
-    Column("primary_colors", JSON_DOCUMENT, nullable=False, server_default="[]"),
-    Column("secondary_colors", JSON_DOCUMENT, nullable=False, server_default="[]"),
-    Column("is_archived", Boolean, nullable=False, server_default=sa_false()),
-)
-keep_unmapped(
-    Product,
-    Column("image_path", String(500)),
-    Column("image_sha256", String(64)),
-    Column("original_price", Numeric(12, 2)),
-    Column("specs", JSON_DOCUMENT, nullable=False, server_default="{}"),
-    Column("allowed_claims", JSON_DOCUMENT, nullable=False, server_default="[]"),
-    Column("key_features", JSON_DOCUMENT, nullable=False, server_default="[]"),
-    Column("is_archived", Boolean, nullable=False, server_default=sa_false()),
-)
-
-
 class Ad(PublicIdMixin, TimestampMixin, Base):
     """One ad: which product it is for and its current version, which holds what it shows."""
 
@@ -863,20 +789,14 @@ class Ad(PublicIdMixin, TimestampMixin, Base):
         ),
         UniqueConstraint("workspace_id", "id"),
     )
-    __mapper_args__ = _READ_WORKSPACE_BACK
 
     # Said explicitly, because a column in a foreign key is otherwise not numbered by the database.
     id: Mapped[int] = mapped_column(BIG_ID, primary_key=True, autoincrement=True)
-    workspace_id: Mapped[int] = mapped_column(BIG_ID, server_default=WorkspaceFromTrigger())
+    workspace_id: Mapped[int] = mapped_column(BIG_ID)
     product_id: Mapped[int] = mapped_column(BIG_ID, index=True)
-    # Empty only for an ad that the code before P3-07 made after the migration.
-    current_version_id: Mapped[int | None] = mapped_column(BIG_ID)
-    # Copies of what the current version's scene says, for lists; dropped in P3-11.
-    headline: Mapped[str | None] = mapped_column(String(300))
-    caption: Mapped[str | None] = mapped_column(Text)
-    description: Mapped[str | None] = mapped_column(Text)
-    language: Mapped[str] = mapped_column(String(10), default=Language.EN)
-    template_name: Mapped[str | None] = mapped_column(String(100))
+    # An ad and its first version need each other: 0 stands until the version has its number. The database checks the
+    # link at the commit, so an ad without a version is refused.
+    current_version_id: Mapped[int] = mapped_column(BIG_ID, default=0)
     # Read only, from the approval and the latest check run of the current version. Setting it stores nothing.
     status: Mapped[AdStatus] = column_property(
         select(type_coerce(AD_STATE.c.state, _enum(AdStatus))).where(AD_STATE.c.ad_id == id).scalar_subquery()
@@ -884,12 +804,9 @@ class Ad(PublicIdMixin, TimestampMixin, Base):
 
     product: Mapped[Product] = relationship(back_populates="ads", primaryjoin="Product.id == foreign(Ad.product_id)")
     current_version: Mapped["AdVersion | None"] = relationship(
-        primaryjoin="AdVersion.id == foreign(Ad.current_version_id)", post_update=True
-    )
-    reports: Mapped[list["VerificationReport"]] = relationship(
-        back_populates="ad",
-        cascade="all, delete-orphan",
-        order_by="VerificationReport.id",
+        primaryjoin="AdVersion.id == foreign(Ad.current_version_id)",
+        post_update=True,
+        passive_deletes="all",  # else the link is emptied before the ad is deleted, which the column refuses
     )
 
     @property
@@ -1086,65 +1003,6 @@ class VerificationFinding(Base):
 
     run: Mapped[VerificationRun] = relationship(back_populates="findings")
     rule: Mapped[CheckRule] = relationship()
-
-
-# Until P3-11: older code writes these, nothing reads them (ADR 0030 and 0031).
-keep_unmapped(
-    Ad,
-    Column("status", _enum(AdStatus), nullable=False, server_default=AdStatus.DRAFT.value),
-    Column("rendered_image_path", String(500)),
-    Column("scene", JSON_DOCUMENT),
-    Column("content_hash", String(64)),
-    Column("approved_content_hash", String(64)),
-    Column("approved_at", DateTime(timezone=True)),
-)
-
-
-class VerificationReport(Base):
-    """A check run from before P3-08; VerificationRun took over. Nothing adds or reads these until P3-11 drops them."""
-
-    __tablename__ = "verification_reports"
-
-    id: Mapped[PrimaryKey]
-    ad_id: Mapped[int] = mapped_column(ForeignKey("ads.id", ondelete="CASCADE"), index=True)
-    # The version that was checked, so stale reports can be recognised; empty when it was edited away before P3-07.
-    ad_version_id: Mapped[int | None] = mapped_column(ForeignKey("ad_versions.id", ondelete="CASCADE"), index=True)
-    content_hash: Mapped[str | None] = mapped_column(String(64))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-    ad: Mapped[Ad] = relationship(back_populates="reports")
-    checks: Mapped[list["VerificationCheck"]] = relationship(
-        back_populates="report",
-        cascade="all, delete-orphan",
-        order_by="VerificationCheck.id",
-    )
-
-    @property
-    def overall_result(self) -> CheckResult:
-        """Worst result wins; no checks at all means nothing was verified."""
-        results = {check.result for check in self.checks}
-        if CheckResult.ISSUE_FOUND in results:
-            return CheckResult.ISSUE_FOUND
-        if not results or CheckResult.CANNOT_VERIFY in results:
-            return CheckResult.CANNOT_VERIFY
-        return CheckResult.VERIFIED
-
-
-class VerificationCheck(Base):
-    """One result of a VerificationReport; VerificationFinding took over."""
-
-    __tablename__ = "verification_checks"
-
-    id: Mapped[PrimaryKey]
-    report_id: Mapped[int] = mapped_column(ForeignKey("verification_reports.id", ondelete="CASCADE"), index=True)
-    module: Mapped[CheckModule] = mapped_column(_enum(CheckModule))
-    result: Mapped[CheckResult] = mapped_column(_enum(CheckResult))
-    severity: Mapped[Severity | None] = mapped_column(_enum(Severity))  # empty when verified
-    message: Mapped[str] = mapped_column(Text)
-    suggestion: Mapped[str | None] = mapped_column(Text)
-    evidence: Mapped[dict[str, Any] | None] = mapped_column(JSON_DOCUMENT)  # e.g. expected vs found values
-
-    report: Mapped[VerificationReport] = relationship(back_populates="checks")
 
 
 class StoredFile(Base):

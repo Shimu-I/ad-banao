@@ -44,7 +44,7 @@ def test_a_person_is_found_by_what_they_did_and_by_what_was_done_to_them(db_sess
 @pytest.mark.tc("REG-034")
 def test_deleting_an_account_unlinks_its_lines_and_removes_the_events_of_its_ads(db_session, model_factories):
     ad = model_factories.AdFactory.create_sync()
-    owner = ad.product.brand.owner
+    owner = model_factories.owner_of(ad.product.brand)
     moment = AdMoment(AdEventKind.CREATED, ad.id, ad.current_version_id)
     activity.record(db_session, DomainEvent(events.LOGIN, owner.id))
     activity.record(db_session, DomainEvent(events.AD_CREATED, owner.id, workspace_id=ad.workspace_id, ad=moment))

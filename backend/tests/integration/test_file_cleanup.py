@@ -5,12 +5,12 @@ import os
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import delete, inspect, select, text, update
+from sqlalchemy import delete, inspect, select, text
 
 from alembic import command
 from app import cli
 from app.core.config import Settings
-from app.db.models import Brand, File, Job, Product, ProductImage, StoredFile, User
+from app.db.models import File, Job, ProductImage, StoredFile
 from app.db.session import Base, make_engine, make_sessionmaker
 from app.domain.catalog import FileKind
 from app.domain.images import inspect_image
@@ -113,7 +113,7 @@ def test_a_marked_file_that_is_still_used_stays(cleanup, storage, db_session, mo
         if use == "logo":
             product.brand.logo_file = file
         else:
-            product.brand.owner.avatar_file = file
+            model_factories.owner_of(product.brand).avatar_file = file
     key = _store(storage, _marked(db_session, file, timedelta(days=30)).storage_key, OLD)
 
     assert cleanup.run(delete=True).rows == 0
@@ -149,15 +149,19 @@ def test_pictures_that_only_an_ad_names_stay(cleanup, storage, db_session, model
 
 
 @pytest.mark.tc("IT-STOR-002")
-def test_pictures_that_only_the_old_columns_name_stay(cleanup, storage, db_session, model_factories):
+def test_pictures_that_a_product_brand_or_person_shows_stay(cleanup, storage, db_session, model_factories):
     product = model_factories.ProductFactory.create_sync()
-    named = {}
-    for letter, model, column in (("a", Product, "image_path"), ("b", Brand, "logo_path"), ("c", User, "avatar_path")):
-        table = model.__table__
-        named[column] = _store(storage, _name(letter), OLD)
-        db_session.execute(update(table).values({table.c[column]: named[column]}))
+    home, person, named = product.workspace_id, model_factories.owner_of(product.brand), {}
+    for letter, thing, link in (
+        ("a", product, "photo"),
+        ("b", product.brand, "logo_file"),
+        ("c", person, "avatar_file"),
+    ):
+        named[link] = _store(storage, _name(letter), OLD)
+        place = None if thing is person else home
+        file = model_factories.FileFactory.create_sync(workspace_id=place, storage_key=named[link])
+        setattr(thing, link, file)
     db_session.commit()
-    assert product.image_path is None
 
     assert cleanup.run(delete=True).objects == 0
     assert all(storage.exists(key) for key in named.values())
@@ -206,11 +210,13 @@ def test_an_upload_during_the_cleanup_wins(cleanup, storage, monkeypatch):
 def test_a_marked_file_that_is_uploaded_again_is_in_use(db_session, model_factories):
     product = model_factories.ProductFactory.create_sync()
     for whose in (product.workspace_id, None):
-        file = model_factories.FileFactory.create_sync(workspace_id=whose, created_by=product.brand.user_id)
+        file = model_factories.FileFactory.create_sync(
+            workspace_id=whose, created_by=model_factories.owner_of(product.brand).id
+        )
         _marked(db_session, file, timedelta(days=30))
         values = {"kind": file.kind, "storage_key": file.storage_key, "mime_type": file.mime_type}
 
-        again = FileRepository(db_session).put(whose, product.brand.user_id, values)
+        again = FileRepository(db_session).put(whose, model_factories.owner_of(product.brand).id, values)
 
         assert (again.id, again.deleted_at) == (file.id, None)
 

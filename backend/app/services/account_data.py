@@ -24,6 +24,7 @@ from app.core.errors import BadRequestError, ConflictError, NotFoundError
 from app.db.catalogue_values import SPEC_NAME_LENGTH
 from app.db.models import Ad, Brand, File, Product, User
 from app.domain import events
+from app.domain.ads import scene_text
 from app.domain.catalog import Currency, Language, Role
 from app.domain.events import DomainEvent
 from app.domain.images import ImageRejected, inspect_image
@@ -125,11 +126,11 @@ def backup_document(owned: OwnedRows) -> dict[str, Any]:
             {
                 "id": a.id,
                 "product_id": a.product_id,
-                "headline": a.headline,
-                "caption": a.caption,
-                "description": a.description,
-                "language": a.language,
-                "template_name": a.template_name,
+                "headline": scene_text(a.scene, "headline"),
+                "caption": scene_text(a.scene, "tagline"),
+                "description": scene_text(a.scene, "description"),
+                "language": scene_text(a.scene, "language") or Language.EN,
+                "template_name": scene_text(a.scene, "template"),
                 "rendered_image_key": a.rendered_image_path,
                 "scene": a.scene,
                 "status": a.status.value,
@@ -321,7 +322,6 @@ def _add_contents(
         archived = bool(item.get("is_archived"))
         brand = Brand(
             workspace_id=workspace_id,
-            user_id=user_id,
             name=name if archived else brand_name(name),
             primary_colors=_colors(item.get("primary_colors")),
             secondary_colors=_colors(item.get("secondary_colors")),
@@ -377,15 +377,7 @@ def _add_contents(
                 scene["product_id"] = product_map[scene["product_id"]]
             else:
                 scene.pop("product_id", None)
-        ad = Ad(
-            workspace_id=workspace_id,
-            product_id=product_map[item["product_id"]],
-            headline=_text(item.get("headline"), 300),
-            caption=_text(item.get("caption"), 5000),
-            description=_text(item.get("description"), 5000),
-            language=(_text(item.get("language"), 10) or Language.EN),
-            template_name=_text(item.get("template_name"), 100),
-        )
+        ad = Ad(workspace_id=workspace_id, product_id=product_map[item["product_id"]])
         session.add(ad)
         add_version(ad, user_id, VersionContent(scene, None, pictures.file(item.get("rendered_image_key")), None))
         added_ads += 1

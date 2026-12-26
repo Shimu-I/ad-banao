@@ -211,7 +211,7 @@ def test_deleting_an_account_deletes_its_files_and_old_drawings_too(app, rows):
 
 
 def _register_and_fail(uow, brand, image):
-    register(uow, brand.workspace_id, brand.user_id, image)
+    register(uow, brand.workspace_id, factories.owner_of(brand).id, image)
     raise RuntimeError("the disk is full")
 
 
@@ -240,7 +240,7 @@ def test_a_file_marked_as_deleted_is_in_use_again_when_it_is_uploaded(db_session
     db_session.commit()
 
     values = {"kind": "product_photo", "storage_key": file.storage_key, "mime_type": "image/jpeg"}
-    again = FileRepository(db_session).put(file.workspace_id, product.brand.user_id, values)
+    again = FileRepository(db_session).put(file.workspace_id, model_factories.owner_of(product.brand).id, values)
     db_session.commit()
 
     assert (again.id, again.deleted_at) == (file.id, None)
@@ -250,7 +250,7 @@ def test_a_file_marked_as_deleted_is_in_use_again_when_it_is_uploaded(db_session
 def test_the_database_protects_files_in_use_and_the_borders_of_workspaces(db_session, model_factories):
     product = model_factories.ProductFactory.create_sync(image_sha256="a" * 64)
     other = model_factories.ProductFactory.create_sync(image_sha256="b" * 64)
-    owner = product.brand.owner
+    owner = model_factories.owner_of(product.brand)
     owner.avatar_file = File(kind="avatar", storage_key="avatars/a.png", mime_type="image/png", created_by=owner.id)
     db_session.commit()
     theirs, own = other.photo, product.photo.id
@@ -302,7 +302,7 @@ def test_two_uploads_of_one_picture_at_the_same_moment_share_a_file(db_url):  # 
         factories.bind(session)
         try:
             brand = factories.BrandFactory.create_sync()
-            home, person = brand.workspace_id, brand.user_id
+            home, person = brand.workspace_id, factories.owner_of(brand).id
         finally:
             factories.bind(None)
     values = {"kind": "logo", "storage_key": f"brands/{'a' * 64}.png", "mime_type": "image/png"}

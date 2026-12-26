@@ -33,7 +33,7 @@ def _audit_lines(session) -> int:
 @pytest.mark.tc("IT-UOW-002")
 def test_approve_writes_the_audit_event_only_after_the_approval_is_committed(db_session, model_factories):
     ad = _checked_ad(model_factories)
-    owner_id = ad.product.brand.user_id
+    owner_id = model_factories.owner_of(ad.product.brand).id
     write_audit = activity_log(db_session)
     seen: list[tuple[list[tuple[str, int | None, str]], bool, int]] = []
 
@@ -53,7 +53,7 @@ def test_approve_writes_the_audit_event_only_after_the_approval_is_committed(db_
 @pytest.mark.tc("IT-UOW-002")
 def test_a_failed_commit_publishes_no_event_and_leaves_no_audit_line(db_session, model_factories, monkeypatch):
     ad = _checked_ad(model_factories)
-    owner_id = ad.product.brand.user_id
+    owner_id = model_factories.owner_of(ad.product.brand).id
     published: list[DomainEvent] = []
 
     def failing_commit() -> None:
@@ -76,7 +76,7 @@ def test_a_refused_approval_publishes_nothing(db_session, model_factories):
     published: list[DomainEvent] = []
 
     with pytest.raises(ConflictError):
-        _service(db_session, published.extend).approve(ad.product.brand.user_id, ad.id)
+        _service(db_session, published.extend).approve(model_factories.owner_of(ad.product.brand).id, ad.id)
 
     assert published == []
     assert _audit_lines(db_session) == 0

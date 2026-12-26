@@ -3,29 +3,18 @@
 from collections.abc import Collection
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, Select, String, and_, cast, delete, or_, select, update
+from sqlalchemy import ColumnElement, Select, String, and_, cast, delete, select, update
 from sqlalchemy.orm import Session
 
-from app.db.models import Ad, AdRender, AdVersion, Brand, File, Product, ProductImage, User
-
-# TODO(P3-11): drop these with the columns. During a deploy the old server still writes them, and makes no row in files.
-OLD_NAMES = (
-    User.__table__.c.avatar_path,
-    Brand.__table__.c.logo_path,
-    Product.__table__.c.image_path,
-)
+from app.db.models import AdRender, AdVersion, Brand, File, ProductImage, User
 
 
-def ads_naming(key: str) -> list[Select[int]]:
-    """Queries that together find the ads that show this picture, in any of their versions.
+def ads_naming(key: str) -> Select[int]:
+    """The ad versions that show this picture.
 
     A scene names its photo, logo and background by key; some of those have no row in files (code before P3-05).
     """
-    old = Ad.__table__.c  # TODO(P3-11): only the versions are left then
-    return [
-        select(AdVersion.id).where(cast(AdVersion.scene, String).like(f"%{key}%")),
-        select(Ad.id).where(or_(old.rendered_image_path == key, cast(old.scene, String).like(f"%{key}%"))),
-    ]
+    return select(AdVersion.id).where(cast(AdVersion.scene, String).like(f"%{key}%"))
 
 
 class UnusedFileRepository:
@@ -62,12 +51,10 @@ class UnusedFileRepository:
         """Those of the keys that a row or an ad still names, not counting the rows in gone."""
         rows = select(File.storage_key).where(File.storage_key.in_(keys), File.id.not_in(gone))
         named = set(self.session.scalars(rows))
-        for column in OLD_NAMES:
-            named.update(self.session.scalars(select(column).where(column.in_(keys))))
         return named | {key for key in keys if key not in named and self._shown_by_an_ad(key)}
 
     def _shown_by_an_ad(self, key: str) -> bool:
-        return any(self.session.scalar(query.limit(1)) is not None for query in ads_naming(key))
+        return self.session.scalar(ads_naming(key).limit(1)) is not None
 
 
 def _unlinked() -> ColumnElement[bool]:

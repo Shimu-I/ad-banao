@@ -36,7 +36,7 @@ def _state(session, ad):
 
 
 def _edit(session, ad):
-    add_version(ad, ad.product.brand.user_id, VersionContent(None, "b" * 64, None, None))
+    add_version(ad, ad.current_version.created_by, VersionContent(None, "b" * 64, None, None))
     session.commit()
 
 
@@ -82,9 +82,10 @@ def test_a_new_version_is_a_draft_whatever_the_earlier_one_was(db_session, model
 
 
 @pytest.mark.tc("IT-DB-007")
-def test_the_old_status_column_has_no_say(db_session, model_factories):
+def test_a_status_that_is_set_has_no_say(db_session, model_factories):
     ad = model_factories.AdFactory.create_sync()
-    db_session.execute(text("update ads set status = 'approved' where id = :ad"), {"ad": ad.id})
+    ad.status = AdStatus.APPROVED
+    db_session.commit()
 
     assert _state(db_session, ad) == "draft"
     assert db_session.scalars(select(Ad.id).where(Ad.status == AdStatus.APPROVED)).all() == []

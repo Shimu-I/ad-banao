@@ -14,11 +14,10 @@ from app.db.models import (
     Brand,
     Product,
     User,
-    VerificationReport,
     WorkspaceMember,
 )
 from app.db.session import make_engine, make_sessionmaker
-from tests.integration.test_migrations import _config, db_url  # noqa: F401  (db_url is a fixture)
+from tests.integration.test_migrations import LAST_WITH_OLD_COLUMNS, _config, db_url  # noqa: F401  (db_url is a fixture)
 
 BEFORE = "0041"
 DAY = "2026-01-01 00:00:00.000000"
@@ -105,7 +104,7 @@ def test_every_ad_becomes_version_one_and_goes_back(db_url):  # noqa: F811
         command.downgrade(config, "-1")
         assert _old_rows(engine) == before, revision  # updated_at too: this is not a change of the ad
         command.upgrade(config, revision)
-    command.upgrade(config, "head")
+    command.upgrade(config, LAST_WITH_OLD_COLUMNS)
 
     with make_sessionmaker(engine)() as session:
         ads = session.scalars(select(Ad).order_by(Ad.id)).all()
@@ -123,13 +122,13 @@ def test_every_ad_becomes_version_one_and_goes_back(db_url):  # noqa: F811
         assert (approval.ad_version_id, approval.approved_by, approval.approved_at.year) == (versions[0].id, 1, 2026)
         posts = session.execute(select(AdPostText.ad_version_id, AdPostText.platform, AdPostText.body)).all()
         assert sorted(posts) == [(versions[0].id, "facebook", "Hello"), (versions[1].id, "facebook", "Hello")]
-        reports = session.scalars(select(VerificationReport).order_by(VerificationReport.id)).all()
-        assert [report.ad_version_id for report in reports] == [None, versions[0].id, None, None]
+        reports = session.scalars(text("select ad_version_id from verification_reports order by id")).all()
+        assert reports == [None, versions[0].id, None, None]
 
     command.downgrade(config, BEFORE)
     assert _old_rows(engine) == before
     assert not TABLES & set(inspect(engine).get_table_names())
-    command.upgrade(config, "head")
+    command.upgrade(config, LAST_WITH_OLD_COLUMNS)
     engine.dispose()
 
 
@@ -236,5 +235,5 @@ def test_a_database_of_schema_0008_arrives_whole(db_url):  # noqa: F811
         assert [ad.product.image_path for ad in ads] == [f"products/{number:064x}.jpg" for number in (1, 2, 3)]
         assert len({ad.workspace_id for ad in ads}) == 3
         owners = session.execute(select(WorkspaceMember.workspace_id, WorkspaceMember.user_id)).all()
-        assert set(owners) == {(ad.workspace_id, ad.product.brand.user_id) for ad in ads}
+        assert set(owners) == {(ad.workspace_id, ad.current_version.created_by) for ad in ads}
     engine.dispose()

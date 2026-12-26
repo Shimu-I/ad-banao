@@ -163,7 +163,12 @@ deletes what is too old: the newest of 7 days and of 4 weeks before those stay.
 **When the database is lost:** make an empty one, run `make restore` with its address in `RESTORE_DATABASE_URL`, start the app on it, look at
 `/health/ready` and sign in, then change `DATABASE_URL` on the host. What was written after the last backup is gone.
 
-**Before the photos have left the database** use `BACKUP_DIR`: a free Supabase bucket takes files up to 50 MB, and a dump with the photos can be larger.
+**The revisions 0051 to 0053 delete columns and tables for good** ([ADR 0037](adr/0037-dropping-the-old-columns.md)), so make a backup right before a
+deploy that runs them. They stop with a message, and the database stays as it was, when a password or the words of an ad exist only in what they would
+delete. Going back to older code takes two steps: `alembic downgrade` to the last revision that code knows, with the newer code, then the older code. What
+the ADR lists as gone is only in the backup.
+
+**Before the photos have left the database** (P8-15) use `BACKUP_DIR`: a free Supabase bucket takes files up to 50 MB, and a dump with the photos can be larger.
 
 **Switching the nightly run on (P8-11):** add the five `BACKUP_S3_*` values and `BACKUP_DATABASE_URL` as repository secrets, then the repository
 variable `BACKUP_ENABLED` = `true`, and start it once by hand. The address must be Supabase's *session pooler* (port 5432), because GitHub's machines

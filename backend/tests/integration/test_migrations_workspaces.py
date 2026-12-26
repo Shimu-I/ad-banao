@@ -3,14 +3,15 @@
 import threading
 
 import pytest
-from sqlalchemy import column, create_engine, func, inspect, select, table, text
+from sqlalchemy import column, create_engine, func, inspect, literal_column, select, table, text
 from sqlalchemy.exc import IntegrityError
 
 from alembic import command
 from app.db.models import Ad, Brand, Product, User, Workspace, WorkspaceMember
 from app.db.session import Base, make_engine, make_sessionmaker
 from app.repositories import WorkspaceRepository
-from tests.integration.test_migrations import _config, db_url  # noqa: F401  (db_url is a fixture)
+from app.services.ad_versions import VersionContent, add_version
+from tests.integration.test_migrations import LAST_WITH_OLD_COLUMNS, _config, db_url  # noqa: F401  (db_url is a fixture)
 
 BEFORE = "0029"
 DAY = "2026-01-01 00:00:00.000000"
@@ -59,6 +60,16 @@ def _brand(conn, user_id, name):
     )
 
 
+def _brand_of_today(session, user_id, name):
+    """The same, as the code since P3-11 writes them."""
+    home = WorkspaceRepository(session).own(user_id).workspace_id
+    brand = Brand(workspace_id=home, name=name)
+    ad = Ad(workspace_id=home, product=Product(workspace_id=home, brand=brand, name=name))
+    session.add(ad)
+    session.flush()
+    add_version(ad, user_id, VersionContent(None, None, None, None))
+
+
 def _old_rows(engine):
     with engine.connect() as conn:
         return {
@@ -74,12 +85,13 @@ def _owners(engine):
             model.__tablename__: dict(
                 session.execute(
                     select(name, User.email)
+                    .select_from(model)
                     .join(WorkspaceMember, WorkspaceMember.workspace_id == model.workspace_id)
                     .join(User, User.id == WorkspaceMember.user_id)
                     .where(WorkspaceMember.role == "owner")
                 ).all()
             )
-            for model, name in ((Brand, Brand.name), (Product, Product.name), (Ad, Ad.headline))
+            for model, name in ((Brand, Brand.name), (Product, Product.name), (Ad, literal_column("ads.headline")))
         }
 
 
@@ -127,7 +139,7 @@ def test_the_backfill_works_in_batches_and_can_run_again(db_url):  # noqa: F811
 
     command.upgrade(config, "0032")
     command.stamp(config, "0031")
-    command.upgrade(config, "head")
+    command.upgrade(config, LAST_WITH_OLD_COLUMNS)
 
     with make_sessionmaker(engine)() as session:
         assert session.scalar(select(func.count(func.distinct(WorkspaceMember.user_id)))) == 1001
@@ -137,13 +149,9 @@ def test_the_backfill_works_in_batches_and_can_run_again(db_url):  # noqa: F811
 
 
 @pytest.mark.tc("IT-DB-003")
-@pytest.mark.parametrize("built_by", ["migrations", "models"])
-def test_rows_of_the_previous_code_land_in_their_owners_workspace(db_url, built_by):  # noqa: F811
+def test_rows_of_the_previous_code_land_in_their_owners_workspace(db_url):  # noqa: F811
     engine = make_engine(db_url)  # foreign keys are enforced, as in the app
-    if built_by == "migrations":
-        command.upgrade(_config(db_url), "head")
-    else:
-        Base.metadata.create_all(engine)
+    command.upgrade(_config(db_url), LAST_WITH_OLD_COLUMNS)
 
     with engine.begin() as conn:
         _users(conn, "rina", "karim")
@@ -154,11 +162,6 @@ def test_rows_of_the_previous_code_land_in_their_owners_workspace(db_url, built_
     assert _owners(engine) == dict.fromkeys(("brands", "products", "ads"), expected)
     with make_sessionmaker(engine)() as session:
         assert session.scalar(select(func.count(Workspace.id))) == 2
-        # The models read back the workspace the database chose.
-        brand = Brand(user_id=2, name="Shawl")
-        session.add(Product(brand=brand, name="Shawl"))
-        session.flush()
-        assert brand.workspace_id == brand.products[0].workspace_id != 0
     engine.dispose()
 
 
@@ -172,8 +175,10 @@ def test_a_link_into_another_workspace_is_refused(db_url, built_by):  # noqa: F8
         Base.metadata.create_all(engine)
     with engine.begin() as conn:
         _users(conn, "rina", "karim")
-        _brand(conn, 1, "Pickles")
-        _brand(conn, 2, "Panjabi")
+    with make_sessionmaker(engine)() as session:
+        for user_id, name in ((1, "Pickles"), (2, "Panjabi")):
+            _brand_of_today(session, user_id, name)
+        session.commit()
 
     for statement in (
         "update products set brand_id = 2 where id = 1",

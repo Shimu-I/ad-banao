@@ -42,6 +42,7 @@ from app.domain.ads import (
     edited_scene,
     rewritten_scene,
     scene_size,
+    scene_text,
     with_texts,
 )
 from app.domain.catalog import AdSize, CopySource, FileKind, Language, Template
@@ -383,7 +384,6 @@ class AdService:
                 raise ConflictError(NO_SCENE)
             content = VersionContent(old.scene, old.content_hash, old.render, old.renderer_version)
             add_version(ad, user_id, content, made_from=old)
-            _copy_words(ad, old.scene)
             detail = f"{ad.product.name}: version {version_no}"
             reverted = _Happened(events.AD_UPDATED, detail, AdEventKind.REVERTED, {"to_version": version_no})
             _record(uow, ad, user_id, reverted)
@@ -487,16 +487,6 @@ def _save_drawing(uow: UnitOfWork, ad: Ad, user_id: int, drawing: Drawing) -> No
         register(uow, ad.workspace_id, user_id, drawing.background)
     picture: File = register(uow, ad.workspace_id, user_id, drawing.image)
     add_version(ad, user_id, VersionContent(drawing.scene, drawing.content_hash, picture, RENDERER_VERSION))
-    _copy_words(ad, drawing.scene)
-
-
-def _copy_words(ad: Ad, scene: dict[str, Any]) -> None:
-    """Keep the ad's own columns in step with its current version until P3-11 drops them."""
-    ad.headline = scene.get("headline")
-    ad.caption = scene.get("tagline")
-    ad.description = scene.get("description")
-    ad.language = scene.get("language") or ad.language
-    ad.template_name = scene.get("template")
 
 
 def _take_back_approval(ad: Ad) -> None:
@@ -529,13 +519,13 @@ def ad_read(ad: Ad) -> AdRead:
         product_id=ad.product_id,
         product_name=ad.product.name,
         status=ad.status.value,
-        headline=ad.headline,
-        tagline=ad.caption,
+        headline=scene_text(scene, "headline"),
+        tagline=scene_text(scene, "tagline"),
         cta=scene.get("cta"),
-        description=ad.description,
-        language=ad.language,
+        description=scene_text(scene, "description"),
+        language=scene_text(scene, "language") or Language.EN,
         size=scene.get("size", AdSize.FB),
-        template=ad.template_name or scene.get("template", Template.FOREST),
+        template=scene_text(scene, "template") or Template.FOREST,
         background=scene.get("background"),
         layout=scene.get("layout"),
         post=scene.get("post"),
@@ -552,7 +542,7 @@ def version_read(version: AdVersion, ad: Ad) -> AdVersionRead:
     approval = version.approval
     return AdVersionRead(
         version_no=version.version_no,
-        headline=(version.scene or {}).get("headline"),
+        headline=scene_text(version.scene, "headline"),
         size=scene_size(version.scene),
         copy_source=version.copy_source,
         current=version.id == ad.current_version_id,

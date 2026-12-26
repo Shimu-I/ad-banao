@@ -97,6 +97,12 @@ def rewritten_scene(scene: dict[str, Any], field: str, text: str, source: str) -
     return {**scene, field: text, "copy_source": source if before == source else CopySource.MIXED}
 
 
+def scene_text(scene: dict[str, Any] | None, name: str) -> str | None:
+    """One text of a scene; None when it is missing. A scene from a backup may hold anything there."""
+    found = (scene or {}).get(name)
+    return found if isinstance(found, str) else None
+
+
 def scene_size(scene: dict[str, Any] | None) -> AdSize:
     """The size the scene is drawn in; a scene from a backup may name none that we know."""
     found = (scene or {}).get("size")

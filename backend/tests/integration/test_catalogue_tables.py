@@ -35,7 +35,7 @@ def _service(session):
 def shop(db_session, model_factories):
     """A product with a price, its brand and the service that changes them."""
     product = model_factories.ProductFactory.create_sync(price=Decimal("100.00"))
-    return product, product.brand.user_id, _service(db_session)
+    return product, model_factories.owner_of(product.brand).id, _service(db_session)
 
 
 # --- what the database refuses ------------------------------------------------------------------------------------
@@ -83,7 +83,7 @@ def test_the_currencies_are_the_ones_the_app_knows(db_session):
 @pytest.mark.tc("REG-006")
 def test_names_are_unique_among_active_rows_whatever_the_case(db_session, model_factories):
     brand = model_factories.BrandFactory.create_sync(name="Rongdhonu", is_archived=True)
-    model_factories.BrandFactory.create_sync(owner=brand.owner, name="rongdhonu")
+    model_factories.BrandFactory.create_sync(owner=model_factories.owner_of(brand), name="rongdhonu")
     model_factories.BrandFactory.create_sync(name="Rongdhonu")  # another person's workspace
     model_factories.ProductFactory.create_sync(brand=brand, name="Tea", is_archived=True)
     model_factories.ProductFactory.create_sync(brand=brand, name="TEA")
@@ -274,7 +274,7 @@ def _filled(sessions):
         factories.bind(session)
         try:
             product = factories.ProductFactory.create_sync(key_features=["A", "B"])
-            return product.brand.user_id, product.brand_id, product.id
+            return factories.owner_of(product.brand).id, product.brand_id, product.id
         finally:
             factories.bind(None)
 
@@ -338,4 +338,4 @@ def test_a_broken_rule_that_is_not_the_name_is_not_called_a_name_conflict(db_ses
     brand.colors.append(BrandColor(role="primary", position=9, hex="red"))
 
     with pytest.raises(IntegrityError):
-        _service(db_session).update_brand(brand.user_id, brand.id, BrandUpdate(tone_notes="Warm"))
+        _service(db_session).update_brand(model_factories.owner_of(brand).id, brand.id, BrandUpdate(tone_notes="Warm"))

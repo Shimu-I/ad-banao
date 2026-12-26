@@ -15,16 +15,14 @@ the models, so it is only in the table below.
 ```mermaid
 erDiagram
     ad_versions |o--o{ ad_versions : "ad_id, parent_version_id (no action)"
-    ad_versions |o--o{ verification_reports : "ad_version_id (cascade)"
-    ad_versions |o--o| ads : "id, current_version_id (no action)"
     ad_versions ||--o{ ad_events : "ad_version_id (cascade)"
     ad_versions ||--o{ ad_post_texts : "ad_version_id (cascade)"
     ad_versions ||--o{ ad_renders : "workspace_id, ad_version_id (cascade)"
     ad_versions ||--o{ verification_runs : "ad_version_id (cascade)"
     ad_versions ||--o| ad_approvals : "ad_version_id (cascade)"
+    ad_versions ||--o| ads : "id, current_version_id (no action)"
     ads ||--o{ ad_events : "ad_id (cascade)"
     ads ||--o{ ad_versions : "workspace_id, ad_id (cascade)"
-    ads ||--o{ verification_reports : "ad_id (cascade)"
     brands ||--o{ brand_colors : "brand_id (cascade)"
     brands ||--o{ brand_traits : "brand_id (cascade)"
     brands ||--o{ brand_word_rules : "brand_id (cascade)"
@@ -40,8 +38,6 @@ erDiagram
     products ||--o{ product_features : "product_id (cascade)"
     products ||--o{ product_images : "workspace_id, product_id (cascade)"
     products ||--o{ product_specs : "product_id (cascade)"
-    users |o--o{ activity_events : "actor_id (set null)"
-    users |o--o{ activity_events : "user_id (set null)"
     users |o--o{ ad_approvals : "approved_by (set null)"
     users |o--o{ ad_events : "created_by (set null)"
     users |o--o{ ad_versions : "created_by (set null)"
@@ -53,26 +49,16 @@ erDiagram
     users |o--o{ workspaces : "created_by (set null)"
     users ||--o{ admin_factors : "user_id (cascade)"
     users ||--o{ ai_usage : "user_id (cascade)"
-    users ||--o{ brands : "user_id (restrict)"
     users ||--o{ notifications : "user_id (cascade)"
     users ||--o{ one_time_codes : "user_id (cascade)"
     users ||--o{ user_sessions : "user_id (cascade)"
     users ||--o{ workspace_members : "user_id (cascade)"
     users ||--o| user_credentials : "user_id (cascade)"
-    verification_reports ||--o{ verification_checks : "report_id (cascade)"
     verification_runs ||--o{ verification_findings : "run_id (cascade)"
     workspaces |o--o{ audit_events : "workspace_id (set null)"
     workspaces |o--o{ files : "workspace_id (cascade)"
     workspaces ||--o{ brands : "workspace_id (restrict)"
     workspaces ||--o{ workspace_members : "workspace_id (cascade)"
-    activity_events {
-        bigint id PK
-        bigint user_id FK "may be empty"
-        bigint actor_id FK "may be empty"
-        varchar(40) event_type
-        varchar(300) detail "may be empty"
-        timestamptz created_at
-    }
     ad_approvals {
         bigint id PK
         bigint ad_version_id FK, UK
@@ -125,21 +111,10 @@ erDiagram
         bigint id PK, FK
         bigint workspace_id FK
         bigint product_id FK
-        bigint current_version_id FK "may be empty"
-        varchar(300) headline "may be empty"
-        text caption "may be empty"
-        text description "may be empty"
-        varchar(10) language
-        varchar(100) template_name "may be empty"
+        bigint current_version_id FK
         uuid public_id UK
         timestamptz created_at
         timestamptz updated_at
-        varchar(20) status
-        varchar(500) rendered_image_path "may be empty"
-        jsonb scene "may be empty"
-        varchar(64) content_hash "may be empty"
-        varchar(64) approved_content_hash "may be empty"
-        timestamptz approved_at "may be empty"
     }
     ai_usage {
         bigint user_id PK, FK
@@ -176,7 +151,6 @@ erDiagram
     brands {
         bigint id PK
         bigint workspace_id FK
-        bigint user_id FK
         varchar(200) name
         jsonb fonts
         bigint logo_file_id FK "may be empty"
@@ -185,10 +159,6 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
         timestamptz archived_at "may be empty"
-        varchar(500) logo_path "may be empty"
-        jsonb primary_colors
-        jsonb secondary_colors
-        boolean is_archived
     }
     check_rules {
         varchar(50) code PK
@@ -263,8 +233,6 @@ erDiagram
         timestamptz sent_at
         timestamptz expires_at
         timestamptz consumed_at "may be empty"
-        timestamptz used_at "may be empty"
-        timestamptz created_at
     }
     pending_signups {
         bigint id PK
@@ -318,13 +286,6 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
         timestamptz archived_at "may be empty"
-        varchar(500) image_path "may be empty"
-        varchar(64) image_sha256 "may be empty"
-        numeric(12-2) original_price "may be empty"
-        jsonb specs
-        jsonb allowed_claims
-        jsonb key_features
-        boolean is_archived
     }
     rate_limit_buckets {
         varchar(120) bucket PK
@@ -353,7 +314,6 @@ erDiagram
         varchar(300) user_agent "may be empty"
         varchar(64) ip_hash "may be empty"
         timestamptz admin_verified_at "may be empty"
-        boolean admin_verified
     }
     users {
         bigint id PK
@@ -369,28 +329,9 @@ erDiagram
         varchar(300) suspended_reason "may be empty"
         timestamptz email_verified_at "may be empty"
         bigint avatar_file_id FK "may be empty"
-        varchar(64) email_code_hash "may be empty"
-        timestamptz email_code_expires_at "may be empty"
-        timestamptz email_code_sent_at "may be empty"
-        integer email_code_tries
         uuid public_id UK
         timestamptz created_at
         timestamptz updated_at
-        varchar(300) password_hash "may be empty"
-        varchar(300) admin_secret_hash "may be empty"
-        varchar(10) role
-        boolean is_active
-        varchar(300) avatar_path "may be empty"
-    }
-    verification_checks {
-        bigint id PK
-        bigint report_id FK
-        varchar(20) module
-        varchar(20) result
-        varchar(20) severity "may be empty"
-        text message
-        text suggestion "may be empty"
-        jsonb evidence "may be empty"
     }
     verification_findings {
         bigint id PK
@@ -401,13 +342,6 @@ erDiagram
         text message
         text suggestion "may be empty"
         jsonb evidence "may be empty"
-    }
-    verification_reports {
-        bigint id PK
-        bigint ad_id FK
-        bigint ad_version_id FK "may be empty"
-        varchar(64) content_hash "may be empty"
-        timestamptz created_at
     }
     verification_runs {
         bigint id PK
@@ -450,7 +384,7 @@ erDiagram
 | `ad_events` | The steps of an ad, for product analytics | `ad_id` (cascade), `ad_version_id` (cascade), `event` (`created`, `edited`, `rewritten`, `background_painted`, `reverted`, `checked`, `approved`, `downloaded`, CHECK), `metadata` (JSON), `created_by` (set null), `occurred_at`; row-level security on PostgreSQL |
 | `workspaces` | The tenant: it owns brands, products and ads | `public_id`, `name`, `slug` (unique, random for now), `phone`, `default_locale`, `created_by` (set null), `archived_at`; row-level security on PostgreSQL |
 | `workspace_members` | Who may work in a workspace | `workspace_id`, `user_id` (together the key), `role` (`owner`, `editor`, `viewer`, CHECK), `joined_at`; row-level security on PostgreSQL |
-| `brands` | A seller's brand | `workspace_id`, `user_id` (who made it, until P3-11), `name` (unique among the active ones of a workspace, in any case), `fonts` (JSON), `logo_file_id`, `tone_notes`, `archived_at` |
+| `brands` | A seller's brand | `workspace_id`, `name` (unique among the active ones of a workspace, in any case), `fonts` (JSON), `logo_file_id`, `tone_notes`, `archived_at` |
 | `brand_colors` | A brand's colours | `brand_id`, `role` (`primary`, `secondary`, CHECK), `position` (together the key), `hex` (lower case, CHECK) |
 | `brand_traits` | Words for a brand's character (written from P5-01) | `brand_id`, `trait` (CHECK; together the key) |
 | `brand_word_rules` | Phrases its ads always or never use (written from P5-01) | `brand_id`, `kind` (`always`, `never`, CHECK), `phrase` (together the key) |
@@ -461,7 +395,7 @@ erDiagram
 | `product_features` | Selling points | `product_id`, `position` (together the key), `text` |
 | `product_claims` | What ads may say about the product | `product_id`, `text`, `created_by` (set null), `created_at`; listed by `id` |
 | `product_specs` | Facts by name | `product_id`, `key` (together the key), `value` (JSON: text, number or boolean) |
-| `ads` | One ad | `workspace_id`, `product_id`, `current_version_id` (one of its own versions; checked at commit), and copies of the current words: `headline`, `caption`, `description`, `language`, `template_name` |
+| `ads` | One ad | `workspace_id`, `product_id`, `current_version_id` (required, one of its own versions; checked at commit); its words and status are read from there |
 | `ad_versions` | What an ad was after one change; never updated ([ADR 0011](adr/0011-immutable-ad-versions.md), [ADR 0030](adr/0030-ad-versions-in-practice.md)) | `workspace_id`, `ad_id` (cascade), `version_no` (unique per ad), `parent_version_id` (made from), `design_spec_id` (unused until P5), `scene` (JSON), `scene_schema_version`, `renderer_version`, `content_hash`, `copy_source` (CHECK), `created_by`; row-level security on PostgreSQL, like the next three |
 | `ad_renders` | The finished picture of a version | `ad_version_id`, `size` (together the key), `file_id` (RESTRICT) |
 | `ad_post_texts` | The text to post with a version | `ad_version_id`, `platform` (`facebook`, `whatsapp`, `fbreels`, `igreels`; together the key), `body` |
@@ -478,10 +412,8 @@ erDiagram
 | `ai_usage` | What a person used of a daily AI allowance ([ADR 0032](adr/0032-daily-ai-allowance-in-the-database.md)) | `user_id` (cascade), `day` (UTC), `kind` (`ai_background`, CHECK; together the key), `units` (not negative, CHECK); row-level security on PostgreSQL |
 | `stored_files` | Uploaded bytes when `STORAGE_BACKEND=database` | `key`, `content_type`, `data`, `size_bytes` |
 
-Columns that are still in the database but no longer used, until P3-11 drops them: `users.password_hash`, `admin_secret_hash`, `avatar_path`,
-`role`, `is_active` and `email_code_*`, `user_sessions.admin_verified`, `one_time_codes.used_at` and `created_at`,
-`brands.primary_colors`, `secondary_colors`, `logo_path` and `is_archived`, `products.image_path`, `image_sha256`, `original_price`, `specs`, `allowed_claims`, `key_features`
-and `is_archived`, `ads.scene`, `rendered_image_path`, `content_hash`, `approved_content_hash`, `approved_at` and `status`, and the tables `verification_reports`, `verification_checks` and `activity_events`.
+What P3-02 to P3-10 replaced is gone since the revisions 0051 to 0053 ([ADR 0037](adr/0037-dropping-the-old-columns.md)). Every ad has a current version;
+an ad and its first version are stored in one transaction.
 
 ## Migrations
 
@@ -541,6 +473,9 @@ Made by `make erd` from the first line of each file in `backend/alembic/versions
 | `0048` | What each person used of their daily AI allowances (P3-09, ADR 0032) |
 | `0049` | The audit log with its subject, workspace and request, and the events of an ad (P3-10, ADR 0033) |
 | `0050` | Copy the old activity log into the audit log (P3-10, ADR 0033) |
+| `0051` | Drop the account columns that the tables of P3-02 and P3-05 replaced (P3-11, ADR 0037) |
+| `0052` | Drop the brand and product columns that P3-03 to P3-05 replaced, and the workspace triggers (P3-11, ADR 0037) |
+| `0053` | Drop what ads copied from their versions, the old check reports and the old activity log (P3-11, ADR 0037) |
 
 <!-- migrations:end -->
 
@@ -603,8 +538,8 @@ accepts `postgres://` and `postgresql://` as Supabase gives them. Never run `doc
    last part only (`name="status"`). A new table with `updated_at` needs `create_updated_at_trigger` in its migration.
 2. From `backend/`: `alembic revision --autogenerate -m "short description"`.
 3. Read the generated file and fix what autogenerate misses (renames look like a drop and an add).
-   On SQLite, a revision that rebuilds `brands`, `products` or `ads` (`batch_alter_table`) calls `drop_workspace_triggers` first
-   and `create_workspace_triggers` last (`app/db/workspace_triggers.py`), and drops and recreates the index on `lower(name)`.
+   On SQLite, a revision that rebuilds `brands` or `products` (`batch_alter_table`) drops the index on `lower(name)` first and
+   creates it again last; one that rebuilds `ads` does the same with the view `v_ad_state`.
 4. `make migrate`, then test the way back with `alembic downgrade -1`, then `make test`. The migration test builds a
    fresh database from the migrations and fails if it differs from the models.
 5. `make erd` updates the diagram and the migration list in this file; the first line of a revision's docstring is its row.

@@ -1,8 +1,9 @@
 """Model factories (polyfactory) for every table, with values that fit the columns and a fixed seed (UT-INFRA-001).
 
-`XFactory.build()` makes an unsaved object with its parents (a Product comes with its Brand and the Brand's owner;
-pass `brand=...` to use your own);
-`XFactory.create_sync()` also saves it, through the session the `model_factories` fixture binds. Override any field
+`XFactory.build()` makes an unsaved object with its parents (a Product comes with its Brand; pass `brand=...` to use
+your own);
+`XFactory.create_sync()` also saves it, through the session the `model_factories` fixture binds. A saved brand, product
+or ad is in a workspace; `BrandFactory.create_sync(owner=...)` says whose and `owner_of(brand)` tells. Override a field
 by keyword: `UserFactory.build(role="admin")`. Values come from the factories' own seeded Random and Faker, so the
 same seed gives the same rows; the `seeded_random` fixture reseeds before every test.
 """
@@ -20,20 +21,21 @@ from polyfactory.factories.sqlalchemy_factory import SQLAlchemyFactory
 from sqlalchemy.orm import Session
 
 from app.db.models import (
-    ActivityEvent,
     Ad,
-    AdStatus,
+    AuditEvent,
     Brand,
-    CheckModule,
     CheckResult,
     File,
     Product,
     StoredFile,
     User,
     UserSession,
-    VerificationCheck,
-    VerificationReport,
+    VerificationFinding,
+    VerificationRun,
+    Workspace,
 )
+from app.domain.check_rules import RULES, RULESET_VERSION
+from app.repositories import WorkspaceRepository
 from app.services.ad_versions import VersionContent, add_version
 
 SEED = 20261217
@@ -87,10 +89,6 @@ class UserFactory(ModelFactory[User]):
 
     __model__ = User
     platform_role = "user"
-    email_code_hash = None
-    email_code_expires_at = None
-    email_code_sent_at = None
-    email_code_tries = 0
     language = "en"
     status = "active"
     canonical_email = None
@@ -174,21 +172,23 @@ class UserSessionFactory(ModelFactory[UserSession]):
         return created_at + timedelta(days=30)
 
 
-class ActivityEventFactory(ModelFactory[ActivityEvent]):
-    """One sign-in line of the activity log."""
+class AuditEventFactory(ModelFactory[AuditEvent]):
+    """One sign-in line of the audit log."""
 
-    __model__ = ActivityEvent
-    event_type = "sign_in"
-    detail = None
-    actor = None
+    __model__ = AuditEvent
+    action = "login"
+    facts: ClassVar[dict[str, Any]] = {}
+    subject_type = None
+    subject_public_id = None
+    request_id = None
 
     @classmethod
     def parents(cls) -> dict[str, type[ModelFactory[Any]]]:
-        """Built when not given: `user`."""
-        return {"user": UserFactory}
+        """Built when not given: `actor`."""
+        return {"actor": UserFactory}
 
     @classmethod
-    def created_at(cls) -> datetime:
+    def occurred_at(cls) -> datetime:
         """When it happened."""
         return cls.moment()
 
@@ -200,6 +200,12 @@ def _with_archived_at(kwargs: dict[str, Any]) -> dict[str, Any]:
     return kwargs
 
 
+def owner_of(brand: Brand) -> User:
+    """The person whose workspace a saved brand is in."""
+    session = ModelFactory.__session__
+    return session.get_one(User, session.get_one(Workspace, brand.workspace_id).created_by)
+
+
 class BrandFactory(ModelFactory[Brand]):
     """A brand with one primary colour."""
 
@@ -209,9 +215,13 @@ class BrandFactory(ModelFactory[Brand]):
     archived_at = None
 
     @classmethod
-    def parents(cls) -> dict[str, type[ModelFactory[Any]]]:
-        """Built when not given: `owner`."""
-        return {"owner": UserFactory}
+    def create_sync(cls, **kwargs: Any) -> Brand:
+        """Save a brand in the workspace of `owner`, who is a new person when not given."""
+        owner = kwargs.pop("owner", None)
+        if "workspace_id" not in kwargs:
+            owner = owner or UserFactory.create_sync()
+            kwargs["workspace_id"] = WorkspaceRepository(cls.__session__).own(owner.id).workspace_id
+        return super().create_sync(**kwargs)
 
     @classmethod
     def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
@@ -281,6 +291,8 @@ class ProductFactory(ModelFactory[Product]):
     def create_sync(cls, **kwargs: Any) -> Product:
         """Save a product; `image_sha256=...` gives it a photo with that fingerprint, a file of its workspace."""
         sha256 = kwargs.pop("image_sha256", None)
+        brand = kwargs.setdefault("brand", None) or BrandFactory.create_sync()
+        kwargs |= {"brand": brand, "workspace_id": brand.workspace_id}
         product = super().create_sync(**kwargs)
         if sha256 is not None:
             product.photo = FileFactory.create_sync(workspace_id=product.workspace_id, sha256=sha256)
@@ -329,30 +341,31 @@ class ProductFactory(ModelFactory[Product]):
 
 
 class AdFactory(ModelFactory[Ad]):
-    """A draft ad with a headline and one version, not approved.
+    """A draft ad with one version, not approved.
 
-    `scene`, `rendered_image_path` and `content_hash` go to the version, which only a saved ad has.
+    `scene`, `rendered_image_path` and `content_hash` go to the version, which only a saved ad has. Without a scene the
+    ad has no words, as one from before scenes were saved.
     """
 
     __model__ = Ad
-    caption = None
-    description = None
-    language = "en"
-    template_name = None
-    status = AdStatus.DRAFT
+    current_version_id = 0
 
     @classmethod
     def create_sync(cls, **kwargs: Any) -> Ad:
         """Save an ad and its version 1."""
         scene, key = kwargs.pop("scene", None), kwargs.pop("rendered_image_path", None)
         content_hash = kwargs.pop("content_hash", None) or cls.sha256()
-        ad = super().create_sync(**kwargs)
-        changed_at, status = ad.updated_at, ad.status
+        product = kwargs.setdefault("product", None) or ProductFactory.create_sync()
+        kwargs |= {"product": product, "workspace_id": product.workspace_id}
         picture = None
         if key is not None:
-            picture = FileFactory.create_sync(workspace_id=ad.workspace_id, kind="ad_render", storage_key=key)
-        add_version(ad, ad.product.brand.user_id, VersionContent(scene, content_hash, picture, None))
-        ad.updated_at, ad.status = changed_at, status
+            picture = FileFactory.create_sync(workspace_id=product.workspace_id, kind="ad_render", storage_key=key)
+        ad = cls.build(**kwargs)
+        changed_at = ad.updated_at
+        cls.__session__.add(ad)
+        cls.__session__.flush()
+        add_version(ad, owner_of(product.brand).id, VersionContent(scene, content_hash, picture, None))
+        ad.updated_at = changed_at
         cls.__session__.commit()
         return ad
 
@@ -360,11 +373,6 @@ class AdFactory(ModelFactory[Ad]):
     def parents(cls) -> dict[str, type[ModelFactory[Any]]]:
         """Built when not given: `product`."""
         return {"product": ProductFactory}
-
-    @classmethod
-    def headline(cls) -> str:
-        """A short phrase."""
-        return str(cls.__faker__.catch_phrase())[:300]
 
     @classmethod
     def created_at(cls) -> datetime:
@@ -378,38 +386,36 @@ class AdFactory(ModelFactory[Ad]):
         return created_at
 
 
-class VerificationReportFactory(ModelFactory[VerificationReport]):
-    """A check run on the ad's current version."""
+class VerificationRunFactory(ModelFactory[VerificationRun]):
+    """A check run on an ad's current version."""
 
-    __model__ = VerificationReport
-
-    @classmethod
-    def parents(cls) -> dict[str, type[ModelFactory[Any]]]:
-        """Built when not given: `ad`."""
-        return {"ad": AdFactory}
+    __model__ = VerificationRun
+    ruleset_version = RULESET_VERSION
+    outcome = CheckResult.VERIFIED
 
     @classmethod
-    def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
-        """Point the report at the ad's current version, which only a saved ad has."""
-        values = super().process_kwargs(**kwargs)
-        return {**values, "ad_version_id": values["ad"].current_version_id}
+    def create_sync(cls, **kwargs: Any) -> VerificationRun:
+        """Save a run; without a `version` it is about a new ad."""
+        if "version" not in kwargs:
+            kwargs["version"] = AdFactory.create_sync().current_version
+        return super().create_sync(**kwargs)
+
+    @classmethod
+    def started_at(cls) -> datetime:
+        """When the checks began."""
+        return cls.moment()
 
     @post_generated
     @classmethod
-    def content_hash(cls, ad: Ad) -> str | None:
-        """The content the report covers: the ad's current one."""
-        return ad.content_hash
-
-    @classmethod
-    def created_at(cls) -> datetime:
-        """When the checks ran."""
-        return cls.moment()
+    def finished_at(cls, started_at: datetime) -> datetime:
+        """Same as started_at."""
+        return started_at
 
 
-class VerificationCheckFactory(ModelFactory[VerificationCheck]):
-    """One verified check result."""
+class VerificationFindingFactory(ModelFactory[VerificationFinding]):
+    """One verified finding."""
 
-    __model__ = VerificationCheck
+    __model__ = VerificationFinding
     result = CheckResult.VERIFIED
     severity = None
     suggestion = None
@@ -417,14 +423,22 @@ class VerificationCheckFactory(ModelFactory[VerificationCheck]):
     message = "Matches the product facts."
 
     @classmethod
-    def parents(cls) -> dict[str, type[ModelFactory[Any]]]:
-        """Built when not given: `report`."""
-        return {"report": VerificationReportFactory}
+    def create_sync(cls, **kwargs: Any) -> VerificationFinding:
+        """Save a finding; without a `run` it is in a new one."""
+        if "run" not in kwargs:
+            kwargs["run"] = VerificationRunFactory.create_sync()
+        return super().create_sync(**kwargs)
 
     @classmethod
-    def module(cls) -> CheckModule:
-        """Which check."""
-        return cls.__random__.choice(list(CheckModule))
+    def process_kwargs(cls, **kwargs: Any) -> dict[str, Any]:
+        """Name a rule, which polyfactory leaves out because it is a link."""
+        kwargs.setdefault("rule_code", cls.rule_code())
+        return super().process_kwargs(**kwargs)
+
+    @classmethod
+    def rule_code(cls) -> str:
+        """Which rule."""
+        return cls.__random__.choice([rule.code for rule in RULES])
 
 
 class StoredFileFactory(ModelFactory[StoredFile]):
@@ -458,8 +472,8 @@ class StoredFileFactory(ModelFactory[StoredFile]):
 
 
 ALL: list[type[ModelFactory[Any]]] = [
-    UserFactory, UserSessionFactory, ActivityEventFactory, BrandFactory, ProductFactory, AdFactory,
-    VerificationReportFactory, VerificationCheckFactory, StoredFileFactory,
+    UserFactory, UserSessionFactory, AuditEventFactory, BrandFactory, ProductFactory, AdFactory,
+    VerificationRunFactory, VerificationFindingFactory, StoredFileFactory,
 ]  # fmt: skip
 
 

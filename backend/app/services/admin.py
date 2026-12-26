@@ -11,7 +11,8 @@ from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
 from app.db.models import Ad, AuditEvent, IssueReport, User
 from app.domain import events
 from app.domain.admin_stats import whole_days
-from app.domain.catalog import Role
+from app.domain.ads import scene_text
+from app.domain.catalog import Language, Role
 from app.domain.csv_export import to_csv
 from app.domain.events import DomainEvent
 from app.domain.pagination import cut_page
@@ -385,8 +386,8 @@ def _content_ad(ad: Ad, product_name: str) -> ContentAd:
     return ContentAd(
         id=ad.id,
         product_name=product_name,
-        headline=ad.headline,
-        language=ad.language,
+        headline=scene_text(ad.scene, "headline"),
+        language=scene_text(ad.scene, "language") or Language.EN,
         status=ad.status.value,
         approved=ad.approval_is_valid,
         has_picture=bool(ad.rendered_image_path),

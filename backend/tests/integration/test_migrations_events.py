@@ -6,7 +6,7 @@ from sqlalchemy import inspect, select, text
 from alembic import command
 from app.db.models import AuditEvent
 from app.db.session import make_engine, make_sessionmaker
-from tests.integration.test_migrations import _config, db_url  # noqa: F401  (db_url is a fixture)
+from tests.integration.test_migrations import LAST_WITH_OLD_COLUMNS, _config, db_url  # noqa: F401  (db_url is a fixture)
 
 BEFORE = "0048"
 DAY = "2026-01-01 00:00:00.000000"
@@ -78,7 +78,7 @@ def test_old_lines_are_copied_and_new_ones_go_back(db_url):  # noqa: F811
             _line(conn, *line)
     before = _old(engine)
 
-    command.upgrade(config, "head")
+    command.upgrade(config, LAST_WITH_OLD_COLUMNS)
 
     with make_sessionmaker(engine)() as session:
         people = dict(session.execute(text("select public_id, id from users")).all())
@@ -128,7 +128,7 @@ def test_old_lines_are_copied_and_new_ones_go_back(db_url):  # noqa: F811
     assert not {"audit_events", "ad_events"} & set(inspect(engine).get_table_names())
     with engine.begin() as conn:
         _line(conn, 1, None, "login", None)  # the old code can go on
-    command.upgrade(config, "head")
+    command.upgrade(config, LAST_WITH_OLD_COLUMNS)
     with make_sessionmaker(engine)() as session:
         assert len(session.scalars(select(AuditEvent)).all()) == len(after) + 1
     engine.dispose()
