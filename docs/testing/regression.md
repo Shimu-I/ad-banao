@@ -9,7 +9,7 @@ REG id and the original case id. Rows are never deleted.
 | REG-002 | 2026-12-16 | Approval only in the browser (create.ts:305); download not gated | API-APPR-001/002, SEC-AUTHZ-004 | server enforces approval | open |
 | REG-003 | 2026-12-12 | 502 out-of-memory when redrawing from 16 MP photos on 512 MB | IT render memory test: 16 MP photo, 5 edits, RSS delta < 150 MB | no 502 | open |
 | REG-004 | 2026-12-16 | Price "৳1000" in post text vs "৳1,000" on the ad | UT-FMT-004 | one formatter | open |
-| REG-005 | 2026-12-16 | AI background quota in process memory resets on restart | API-QUOTA-001 | quota persists | open |
+| REG-005 | 2026-12-16 | AI background quota in process memory resets on restart | API-QUOTA-001 | quota persists | fixed |
 | REG-006 | 2026-12-16 | Brand/product name uniqueness checked only in Python (race) | IT-DB-004 | DB rejects duplicate | fixed |
 | REG-007 | 2026-12-16 | `ads` list loads product and brand per row (N+1) | IT-REPO-001 | <= 3 queries | fixed |
 | REG-008 | 2026-12-16 | `scripts/smoke_test.py` crashes with UnicodeEncodeError on "৳" when Windows output is piped or redirected (cp1252) | REG-008 (unit) | all PASS/FAIL lines print; exit code reflects the checks | fixed |

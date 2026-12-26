@@ -9,6 +9,7 @@ from app.repositories.email_codes import OneTimeCodeRepository, PendingSignupRep
 from app.repositories.files import FileRepository
 from app.repositories.health import HealthRepository
 from app.repositories.notifications import NotificationRepository
+from app.repositories.quotas import QuotaRepository
 from app.repositories.rate_limits import RateLimitRepository
 from app.repositories.reports import ReportRepository
 from app.repositories.unused_files import UnusedFileRepository
@@ -29,6 +30,7 @@ __all__ = [
     "OwnedRows",
     "PendingSignupRepository",
     "ProductRepository",
+    "QuotaRepository",
     "RateLimitRepository",
     "ReportRepository",
     "SessionRepository",

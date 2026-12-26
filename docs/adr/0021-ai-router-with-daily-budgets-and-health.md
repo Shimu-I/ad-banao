@@ -21,7 +21,7 @@ request, which cost the seller time. The photo check knew only Gemini, and a rep
 
 ## Alternatives
 - `generate_copy` calling the router directly: the domain layer may not import `app.ai`.
-- Counts in PostgreSQL now: that is P3-09, together with the quotas per person.
+- Counts in PostgreSQL now: that is P7-13. P3-09 stores only what each person used ([ADR 0032](0032-daily-ai-allowance-in-the-database.md)).
 
 ## Consequences
 - A restart forgets the counts, and two copies of the app count separately. The service's own 429 still ends its day.

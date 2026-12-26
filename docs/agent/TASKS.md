@@ -77,7 +77,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P3-06 | done | P3-05 | File garbage-collection job | GC test leaves referenced files |
 | P3-07 | done | P3-03 | Ad versions, renders, post texts, approvals; backfill v1; gate export | approval-by-version tests |
 | P3-08 | done | P3-07 | Verification runs/findings, check_rules, v_ad_state view; backfill | state view tests |
-| P3-09 | todo | P3-03 | ai_usage table + QuotaService (replaces in-memory dict) | quota survives restart test |
+| P3-09 | done | P3-03 | ai_usage table + QuotaService (replaces in-memory dict) | quota survives restart test |
 | P3-10 | todo | P3-03 | audit_events (from activity_events) and ad_events | admin activity tests |
 | P3-11 | todo | P3-02..10,P7-01 | Contract: drop duplicated columns, booleans, stored_files bytes | migration + backup done |
 | P3-12 | todo | P3-08 | Data-model doc and ERD generated from metadata in CI | ERD diff check |
@@ -134,6 +134,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P7-10 | todo | P7-01..09 | Security review: ASVS L2 auth/session/access, ZAP full scan on the local stack, manual pentest checklist; fix all | 0 known high/critical |
 | P7-11 | todo | P4-12 | Web performance budgets and PWA | budget check in CI |
 | P7-12 | todo | P7 | Release candidate: changelog, docs, demo script, go-live checklist (tag: P8-14) | RC checklist complete locally |
+| P7-13 | todo | P3-09 | AI router: calls per provider and day in the database, so a restart does not forget the budgets | budget survives restart test |
 | P8-01 | todo | P7 | Go-live readiness: full verify, e2e and security green locally; production settings and data plan written | readiness checklist ticked |
 | P8-02 | todo | P8-01 | Push; CI green on GitHub; rename default branch to main (render.yaml, CI triggers); branch protection; SARIF upload | PR blocked without checks |
 | P8-03 | todo | P8-02 | Renovate on GitHub; revoke or rotate every key used during development | Renovate PR opens; keys rotated |

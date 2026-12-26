@@ -10,6 +10,7 @@ from app.db.models import (
     ActivityEvent,
     Ad,
     AdminFactor,
+    AiUsage,
     Brand,
     File,
     IssueReport,
@@ -90,7 +91,7 @@ class AccountDataRepository:
             .scalar_subquery()
         )
         session.execute(update(Brand).where(Brand.user_id == user_id).values(user_id=owner))
-        for table in (Notification, IssueReport, Job, OneTimeCode, UserSession, AdminFactor, UserCredential):
+        for table in (Notification, IssueReport, Job, AiUsage, OneTimeCode, UserSession, AdminFactor, UserCredential):
             session.execute(delete(table).where(table.user_id == user_id))
         session.execute(delete(PendingSignup).where(PendingSignup.email == email))
         session.execute(update(ActivityEvent).where(ActivityEvent.user_id == user_id).values(user_id=None))

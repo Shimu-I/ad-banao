@@ -2,7 +2,7 @@
 
 A provider is passed over for the rest of the day (UTC) when its daily budget is used up, when it reports that its quota
 is reached, or after two failures in a row. A reply with the wrong shape gets one repair call before it is a failure.
-The counts live in this process, so a restart forgets them; P3-09 stores the usage in the database.
+The counts live in this process, so a restart forgets them; P7-13 stores them in the database.
 """
 
 from collections.abc import Callable, Mapping, Sequence

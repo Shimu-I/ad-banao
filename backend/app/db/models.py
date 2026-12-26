@@ -11,7 +11,7 @@ Design rules taken from the project's corner cases:
 """
 
 import enum
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -20,6 +20,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     Enum,
     ForeignKey,
@@ -75,6 +76,7 @@ from app.domain.catalog import (
     WordRule,
 )
 from app.domain.jobs import MAX_ATTEMPTS, JobStatus
+from app.domain.quotas import QuotaKind
 from app.domain.sessions import USER_AGENT_LENGTH
 
 
@@ -1128,6 +1130,18 @@ class RateLimitBucket(Base):
     bucket: Mapped[str] = mapped_column(String(120), primary_key=True)
     window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True, index=True)
     count: Mapped[int]
+
+
+class AiUsage(Base):
+    """What one person used of a daily allowance on one UTC day (migration 0048); app.services.quotas has the limits."""
+
+    __tablename__ = "ai_usage"
+    __table_args__ = (_one_of("kind", QuotaKind), CheckConstraint("units >= 0", name="units"))
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    kind: Mapped[QuotaKind] = mapped_column(_enum(QuotaKind), primary_key=True)
+    units: Mapped[int]
 
 
 class Job(Base):

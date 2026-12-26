@@ -15,6 +15,7 @@ except ImportError:
 
 from fastapi.testclient import TestClient
 from PIL import Image
+from sqlalchemy import select
 
 from app.db.session import Base, make_sessionmaker
 from tests.support.plugin import make_app, shared_engine, use_ai_providers
@@ -371,14 +372,12 @@ def _fake_painting():
 
 
 def test_an_ai_background_is_painted_used_and_private(people, monkeypatch):
-    from app.domain import ai_background
     from app.providers import backgrounds
 
     rina, karim = people
     monkeypatch.setattr(backgrounds, "available", lambda settings: True)
     prompts = []
     monkeypatch.setattr(backgrounds, "generate", lambda settings, prompt: prompts.append(prompt) or _fake_painting())
-    ai_background._used.clear()
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
 
     options = rina.get("/api/v1/ai/backgrounds").json()
@@ -404,7 +403,6 @@ def test_an_ai_background_is_painted_used_and_private(people, monkeypatch):
 @pytest.mark.tc("API-QUOTA-001")
 def test_ai_backgrounds_are_off_without_keys_and_limited_per_day(people, monkeypatch):
     from app.core.config import get_settings
-    from app.domain import ai_background
     from app.providers import backgrounds
 
     rina, _ = people
@@ -415,7 +413,6 @@ def test_ai_backgrounds_are_off_without_keys_and_limited_per_day(people, monkeyp
 
     monkeypatch.setattr(backgrounds, "available", lambda settings: True)
     monkeypatch.setattr(backgrounds, "generate", lambda settings, prompt: _fake_painting())
-    ai_background._used.clear()
     limit = get_settings().ai_background_daily_limit
     for _ in range(limit):
         assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "nature"}).status_code == 200
@@ -425,20 +422,21 @@ def test_ai_backgrounds_are_off_without_keys_and_limited_per_day(people, monkeyp
 
 @pytest.mark.tc("API-QUOTA-001")
 def test_a_failed_ai_try_does_not_use_up_the_daily_limit(people, monkeypatch):
+    from app.db.models import AiUsage
     from app.domain import ai_background
     from app.providers import backgrounds
 
     rina, _ = people
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
     monkeypatch.setattr(backgrounds, "available", lambda settings: True)
-    ai_background._used.clear()
 
     def broken(settings, prompt):
         raise ai_background.AiBackgroundError("The AI picture service did not answer. Please try again.")
 
     monkeypatch.setattr(backgrounds, "generate", broken)
     assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "luxury"}).status_code == 502
-    assert sum(ai_background._used.values()) == 0
+    with SessionLocal() as session:
+        assert session.scalars(select(AiUsage.units)).all() == [0]
 
 
 # ---- rude words and unsuitable photos ----

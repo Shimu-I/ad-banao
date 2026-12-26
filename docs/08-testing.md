@@ -245,8 +245,8 @@ look in each browser. The animation is covered by a unit test of its direction r
 
 REG-001..007: REG-001 (UT-GEN-014) and REG-002 (API-APPR-001/002, SEC-AUTHZ-004) are fixed and tagged; REG-003 is
 `backend/tests/integration/test_regressions.py` (16 MP photo, 5 edits, RSS growth < 150 MB; Linux and Windows);
-REG-004 is a Selenium journey (`tests/e2e/test_regressions.py`, xfail P5-12); REG-005 is a strict
-xfail (P3-09) in `test_regressions.py`; REG-006 and REG-007 there are fixed.
+REG-004 is a Selenium journey (`tests/e2e/test_regressions.py`, xfail P5-12); REG-005,
+REG-006 and REG-007 in `test_regressions.py` are fixed.
 
 **Flaky tests (LINT-ALL-022).** Every pytest step of `scripts/verify.py` records its failures
 (`--failed-ids-out`, plugin `tests.support.rerun`, loaded from pytest.ini). When the step fails, its failed tests (at

@@ -1,4 +1,4 @@
-"""AI backgrounds: the prompt, the daily allowance, and the Cloudflare call with the network replaced."""
+"""AI backgrounds: the prompt and the Cloudflare call with the network replaced."""
 
 import base64
 
@@ -12,11 +12,6 @@ from app.providers import backgrounds
 
 SETTINGS = Settings(_env_file=None, cloudflare_account_id="acc", cloudflare_api_token="token")
 PICTURE = base64.b64encode(b"picture").decode()
-
-
-@pytest.fixture(autouse=True)
-def _nothing_used(monkeypatch):
-    monkeypatch.setattr(ai_background, "_used", {})
 
 
 @pytest.fixture
@@ -36,30 +31,6 @@ def answer(monkeypatch):
         return sent
 
     return _answer
-
-
-@pytest.mark.tc("API-QUOTA-001")
-def test_the_allowance_is_per_person_and_a_failed_try_is_given_back():
-    ai_background.take_turn(1, 2)
-    ai_background.take_turn(1, 2)
-    with pytest.raises(AiBackgroundError, match="You have made 2 AI backgrounds today"):
-        ai_background.take_turn(1, 2)
-    ai_background.take_turn(2, 2)
-
-    ai_background.give_back(1)
-    ai_background.give_back(3)  # never took a turn
-
-    ai_background.take_turn(1, 2)
-    assert sorted(ai_background._used.values()) == [1, 2]
-
-
-@pytest.mark.tc("API-QUOTA-001")
-def test_yesterdays_turns_are_forgotten():
-    ai_background._used[1, "2000-01-01"] = 5
-
-    ai_background.take_turn(1, 1)
-
-    assert list(ai_background._used.values()) == [1]
 
 
 @pytest.mark.tc("API-QUOTA-001")

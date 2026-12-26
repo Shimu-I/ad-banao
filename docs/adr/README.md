@@ -36,6 +36,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0029](0029-file-clean-up.md) | A daily clean-up that only reports until it is switched on | Proposed (P3-06) |
 | [0030](0030-ad-versions-in-practice.md) | How ads became versions | Proposed (P3-07) |
 | [0031](0031-check-runs-and-ad-state.md) | Check runs name their rules, and an ad's status is worked out by a view | Proposed (P3-08) |
+| [0032](0032-daily-ai-allowance-in-the-database.md) | The daily AI allowance of a person is counted in the database | Proposed (P3-09) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

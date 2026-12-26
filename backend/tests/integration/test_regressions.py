@@ -153,7 +153,6 @@ def test_a_16_megapixel_photo_and_five_edits_stay_within_150_mb(app_client, no_a
 
 
 @pytest.mark.tc("REG-005", "API-QUOTA-001")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="P3-09")
 def test_the_ai_background_quota_survives_a_restart(app_client, no_ai, monkeypatch):
     from app.core.config import get_settings
     from app.domain import ai_background

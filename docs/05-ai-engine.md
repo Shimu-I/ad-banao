@@ -52,7 +52,7 @@ settings. Decision record: [ADR 0021](adr/0021-ai-router-with-daily-budgets-and-
 - **Health:** a provider is skipped for the rest of the day, for that task, after a quota error (HTTP 429) or two failures
   in a row.
 - **Shape:** each reply must fit the task's Pydantic schema (`app/ai/schemas.py`). One that does not gets one repair call.
-- The counts are in the memory of the process: a restart forgets them until P3-09.
+- The counts are in the memory of the process: a restart forgets them until P7-13.
 
 | Setting | Default | Note |
 | --- | --- | --- |
@@ -84,9 +84,9 @@ text. It tolerates simple disguises and matches whole words. It is a safety net,
 `app/providers/backgrounds.py` asks Cloudflare Workers AI (FLUX.1 schnell) for a backdrop in one of six moods (festive,
 minimal, nature, luxury, summer, watercolour), with "no text, no logos, no people, no products" in every prompt. The
 photo and price are drawn on top by the renderer, unchanged. Off until `CLOUDFLARE_ACCOUNT_ID` and
-`CLOUDFLARE_API_TOKEN` are set; `AI_BACKGROUND_DAILY_LIMIT` (default 5) per person per day; a failed try does not
-count. The fallback is the plain template colour or a built-in picture. The moods, the
-prompt and the daily allowance are in `app/domain/ai_background.py` (pure).
+`CLOUDFLARE_API_TOKEN` are set; `AI_BACKGROUND_DAILY_LIMIT` (default 5) per person per UTC day, counted in `ai_usage` by
+`app/services/quotas.py` ([ADR 0032](adr/0032-daily-ai-allowance-in-the-database.md)); a failed try does not
+count. The fallback is the plain template colour or a built-in picture. The moods and the prompt are in `app/domain/ai_background.py` (pure).
 
 ## Free services and tools
 

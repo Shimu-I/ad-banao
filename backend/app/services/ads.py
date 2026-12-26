@@ -17,7 +17,6 @@ from app.core.config import Settings
 from app.core.errors import (
     ConflictError,
     NotFoundError,
-    QuotaExceededError,
     UnavailableError,
     UpstreamError,
     ValidationFailedError,
@@ -53,6 +52,7 @@ from app.domain.grounding import facts_from_product
 from app.domain.images import ImageRejected, inspect_image
 from app.domain.pagination import cut_page
 from app.domain.profile_checks import blocked_for, check_product
+from app.domain.quotas import QuotaKind
 from app.providers import backgrounds
 from app.rendering.drawing import check_choices, render_scene
 from app.rendering.render import can_read_photo
@@ -74,6 +74,7 @@ from app.schemas.ads import (
 from app.schemas.pagination import CursorQuery
 from app.services.ad_versions import VersionContent, add_version
 from app.services.files import StorageService, StoredImage, register
+from app.services.quotas import QuotaService
 from app.services.text_checks import reject_bad_words
 from app.services.uow import UnitOfWork
 from app.services.uploads import Picture
@@ -132,6 +133,7 @@ class AdService:
         self._storage = storage
         self._providers = providers
         self._settings = settings
+        self._quotas = QuotaService(units, settings)
         self._drawing_turn = drawing_turn if drawing_turn is not None else nullcontext()
 
     # --- reads ---------------------------------------------------------------------------------------------------
@@ -277,15 +279,14 @@ class AdService:
             raise UnavailableError("AI backgrounds are not switched on for this site.")
         try:
             prompt = ai_background.build_prompt(command.mood, snapshot.product_name)
-            ai_background.take_turn(user_id, self._settings.ai.background_daily_limit)
         except ai_background.AiBackgroundError as exc:
-            error = QuotaExceededError if "today" in str(exc) else ValidationFailedError
-            raise error(str(exc)) from exc
+            raise ValidationFailedError(str(exc)) from exc
         try:
-            data = backgrounds.generate(self._settings, prompt)
-            painted = StorageService(self._storage).save(data, inspect_image(data), FileKind.BACKGROUND)
+            # Only a failed painting is given back: once there is a picture, the free allowance is used.
+            with self._quotas.turn(user_id, QuotaKind.AI_BACKGROUND):
+                data = backgrounds.generate(self._settings, prompt)
+                painted = StorageService(self._storage).save(data, inspect_image(data), FileKind.BACKGROUND)
         except (ai_background.AiBackgroundError, ImageRejected) as exc:
-            ai_background.give_back(user_id)
             raise UpstreamError(str(exc)) from exc
         drawing = self._draw({**snapshot.scene, "background": "ai:" + painted.storage_key})
         drawing = replace(drawing, background=painted)

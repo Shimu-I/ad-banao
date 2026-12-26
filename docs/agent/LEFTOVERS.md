@@ -337,7 +337,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   UnitOfWork" are resolved for ads. Brands, products, auth and admin still commit through `get_db` (P2-06/07).
 - The auth dependency (`get_current_session`) reads through the request session, so a transaction is open until the
   service's first block ends; the AI and storage calls themselves run with none open. Long AI calls become jobs in P2-08.
-- `ai_background` keeps its per-process daily counter (P3-09).
+- `ai_background` kept its per-process daily counter; done in P3-09.
 - Setup-only test edits: imports of `render_scene`/`check_choices` (now app/rendering/drawing.py) in three unit test
   files, the monkeypatch target `render_ad`, and REG-007's direct call of `list_ads` (now takes the service). No
   assertion changed.
@@ -371,7 +371,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - 202 only with `Prefer: respond-async` (ADR 0019): existing API tests and Postman read the ad from the 201 answer.
 - `POST /products/{id}/generate-copy` still calls the AI inside the request. No page uses it; its result is text, not an ad.
 - A job that dies between saving a new ad and finishing can leave a second draft (ADR 0019); P3-07.
-- The AI background counter is still per process (P3-09).
+- The AI background counter was still per process; done in P3-09.
 
 ## P2-09 Rate limiting
 - UT-RATE-001, IT-RATE-001, API-RATE-001 and SEC-AUTHN-002 pass. The numbers beyond sign-in are the agent's (ADR 0020).
@@ -379,7 +379,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   `APP_CLIENT_IP_HEADER` (likely `CF-Connecting-IP`). render.yaml was not changed: production settings are the owner's.
 - `POST /users/me/password` and account deletion check the current password without a limit; they need a signed-in session.
 - Test stacks (compose.test.yml, demo_tests.py, page_shots.py, check_my_machine.sh) run with `APP_RATE_LIMITS=false`.
-- Daily AI quotas that survive a restart: API-QUOTA-001 and SEC-RATE-001, P3-09.
+- Daily AI quotas that survive a restart: API-QUOTA-001 and SEC-RATE-001, done in P3-09.
 
 ## P2-10 Rendering hardening
 - UT-RND-006 passes. 160 varied scenes and the golden images are pixel for pixel the same as before.
@@ -398,7 +398,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Test changes approved by the user (2026-12-25): `openrouter.ai` in the SEC-SSRF-001 host list; four background tests patch
   `app.providers.backgrounds`; Privacy.test.tsx expects the corrected sentence about photos.
 - Owner: accept Meta's licence for the Cloudflare vision model once (docs/05-ai-engine.md); until then Gemini checks photos.
-- Budgets and health are per process until P3-09. The Gemini budget (500) is a guess; set it from AI Studio.
+- Budgets and health are per process until P7-13. The Gemini budget (500) is a guess; set it from AI Studio.
 - Backgrounds have their own limit per person and are not counted in the router's Cloudflare budget.
 
 ## P2-13 Health and observability
@@ -525,3 +525,10 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - P8-05: the view needs PostgreSQL 15 or newer (`security_invoker`); check the production version before the rehearsal.
 - Existing tests edited, approved by the user (2026-12-26): set-up in test_ad_service_events.py, test_tenancy.py and test_db_conventions.py. No expected
   result changed.
+
+## P3-09 Quotas
+- The AI router's calls per provider stay in memory: moved to P7-13 by the user (2026-12-26).
+- `AI_BACKGROUND_DAILY_LIMIT` is the only daily limit; ad words have just the limit per five minutes (ADR 0020).
+- No page shows how many backgrounds are left today.
+- Existing tests edited, approved by the user (2026-12-26): test_ads_api.py (no reset of the old counter; the failed try is checked in `ai_usage`),
+  test_ai_background.py (two allowance tests moved to test_quotas.py), test_regressions.py (REG-005 no longer xfail). No expected result changed.

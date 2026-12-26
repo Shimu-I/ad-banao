@@ -34,7 +34,7 @@ has this body, also those of unknown addresses, the CSRF and size checks and bug
 | `conflict` | 409 | Clashes with the current state |
 | `too_large` | 413 | The request body is over the limit (13 MB: the largest photo plus the form); refused before it is read |
 | `validation_error` | 422 | The request does not match the schema; `details` is the list of problems, field by field |
-| `rate_limited` | 429 | Too many tries; `Retry-After` says how many seconds to wait. Sign-in, sign-up, code, password reset and AI routes are limited per address and per account ([ADR 0020](adr/0020-rate-limits-in-postgres.md)) |
+| `rate_limited` | 429 | Too many tries, or today's AI backgrounds are used up; `Retry-After` says how many seconds to wait. Sign-in, sign-up, code, password reset and AI routes are limited per address and per account ([ADR 0020](adr/0020-rate-limits-in-postgres.md)) |
 | `unavailable` | 503 | A dependency (database, provider) is down |
 | `internal_error` | 500 | A bug: generic message to the client, cause and stack trace only in the log |
 

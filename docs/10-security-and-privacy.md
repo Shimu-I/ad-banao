@@ -48,6 +48,7 @@ what is still open. To report a vulnerability, see [SECURITY.md](../SECURITY.md)
   and everything made with it; the activity log keeps only that an account was deleted, with no name or address
   ([features/account-data.md](features/account-data.md)).
 - Sign-in, sign-up, codes, password reset and AI routes are limited per network address and per account (429, [ADR 0020](adr/0020-rate-limits-in-postgres.md)).
+- AI backgrounds also have a daily limit per person that a restart does not reset ([ADR 0032](adr/0032-daily-ai-allowance-in-the-database.md)).
   Addresses and emails are kept there only as digests, for about a day.
 
 - Error reports to Sentry are off unless `SENTRY_DSN` is set. A report holds the error's type, the stack with our source
