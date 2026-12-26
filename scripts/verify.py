@@ -560,7 +560,7 @@ def _tool(name: str) -> str:
 
 
 def static_steps(context: Context) -> list[Step]:
-    """Format, lint, types, import contracts and `TODO` tags for Python and the web app."""
+    """Format, lint, types, import contracts, `TODO` tags and the generated docs for Python and the web app."""
     python = sys.executable
     web = context.web
     return [
@@ -573,6 +573,7 @@ def static_steps(context: Context) -> list[Step]:
         Step("mypy", [python, "-m", "mypy"], "LINT-PY-003"),
         Step("import contracts", [_tool("lint-imports")], "LINT-PY-004", env={"PYTHONPATH": "backend"}),
         Step("todo tags", [python, "scripts/check_todos.py"], "LINT-ALL-007"),
+        Step("data model document", [python, "scripts/erd.py", "--check"]),
         Step("web typecheck", ["npx", "--no-install", "tsc", "--noEmit", "--pretty", "false"], "LINT-WEB-008", cwd=web),
         Step(
             "web lint",

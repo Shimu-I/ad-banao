@@ -10,6 +10,7 @@
 | `check_commit_msg.py` | Checks Conventional Commit subjects with a task id (commit-msg hook and CI) |
 | `check_coverage.py` | Coverage gates: 85% backend, 95% `app/domain` (`make coverage`) |
 | `compile_locks.sh` | Compiles `backend/requirements*.txt` from the `.in` files (`make lock`) |
+| `erd.py` | Writes the table diagram and the migration list in `docs/03-data-model.md` from the models and the Alembic revisions (`make erd`; `--check` in every verify run) |
 | `postman_schemas.py` | Writes the Postman collection's `schema_*` variables from the API's OpenAPI (`--check` reports drift) |
 | `security_gate.py` | Runs one security scanner and applies its gate and the accepted exceptions (`make verify-security`) |
 | `check_image.py` | Sends one request from the built API image to a fake provider, with no network (P1-22, REG-018; `make verify-security`) |

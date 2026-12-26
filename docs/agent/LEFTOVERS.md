@@ -539,3 +539,8 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - No line is ever deleted: how long the audit log is kept is not decided (P7-09).
 - Existing tests edited, approved by the user (2026-12-26), to read and write `AuditEvent`: test_api_pagination.py, test_api_rate_limits.py,
   test_rate_limits.py, test_account_data.py, test_ads_api.py, test_demo_seed.py and test_ad_service_events.py. No expected result changed.
+
+## P3-12 ERD in CI
+- No catalogue case existed. Proposed row for docs/testing/lint-static.md (needs human approval; its tests carry LINT-DB-013 for now):
+  LINT-DOC-024 Data model document | P1 | `python scripts/erd.py --check` | exit 0 when the diagram and migration list match the models and revisions; exit 1 with the difference otherwise
+- The diagram shows the columns and tables that P3-11 drops until then. The view `v_ad_state`, CHECK rules and indexes are not in it.
