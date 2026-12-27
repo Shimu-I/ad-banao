@@ -67,7 +67,7 @@ export function SignUpForm({ problem, signInHref, onPending, onDone }: SignUpFor
     <EmailProblem
       error={refused}
       onUse={(domain) => {
-        setValue("email", getValues("email").trim().replace(/@.*$/, `@${domain}`));
+        setValue("email", `${getValues("email").trim().split("@")[0]}@${domain}`);
         signUp.reset();
         setFocus("email");
       }}

@@ -4,7 +4,7 @@ import { z } from "zod";
 const email = z
   .string()
   .trim()
-  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "auth.eem");
+  .regex(/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/, "auth.eem");
 const newPassword = z.string().min(8, "auth.eps");
 const typedPassword = z.string().min(1, "auth.epw");
 

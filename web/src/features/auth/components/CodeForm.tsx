@@ -29,7 +29,7 @@ export interface CodeFormProps {
   testId: string;
 }
 
-const SERVER_WAIT = /(\d+) seconds/;
+const SERVER_WAIT = /\b(\d{1,4}) seconds/;
 
 /** The box for the six digits from an email, with a button for a new code. */
 export function CodeForm({ confirm, resend, onConfirmed, onGone, submitLabel, wait, testId }: CodeFormProps) {

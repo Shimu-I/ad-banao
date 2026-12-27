@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -153,16 +153,16 @@ describe("sign up", () => {
     expect(resend()).toBeDisabled();
     await pass(61);
     expect(resend()).toHaveTextContent("Send the code again");
-    fireEvent.click(resend());
+    await userEvent.click(resend());
     expect(await screen.findByTestId("signup-code-sent")).toHaveTextContent("A new code is on its way.");
     expect(resend()).toBeDisabled();
     await pass(61);
-    fireEvent.click(resend());
+    await userEvent.click(resend());
     await waitFor(() => {
       expect(resend()).toHaveTextContent("Send again in 42s");
     });
     await pass(43);
-    fireEvent.click(resend());
+    await userEvent.click(resend());
     expect(await screen.findByTestId("signup-error")).toHaveTextContent("This sign-up is too old.");
   });
 

@@ -1025,9 +1025,9 @@ export function Admin() {
                     type="button"
                     id="signOutBtn"
                     onClick={() => {
-                      logout()
-                        .catch(() => {})
-                        .then(() => {
+                      void logout()
+                        .catch(() => undefined) // offline: signed out on this device all the same
+                        .finally(() => {
                           go("/next/admin-login");
                         });
                     }}

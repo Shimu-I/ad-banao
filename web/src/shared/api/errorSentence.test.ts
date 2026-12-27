@@ -5,7 +5,7 @@ import { errorSentence } from "./errorSentence";
 
 const say = (error: unknown) => errorSentence(error, "offline", "fallback");
 
-it.each([
+const CASES: [string, unknown, string][] = [
   ["the server's own sentence", new ApiError("Too many tries.", 429, "rate_limited", null), "Too many tries."],
   ["a lost connection", new ApiError("Cannot reach", 0, "network_error", null), "offline"],
   ["a server fault", new ApiError("upstream down", 503, "unavailable", null), "fallback"],
@@ -25,6 +25,8 @@ it.each([
     new ApiError("Check the form.", 422, "validation_error", null, []),
     "Check the form.",
   ],
-])("tells a person about %s", (_what, error, sentence) => {
-  expect(say(error)).toBe(sentence);
+];
+
+it("tells a person about each kind of failure in a sentence", () => {
+  for (const [what, error, sentence] of CASES) expect(say(error), what).toBe(sentence);
 });

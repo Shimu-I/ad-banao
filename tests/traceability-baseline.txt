@@ -63,3 +63,4 @@ web/src/features/auth/returnPath.test.ts  # TODO(P1-25): written in P4-04; its r
 web/src/features/profile/account.test.ts  # TODO(P1-25): written in P4-04; its row (UT-WEB-018) is proposed in docs/agent/P1-25-proposed-cases.md
 web/src/features/auth/passwordAndEmail.test.tsx  # TODO(P1-25): written in P4-04; its row (UT-WEB-015) is proposed in docs/agent/P1-25-proposed-cases.md
 tests/e2e/test_session.py  # TODO(P1-25): written in P4-04; its row (E2E-AUTH-007) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/shared/api/errorSentence.test.ts  # TODO(P1-25): written in P4-04; its row (UT-WEB-018) is proposed in docs/agent/P1-25-proposed-cases.md
