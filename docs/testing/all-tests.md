@@ -2384,34 +2384,6 @@ npx vitest run src/components/AccountData.test.tsx -t "asks for the password and
 
 </details>
 
-#### `web/src/components/EmailGate.test.tsx`
-
-**What it checks:** The 6-digit email code box: digits only, focus, send again with its wait message, sign out, and the confirmed notice.
-
-**Tests:** 9. **Case IDs:** UT-WEB-002.
-
-**Run it by hand:**
-
-```bash
-cd web
-npx vitest run src/components/EmailGate.test.tsx
-npx vitest run src/components/EmailGate.test.tsx -t "shows the address, keeps only digits, se"   # tests whose name contains this text
-```
-
-<details><summary>Every test in this file</summary>
-
-- email code box (React): shows the address, keeps only digits, sends the 6 digits and closes
-- email code box (React): has the focus on the code box when it opens
-- email code box (React): does not call the server for a code that is not 6 digits
-- email code box (React): shows the server's reason for a wrong code and stays open
-- email code box (React): send again asks for a new code and shows the wait message when asked too soon
-- email code box (React): Sign out calls the page's sign-out
-- email code box (React): sets the confirmed notice once the code is accepted, and reads it only once
-- email code box (React): does not set the notice when the code is refused
-- makePost: [UT-WEB-002] sends cookies and JSON, and turns an error reply into ApiError
-
-</details>
-
 #### `web/src/components/NotificationBell.test.tsx`
 
 **What it checks:** The notification bell: unread count, messages shown as plain text with icons, the full announcement in an overlay, mark one or all read, and quiet when the server is down.
@@ -2803,9 +2775,9 @@ npx vitest run src/pages/Create.test.tsx -t "keeps every data-testid of the old 
 
 #### `web/src/pages/Home.test.tsx`
 
-**What it checks:** The React Home page keeps every data-testid, opens sign-in for #signin, and sign-up finishes only with the right emailed code.
+**What it checks:** The React Home page keeps every data-testid and opens the sign-in and sign-up pages from its buttons.
 
-**Tests:** 6. **Case IDs:** UT-WEB-003.
+**Tests:** 4. **Case IDs:** UT-WEB-003.
 
 **Run it by hand:**
 
@@ -2819,9 +2791,7 @@ npx vitest run src/pages/Home.test.tsx -t "keeps every data-testid of the old pa
 
 - Home page in React: keeps every data-testid of the old page, so the browser tests still find each part
 - Home page in React: marks the emphasised words of the headline in both languages, so both get the curved line
-- Home page in React: opens the sign-in screen for #signin and hides the page under it
-- Home page in React: renders every data-testid of the old sign-in frame inside the frame
-- Home page in React: sign-up waits for the emailed code: the code step shows, and only the right code finishes
+- Home page in React: opens the sign-in and sign-up pages from its buttons
 - Home page in React: [UT-WEB-003] shows the notification bell in the top bar only when signed in
 
 </details>
@@ -2843,27 +2813,6 @@ npx vitest run src/pages/Legal.test.tsx -t "… can be read in Bangla and switch
 <details><summary>Every test in this file</summary>
 
 - the notices in Bangla: [UT-WEB-003] … can be read in Bangla and switched back
-
-</details>
-
-#### `web/src/pages/PasswordReset.test.tsx`
-
-**What it checks:** Forgot password sends the address and says to check the inbox; reset password checks the length, can show the password, and confirms when saved.
-
-**Tests:** 2. **Case IDs:** UT-WEB-003.
-
-**Run it by hand:**
-
-```bash
-cd web
-npx vitest run src/pages/PasswordReset.test.tsx
-npx vitest run src/pages/PasswordReset.test.tsx -t "sends the address, then asks the person "   # tests whose name contains this text
-```
-
-<details><summary>Every test in this file</summary>
-
-- forgot password: [UT-WEB-003] sends the address, then asks the person to check the inbox
-- reset password: [UT-WEB-003] checks the length, can show the password, and confirms when saved
 
 </details>
 
@@ -2951,6 +2900,110 @@ npx vitest run src/app/router.test.ts -t "goes forward when the next page is dee
 - the direction of a page change: [UT-WEB-003] rises gently between pages of the same level and does nothing on the same page
 
 </details>
+
+#### `web/src/app/guards.test.tsx`
+
+**What it checks:** Which page opens for a visitor, an unconfirmed and a confirmed person, the older links to sign-in, and the email-confirmed message.
+
+**Case IDs:** none (proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/app/guards.test.tsx
+```
+
+#### `web/src/features/auth/signIn.test.tsx`
+
+**What it checks:** Sign-in and admin sign-in: missing input, one answer for a wrong password, why the page opened, Bangla, the theme, and the page opened afterwards.
+
+**Case IDs:** none (proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/auth/signIn.test.tsx
+```
+
+#### `web/src/features/auth/signUp.test.tsx`
+
+**What it checks:** Sign-up: the emailed code (digits only, wrong, resend, too old), refused addresses, the domain suggestion, the terms.
+
+**Case IDs:** none (proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/auth/signUp.test.tsx
+```
+
+#### `web/src/features/auth/passwordAndEmail.test.tsx`
+
+**What it checks:** Forgot and reset password, and confirming an email address: input checks, the server's reasons, resend, sign out.
+
+**Case IDs:** UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/auth/passwordAndEmail.test.tsx
+```
+
+#### `web/src/features/auth/returnPath.test.ts`
+
+**What it checks:** The page to open after signing in is always inside the app, never another site.
+
+**Case IDs:** none (proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/auth/returnPath.test.ts
+```
+
+#### `web/src/features/auth/watchSession.test.ts`
+
+**What it checks:** A 401 or a suspended account ends the session once and empties the cache; a wrong password does not.
+
+**Case IDs:** none (proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/auth/watchSession.test.ts
+```
+
+#### `web/src/features/profile/account.test.ts`
+
+**What it checks:** Saving the profile, changing the password, and the message when a backup fails.
+
+**Case IDs:** none (proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/profile/account.test.ts
+```
+
+#### `web/src/shared/api/errorSentence.test.ts`
+
+**What it checks:** The sentence a person sees for each kind of failure.
+
+**Case IDs:** none (proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/shared/api/errorSentence.test.ts
+```
 
 #### `web/src/test/static-checks.test.ts`
 
@@ -3124,6 +3177,18 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 - `test_stored_payloads_stay_inert_for_the_seller_and_the_admin`: Stored payloads stay inert for the seller and the admin (SEC-INJ-002, E2E-SEC-001)
 
 </details>
+
+#### `tests/e2e/test_session.py`
+
+**What it checks:** When the session has ended, a page asks to sign in and opens again afterwards.
+
+**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** none (E2E-AUTH-007 is proposed).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_session.py -v                    # stack must answer at http://localhost:8001
+```
 
 #### `tests/e2e/test_smoke.py`
 

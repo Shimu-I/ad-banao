@@ -15,7 +15,6 @@ import tseslint from "typescript-eslint";
 const OLD_CODE = [
   "src/components", // TODO(P4-12): split over features/ and shared/ui
   "src/legacy", // TODO(P4-12): delete
-  "src/lib", // TODO(P4-04): auth, email gate and backup move to features/auth and features/profile
   "src/pages", // TODO(P4-12): each page is replaced by its feature (P4-04 to P4-10)
 ];
 

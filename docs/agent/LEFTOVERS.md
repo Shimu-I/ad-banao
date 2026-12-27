@@ -287,7 +287,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - P2-12 done: SEC-HDR-001 and SEC-CSRF-001 tagged and passing (backend/tests/api/test_api_headers_csrf.py, 22 tests).
   Checked again on 2026-12-25 after P2-01..11; the 500 answer now carries the headers too. PR #165 merged with its `parity` check failing; that check was
   removed in #195, and the follow-up #186 passed every check.
-- P4-04 wip: React sign-up code step, forgot/reset pages (#166, #168, #184); not RHF + Zod, no features/auth split.
 - P4-05 wip: Home.tsx in React (#153, #162, #173); web/src/legacy/home.html still exists.
 - P4-10 wip: admin pages in React (analytics, users, notify, reports, content: #160, #161, #174, #182).
 - P4-12 wip: frontend/ removed (#196), old page copies and pixel checks removed (#195). Left: web/src/legacy/
@@ -587,20 +586,26 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - No feature has api.ts or components/ yet: the hooks need the generated client (P4-02), and each page task (P4-04 to P4-10) adds its own.
 - brands and products have no pages, so their route lists are empty until P4-08.
 - No task names the rewrite of the profile page; features/profile says P4-12. The user may want a row for it.
-- The old folders (src/components, legacy, lib, pages) have about 860 findings under the strict rules; each page task clears its share.
+- The old folders (src/components, legacy, pages) have about 860 findings under the strict rules; each page task clears its share.
 - shared/lib/nav.ts, shared/i18n and app/navigation.ts moved unchanged in behaviour; window.fetch is still wrapped for CSRF until P4-02.
 - After pulling, Windows needs `npm ci` in web/ (new packages). Update the two aliases in package.json when typescript-eslint supports TypeScript 7.
 
 ## P4-02 Typed client
-- No page uses the typed client yet: the hooks come with each page task. The old `api()` stays for the password pages until P4-04.
+- The old `api()` stays for the lists of the old dashboard until P4-09.
 - window.fetch is still wrapped for CSRF, because the old pages call fetch themselves; the wrapper goes with them (P4-12).
 - The catalogue lists in the old pages are still copies; the render spec (P4-06) replaces them.
 - The OpenAPI document still names only 422 and `default` for errors (P1-14 note), so error codes are plain strings in the types.
 - openapi-typescript names only TypeScript 5; package.json overrides its peer version. Drop the override when it names 6 or 7.
 
 ## P4-03 Design system
-- No page uses the components yet: P4-04 is the first. Check the focus of Dialog and Sheet in a real browser there (E2E); jsdom cannot.
-- There is no theme or language switch component: the old pages have their own. The first new page with a top bar (P4-04) needs both.
+- No page uses Dialog or Sheet yet (the sign-in pages need none). The first that does checks their focus in a real browser (E2E); jsdom cannot.
 - The API may send .woff2 files as text/plain, because Python 3.12 does not know the type and the image may have no mime.types.
   Browsers load the fonts anyway; set the type with the caching headers in P7-02.
 - Old pages still load their fonts from Google, and app/navigation.ts still fetches DM Sans there for them (P4-12).
+
+## P4-04 Sign-in pages and guards
+- What is typed in the ad editor and not yet saved is lost when the session ends; P4-07 (drafts) solves it.
+- The server's own sentences (wrong code, too many tries) are English on the Bangla pages too; the page translates only the codes it knows.
+- There is no Google button: the OAuth routes are P8-16 and P8-17.
+- The old pages keep their own language and theme state; a new page reads the stored choice when it opens (until P4-12).
+- P4-11 can add the new e2e test (ended session, return to the same page) to the catalogue; its row is proposed in P1-25-proposed-cases.md.

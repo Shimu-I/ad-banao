@@ -1,2 +1,6 @@
 /** Public API of the auth feature: other code imports only from here. */
+export { VerifiedNotice } from "./components/VerifiedNotice";
+export { guards, redirectOldLinks } from "./guards";
 export { authRoutes } from "./routes";
+export { forgetMe, knownUser, logout, me, updateUser, type User } from "./session";
+export { installSessionWatch } from "./watchSession";

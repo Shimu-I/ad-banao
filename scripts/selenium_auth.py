@@ -38,61 +38,56 @@ driver = webdriver.Chrome(options=opts)
 wait = WebDriverWait(driver, 15)
 
 
-def in_auth_frame() -> None:
-    """Switch into the sign-in/sign-up iframe once it is there."""
-    driver.switch_to.default_content()
-    wait.until(ec.frame_to_be_available_and_switch_to_it((By.ID, "authFrame")))
-
-
 def signed_in_badge() -> None:
     """Wait until the page header shows the signed-in avatar."""
-    driver.switch_to.default_content()
     wait.until(ec.presence_of_element_located((By.CSS_SELECTOR, "#avatarWrap.on")))
 
 
-def type_into(css: str, text: str) -> None:
+def tid(name: str) -> tuple[str, str]:
+    """The locator of an element with this data-testid."""
+    return By.CSS_SELECTOR, f'[data-testid="{name}"]'
+
+
+def type_into(name: str, text: str) -> None:
     """Clear a visible input box and type text into it."""
-    box = wait.until(ec.visibility_of_element_located((By.CSS_SELECTOR, css)))
+    box = wait.until(ec.visibility_of_element_located(tid(name)))
     box.clear()
     box.send_keys(text)
 
 
 try:
     # sign up with a bad email first: the form must explain it
-    driver.get(f"{WEB}/index.html#signup")
-    in_auth_frame()
-    type_into("#e2", "not-an-email")
-    type_into("#p2", "short")
-    driver.find_element(By.CSS_SELECTOR, "#fup button[type=submit]").click()
+    driver.get(f"{WEB}/next/signup")
+    type_into("signup-email", "not-an-email")
+    type_into("signup-password", "short")
+    driver.find_element(*tid("signup-submit")).click()
     time.sleep(1)
-    check("bad email is explained on the form", bool(driver.find_element(By.ID, "x2").text.strip()))
+    check("bad email is explained on the form", bool(driver.find_element(*tid("signup-email-error")).text.strip()))
 
     # real sign up
-    type_into("#e2", email)
-    type_into("#p2", password)
-    box = driver.find_element(By.ID, "t2")
+    type_into("signup-email", email)
+    type_into("signup-password", password)
+    box = driver.find_element(*tid("signup-terms"))
     if not box.is_selected():
         box.click()
-    driver.find_element(By.CSS_SELECTOR, "#fup button[type=submit]").click()
+    driver.find_element(*tid("signup-submit")).click()
     signed_in_badge()
-    check("sign up lands on the home page signed in", True)
+    check("sign up opens the dashboard signed in", True)
 
     # sign out through the server, then sign in with a wrong and the right password
     driver.execute_script("fetch('/api/v1/auth/logout',{method:'POST',credentials:'include'})")
     time.sleep(1)
-    driver.get(f"{WEB}/index.html#signin")
-    driver.refresh()
-    in_auth_frame()
-    type_into("#e1", email)
-    type_into("#p1", "wrong-pass-1")
-    driver.find_element(By.CSS_SELECTOR, "#fin button[type=submit]").click()
-    wait.until(lambda d: "Incorrect" in d.find_element(By.ID, "y1").text)
+    driver.get(f"{WEB}/next/signin")
+    type_into("signin-email", email)
+    type_into("signin-password", "wrong-pass-1")
+    driver.find_element(*tid("signin-submit")).click()
+    wait.until(lambda d: "Incorrect" in d.find_element(*tid("signin-error")).text)
     check("wrong password is refused with a message", True)
 
-    type_into("#p1", password)
-    driver.find_element(By.CSS_SELECTOR, "#fin button[type=submit]").click()
+    type_into("signin-password", password)
+    driver.find_element(*tid("signin-submit")).click()
     signed_in_badge()
-    check("sign in lands on the home page signed in", True)
+    check("sign in opens the dashboard signed in", True)
 
     # the session really exists on the server
     me = driver.execute_async_script(

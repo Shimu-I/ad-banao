@@ -2,7 +2,7 @@ import { createRootRoute, createRoute, createRouter } from "@tanstack/react-rout
 
 import { adminRoutes } from "@/features/admin";
 import { adsRoutes } from "@/features/ads";
-import { authRoutes } from "@/features/auth";
+import { authRoutes, guards, redirectOldLinks } from "@/features/auth";
 import { brandsRoutes } from "@/features/brands";
 import { editorRoutes } from "@/features/editor";
 import { homeRoutes } from "@/features/home";
@@ -10,7 +10,7 @@ import { productsRoutes } from "@/features/products";
 import { profileRoutes } from "@/features/profile";
 
 import { ErrorScreen } from "./ErrorScreen";
-import { NotFound, RootLayout } from "./Layout";
+import { NotFound, PendingPage, RootLayout } from "./Layout";
 
 const rootRoute = createRootRoute({ component: RootLayout, notFoundComponent: NotFound });
 
@@ -25,7 +25,16 @@ const routeTree = rootRoute.addChildren(
     ...editorRoutes,
     ...profileRoutes,
     ...adminRoutes,
-  ].map(({ path, component }) => createRoute({ getParentRoute: () => rootRoute, path, component })),
+  ].map(({ path, component, access }) =>
+    createRoute({
+      getParentRoute: () => rootRoute,
+      path,
+      component,
+      beforeLoad: access ? guards[access] : path === "/" ? redirectOldLinks : undefined,
+      // A guard waits for the server, which may be waking up: say so rather than leave the window empty.
+      ...(access ? { pendingComponent: PendingPage, pendingMs: 1000 } : {}),
+    }),
+  ),
 );
 
 /** How "deep" a page is in the app: the home page is the top, the dashboard is one step in, the working pages two. */

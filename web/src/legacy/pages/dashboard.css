@@ -559,25 +559,6 @@ button {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  background: var(--fg);
-  color: var(--bg);
-  padding: 0.8rem 1.2rem;
-  border-radius: 0.9rem;
-  font: 500 0.95rem var(--ff-sans);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s;
-  z-index: 60;
-  max-width: calc(100vw - 2rem);
-}
-.toast.show {
-  opacity: 1;
-}
 @media (max-width: 700px) {
   .grid {
     grid-template-columns: 1fr;

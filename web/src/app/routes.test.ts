@@ -13,7 +13,10 @@ const ADDRESSES = [
   "/privacy",
   "/profile",
   "/reset",
+  "/signin",
+  "/signup",
   "/terms",
+  "/verify-email",
 ];
 
 describe("the pages of the app", () => {

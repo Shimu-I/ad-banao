@@ -6,6 +6,9 @@ import { readServerError } from "./apiError";
 import { readCsrfToken } from "./csrf";
 import type { paths } from "./schema";
 
+/** Where the API lives, for the addresses the typed {@link client} does not make, such as pictures. */
+export const API_BASE = "/api/v1";
+
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** A refused request: the server's sentence, its stable code and the id to quote when asking for help. */
@@ -84,7 +87,7 @@ export async function unwrap<T>(call: Promise<{ data?: T }>): Promise<T> {
 }
 
 /**
- * Send one request to the API without types. TODO(P4-04): the password pages are its last users; move them to {@link client}.
+ * Send one request to the API without types. TODO(P4-09): the lists of the old dashboard are its last users; move them to {@link client}.
  *
  * @param path - The path after /api/v1, such as "/users/me".
  * @param init - The `fetch` options; a body that is not a form is sent as JSON.
@@ -96,7 +99,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const response = await fetch(`/api/v1${path}`, { ...init, headers });
+  const response = await fetch(API_BASE + path, { ...init, headers });
   if (response.status === 204) return undefined as T;
   const text = await response.text();
   if (!response.ok) throw toApiError(response, text);

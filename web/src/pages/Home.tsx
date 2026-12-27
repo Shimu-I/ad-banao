@@ -13,13 +13,13 @@ import { flushSync } from "react-dom";
 
 import { NotificationBell } from "@/components/NotificationBell";
 import { go } from "@/shared/lib/nav";
-import { apiBase, logout, me, type User } from "@/lib/auth";
+import { logout, me, type User } from "@/features/auth";
+import { API_BASE } from "@/shared/api/client";
 import "@/legacy/home.css";
 import "@/legacy/compat.css";
 import "./home/hero-polish.css";
 import { HeroChips } from "./home/HeroChips";
 import { AdArt, AdLeaves, type Art } from "./home/art";
-import { AuthView, type AuthMode } from "./home/AuthView";
 import { translate, type Lang } from "./home/copy";
 import { EXAMPLES, fmt, parsePrice, removeWord, replaceWord, runChecks, type CheckItem, type Fix } from "./home/demo";
 import { Features } from "./home/Features";
@@ -54,7 +54,6 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const scrollToEl = (el: Element | null, block: ScrollLogicalPosition = "start") =>
   el?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block });
-const isAuthHash = (h: string) => h === "#signin" || h === "#signup";
 
 /** One line of the sample ad's checks, with its fix button when there is one. */
 function CheckRow({ item, onFix }: { item: CheckItem; onFix: (f: Fix) => void }) {
@@ -126,8 +125,7 @@ function sliderFor(n: number) {
 }
 
 /**
- * The home page at /next/: the sample ad maker (all in the browser), features, how it works, examples, questions,
- * and the sign-in and sign-up screen (#signin, #signup) shown under the nav bar.
+ * The home page at /next/: the sample ad maker (all in the browser), features, how it works, examples and questions.
  */
 /** The English headline marks a phrase with <em>…</em> (italic green with a curved underline); it is split here, never injected as HTML. */
 function headline(text: string) {
@@ -152,8 +150,6 @@ export function Home() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [toast, setToast] = useState({ text: "", on: false });
   const [tourAt, setTourAt] = useState<number | null>(null);
-  const [authMode, setAuthMode] = useState<AuthMode | null>(null);
-  const [authSeq, setAuthSeq] = useState(0);
   const [, paint] = useReducer((n: number) => n + 1, 0);
   const t = (k: string, v?: Record<string, string | number>) => translate(lang, k, v);
 
@@ -182,7 +178,6 @@ export function Home() {
   const winRef = useRef<HTMLDivElement>(null);
   const [bandRef, assureReveal] = useReveal<HTMLElement>(0.25);
   const artRef = useRef<SVGSVGElement>(null);
-  const headerRef = useRef<HTMLElement>(null);
   const avatarWrap = useRef<HTMLDivElement>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const touring = useRef(false);
@@ -363,7 +358,7 @@ export function Home() {
         go("/next/create");
       })
       .catch(() => {
-        location.hash = "#signin";
+        go("/next/signin?next=%2Fcreate");
       });
   };
   async function tour() {
@@ -475,13 +470,13 @@ export function Home() {
     remember("adbanao-theme", next);
   };
   useEffect(() => {
-    // "Get Started" and "Sign in" buttons anywhere on the page (data-act) open the sign-up or sign-in screen
+    // "Get Started" and "Sign in" buttons anywhere on the page (data-act) open the sign-up or sign-in page
     const act = (e: MouseEvent) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>("[data-act]");
       if (b) {
         setMobileOpen(false);
-        if (b.dataset.act === "start") location.hash = "#signup";
-        else if (b.dataset.act === "signin") location.hash = "#signin";
+        if (b.dataset.act === "start") go("/next/signup");
+        else if (b.dataset.act === "signin") go("/next/signin");
       }
       if (!avatarWrap.current?.contains(e.target as Node)) setMenuOpen(false);
     };
@@ -496,12 +491,6 @@ export function Home() {
     };
   }, []);
 
-  /* ---------- the sign-in screen (#signin, #signup) ---------- */
-  const goHome = (then: "home" | "start") => {
-    if (isAuthHash(location.hash)) location.hash = "#top";
-    setAuthMode(null);
-    if (then === "start") setTimeout(() => byId("trySample")?.click(), 60);
-  };
   useEffect(() => {
     // a refresh starts at the top (the hero), not at an old #section
     try {
@@ -509,45 +498,15 @@ export function Home() {
     } catch {
       /* old browsers */
     }
-    if (location.hash && !isAuthHash(location.hash)) {
+    if (location.hash) {
       try {
         history.replaceState(null, "", location.pathname + location.search);
       } catch {
         /* the address stays */
       }
     }
-    if (!isAuthHash(location.hash)) window.scrollTo(0, 0);
-    let open = false;
-    const route = () => {
-      const h = location.hash;
-      if (isAuthHash(h)) {
-        open = true;
-        setAuthMode(h === "#signup" ? "up" : "in");
-        setAuthSeq((n) => n + 1);
-        window.scrollTo(0, 0);
-      } else if (open) {
-        open = false;
-        setAuthMode(null);
-        if (h.length > 1) {
-          const el = byId(h.slice(1));
-          if (el) setTimeout(() => el.scrollIntoView(), 0);
-        }
-      }
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && open) goHome("home");
-    };
-    addEventListener("hashchange", route);
-    addEventListener("keydown", esc);
-    route();
-    return () => {
-      removeEventListener("hashchange", route);
-      removeEventListener("keydown", esc);
-    };
-    // goHome only reads the address
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    window.scrollTo(0, 0);
   }, []);
-  const authOpen = authMode !== null;
 
   /* ---------- signed in: the round account button ---------- */
   const refreshUser = () =>
@@ -555,8 +514,6 @@ export function Home() {
       (u) => {
         setUser(u);
         setAvatarStamp(u.has_avatar ? Date.now() : null);
-        // leave the sign-in screen and show the home page with the badge
-        if (isAuthHash(location.hash)) location.hash = "#top";
       },
       () => setUser(null),
     );
@@ -572,13 +529,13 @@ export function Home() {
       });
   const A = ACCOUNT[lang];
   const initial = user ? (Array.from((user.display_name || user.email || "?").trim())[0] || "?").toUpperCase() : "?";
-  const avatarUrl = user && avatarStamp ? `${apiBase()}/users/me/avatar?t=${avatarStamp}` : null;
+  const avatarUrl = user && avatarStamp ? `${API_BASE}/users/me/avatar?t=${avatarStamp}` : null;
   const signedIn = !!user;
   const onlySm = signedIn ? { hidden: true, style: { display: "none" } } : {};
   return (
     <div style={{ display: "contents" }}>
       <Sprite />
-      <header ref={headerRef}>
+      <header>
         {" "}
         <div className="wrap">
           {" "}
@@ -743,16 +700,7 @@ export function Home() {
           </div>{" "}
         </div>{" "}
       </header>{" "}
-      <AuthView
-        mode={authMode}
-        seq={authSeq}
-        lang={lang}
-        theme={theme}
-        headerRef={headerRef}
-        onHome={goHome}
-        onAuthed={refreshUser}
-      />
-      <main id="top" style={authOpen ? { display: "none" } : undefined}>
+      <main id="top">
         {" "}
         <section className="hero">
           {" "}
@@ -1211,7 +1159,7 @@ export function Home() {
           </div>{" "}
         </section>{" "}
       </main>
-      <footer className="foot" style={authOpen ? { display: "none" } : undefined}>
+      <footer className="foot">
         <div className="wrap">{t("foot")}</div>
       </footer>
       <div className={toast.on ? "toast show" : "toast"} id="toast" role="status" aria-live="polite">

@@ -79,6 +79,11 @@ deleted); the agent then tags the tests and drops the file from tests/traceabili
 | UT-WEB-012 | Buttons and form fields | P4 | click while loading and disabled; label, hint and error; axe | no second click or send; the control is named and described by its texts; 0 axe problems | web/src/shared/ui/controls.test.tsx |
 | UT-WEB-013 | Dialog, sheet, toast, tooltip | P4 | open, close, strict mode; wait, hover and focus a message; Escape on a tooltip; axe | the owner is told once; errors stay until closed; 0 axe problems | web/src/shared/ui/overlays.test.tsx |
 | UT-WEB-014 | Tabs and list states | P4 | arrow keys, Home, End; loading, empty, failed; axe | one Tab stop; the request id is shown, the error's own text is not; 0 axe problems | web/src/shared/ui/states.test.tsx |
+| UT-WEB-015 | Sign-in pages | P4 | sign in, sign up with the code, confirm, forgot, reset and admin sign-in: right, wrong and missing input; axe | only valid input is sent; the server's reason is shown; the wanted page opens; 0 axe problems | web/src/features/auth/signIn.test.tsx, signUp.test.tsx, passwordAndEmail.test.tsx |
+| UT-WEB-016 | Route guards and ended sessions | P4 | open each kind of page as visitor, unconfirmed and confirmed person; answer 401 and "suspended" while signed in | the right page opens with the return path; the session ends once and the cache is empty; a wrong password ends nothing | web/src/app/guards.test.tsx, web/src/features/auth/watchSession.test.ts |
+| UT-WEB-017 | Return path after sign-in | P4 | other sites, `//host`, `/\host`, `javascript:`, sign-in pages | never followed; the dashboard opens | web/src/features/auth/returnPath.test.ts |
+| UT-WEB-018 | Account calls and error sentences | P4 | save the profile, change the password, failed backup; each kind of failure | the right body is sent; people see a sentence, never a raw failure | web/src/features/profile/account.test.ts, web/src/shared/api/errorSentence.test.ts |
+| E2E-AUTH-007 | Ended session | P4 | delete the session cookie, open the profile, sign in | sign-in page with a return path; the profile opens again | tests/e2e/test_session.py |
 
 ## Proposed change to an existing case (needs team approval; the agent never edits a case)
 

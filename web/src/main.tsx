@@ -7,9 +7,12 @@ import "./styles.css";
 import { installNavigation } from "@/app/navigation";
 import { AppProviders } from "@/app/providers";
 import { router } from "@/app/router";
+import { installSessionWatch } from "@/features/auth";
 import { installCsrf } from "@/shared/api/csrf";
 
 installCsrf(); // every request that changes something sends the CSRF token (P2-12)
+// When a session ends, the guard of the open page runs again: a page that needs one makes way for the sign-in page.
+installSessionWatch(() => void router.invalidate());
 installNavigation(router);
 
 const container = document.getElementById("root");

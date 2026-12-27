@@ -18,15 +18,15 @@ Redesigned pages and a styled email. Added in #184. Task P4-12.
 | Token | Random token, only its SHA-256 stored, in `one_time_codes` with purpose `password_reset` | `backend/app/domain/one_time_codes.py` |
 | Email | `password_reset_email` builds subject, plain text and HTML (button, link as text, expiry) from the same layout as the sign-up code email | `backend/app/domain/mail_templates.py` |
 | Sending | Same mail provider as sign-up: Gmail through an Apps Script, SMTP and others as fallback | `backend/app/providers/mail.py` |
-| Pages | `PasswordReset.tsx`, `passwordReset.css`, the shared top bar `SiteTop.tsx` (with the EN / বাংলা switch) | `web/src/pages/`, `web/src/components/` |
+| Pages | `ForgotPassword.tsx`, `ResetPassword.tsx`, in the frame all sign-in pages share (`AuthLayout.tsx`, with the language and theme switches) | `web/src/features/auth/` |
 
 ## Decisions
 
 - **One email layout for every message** (`_wrap`), so new emails look the same and are tested together.
 - **HTML and plain text are both sent**, so the email is readable in clients that block HTML.
-- **The same top bar as the Terms and Privacy pages** keeps the language switch in one place.
+- **The same frame as the sign-in pages** keeps the language switch in one place.
 
 ## Tests
 
-`backend/tests/unit/test_mail_templates.py` (both bodies, the link, the expiry), `PasswordReset.test.tsx` (steps, errors,
+`backend/tests/unit/test_mail_templates.py` (both bodies, the link, the expiry), `passwordAndEmail.test.tsx` (steps, errors,
 the `data-testid` hooks the browser tests use) and the end-to-end reset case.

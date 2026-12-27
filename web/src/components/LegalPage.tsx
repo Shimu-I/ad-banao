@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import css from "@/pages/legal.css?raw";
 import { SiteTop } from "@/components/SiteTop";
 import { setLang } from "@/shared/i18n";
-import { usePageChrome } from "@/lib/usePageChrome";
+import { usePageChrome } from "@/legacy/usePageChrome";
 
 const FONTS = [
   "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600;700&family=Hind+Siliguri:wght@400;500;600&family=Noto+Serif+Bengali:wght@600;700&display=swap",

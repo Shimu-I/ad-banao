@@ -22,7 +22,12 @@ class HomePage(Page):
         return self.text_of("account-name")
 
     def go_to_dashboard(self) -> None:
-        """Follow the dashboard link: in the header, or in the account menu on a narrow screen."""
+        """Follow the dashboard link: in the header, or in the account menu on a narrow screen.
+
+        Signing in opens the dashboard by itself; then there is nothing to follow.
+        """
+        if "/next/dashboard" in self.driver.current_url:
+            return
         if self.shown("dashboard-link"):
             self.click("dashboard-link")
         else:

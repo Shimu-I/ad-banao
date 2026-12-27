@@ -2,11 +2,10 @@ import { useEffect, useLayoutEffect, useState } from "react";
 
 import { AppHeader, type HeaderLabels, type HeaderUser } from "@/components/AppHeader";
 import { go } from "@/shared/lib/nav";
-import { ApiError, isSuspended, knownUser, logout, request, requireUser, type User } from "@/lib/auth";
-import { usePageChrome } from "@/lib/usePageChrome";
+import { knownUser, logout, me, type User } from "@/features/auth";
+import { api, API_BASE } from "@/shared/api/client";
+import { usePageChrome } from "@/legacy/usePageChrome";
 import css from "@/legacy/pages/dashboard.css?raw";
-import { EmailGate } from "@/components/EmailGate";
-import { takeConfirmedNotice } from "@/lib/emailGate";
 import { allPages, type Page } from "@/shared/api/pages";
 import { I18N } from "./dashboardCopy";
 
@@ -89,27 +88,8 @@ function remember(key: string, value: string): void {
   }
 }
 
-function apiBase(): string {
-  const host = /^[\w.-]+$/.test(window.location.hostname) ? window.location.hostname : "localhost";
-  const override = (window as unknown as { ADBANAO_API?: string }).ADBANAO_API;
-  return (
-    (override != null ? override : window.location.port === "5173" ? `http://${host}:8000` : "").replace(/\/$/, "") +
-    "/api/v1"
-  );
-}
-
-/** A list from the API; a person who is not signed in is sent to the sign-in page. */
-async function getList<T>(path: string): Promise<T[]> {
-  try {
-    return await allPages((page) => request<Page<T>>("GET", page), path);
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 401) {
-      go("/next/#signin");
-      throw new Error("401");
-    }
-    throw e;
-  }
-}
+/** A list from the API. When the session is gone, the router opens the sign-in page. */
+const getList = <T,>(path: string): Promise<T[]> => allPages((page) => api<Page<T>>(page), path);
 
 // The lists seen last time, for the same person: coming back to the Dashboard shows them at once, then refreshes.
 const seen: { uid: number | null; ads: Ad[] | null; prods: Product[] | null; brands: Brand[] | null } = {
@@ -127,10 +107,7 @@ export function Dashboard() {
   const [lang, setLang] = useState<Lang>(store("adbanao-lang") === "bn" ? "bn" : "en");
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [user, setUser] = useState<User | null>(() => knownUser());
-  const [gateEmail, setGateEmail] = useState<string | null>(null); // set when the server wants the emailed code
   const [failed, setFailed] = useState(false);
-  // The message at the bottom; it fades after 2.5 s but keeps its text, like the old page.
-  const [toast, setToast] = useState<{ key: string; shown: boolean }>({ key: "", shown: false });
   const [tab, setTab] = useState<Tab>("ads");
   const [q, setQ] = useState("");
   const [ads, setAds] = useState<Ad[] | null>(() => seenNow()?.ads ?? null);
@@ -170,23 +147,14 @@ export function Dashboard() {
 
   useEffect(() => {
     // The lists are asked for at the same time as "who am I", not after it: one round trip less before the cards show.
-    // If the person is not signed in they fail with 401 and the sign-in redirect below takes over.
     loadLists();
-    requireUser("/next/#signin")
+    me()
       .then((u) => {
         if (seen.uid !== u.id) Object.assign(seen, { uid: u.id, ads: null, prods: null, brands: null });
         setUser(u);
-        if (u.needs_email_verification) setGateEmail(u.email);
         setAvatarStamp(u.has_avatar ? Date.now() : null);
-        if (takeConfirmedNotice()) {
-          setToast({ key: "emailOk", shown: true });
-          setTimeout(() => setToast({ key: "emailOk", shown: false }), 2500);
-        }
       })
-      .catch((err: unknown) => {
-        if ((err instanceof ApiError && err.status === 401) || isSuspended(err)) return; // on its way to sign-in
-        setFailed(true);
-      });
+      .catch(() => setFailed(true));
   }, []);
 
   function loadLists() {
@@ -204,11 +172,9 @@ export function Dashboard() {
         setAds(list);
         setAdsErr(false);
       })
-      .catch((e: Error) => {
-        if (e.message !== "401") {
-          setAdsErr(true);
-          setAds((cur) => cur || []);
-        }
+      .catch(() => {
+        setAdsErr(true);
+        setAds((cur) => cur || []);
       });
     getList<Brand>("/brands")
       .then((b) => {
@@ -216,11 +182,9 @@ export function Dashboard() {
         setBrands(b);
         setErrs((x) => ({ ...x, brands: false }));
       })
-      .catch((e: Error) => {
-        if (e.message !== "401") {
-          setErrs((x) => ({ ...x, brands: true }));
-          setBrands((cur) => cur || []);
-        }
+      .catch(() => {
+        setErrs((x) => ({ ...x, brands: true }));
+        setBrands((cur) => cur || []);
       });
     getList<Product>("/products")
       .then((p) => {
@@ -228,15 +192,13 @@ export function Dashboard() {
         setProds(p);
         setErrs((x) => ({ ...x, prods: false }));
       })
-      .catch((e: Error) => {
-        if (e.message !== "401") {
-          setErrs((x) => ({ ...x, prods: true }));
-          setProds((cur) => cur || []);
-        }
+      .catch(() => {
+        setErrs((x) => ({ ...x, prods: true }));
+        setProds((cur) => cur || []);
       });
   }
 
-  const API = apiBase();
+  const API = API_BASE;
   const match = (s: string) => s.toLowerCase().includes(q.toLowerCase());
   const switchTab = (next: Tab) => {
     setTab(next);
@@ -512,10 +474,6 @@ export function Dashboard() {
           </>
         )}
       </main>
-      <div className={toast.shown ? "toast show" : "toast"} id="toast" data-testid="toast" role="status">
-        {toast.key ? t(toast.key) : ""}
-      </div>
-      {gateEmail && <EmailGate email={gateEmail} onDone={() => location.reload()} onSignOut={signout} />}
     </div>
   );
 }

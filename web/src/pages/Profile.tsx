@@ -4,18 +4,11 @@ import { AccountData } from "@/components/AccountData";
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
 import { serverMessage } from "@/shared/api/apiError";
 import { go } from "@/shared/lib/nav";
-import {
-  apiBase,
-  changePassword,
-  forgetMe,
-  isSuspended,
-  knownUser,
-  logout,
-  requireUser,
-  updateProfile,
-  type User,
-} from "@/lib/auth";
-import { usePageChrome } from "@/lib/usePageChrome";
+import { forgetMe, knownUser, logout, me, type User } from "@/features/auth";
+import { changePassword, updateProfile } from "@/features/profile";
+import { API_BASE } from "@/shared/api/client";
+import { errorSentence } from "@/shared/api/errorSentence";
+import { usePageChrome } from "@/legacy/usePageChrome";
 import css from "@/legacy/pages/profile.css?raw";
 import { cutSquare, dragFocus, frameStyle, type Crop } from "@/legacy/pages/avatarCrop";
 
@@ -30,6 +23,12 @@ interface Msg {
 }
 const EMPTY: Msg = { text: "", cls: "msg" };
 const say = (text: string, ok: boolean): Msg => ({ text, cls: "msg " + (ok ? "ok" : "err") });
+const reason = (err: unknown) =>
+  errorSentence(
+    err,
+    "Cannot reach the server. Check your connection and try again.",
+    "Something went wrong on our side. Try again.",
+  );
 /** Clearing a message keeps its colour class, as the old page did. */
 const cleared = (m: Msg): Msg => ({ text: "", cls: m.cls });
 
@@ -106,14 +105,12 @@ export function Profile() {
   };
 
   useEffect(() => {
-    requireUser("/next/#signin")
+    me()
       .then(fill)
-      .catch((err: unknown) => {
-        if (!isSuspended(err)) setWho("Could not load your profile.");
-      });
+      .catch(() => setWho("Could not load your profile."));
   }, []);
 
-  const API = apiBase();
+  const API = API_BASE;
   const avatarUrl = avatarStamp ? `${API}/users/me/avatar?t=${avatarStamp}` : null;
   const hasAvatar = !!avatarStamp;
 
@@ -137,7 +134,7 @@ export function Profile() {
     logout()
       .catch(() => {})
       .finally(() => {
-        go("/next/#signin");
+        go("/next/signin");
       });
   };
 
@@ -148,12 +145,17 @@ export function Profile() {
       return;
     }
     setSaving(true);
-    updateProfile({ display_name: name, business_name: biz.trim() || null, phone: phone.trim() || null, language })
+    updateProfile({
+      display_name: name,
+      business_name: biz.trim() || null,
+      phone: phone.trim() || null,
+      language: language === "bn" ? "bn" : "en",
+    })
       .then((u) => {
         fill(u);
         setProfileMsg(say("Saved.", true));
       })
-      .catch((err: Error) => setProfileMsg(say(err.message, false)))
+      .catch((err: unknown) => setProfileMsg(say(reason(err), false)))
       .finally(() => setSaving(false));
   };
 
@@ -170,7 +172,7 @@ export function Profile() {
         setNext("");
         setPasswordMsg(say("Password changed. Other devices were signed out.", true));
       })
-      .catch((err: Error) => setPasswordMsg(say(err.message, false)))
+      .catch((err: unknown) => setPasswordMsg(say(reason(err), false)))
       .finally(() => setChanging(false));
   };
 

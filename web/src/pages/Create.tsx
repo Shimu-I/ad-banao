@@ -14,11 +14,10 @@ import {
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
 import { ReportIssue } from "@/components/ReportIssue";
 import { go } from "@/shared/lib/nav";
-import { apiBase, knownUser, logout, requireUser, type User } from "@/lib/auth";
-import { usePageChrome } from "@/lib/usePageChrome";
+import { knownUser, logout, me, type User } from "@/features/auth";
+import { API_BASE } from "@/shared/api/client";
+import { usePageChrome } from "@/legacy/usePageChrome";
 import css from "@/legacy/pages/create.css?raw";
-import { EmailGate } from "@/components/EmailGate";
-import { takeConfirmedNotice } from "@/lib/emailGate";
 import { PLATFORMS } from "@/legacy/pages/postText";
 import { makeEditor, type Editor, type FormField } from "./create/editor";
 import { CreateGuide } from "./create/CreateGuide";
@@ -653,7 +652,6 @@ export function Create() {
   const { s } = ed;
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [user, setUser] = useState<User | null>(() => knownUser());
-  const [gateEmail, setGateEmail] = useState<string | null>(null); // set when the server wants the emailed code
   const [avatarStamp, setAvatarStamp] = useState<number | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const guideAsked = useRef(false);
@@ -672,16 +670,14 @@ export function Create() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
-  /* sign-in guard: only signed-in users can open this page */
+  /* the router let the person in; their name and business fill the form */
   useEffect(() => {
     let live = true;
-    requireUser("/next/#signin")
+    me()
       .then((u) => {
         if (!live) return;
-        if (u.needs_email_verification) setGateEmail(u.email); // the server refuses new ads until the address is confirmed
         setUser(u);
         setAvatarStamp(u.has_avatar ? Date.now() : null);
-        if (takeConfirmedNotice()) ed.toast("Email confirmed. You can create ads now.");
         if (!s.form.brand) s.form.brand = u.business_name || u.display_name || "";
         ed.loadExtras(); // the post text is not written again here: it waits for the next change, as before
         const wanted = +(new URLSearchParams(location.search).get("ad") || 0);
@@ -758,7 +754,7 @@ export function Create() {
     logout()
       .catch(() => {})
       .finally(() => {
-        go("/next/#signin");
+        go("/next/signin");
       });
   const switchTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
@@ -772,7 +768,7 @@ export function Create() {
         name: user.display_name || user.email,
         email: user.email,
         isAdmin: user.role === "admin",
-        avatarUrl: avatarStamp ? `${apiBase()}/users/me/avatar?t=${avatarStamp}` : null,
+        avatarUrl: avatarStamp ? `${API_BASE}/users/me/avatar?t=${avatarStamp}` : null,
       }
     : null;
 
@@ -1666,19 +1662,6 @@ export function Create() {
         }}
         startHidden={stored(GUIDE_KEY) === "1"}
       />
-      {gateEmail && (
-        <EmailGate
-          email={gateEmail}
-          onDone={() => location.reload()}
-          onSignOut={() =>
-            logout()
-              .catch(() => {})
-              .finally(() => {
-                go("/next/#signin");
-              })
-          }
-        />
-      )}
       <ReportIssue />
     </div>
   );

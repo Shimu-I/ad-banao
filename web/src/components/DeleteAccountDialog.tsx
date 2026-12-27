@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import { ApiError, request } from "@/lib/auth";
-import { downloadBackup } from "@/lib/backup";
+import { deleteAccount, downloadBackup } from "@/features/profile";
+import { errorSentence } from "@/shared/api/errorSentence";
 import css from "./accountData.css?raw";
 
 /**
@@ -43,10 +43,11 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError("");
     try {
-      await request("POST", "/users/me/delete", { password });
+      await deleteAccount(password);
       window.location.replace("/next/");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not delete the account. Please try again.");
+      const failed = "Could not delete the account. Please try again.";
+      setError(errorSentence(err, failed, failed));
       setBusy(false);
     }
   };

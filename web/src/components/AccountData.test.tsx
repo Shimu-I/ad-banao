@@ -28,9 +28,9 @@ describe("your data and account", () => {
     expect(confirm.disabled).toBe(false);
     fireEvent.click(confirm);
     await waitFor(() => expect(screen.getByTestId("delete-error").textContent).toBe("That password is not right."));
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toContain("/users/me/delete");
-    expect(JSON.parse(String(init.body))).toEqual({ password: "wrong" });
+    const [request] = fetchMock.mock.calls[0] as unknown as [Request];
+    expect(request.url).toContain("/users/me/delete");
+    expect(await request.json()).toEqual({ password: "wrong" });
   });
 
   it("[UT-WEB-003] keeps the delete warning open when the page under it is replaced, and closes from its cross, Escape or outside", async () => {
@@ -67,7 +67,7 @@ describe("your data and account", () => {
     render(<AccountData />);
     fireEvent.click(screen.getByTestId("backup-download"));
     await waitFor(() => expect(screen.getByTestId("backup-note").textContent).toContain("downloaded"));
-    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("/users/me/export");
+    expect((fetchMock.mock.calls[0] as unknown as [Request])[0].url).toContain("/users/me/export");
     expect(made).toHaveBeenCalled();
   });
 

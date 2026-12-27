@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { serverMessage } from "@/shared/api/apiError";
-import { apiBase } from "@/lib/auth";
+import { API_BASE } from "@/shared/api/client";
 import css from "./reportIssue.css?raw";
 
 const WORDS = {
@@ -63,7 +63,7 @@ export function ReportIssue({ page = "create", lang = "en" }: { page?: string; l
     setBusy(true);
     setError("");
     try {
-      const res = await fetch(apiBase() + "/reports", {
+      const res = await fetch(API_BASE + "/reports", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },

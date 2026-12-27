@@ -1,4 +1,4 @@
-"""The dashboard at /next/dashboard: the user's ads, products and brands, the account menu, the email-code box."""
+"""The dashboard at /next/dashboard: the user's ads, products and brands, the account menu."""
 
 from __future__ import annotations
 
@@ -37,12 +37,6 @@ class DashboardPage(Page):
         """Open the newest ad in the editor."""
         self.click("ad-card")
         self.wait().until(ec.url_contains("/next/create?ad="))
-
-    def confirm_email(self, code: str) -> None:
-        """Type the emailed code into the box that asks for it, and send it."""
-        self.visible("email-gate")
-        self.type("email-code", code)
-        self.click("email-confirm")
 
     def show_tab(self, tab: str) -> None:
         """Show the ads, prods or brands list."""

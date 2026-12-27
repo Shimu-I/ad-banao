@@ -54,7 +54,7 @@ def test_sign_in_and_sign_out(driver, base_url, stack, steps):
     steps.shot("signed out, home")
     assert driver.current_url.split("#")[0].endswith("/next/")
     dashboard.open()
-    dashboard.wait().until(ec.url_contains("#signin"))
+    dashboard.wait().until(ec.url_contains("/next/signin"))
     steps.shot("dashboard asks to sign in")
 
 

@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P4-04)
+- Sign in, sign up and confirming an email address have pages of their own (`/next/signin`, `/next/signup`, `/next/verify-email`). Older links to them still work.
+- When a session ends, the app says so, asks to sign in and returns to the same page.
+
+### Changed (P4-04)
+- After signing in or up, the dashboard opens, or the page the person wanted (before: the home page).
+- The forgot, reset and admin sign-in pages have the new design, in light and dark.
+
 ### Added (P4-03)
 - The design system for the new pages: colours for light and dark, type sizes, and buttons, form fields, dialogs, messages, tabs and loading, empty and error states, checked for accessibility.
 - DM Sans and Noto Sans Bengali are served by the app itself. The present pages look the same as before.

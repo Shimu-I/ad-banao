@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { apiBase } from "@/lib/auth";
+import { API_BASE } from "@/shared/api/client";
 import css from "./notificationBell.css?raw";
 
 export interface Note {
@@ -77,7 +77,7 @@ function KindIcon({ kind }: { kind: string }) {
 }
 
 async function call<T>(method: string, path: string): Promise<T | null> {
-  const res = await fetch(apiBase() + path, { method, credentials: "include" });
+  const res = await fetch(API_BASE + path, { method, credentials: "include" });
   if (!res.ok) throw new Error(String(res.status));
   return res.status === 204 ? null : ((await res.json()) as T);
 }

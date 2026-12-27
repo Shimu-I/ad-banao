@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { serverMessage } from "@/shared/api/apiError";
-import { apiBase } from "@/lib/auth";
-import { downloadBackup } from "@/lib/backup";
+import { API_BASE } from "@/shared/api/client";
+import { downloadBackup } from "@/features/profile";
 import { openDeleteDialog } from "./DeleteAccountDialog";
 import css from "./accountData.css?raw";
 
@@ -33,7 +33,7 @@ export function AccountData() {
     const body = new FormData();
     body.append("file", file);
     try {
-      const res = await fetch(apiBase() + "/users/me/import", { method: "POST", credentials: "include", body });
+      const res = await fetch(API_BASE + "/users/me/import", { method: "POST", credentials: "include", body });
       if (!res.ok) throw new Error(await serverMessage(res, "Could not restore that file."));
       const data = await res.json().catch(() => ({}));
       setRestoreNote(

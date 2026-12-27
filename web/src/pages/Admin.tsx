@@ -12,8 +12,10 @@ import {
 
 import { NotificationBell } from "@/components/NotificationBell";
 import { readServerError, sentenceFor } from "@/shared/api/apiError";
+import { logout } from "@/features/auth";
+import { API_BASE } from "@/shared/api/client";
 import { go } from "@/shared/lib/nav";
-import { usePageChrome } from "@/lib/usePageChrome";
+import { usePageChrome } from "@/legacy/usePageChrome";
 import css from "@/legacy/pages/admin.css?raw";
 import contentCss from "./adminContent.css?raw";
 import analyticsCss from "./adminAnalytics.css?raw";
@@ -115,15 +117,7 @@ class ApiFail extends Error {
   }
 }
 
-const API = (() => {
-  const host =
-    window.location.hostname && /^[\w.-]+$/.test(window.location.hostname) ? window.location.hostname : "localhost";
-  const override = (window as unknown as { ADBANAO_API?: string }).ADBANAO_API;
-  return (
-    (override != null ? override : window.location.port === "5173" ? `http://${host}:8000` : "").replace(/\/$/, "") +
-    "/api/v1"
-  );
-})();
+const API = API_BASE;
 
 function store(key: string): string | null {
   try {
@@ -1031,7 +1025,7 @@ export function Admin() {
                     type="button"
                     id="signOutBtn"
                     onClick={() => {
-                      api("POST", "/auth/logout")
+                      logout()
                         .catch(() => {})
                         .then(() => {
                           go("/next/admin-login");

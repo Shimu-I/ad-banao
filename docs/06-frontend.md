@@ -12,10 +12,11 @@ The React app is the whole front end. The old page addresses (`/`, `/index.html`
 
 | Route under `/next` | Page |
 | --- | --- |
-| `/` | Home (sign in and sign up as `#signin` and `#signup`) |
+| `/` | Home |
+| `/signin`, `/signup`, `/verify-email` | Sign in, sign up with the emailed code, confirm the address of an older account |
 | `/dashboard` | Brands, products and ads |
 | `/create` | Create and edit an ad: words, layout, template, size, background, checks, approve, download |
-| `/profile` | Name, business, language, photo, password, email verification, **Your data and account**: export, import, delete ([features/account-data.md](features/account-data.md)) |
+| `/profile` | Name, business, language, photo, password, **Your data and account**: export, import, delete ([features/account-data.md](features/account-data.md)) |
 | `/forgot`, `/reset` | Forgot and reset password ([features/password-reset.md](features/password-reset.md)) |
 | `/terms`, `/privacy` | Terms of use and Privacy notice, in English and Bangla with a language switch |
 | `/admin-login`, `/admin` | Admin sign-in and console, one page per menu item ([features/admin-pages.md](features/admin-pages.md)) |
@@ -34,7 +35,7 @@ Phase P4 rebuilds these as React features on a shared design system and removes 
 | `app/` | Router, providers, error boundary, layout | `shared/`, a feature's `index.ts` |
 | `features/<name>/` | One part of the product: `api.ts` (hooks), `components/`, `routes/`, tests, and `index.ts`, its only public file | itself, `shared/`, another feature's `index.ts`; the old folders until P4-12 |
 | `shared/` | `ui/` (design system), `api/` (client, errors, CSRF), `lib/`, `i18n/`, `testing/` (helpers for tests) | `shared/` |
-| `components/`, `legacy/`, `lib/`, `pages/` | Old code, replaced page by page (P4-04 to P4-12) | anything |
+| `components/`, `legacy/`, `pages/` | Old code, replaced page by page (P4-05 to P4-12) | anything |
 
 A feature lists its pages in `routes/index.ts`; `app/router.tsx` puts the lists together. Today those routes load the old
 pages. `api.ts` and `components/` appear in a feature with its first hook or component. Decision record:
@@ -47,6 +48,17 @@ pages. `api.ts` and `components/` appear in a feature with its first hook or com
   In a hook: `useQuery({ queryKey: queryKeys.me, queryFn: () => unwrap(client.GET("/api/v1/users/me")) })`.
 - Every failure is an `ApiError` with `status`, `code`, `message`, `requestId` and `details`; status 0 means no connection.
 - Query keys come from `queryKeys` in `shared/api/queryKeys.ts`, so a change can refresh all lists of one kind.
+
+### Who may open a page
+
+- A route says it with `access` in its feature's `routes/index.ts`: `signed-in`, `confirmed` (address confirmed), `admin`,
+  `signed-out` or `unconfirmed`. Without it the page is open to everyone. The router checks before the page loads.
+- Others go to the sign-in page and come back afterwards: the page they wanted is in `next`, and `returnPath` follows only
+  paths inside this app.
+- `meQuery` holds the signed-in person. An API answer 401 ends the session for the whole app; a page does not handle it.
+- The API checks every request itself; a guard only spares the person a page that would fail.
+
+Decision record: [ADR 0040](adr/0040-sign-in-pages-and-route-guards.md).
 
 ### Import rules
 
@@ -111,6 +123,8 @@ Import from `@/shared/ui`. Icons come from lucide-react.
 | --- | --- |
 | `Button`, `IconButton` | `variant`: primary, secondary, ghost, danger. `loading` ignores clicks and keeps the focus. `buttonStyles()` for a link that looks like a button |
 | `Input`, `Textarea`, `Select`, `Checkbox` | Take `label`, `hint` and `error`; `{...register("name")}` of React Hook Form works on them |
+| `PasswordInput` | An `Input` with a button that shows the password |
+| `LanguageSwitch`, `ThemeSwitch` | For the top bar of a new page; both are remembered |
 | `Dialog`, `Sheet` | `open`, `onClose`, `title`, `footer`. A sheet comes from the bottom on phones. What was typed is gone when it closes |
 | `ToastProvider`, `useToast` | `toast(text, "success")`; the provider is in `app/providers.tsx`. An error stays until closed; one inside an open dialog belongs in the dialog |
 | `Tabs`, `Tooltip` | Tabs move with the arrow keys. A tooltip never holds something a person needs |
