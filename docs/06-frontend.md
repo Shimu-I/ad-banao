@@ -37,8 +37,8 @@ Phase P4 rebuilds these as React features on a shared design system and removes 
 | `shared/` | `ui/` (design system), `api/` (client, errors, CSRF), `lib/`, `i18n/`, `testing/` (helpers for tests) | `shared/` |
 | `components/`, `legacy/`, `pages/` | Old code, replaced page by page (P4-07 to P4-12); `legacy/shell.css` holds what the old pages share | anything |
 
-A feature lists its pages in `routes/index.ts`; `app/router.tsx` puts the lists together. The home and
-sign-in pages are new; the other routes still load the old pages. `api.ts` and `components/` appear in a feature with its first hook or component. Decision record:
+A feature lists its pages in `routes/index.ts`; `app/router.tsx` puts the lists together. The home,
+sign-in and create pages are new (the create page keeps its old styles until P4-12); the other routes still load the old pages. `api.ts` and `components/` appear in a feature with its first hook or component. Decision record:
 [ADR 0038](adr/0038-frontend-structure-and-eslint.md).
 
 ### Calling the API
@@ -70,6 +70,8 @@ Decision record: [ADR 0041](adr/0041-render-spec-and-server-previews.md).
 
 ### Editing an ad
 
+- The page is `features/editor/routes/Create.tsx`, with one component for each card. `session.ts` holds what the page knows and
+  talks to the server; `onAd.ts` turns the pointer and the keys into actions.
 - `editorReducer` in `features/editor` makes every change to an ad and keeps 50 undo steps. It is a pure function.
 - Changes made in many parts (a drag, a slider, typing) are `live` until `settle` makes them one step.
 - Keys: arrows move a piece by 1%, with Shift by 10%; Delete hides it; Ctrl or Cmd with Z and Y go back and forward. In a text

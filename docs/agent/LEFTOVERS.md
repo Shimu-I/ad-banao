@@ -626,10 +626,11 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The new API and web cases are proposed in P1-25-proposed-cases.md.
 
 ## P4-07 Editor
-- First part done: the reducer, 50 undo steps, keys, touch and autosave. Still to do: move the page (pages/Create.tsx, pages/create/) into features/editor
-  as components under the strict ESLint rules.
+- The create page keeps legacy/pages/create.css and the old header (P4-12), and its words are English only (P4-11). It still uses adsApi, cutout,
+  photoPrep and postText from legacy/pages; P4-08 and P4-09 move the first ones.
 - Existing tests edited, approved by the user (2026-12-28); no expected result changed: the wait in REG-036 (editor.test.ts) is 1.6 s instead of 1.0 s, and
-  model.test.ts moved to features/editor with the code.
+  the tests of the page and its model moved to features/editor with the code
+  (imports, types and names such as makeSession only; editor.test.ts is session.test.ts now).
 - A hidden added text is not saved (the API has no field for it, and model.test.ts expects it), so it is gone after a reload.
 - An AI rewrite of a text starts a new undo history, as before.
 - The test plan's row for UT-WEB-001 is done; the page tests are proposed as UT-WEB-023, the other reducer tests as UT-WEB-024.

@@ -2,9 +2,9 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { testSpec } from "@/features/editor/testing/spec";
+import { testSpec } from "../testing/spec";
 import { queryClient } from "@/shared/api/queryClient";
-import { Create } from "../Create";
+import { Create } from "./Create";
 
 const ad = {
   id: 7,
@@ -40,7 +40,7 @@ beforeEach(() => {
   previews = [];
   previewStatus = 200;
   let made = 0;
-  URL.createObjectURL = vi.fn(() => `blob:preview-${++made}`);
+  URL.createObjectURL = vi.fn(() => `blob:preview-${String(++made)}`);
   URL.revokeObjectURL = vi.fn();
   history.replaceState(null, "", "/next/create?ad=7");
   localStorage.setItem("adbanao-guide-hidden", "1");
@@ -56,7 +56,7 @@ beforeEach(() => {
     const request = typeof input === "string" ? new Request(new URL(input, location.origin), init) : input;
     const path = new URL(request.url).pathname.replace("/api/v1", "");
     if (path === "/render/preview") {
-      previews.push(await request.json());
+      previews.push((await request.json()) as Record<string, unknown>);
       return new Response("png", { status: previewStatus });
     }
     if (path === "/ads/7" && request.method === "PATCH") return Response.json({ ...ad, updated_at: "v2" });
@@ -87,7 +87,9 @@ describe("the picture on the create page", () => {
     expect(previews).toEqual([]); // opening an ad costs no drawing
 
     fireEvent.change(screen.getByTestId("field-headline"), { target: { value: "Fresh oil" } });
-    await waitFor(() => expect(shown()).toBe("blob:preview-1"));
+    await waitFor(() => {
+      expect(shown()).toBe("blob:preview-1");
+    });
 
     expect(previews).toHaveLength(1);
     expect(previews[0]).toMatchObject({ ad_id: 7, size: "fb", template: "cream", headline: "Fresh oil" });
@@ -98,9 +100,9 @@ describe("the picture on the create page", () => {
     await openAd();
     const { headline } = testSpec.archetypes[0].layouts.fb;
     expect(screen.getByTestId("piece-headline")).toHaveStyle({
-      left: `${headline.x}%`,
-      top: `${headline.y}%`,
-      width: `${headline.w}%`,
+      left: `${String(headline.x)}%`,
+      top: `${String(headline.y)}%`,
+      width: `${String(headline.w)}%`,
     });
   });
 
@@ -114,9 +116,13 @@ describe("the picture on the create page", () => {
 
   it("never stretches a picture of another size", async () => {
     await openAd();
-    act(() => screen.getByRole("button", { name: "Square" }).click());
+    act(() => {
+      screen.getByRole("button", { name: "Square" }).click();
+    });
     expect(shown()).toBeNull();
-    await waitFor(() => expect(shown()).toBe("blob:preview-1"));
+    await waitFor(() => {
+      expect(shown()).toBe("blob:preview-1");
+    });
     expect(previews[0]).toMatchObject({ size: "ig" });
   });
 
@@ -124,7 +130,14 @@ describe("the picture on the create page", () => {
     previewStatus = 429;
     await openAd();
     fireEvent.change(screen.getByTestId("field-headline"), { target: { value: "Fresh oil" } });
-    await waitFor(() => expect(previews).toHaveLength(1));
-    await waitFor(() => expect(shown()).toMatch(/\/ads\/7\/image\?v=v2$/), { timeout: 3000 }); // once it is saved
+    await waitFor(() => {
+      expect(previews).toHaveLength(1);
+    });
+    await waitFor(
+      () => {
+        expect(shown()).toMatch(/\/ads\/7\/image\?v=v2$/);
+      },
+      { timeout: 3000 },
+    ); // once it is saved
   });
 });

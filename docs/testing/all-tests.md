@@ -2827,7 +2827,7 @@ npx vitest run src/pages/AdminReports.test.tsx -t "lists the reports as text and
 
 </details>
 
-#### `web/src/pages/Create.test.tsx`
+#### `web/src/features/editor/routes/Create.test.tsx`
 
 **What it checks:** The React Create page keeps every data-testid of the old page and starts at step 1 with Approve and Download off.
 
@@ -2837,8 +2837,8 @@ npx vitest run src/pages/AdminReports.test.tsx -t "lists the reports as text and
 
 ```bash
 cd web
-npx vitest run src/pages/Create.test.tsx
-npx vitest run src/pages/Create.test.tsx -t "keeps every data-testid of the old page,"   # tests whose name contains this text
+npx vitest run src/features/editor/routes/Create.test.tsx
+npx vitest run src/features/editor/routes/Create.test.tsx -t "keeps every data-testid of the old page,"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2908,7 +2908,7 @@ npx vitest run src/pages/Terms.test.tsx -t "says what the site is, who is respon
 
 </details>
 
-#### `web/src/pages/create/picture.test.tsx`
+#### `web/src/features/editor/routes/picture.test.tsx`
 
 **What it checks:** The picture on the create page: saved first, preview after a change, saved again when a preview is refused.
 
@@ -2918,7 +2918,7 @@ npx vitest run src/pages/Terms.test.tsx -t "says what the site is, who is respon
 
 ```bash
 cd web
-npx vitest run src/pages/create/picture.test.tsx
+npx vitest run src/features/editor/routes/picture.test.tsx
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2991,17 +2991,50 @@ npx vitest run src/features/editor/reducer.test.ts
 
 </details>
 
-#### `web/src/pages/create/editing.test.tsx`
+#### `web/src/features/editor/routes/adFlow.test.tsx`
 
-**What it checks:** Keys, dragging, typing on the ad and saving on the create page.
+**What it checks:** The create page from an empty form to the download, a saved ad, help from the AI, and what the page says when the server refuses.
 
-**Tests:** 10. **Case IDs:** none yet (UT-WEB-023 proposed).
+**Tests:** 15. **Case IDs:** none yet (UT-WEB-025 proposed).
 
 **Run it by hand:**
 
 ```bash
 cd web
-npx vitest run src/pages/create/editing.test.tsx
+npx vitest run src/features/editor/routes/adFlow.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- making an ad: asks for the photo, the name and the price, one at a time
+- making an ad: makes the ad from what was typed, then checks, approves and downloads it
+- making an ad: says why an ad could not be made, and keeps what was typed
+- a saved ad: opens as it was left: places, colours, added texts, background and post
+- a saved ad: says when it cannot be opened
+- a saved ad: shows what is wrong and cannot be approved
+- a saved ad: finds a risky claim at once and takes it out when asked
+- a saved ad: says when a change is not saved, and when a check, approval or download is refused
+- a saved ad: refuses a download the server no longer allows
+- help from the AI: writes one text again, and says when it cannot
+- help from the AI: paints a background in the chosen mood, which can be taken back
+- the photo, the logo and the post: shows the photo without its background only when the person keeps it
+- the photo, the logo and the post: saves a logo for the brand, or says why not
+- the photo, the logo and the post: copies the text for the chosen platform
+- the photo, the logo and the post: keeps the language of an ad that is written, and says how to change it
+
+</details>
+
+#### `web/src/features/editor/routes/editing.test.tsx`
+
+**What it checks:** Keys, dragging, typing on the ad, the cards beside it, the first-visit guide and saving on the create page.
+
+**Tests:** 16. **Case IDs:** none yet (UT-WEB-023 proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/routes/editing.test.tsx
 ```
 
 <details><summary>Every test in this file</summary>
@@ -3016,6 +3049,12 @@ npx vitest run src/pages/create/editing.test.tsx
 - editing on the ad: keeps what was typed just before a drag that is interrupted
 - editing on the ad: gives the old words back on Escape, also to the server
 - editing on the ad: saves the last change when the page is left before the pause is over
+- the guide on a first visit: opens with the keyboard on Start, keeps Tab inside and closes with Escape
+- the guide on a first visit: closes with a click outside, and stays away when the person asked for it
+- the cards beside the ad: takes a photo that is dropped on the form
+- the cards beside the ad: changes colours, sizes, the photo and the background, each as one step
+- the cards beside the ad: adds a text, ready to be typed over, and removes it again
+- the cards beside the ad: writes the post again from the details
 
 </details>
 

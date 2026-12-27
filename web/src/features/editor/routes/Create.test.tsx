@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { testSpec } from "@/features/editor/testing/spec";
+import { testSpec } from "../testing/spec";
 import createHtml from "@/legacy/pages/create.html?raw";
 import { queryClient } from "@/shared/api/queryClient";
 import { Create } from "./Create";
@@ -22,7 +22,9 @@ async function openPage() {
       <Create />
     </QueryClientProvider>,
   );
-  await waitFor(() => expect(container.querySelector("#cr")).not.toBeNull());
+  await waitFor(() => {
+    expect(container.querySelector("#cr")).not.toBeNull();
+  });
   return container;
 }
 

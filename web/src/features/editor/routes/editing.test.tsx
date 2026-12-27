@@ -2,10 +2,11 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { testSpec } from "@/features/editor/testing/spec";
+import { testSpec } from "../testing/spec";
 import { queryClient } from "@/shared/api/queryClient";
-import { Create } from "../Create";
-import { AUTOSAVE_DELAY } from "./editor";
+import { Create } from "./Create";
+import { percent } from "../model";
+import { AUTOSAVE_DELAY } from "../session";
 
 const ad = {
   id: 7,
@@ -43,6 +44,8 @@ beforeEach(() => {
   URL.createObjectURL = vi.fn(() => "blob:preview");
   URL.revokeObjectURL = vi.fn();
   HTMLElement.prototype.setPointerCapture = vi.fn();
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
   // the ad is 200 by 100 pixels on the screen, and every piece on it 40 by 20
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
     return this.id === "canvas" ? new DOMRect(0, 0, 200, 100) : new DOMRect(0, 0, 40, 20);
@@ -62,7 +65,7 @@ beforeEach(() => {
     const path = new URL(request.url).pathname.replace("/api/v1", "");
     if (path === "/render/preview") return new Response("png");
     if (path === "/ads/7" && request.method === "PATCH") {
-      saves.push(await request.json());
+      saves.push((await request.json()) as Saved);
       return Response.json({ ...ad, approved: false, updated_at: "v2" });
     }
     return path in answers ? Response.json(answers[path]) : Response.json({}, { status: 404 });
@@ -159,7 +162,7 @@ describe("editing on the ad", () => {
     fireEvent.pointerDown(corner, { clientX: 0, clientY: 0 });
     fireEvent.pointerMove(corner, { clientX: 20, clientY: 0 });
     fireEvent.pointerUp(corner);
-    expect(piece("headline").style.width).toBe(`${(start.headline.w ?? 0) * 1.5}%`);
+    expect(piece("headline").style.width).toBe(percent((start.headline.w ?? 0) * 1.5));
   });
 
   it("does not take a trembling finger for a drag, and puts a piece back when the touch is taken away", async () => {
@@ -190,19 +193,121 @@ describe("editing on the ad", () => {
       fireEvent.pointerUp(piece("headline"));
     }
     const words = () => document.querySelector('[data-ed="headline"]') as HTMLElement;
-    await waitFor(() => expect(words().contentEditable).toMatch(/plaintext-only|true/));
+    await waitFor(() => {
+      expect(words().contentEditable).toMatch(/plaintext-only|true/);
+    });
     words().textContent = "Wrong";
     fireEvent.input(words());
-    await waitFor(() => expect(saves.at(-1)?.headline).toBe("Wrong"), { timeout: 3000 }); // a pause while typing
+    await waitFor(
+      () => {
+        expect(saves.at(-1)?.headline).toBe("Wrong");
+      },
+      { timeout: 3000 },
+    ); // a pause while typing
     fireEvent.keyDown(words(), { key: "Escape" });
     expect(words()).toHaveTextContent("Pure oil");
-    await waitFor(() => expect(saves.at(-1)?.headline).toBe("Pure oil"), { timeout: 3000 });
+    await waitFor(
+      () => {
+        expect(saves.at(-1)?.headline).toBe("Pure oil");
+      },
+      { timeout: 3000 },
+    );
   });
 
   it("saves the last change when the page is left before the pause is over", async () => {
     const page = await openAd();
     fireEvent.change(screen.getByTestId("field-headline"), { target: { value: "Fresh oil" } });
     page.unmount();
-    await waitFor(() => expect(saves.map((save) => save.headline)).toEqual(["Fresh oil"]));
+    await waitFor(() => {
+      expect(saves.map((save) => save.headline)).toEqual(["Fresh oil"]);
+    });
+  });
+});
+
+describe("the guide on a first visit", () => {
+  beforeEach(() => {
+    localStorage.removeItem("adbanao-guide-hidden");
+  });
+
+  it("opens with the keyboard on Start, keeps Tab inside and closes with Escape", async () => {
+    await openAd();
+    const start = await screen.findByRole("button", { name: "Start" });
+    expect(start).toHaveFocus();
+    fireEvent.keyDown(start, { key: "Tab" });
+    expect(screen.getByRole("checkbox", { name: /show this again/ })).toHaveFocus();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "How to start" })).toBeNull();
+  });
+
+  it("closes with a click outside, and stays away when the person asked for it", async () => {
+    await openAd();
+    fireEvent.click(await screen.findByRole("checkbox", { name: /show this again/ }));
+    fireEvent.click(screen.getByRole("heading", { name: "How to start" }));
+    expect(screen.getByRole("dialog", { name: "How to start" })).toBeInTheDocument();
+    fireEvent.click(document.getElementById("guide") as HTMLElement);
+    expect(screen.queryByRole("dialog", { name: "How to start" })).toBeNull();
+    expect(localStorage.getItem("adbanao-guide-hidden")).toBe("1");
+  });
+});
+
+describe("the cards beside the ad", () => {
+  it("takes a photo that is dropped on the form", async () => {
+    await openAd();
+    const files = [new File(["photo"], "oil.png", { type: "image/png" })];
+    fireEvent.drop(document.getElementById("drop") as HTMLElement, { dataTransfer: { files } });
+    expect(screen.getByRole("img", { name: "Your product" })).toHaveAttribute("src", "blob:preview");
+    expect(screen.getByTestId("approve")).not.toHaveTextContent("Approved");
+  });
+
+  it("changes colours, sizes, the photo and the background, each as one step", async () => {
+    await openAd();
+    fireEvent.click(screen.getByRole("button", { name: "Price" }));
+    fireEvent.input(screen.getByLabelText("Text colour"), { target: { value: "#112233" } });
+    fireEvent.input(screen.getByLabelText("Colour behind the text"), { target: { value: "#445566" } });
+    fireEvent.input(screen.getByLabelText("Size", { selector: "input" }), { target: { value: "5" } });
+    fireEvent.pointerUp(screen.getByLabelText("Size", { selector: "input" }));
+    fireEvent.click(screen.getByRole("button", { name: "Photo" }));
+    fireEvent.input(screen.getByLabelText("Zoom"), { target: { value: "2" } });
+    fireEvent.input(screen.getByLabelText("Left / right"), { target: { value: "20" } });
+    fireEvent.pointerUp(screen.getByLabelText("Zoom"));
+    fireEvent.click(document.querySelector('[data-b="0"]') as HTMLElement);
+    fireEvent.click(document.getElementById("panelTog") as HTMLElement);
+    await waitFor(
+      () => {
+        expect(saves).toHaveLength(1);
+      },
+      { timeout: 3000 },
+    );
+    expect(saves[0]).toMatchObject({
+      background: "teal-wash",
+      layout: {
+        panel: false,
+        price: { color: "#112233", fill: "#445566", fs: 5 },
+        photo: { zoom: 2, fx: 20 },
+      },
+    });
+    for (let steps = 0; steps < 4; steps++) fireEvent.click(screen.getByTestId("undo"));
+    expect(screen.getByTestId("undo")).toBeDisabled();
+  });
+
+  it("adds a text, ready to be typed over, and removes it again", async () => {
+    await openAd();
+    fireEvent.click(screen.getByRole("button", { name: "+ Add text" }));
+    expect(screen.getByLabelText("Text", { selector: "input" })).toHaveFocus();
+    fireEvent.change(screen.getByLabelText("Text", { selector: "input" }), { target: { value: "Free delivery" } });
+    fireEvent.click(screen.getByRole("button", { name: "Delete Text: Free delivery" }));
+    expect(screen.queryByText("Free delivery")).toBeNull();
+  });
+
+  it("writes the post again from the details", async () => {
+    await openAd();
+    const post = screen.getByTestId("post-text");
+    const written = (post as HTMLTextAreaElement).value;
+    fireEvent.change(post, { target: { value: "My own words" } });
+    fireEvent.change(screen.getByLabelText("Delivery"), { target: { value: "Free in Dhaka" } });
+    expect(post).toHaveValue("My own words"); // what the person wrote is kept
+    fireEvent.click(screen.getByRole("button", { name: "Write it again from my details" }));
+    expect((post as HTMLTextAreaElement).value).toContain("Free in Dhaka");
+    expect((post as HTMLTextAreaElement).value).not.toBe(written);
   });
 });

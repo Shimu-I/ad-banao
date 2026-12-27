@@ -204,3 +204,14 @@ export function loadLayout(
   });
   return { panelOn: Lo.panel !== false, bgColor: (Lo.bg_color as string) || null };
 }
+
+/** The colour set with this key; the first one when the server no longer has it. */
+export const templateOf = (spec: RenderSpec, key: string) =>
+  spec.templates.find((template) => template.key === key) ?? spec.templates[0];
+
+/** A length as CSS has it, in percent of the ad. */
+export const percent = (value: number) => `${String(value)}%`;
+
+/** How the page may scroll to something: at once for people who asked their system for less motion. */
+export const smoothly = (): ScrollBehavior =>
+  matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";

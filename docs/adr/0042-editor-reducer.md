@@ -15,7 +15,7 @@ remember to add an undo step, cancel the approval and start the save. Undo went 
   product, not part of the design, so undo never changes it.
 - An action marked `live` is one part of a change still going on: a drag, a slider, typing, a held arrow key. `settle` makes
   all its parts one step; `cancel` takes them back. Any other change settles first, so nothing is lost or merged.
-- `dispatch` in the page's session (`web/src/pages/create/editor.ts`) is the one place that cancels the approval, asks for a
+- `dispatch` in the page's session (`web/src/features/editor/session.ts`) is the one place that cancels the approval, asks for a
   preview and starts the save when the design changed.
 - The draft is saved 1.5 s after the last change, when the tab is hidden and when the page is left. Each save is a new version.
 
