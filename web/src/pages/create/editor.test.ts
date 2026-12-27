@@ -4,7 +4,7 @@ import type { Ad } from "@/legacy/pages/adsApi";
 import { testSpec } from "@/features/editor/testing/spec";
 import { makeEditor } from "./editor";
 
-const AUTOSAVE_PAUSE = 1000; // a little over the pause the page waits after an edit
+const AUTOSAVE_PAUSE = 1600; // a little over the pause the page waits after an edit
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());

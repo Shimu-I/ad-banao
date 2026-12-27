@@ -1,7 +1,7 @@
 /* The ad editor's data: the pieces, and the rules that turn them into the layout the server keeps (and back). Sizes,
 starting places, colour sets and backgrounds come from the server's render spec. Plain functions with no page in them, so they can be tested. */
 
-import type { AdSize, RenderSpec } from "@/features/editor";
+import type { AdSize, RenderSpec } from "./api";
 
 export type Size = AdSize;
 export type Lang = "en" | "bn";
@@ -43,13 +43,11 @@ export const PIECES: Record<string, string> = {
   price: "Price",
   button: "Button",
 };
-export const MAX_UNDO = 10; // at most 10 steps back, and so at most 10 forward
 
 export const isText = (k: string) => ["headline", "tagline", "button"].includes(k) || k.startsWith("ex_");
 export const isExtra = (k: string) => k.startsWith("ex_");
 
-export const digits = (s: string, lang: Lang) =>
-  lang === "bn" ? String(s).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[+d]) : String(s);
+export const digits = (s: string, lang: Lang) => (lang === "bn" ? s.replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[+d]) : s);
 
 /** The pieces in their starting places for one size, as the server's renderer has them. */
 export function startPieces(spec: RenderSpec, size: Size): Pieces {
@@ -167,15 +165,15 @@ export function loadLayout(
   txt: Texts,
 ): { panelOn: boolean; bgColor: string | null } | null {
   if (!layout) return null;
-  const Lo = layout as Record<string, Record<string, unknown> | undefined> & {
+  const Lo = layout as Partial<Record<string, Record<string, unknown>>> & {
     panel?: boolean;
     bg_color?: string;
     extras?: Array<Record<string, unknown>>;
   };
   Object.keys(PIECES).forEach((k) => {
-    const o = Lo[k] as Record<string, unknown> | undefined;
+    const o = Lo[k];
+    if (!o || !(k in els)) return;
     const el = els[k];
-    if (!o || !el) return;
     (["x", "y", "w", "h", "fs"] as const).forEach((f) => {
       if (
         typeof o[f] === "number" &&
@@ -183,18 +181,18 @@ export function loadLayout(
         (f !== "h" || k === "photo") &&
         (f !== "fs" || k !== "photo")
       )
-        el[f] = o[f] as number;
+        el[f] = o[f];
     });
     if (o.color) el.color = o.color as string;
     if (o.fill) el.fill = o.fill as string;
     if (o.hidden) el.hidden = true;
     if (k === "photo")
       (["fx", "fy", "zoom"] as const).forEach((f) => {
-        if (typeof o[f] === "number") el[f] = o[f] as number;
+        if (typeof o[f] === "number") el[f] = o[f];
       });
   });
   (Lo.extras || []).forEach((x, i) => {
-    const k = "ex_" + ((x.id as string) || "s" + i);
+    const k = "ex_" + ((x.id as string) || `s${String(i)}`);
     els[k] = {
       x: x.x as number,
       y: x.y as number,

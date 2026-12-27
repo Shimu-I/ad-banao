@@ -603,7 +603,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Old pages still load their fonts from Google, and app/navigation.ts still fetches DM Sans there for them (P4-12).
 
 ## P4-04 Sign-in pages and guards
-- What is typed in the ad editor and not yet saved is lost when the session ends; P4-07 (drafts) solves it.
+- What is typed in the ad editor and not yet saved is lost when the session ends. Since P4-07 that is at most the last 1.5 s of changes and any save the server refused.
 - The server's own sentences (wrong code, too many tries) are English on the Bangla pages too; the page translates only the codes it knows.
 - There is no Google button: the OAuth routes are P8-16 and P8-17.
 - The old pages keep their own language and theme state; a new page reads the stored choice when it opens (until P4-12).
@@ -621,6 +621,15 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The renderer has no Bangla letters: they are empty boxes in the file, and now also in the editor, with a notice (user decision, 2026-12-27).
   The notice goes by itself when P5-05 adds a font with "bn" to `build_spec`.
 - The handle of a taka price is a little narrower than the badge: the renderer writes "Tk" for the sign (P5-05).
-- Each pause while editing draws twice, for the preview and for saving; P4-07 can save less often. Not measured on the small online server.
+- Each pause while editing draws twice, for the preview and for saving; since P4-07 it saves 1.5 s after the last change instead of 0.9 s. Not measured on the small online server.
 - The spec has one arrangement ("classic"); P5-06 adds more. The editor uses the first one.
 - The new API and web cases are proposed in P1-25-proposed-cases.md.
+
+## P4-07 Editor
+- First part done: the reducer, 50 undo steps, keys, touch and autosave. Still to do: move the page (pages/Create.tsx, pages/create/) into features/editor
+  as components under the strict ESLint rules.
+- Existing tests edited, approved by the user (2026-12-28); no expected result changed: the wait in REG-036 (editor.test.ts) is 1.6 s instead of 1.0 s, and
+  model.test.ts moved to features/editor with the code.
+- A hidden added text is not saved (the API has no field for it, and model.test.ts expects it), so it is gone after a reload.
+- An AI rewrite of a text starts a new undo history, as before.
+- The test plan's row for UT-WEB-001 is done; the page tests are proposed as UT-WEB-023, the other reducer tests as UT-WEB-024.

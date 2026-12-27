@@ -15,47 +15,49 @@ import {
   type Verification,
 } from "@/legacy/pages/adsApi";
 import { prepareForUpload } from "@/legacy/pages/photoPrep";
-import { createPreviewer, drawPreview, type PreviewChange, type RenderSpec } from "@/features/editor";
-import { buildPost, PLATFORMS, type PlatformId } from "@/legacy/pages/postText";
 import {
   buildLayout,
   computeChecks,
+  createPreviewer,
   digits,
+  drawPreview,
+  editorReducer,
   isExtra,
   loadLayout,
-  MAX_UNDO,
+  newEditor,
   startPieces,
   stripClaims,
   SYM,
+  type Corner,
+  type EditorAction,
   type Lang,
   type Phase,
-  type Pieces,
+  type Piece,
+  type PreviewChange,
+  type RenderSpec,
   type Size,
   type Texts,
-} from "./model";
-
+} from "@/features/editor";
+import { buildPost, PLATFORMS, type PlatformId } from "@/legacy/pages/postText";
 export type FormField = "pname" | "price" | "cur" | "orig" | "unit" | "brand";
 export interface AiInfo {
   available: boolean;
   daily_limit: number;
   moods: Array<{ key: string; label: string }>;
 }
+/** A piece being dragged, or resized by one of its corners. */
 interface Drag {
-  k: string;
-  c?: string | null;
-  pc?: string;
+  piece: string;
+  corner: Corner | null;
+  from: Piece;
+  /** The size of the piece on the screen, in percent of the ad. */
+  box: { w: number; h: number };
+  canvas: DOMRect;
   sx: number;
   sy: number;
-  ox?: number;
-  oy?: number;
-  ow?: number | null;
-  ofs?: number;
-  wpx?: number;
-  hpx?: number;
-  o?: { x: number; y: number; w: number; h: number };
-  r: DOMRect;
   moved: boolean;
 }
+/** The photo being pushed about inside its frame; `ex` and `ey` are the pixels that do not show. */
 interface Pan {
   sx: number;
   sy: number;
@@ -66,6 +68,13 @@ interface Pan {
   moved: boolean;
 }
 
+/** The pause after the last change before the draft is saved; every save is a new version of the ad. */
+export const AUTOSAVE_DELAY = 1500;
+const DRAG_START = 3; // pixels: a finger is never quite still, and a tap is not a drag
+const DOUBLE_TAP = 450; // milliseconds between two taps
+const NUDGE = 1; // percent of the ad for each press of an arrow key
+const BIG_NUDGE = 10; // the same with Shift
+
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
 
 export function makeEditor(paint: () => void, spec: RenderSpec) {
@@ -73,9 +82,7 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
 
   const s = {
     lang: "en" as Lang,
-    size: "fb" as Size,
-    tpl: 0,
-    sel: null as string | null,
+    doc: newEditor(spec, "fb", spec.templates[0].key), // the ad and its undo steps; changed only by the reducer
     phase: "empty" as Phase,
     hasPhoto: false,
     photoUrl: null as string | null,
@@ -90,10 +97,6 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
     copySource: "basic",
     creating: false,
     productNote: false,
-    bg: -1,
-    panelOn: true,
-    bgColor: null as string | null,
-    bgAi: null as string | null, // the key of a background an AI painted for this ad
     aiMood: "festive",
     aiInfo: { available: false, daily_limit: 5, moods: [] } as AiInfo,
     aiBusy: false,
@@ -102,10 +105,6 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
     cutPend: null as { blob: Blob; url: string } | null,
     cutBusy: false,
     cutMsg: "",
-    txt: { headline: "", tagline: "", button: "", desc: "" } as Texts,
-    els: startPieces(spec, "fb") as Pieces,
-    hist: [] as string[],
-    hi: -1,
     progress: null as string | null,
     logoFile: null as File | null, // the brand's own logo; without one no logo is drawn
     logoUrl: null as string | null,
@@ -141,9 +140,6 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
   let lastTap: { k: string; t: number } | null = null;
 
   const priceStr = () => SYM[s.form.cur] + digits(s.form.price.trim(), s.lang);
-  const bgKey = () => s.bgAi || (s.bg < 0 ? null : spec.backgrounds[s.bg].key);
-  const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
-  const place = (v: number) => clamp(v, 0, spec.limits.max_position);
   const busy = () => !!saveTimer || s.checking || s.approving || s.exporting;
   const approval = () =>
     approvalState({ phase: s.phase, adId: s.adId, report: s.report, approved: s.approved, busy: busy() });
@@ -175,54 +171,31 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
   });
   /** The picture of the ad in its present size; null while the first one in a new size is drawn. */
   function picture(): string | null {
-    if (s.preview) return s.preview.size === s.size ? s.preview.url : null;
-    return s.savedSize === s.size ? s.savedPic : null;
+    if (s.preview) return s.preview.size === s.doc.design.size ? s.preview.url : null;
+    return s.savedSize === s.doc.design.size ? s.savedPic : null;
   }
 
-  /* ---------- history ---------- */
-  const snap = () =>
-    JSON.stringify({
-      els: s.els,
-      txt: s.txt,
-      size: s.size,
-      tpl: s.tpl,
-      bg: s.bg,
-      panelOn: s.panelOn,
-      bgColor: s.bgColor,
-      bgAi: s.bgAi,
-    });
-  function commit() {
-    s.hist = s.hist.slice(0, s.hi + 1);
-    s.hist.push(snap());
-    while (s.hist.length > MAX_UNDO + 1) s.hist.shift();
-    s.hi = s.hist.length - 1;
-    paint();
+  /* ---------- changes to the ad: all of them go through the reducer ---------- */
+  /** Apply an action; true when the ad itself is different now. */
+  function apply(action: EditorAction): boolean {
+    const before = s.doc.design;
+    s.doc = editorReducer(s.doc, action);
+    return s.doc.design !== before;
   }
-  function restore(i: number) {
-    const v = JSON.parse(s.hist[i]) as Record<string, unknown>;
-    s.els = v.els as Pieces;
-    s.txt = v.txt as Texts;
-    s.size = v.size as Size;
-    s.tpl = v.tpl as number;
-    s.bg = (v.bg as number) ?? -1;
-    s.panelOn = (v.panelOn as boolean) ?? true;
-    s.bgColor = (v.bgColor as string) ?? null;
-    s.bgAi = (v.bgAi as string) ?? null;
-    s.hi = i;
-    edited(true);
-    paint();
+  /** A change by the person: shown, saved after the pause, and it cancels the approval. */
+  function dispatch(action: EditorAction, silent = false) {
+    if (apply(action)) edited(silent);
+    else paint();
   }
   /** The end of a change made in steps (a slider let go, a box left): one undo step, if anything changed. */
-  function settle() {
-    if (s.hist[s.hi] !== snap()) commit();
-  }
-  const undo = () => s.hi > 0 && restore(s.hi - 1);
-  const redo = () => s.hi < s.hist.length - 1 && restore(s.hi + 1);
+  const settle = () => dispatch({ type: "settle" });
+  const undo = () => dispatch({ type: "undo" }, true);
+  const redo = () => dispatch({ type: "redo" }, true);
 
   /* ---------- post text (Facebook format and others), written from what the user entered ---------- */
   function postFacts() {
     return {
-      headline: s.txt.headline || "",
+      headline: s.doc.design.words.headline || "",
       name: s.form.pname.trim() || "Your product",
       price: priceStr(),
       unit: s.form.unit.trim(),
@@ -231,7 +204,7 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
       delivery: s.postInfo.delivery,
       order: s.postInfo.order,
       brand: s.form.brand.trim(),
-      description: s.copySource === "basic" ? "" : s.txt.desc || "",
+      description: s.copySource === "basic" ? "" : s.doc.design.words.desc || "",
       lang: s.lang,
     };
   }
@@ -299,14 +272,19 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
   }
   /** The words and choices that show in the picture, as the server takes them. */
   function adLook() {
-    const words = Object.entries({ headline: s.txt.headline, tagline: s.txt.tagline, cta: s.txt.button })
+    const { design } = s.doc;
+    const words = Object.entries({
+      headline: design.words.headline,
+      tagline: design.words.tagline,
+      cta: design.words.button,
+    })
       .map(([k, v]) => [k, (v || "").trim()])
       .filter(([, v]) => v); // an empty box is not sent, the server keeps the old words
     return {
-      size: s.size,
-      template: spec.templates[s.tpl].key,
-      background: bgKey(),
-      layout: buildLayout(s.els, s.txt, s.panelOn, s.bgColor) as PreviewChange["layout"],
+      size: design.size,
+      template: design.template,
+      background: design.background,
+      layout: buildLayout(design.pieces, design.words, design.panel, design.adColour) as PreviewChange["layout"],
       ...(Object.fromEntries(words) as { headline?: string; tagline?: string; cta?: string }),
     };
   }
@@ -314,7 +292,7 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
     if (!s.adId || s.phase !== "done" || s.creating) return;
     if (saveTimer) clearTimeout(saveTimer);
     setSave("Saving…");
-    saveTimer = setTimeout(saveNow, 900);
+    saveTimer = setTimeout(saveNow, AUTOSAVE_DELAY);
   }
   function saveNow() {
     saving = saveNow_();
@@ -325,7 +303,7 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = null;
     const mine = ++saveSeq;
-    const description = (s.txt.desc || "").trim();
+    const description = (s.doc.design.words.desc || "").trim();
     const body: Record<string, unknown> = {
       ...adLook(),
       post: buildPostSaved(),
@@ -367,53 +345,53 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
     }
   }
   function fixClaims() {
-    s.txt = stripClaims(s.txt);
-    edited();
-    commit();
+    dispatch({ type: "words", words: stripClaims(s.doc.design.words) });
     toast("Claim removed.");
   }
-  const localIssues = () => computeChecks(s.txt, s.claims).filter((c) => c.s === "attn");
+  const localIssues = () => computeChecks(s.doc.design.words, s.claims).filter((c) => c.s === "attn");
 
   /* ---------- the draft on the server ---------- */
-  function applyAd(ad: Ad) {
-    dropPreview();
-    s.adId = ad.id;
-    s.productId = ad.product_id;
-    s.copySource = ad.copy_source;
-    s.txt = {
+  /** Put a saved ad in the editor, with a history of its own. */
+  function openDesign(ad: Ad) {
+    const size = ad.size as Size;
+    const known = (key: string | null) =>
+      !!key && (key.startsWith("ai:") || spec.backgrounds.some((b) => b.key === key));
+    const words: Texts = {
       headline: ad.headline ?? "",
       tagline: ad.tagline ?? "",
       button: ad.cta ?? "",
       desc: ad.description ?? "",
     };
-    s.size = ad.size as Size;
-    s.tpl = Math.max(
-      spec.templates.findIndex((t) => t.key === ad.template),
-      0,
-    );
-    s.bgAi = ad.background && ad.background.startsWith("ai:") ? ad.background : null;
-    s.bg = spec.backgrounds.findIndex((b) => b.key === ad.background);
+    const pieces = startPieces(spec, size);
+    const layout = loadLayout(ad.layout, pieces, words); // puts the saved places and the added texts in both
+    apply({
+      type: "open",
+      design: {
+        size,
+        template: (spec.templates.find((t) => t.key === ad.template) ?? spec.templates[0]).key,
+        background: known(ad.background) ? ad.background : null,
+        adColour: layout?.bgColor ?? null,
+        panel: layout?.panelOn ?? true,
+        pieces,
+        words,
+      },
+    });
+  }
+  function applyAd(ad: Ad) {
+    dropPreview();
+    s.adId = ad.id;
+    s.productId = ad.product_id;
+    s.copySource = ad.copy_source;
     s.lang = ad.language;
     document.documentElement.lang = s.lang === "bn" ? "bn" : "en";
     s.phase = "done";
     s.approved = !!ad.approved;
     s.report = null;
-    s.sel = null;
-    s.els = startPieces(spec, s.size);
-    s.panelOn = true;
-    s.bgColor = null;
-    const l = loadLayout(ad.layout, s.els, s.txt);
-    if (l) {
-      s.panelOn = l.panelOn;
-      s.bgColor = l.bgColor;
-    }
+    openDesign(ad);
     loadPost(ad.post);
-    s.hist = [];
-    s.hi = -1;
     setSavedPic(ad);
     setSave("Saved to your account.");
-    refreshPost();
-    commit();
+    paint();
     try {
       history.replaceState(history.state, "", location.pathname + "?ad=" + ad.id);
     } catch {
@@ -460,7 +438,7 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
     const before = s.phase;
     s.phase = "generating";
     s.approved = false;
-    s.sel = null;
+    apply({ type: "select", piece: null });
     startProgress();
     refreshPost();
     paint();
@@ -483,9 +461,9 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
       // the original file (a big one is shrunk to a smaller copy first), never the cut-out
       if (s.photoFile) await api.uploadPhoto(product.id, await prepareForUpload(s.photoFile));
       const ad = await api.createAd(product.id, {
-        size: s.size,
-        template: spec.templates[s.tpl].key,
-        background: bgKey(),
+        size: s.doc.design.size,
+        template: s.doc.design.template,
+        background: s.doc.design.background,
         language: s.lang,
       });
       stopProgress();
@@ -692,77 +670,24 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
   }
 
   /* ---------- pieces ---------- */
-  function select(k: string | null) {
-    s.sel = k;
-    paint();
-  }
-  function toggleHidden(k: string) {
-    const e = s.els[k];
-    e.hidden = !e.hidden;
-    if (e.hidden && s.sel === k) s.sel = null;
-    edited();
-    commit();
-  }
-  function removePiece(k: string) {
-    if (!s.els[k]) return;
-    if (isExtra(k)) {
-      delete s.els[k];
-      delete s.txt[k];
-    } else s.els[k].hidden = true;
-    if (s.sel === k) s.sel = null;
-    edited();
-    commit();
-  }
+  const select = (piece: string | null) => dispatch({ type: "select", piece });
   function addText() {
     if (s.phase !== "done") {
       toast("Create your ad first.");
       return;
     }
-    if (Object.keys(s.els).filter(isExtra).length >= spec.limits.max_extras) {
+    if (Object.keys(s.doc.design.pieces).filter(isExtra).length >= spec.limits.max_extras) {
       toast(`You can add up to ${spec.limits.max_extras} extra texts.`);
       return;
     }
-    const k = "ex_" + Date.now().toString(36) + extraN++;
-    s.els[k] = { x: 10, y: 88, w: 40, fs: 2.6 };
-    s.txt[k] = "Your text";
-    s.sel = k;
-    flushSync(() => {
-      edited();
-      commit();
-    });
+    const piece = "ex_" + Date.now().toString(36) + extraN++;
+    flushSync(() => dispatch({ type: "addText", piece, words: "Your text" }));
     const t = $<HTMLInputElement>("tpText");
     t?.focus();
     t?.select();
   }
-  /** A change from a slider or colour box while it moves (oninput): shown, saved later, not yet an undo step. */
-  function tweak(f: () => void) {
-    f();
-    edited();
-  }
-  function setText(k: string, v: string) {
-    s.txt[k] = v;
-    edited();
-  }
-  function setTemplate(i: number) {
-    s.tpl = i;
-    Object.values(s.els).forEach((x) => delete x.color);
-    edited();
-    commit();
-  }
-  function setSize(k: Size) {
-    s.size = k;
-    s.els = startPieces(spec, k);
-    s.sel = null;
-    edited();
-    commit();
-  }
-  function setBg(n: number) {
-    if (s.phase === "empty" || s.phase === "generating") return;
-    if (n === s.bg && !s.bgAi) return;
-    s.bg = n;
-    s.bgAi = null;
-    edited();
-    commit();
+  function setBackground(background: string | null) {
+    if (s.phase === "done") dispatch({ type: "background", background });
   }
   async function paintAiBg() {
     if (!s.adId || s.phase !== "done") return;
@@ -771,12 +696,9 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
     try {
       if (saveTimer) await saveNow();
       const ad = await api.makeAiBackground(s.adId, s.aiMood);
-      s.bgAi = ad.background;
-      s.bg = -1;
-      edited(true);
+      dispatch({ type: "background", background: ad.background }, true);
       dropPreview();
       setSavedPic(ad);
-      commit();
       toast("New background made by AI.");
     } catch (err) {
       toast(errorText(err));
@@ -837,7 +759,7 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
           .replace(/[^a-z0-9\u0980-\u09ff]+/g, "-")
           .replace(/^-|-$/g, "") || "ad";
       a.href = url;
-      a.download = `${slug}-${s.size}.png`;
+      a.download = `${slug}-${s.doc.design.size}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -857,184 +779,147 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
     const target = e.target as HTMLElement;
     if (target.closest("[contenteditable=true],[contenteditable=plaintext-only]")) return;
     if (s.typingIn && document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    const pc = target.closest<HTMLElement>("[data-pc]");
-    if (pc) {
-      const p = s.els.photo;
-      drag = {
-        k: "photo",
-        pc: pc.dataset.pc,
-        sx: e.clientX,
-        sy: e.clientY,
-        o: { x: p.x, y: p.y, w: p.w ?? 0, h: p.h ?? 0 },
-        r: canvas.getBoundingClientRect(),
-        moved: false,
-      };
-      canvas.setPointerCapture(e.pointerId);
-      e.preventDefault();
-      return;
-    }
+    apply({ type: "settle" }); // an interrupted drag takes back only itself
+    const handle = target.closest<HTMLElement>("[data-c]");
     const el = target.closest<HTMLElement>("[data-el]");
-    if (!el) {
-      const ph = target.closest<HTMLElement>("[data-photo]");
-      if (ph && s.sel === "photo") {
-        const im = $("thumb")?.querySelector("img"), // the same photo, whose own size the picture does not tell
-          r = ph.getBoundingClientRect();
-        if (im && im.naturalWidth) {
-          const z = s.els.photo.zoom || 1,
-            ratio = Math.max(r.width / im.naturalWidth, r.height / im.naturalHeight) * z;
-          pan = {
-            sx: e.clientX,
-            sy: e.clientY,
-            fx: s.els.photo.fx ?? 50,
-            fy: s.els.photo.fy ?? 50,
-            ex: im.naturalWidth * ratio - r.width,
-            ey: im.naturalHeight * ratio - r.height,
-            moved: false,
-          };
-          canvas.setPointerCapture(e.pointerId);
-          e.preventDefault();
-          return;
-        }
-      }
-      select(ph ? "photo" : null);
+    const frame = target.closest<HTMLElement>("[data-photo]");
+    const { design, selected } = s.doc;
+    if (!el && !(frame && handle)) {
+      if (frame && selected === "photo") startPan(e, frame);
+      if (pan) hold(e, canvas);
+      else select(frame ? "photo" : null);
       return;
     }
-    const k = el.dataset.el!;
-    s.sel = k;
-    const hc = target.closest<HTMLElement>("[data-c]"),
-      er = el.getBoundingClientRect(),
-      E = s.els[k];
+    const piece = el?.dataset.el ?? "photo";
+    const seen = (el ?? frame!).getBoundingClientRect();
+    const r = canvas.getBoundingClientRect();
     drag = {
-      k,
-      c: hc ? hc.dataset.c : null,
+      piece,
+      corner: (handle?.dataset.c as Corner | undefined) ?? null,
+      from: design.pieces[piece],
+      box: { w: (seen.width / r.width) * 100, h: (seen.height / r.height) * 100 },
+      canvas: r,
       sx: e.clientX,
       sy: e.clientY,
-      ox: E.x,
-      oy: E.y,
-      ow: E.w,
-      ofs: E.fs,
-      wpx: er.width,
-      hpx: er.height,
-      r: canvas.getBoundingClientRect(),
       moved: false,
     };
+    hold(e, canvas);
+    select(piece);
+  }
+  function hold(e: PointerEvent, canvas: HTMLElement) {
     canvas.setPointerCapture(e.pointerId);
-    paint();
     e.preventDefault();
   }
+  /** Push the photo about inside its frame, once its own size is known. */
+  function startPan(e: PointerEvent, frame: HTMLElement) {
+    const im = $("thumb")?.querySelector("img"); // the same photo, whose own size the picture does not tell
+    if (!im || !im.naturalWidth) return;
+    const r = frame.getBoundingClientRect();
+    const { fx = 50, fy = 50, zoom = 1 } = s.doc.design.pieces.photo;
+    const ratio = Math.max(r.width / im.naturalWidth, r.height / im.naturalHeight) * zoom;
+    pan = {
+      sx: e.clientX,
+      sy: e.clientY,
+      fx,
+      fy,
+      ex: im.naturalWidth * ratio - r.width,
+      ey: im.naturalHeight * ratio - r.height,
+      moved: false,
+    };
+  }
   function pointerMove(e: PointerEvent) {
+    const held = pan ?? drag;
+    if (!held) return;
+    const dx = e.clientX - held.sx,
+      dy = e.clientY - held.sy;
+    if (!held.moved && Math.hypot(dx, dy) < DRAG_START) return;
+    held.moved = true;
     if (pan) {
-      const dx = e.clientX - pan.sx,
-        dy = e.clientY - pan.sy;
-      pan.moved = true;
-      if (pan.ex > 1) s.els.photo.fx = Math.max(0, Math.min(100, pan.fx - (dx / pan.ex) * 100));
-      if (pan.ey > 1) s.els.photo.fy = Math.max(0, Math.min(100, pan.fy - (dy / pan.ey) * 100));
-      previewer.ask();
-      paint();
-      return;
+      const fx = pan.ex > 1 ? pan.fx - (dx / pan.ex) * 100 : pan.fx,
+        fy = pan.ey > 1 ? pan.fy - (dy / pan.ey) * 100 : pan.fy;
+      apply({ type: "photo", focus: { fx, fy }, live: true });
+    } else if (drag) {
+      const { piece, corner, from, box, canvas } = drag;
+      const by = { dx: (dx / canvas.width) * 100, dy: (dy / canvas.height) * 100 };
+      apply(
+        corner
+          ? { type: "resize", piece, corner, from, box, ...by, live: true }
+          : { type: "move", piece, x: from.x + by.dx, y: from.y + by.dy, live: true },
+      );
     }
-    if (!drag) return;
-    const k = drag.k,
-      dx = ((e.clientX - drag.sx) / drag.r.width) * 100,
-      dy = ((e.clientY - drag.sy) / drag.r.height) * 100;
-    drag.moved = true;
-    previewer.ask();
-    if (drag.pc && drag.o) {
-      const o = drag.o,
-        c = drag.pc,
-        M = 8;
-      let { x, y, w, h } = o;
-      if (c[1] === "r") w = Math.max(M, Math.min(100 - o.x, o.w + dx));
-      else {
-        const nx = Math.max(0, Math.min(o.x + o.w - M, o.x + dx));
-        w = o.w - (nx - o.x);
-        x = nx;
-      }
-      if (c[0] === "b") h = Math.max(M, Math.min(100 - o.y, o.h + dy));
-      else {
-        const ny = Math.max(0, Math.min(o.y + o.h - M, o.y + dy));
-        h = o.h - (ny - o.y);
-        y = ny;
-      }
-      Object.assign(s.els.photo, { x, y, w, h });
-      paint();
-      return;
-    }
-    const E = s.els[k];
-    if (drag.c) {
-      const sgn = drag.c[1] === "r" ? 1 : -1,
-        wpx = drag.wpx!,
-        nw = Math.max(24, wpx + sgn * (e.clientX - drag.sx)),
-        f = nw / wpx;
-      E.fs = clamp(drag.ofs! * f, spec.limits.min_font_size, spec.limits.max_font_size);
-      if (drag.ow) E.w = clamp(drag.ow * f, spec.limits.min_text_width, 100);
-      const grow = ((nw - wpx) / drag.r.width) * 100,
-        growY = ((drag.hpx! * f - drag.hpx!) / drag.r.height) * 100;
-      E.x = drag.c[1] === "l" ? Math.max(0, drag.ox! - grow) : drag.ox!;
-      E.y = drag.c[0] === "t" ? Math.max(0, drag.oy! - growY) : drag.oy!;
-      paint();
-      return;
-    }
-    E.x = place(drag.ox! + dx);
-    E.y = place(drag.oy! + dy);
+    previewer.ask(); // saved when it is let go
     paint();
   }
   function pointerUp() {
-    if (pan) {
-      const m = pan.moved;
-      pan = null;
-      if (m) {
-        edited();
-        commit();
-      }
-      return;
-    }
-    if (drag && drag.moved) {
-      edited();
-      commit();
-    } else if (drag && !drag.c && !drag.pc && drag.k !== "photo" && s.els[drag.k]) {
-      // two quick taps on a piece: type straight into it, like Canva
-      const now = Date.now();
-      if (lastTap && lastTap.k === drag.k && now - lastTap.t < 450) {
-        lastTap = null;
-        const k = drag.k;
-        drag = null;
-        setTimeout(() => startEdit(k), 0);
-        return;
-      }
-      lastTap = { k: drag.k, t: now };
-    }
-    drag = null;
-  }
-  function pointerCancel() {
+    const held = pan ?? drag;
+    const tapped = drag && !drag.moved && !drag.corner ? drag.piece : null;
     pan = null;
     drag = null;
+    if (held?.moved) {
+      apply({ type: "settle" });
+      edited();
+    } else if (tapped && tapped !== "photo") {
+      // two quick taps on a piece: type straight into it, like Canva
+      const now = Date.now();
+      const again = lastTap && lastTap.k === tapped && now - lastTap.t < DOUBLE_TAP;
+      lastTap = again ? null : { k: tapped, t: now };
+      if (again) setTimeout(() => startEdit(tapped), 0);
+    }
   }
+  /** The system took the pointer away (a call, a gesture): the piece goes back to where it was. */
+  function pointerCancel() {
+    const moved = (pan ?? drag)?.moved;
+    pan = null;
+    drag = null;
+    if (!moved) return;
+    apply({ type: "cancel" });
+    previewer.ask();
+    paint();
+  }
+
+  /* ---------- the keyboard ---------- */
+  const TYPED_IN = "[contenteditable=true],[contenteditable=plaintext-only]";
   function keyDown(e: KeyboardEvent) {
     const target = e.target as HTMLElement;
-    if (target.closest("[contenteditable=true],[contenteditable=plaintext-only]")) return;
-    const el = target.closest<HTMLElement>("[data-el]");
-    if (!el) return;
-    const k = el.dataset.el!;
+    if (target.closest(TYPED_IN)) return;
+    const piece =
+      target.closest<HTMLElement>("[data-el]")?.dataset.el ?? (target.closest("[data-photo]") ? "photo" : null);
+    if (!piece) return;
     if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
-      removePiece(k);
+      flushSync(() => dispatch({ type: "hide", piece }));
+      document.querySelector<HTMLElement>(`[data-vis="${piece}"]`)?.focus(); // Show, so the same key press can be undone
       return;
     }
-    const st = e.shiftKey ? 5 : 1,
-      m = (
-        { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] } as Record<string, number[]>
-      )[e.key];
-    if (m) {
+    const by = e.shiftKey ? BIG_NUDGE : NUDGE;
+    const way = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const)[
+      e.key as "ArrowLeft"
+    ] as readonly [number, number] | undefined;
+    if (way) {
       e.preventDefault();
-      s.sel = k;
-      s.els[k].x = place(s.els[k].x + m[0]);
-      s.els[k].y = place(s.els[k].y + m[1]);
-      edited();
-      commit();
-    } else if ((e.key === "Enter" || e.key === " ") && s.sel !== k) {
-      select(k);
+      apply({ type: "select", piece });
+      dispatch({ type: "nudge", piece, dx: way[0] * by, dy: way[1] * by, live: true });
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault(); // Space would scroll the page
+      select(piece);
     }
+  }
+  /** A held arrow key is one undo step. */
+  function keyUp(e: KeyboardEvent) {
+    if (e.key.startsWith("Arrow") && !(e.target as HTMLElement).closest(TYPED_IN)) settle();
+  }
+  /** Ctrl or Cmd with Z and Y, anywhere on the page but in a box one types in: that has its own undo. */
+  function shortcut(e: KeyboardEvent) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || s.phase !== "done") return;
+    const target = e.target as HTMLElement;
+    const text =
+      "input:not([type=range],[type=color],[type=checkbox],[type=file]),textarea,select,dialog,[role=dialog]";
+    if (target.closest?.(`${text},${TYPED_IN}`)) return;
+    const key = e.key.toLowerCase();
+    if (key !== "z" && key !== "y") return;
+    e.preventDefault();
+    if (key === "y" || e.shiftKey) redo();
+    else undo();
   }
 
   /* double-click a piece to type straight into it */
@@ -1044,7 +929,8 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
     const sp = document.querySelector<HTMLElement>(`#canvas [data-ed="${k}"]`);
     if (!sp) return;
     s.typingIn = true;
-    const before = k === "price" ? s.form.price : s.txt[k];
+    const price = s.form.price;
+    apply({ type: "settle" }); // what is typed now is a step of its own
     sp.contentEditable = "plaintext-only";
     if (sp.contentEditable !== "plaintext-only") sp.contentEditable = "true";
     sp.style.cursor = "text";
@@ -1063,22 +949,20 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
       done = true;
       s.typingIn = false;
       if (!keep) {
-        if (k === "price") s.form.price = before;
-        else s.txt[k] = before;
+        if (k === "price") s.form.price = price;
+        else apply({ type: "cancel" });
       }
       sp.contentEditable = "false";
       box.style.userSelect = "";
       s.editGen++; // the typed-in text node is replaced by a fresh one
-      if (keep) {
-        edited();
-        commit();
-      } else paint();
+      apply({ type: "settle" });
+      edited(!keep); // also when the old words are back: the typed ones may have been saved meanwhile
     };
     sp.addEventListener("input", () => {
       const t = sp.textContent || "";
       if (k === "price") {
         formInput("price", t.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d))).replace(/[^0-9.,]/g, ""));
-      } else s.txt[k] = t;
+      } else apply({ type: "text", piece: k, value: t, live: true });
       edited(true);
     });
     sp.addEventListener("keydown", (ev) => {
@@ -1128,9 +1012,8 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
     }
   }
 
-  // boot: the pieces in their places and one undo step
+  // boot: the post text of an empty form
   refreshPost();
-  commit();
 
   return {
     s,
@@ -1142,20 +1025,14 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
     localIssues,
     cutShown,
     toast,
+    dispatch,
     undo,
     redo,
-    commit,
     settle,
     edited,
-    tweak,
-    setText,
     select,
-    toggleHidden,
-    removePiece,
     addText,
-    setTemplate,
-    setSize,
-    setBg,
+    setBackground,
     paintAiBg,
     rewrite,
     fixClaims,
@@ -1179,6 +1056,8 @@ export function makeEditor(paint: () => void, spec: RenderSpec) {
     pointerUp,
     pointerCancel,
     keyDown,
+    keyUp,
+    shortcut,
     setPostPlat,
     typePost,
     setPostInfo,

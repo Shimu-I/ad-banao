@@ -5,6 +5,17 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed (P4-07)
+- The editor can take back 50 steps (before: 10), also with Ctrl or Cmd and Z, and forward with Y. Holding an arrow key is one step.
+- Shift with an arrow key moves a piece by 10% of the ad (before: 5%). The photo can be moved with the arrow keys too.
+- Delete hides a piece, also a text that was added; its Show button gives it back. The ✕ in the list still removes an added text.
+- Changes are saved 1.5 s after the last one (before: 0.9 s), so fewer versions are made, and also when the page is left.
+
+### Fixed (P4-07)
+- Escape while typing on the ad gives back the old words on the server too, when the typed ones were already saved.
+- A drag that the phone interrupts puts the piece back; before, the piece stayed there without being saved.
+- A slight tremble of the finger is a tap, not a drag.
+
 ### Changed (P4-06)
 - The ad on the Create page is now the server's own picture, the one that is downloaded, drawn again 300 ms after each change. Before, the browser drew a look-alike with other line breaks.
 - Moving a piece moves its outline; the picture follows when it is drawn.

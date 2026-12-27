@@ -13,7 +13,23 @@ import {
 
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
 import { ReportIssue } from "@/components/ReportIssue";
-import { MissingLettersNotice, RenderSpecGate, type RenderSpec } from "@/features/editor";
+import {
+  canRedo,
+  canUndo,
+  CURRENCIES,
+  digits,
+  FIELDS,
+  isExtra,
+  isText,
+  MAX_UNDO,
+  MissingLettersNotice,
+  PIECES,
+  RenderSpecGate,
+  SHORT,
+  SYM,
+  type EditorAction,
+  type RenderSpec,
+} from "@/features/editor";
 import { go } from "@/shared/lib/nav";
 import { knownUser, logout, me, type User } from "@/features/auth";
 import { API_BASE } from "@/shared/api/client";
@@ -22,7 +38,6 @@ import css from "@/legacy/pages/create.css?raw";
 import { PLATFORMS } from "@/legacy/pages/postText";
 import { makeEditor, type Editor, type FormField } from "./create/editor";
 import { CreateGuide } from "./create/CreateGuide";
-import { CURRENCIES, digits, FIELDS, isExtra, isText, PIECES, SHORT, SYM } from "./create/model";
 
 const FONTS = [
   "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap",
@@ -126,11 +141,14 @@ function PhotoArt({ ed }: { ed: Editor }) {
 const CORNERS = ["tl", "tr", "bl", "br"] as const;
 const cornerCursor = (c: string) => (c === "tl" || c === "br" ? "nwse-resize" : "nesw-resize");
 
+const templateOf = (spec: RenderSpec, key: string) => spec.templates.find((t) => t.key === key) ?? spec.templates[0];
+
 /** The server's picture of the ad, with a see-through handle over each piece to select, move, resize and type in it. */
 function AdCanvas({ ed, spec }: { ed: Editor; spec: RenderSpec }) {
   const { s } = ed;
-  const z = spec.sizes.find((size) => size.key === s.size) ?? spec.sizes[0],
-    t = spec.templates[s.tpl],
+  const { design, selected } = s.doc;
+  const z = spec.sizes.find((size) => size.key === design.size) ?? spec.sizes[0],
+    t = templateOf(spec, design.template),
     r = z.width / z.height;
   const style = {
     "--ar": `${z.width} / ${z.height}`,
@@ -156,12 +174,12 @@ function AdCanvas({ ed, spec }: { ed: Editor; spec: RenderSpec }) {
       </div>
     );
   } else {
-    const els = s.els,
+    const els = design.pieces,
       p = els.photo,
       showPhoto = !p.hidden,
-      paper = s.bgColor || t.background,
+      paper = design.adColour || t.background,
       picture = ed.picture(),
-      selPhoto = s.sel === "photo";
+      selPhoto = selected === "photo";
     /** The colours of the words while someone types over the picture. */
     const typing = (k: string, ink: string, ground: string) =>
       ({ "--ink": els[k].color || ink, "--ground": els[k].fill || ground }) as CSSProperties;
@@ -172,7 +190,7 @@ function AdCanvas({ ed, spec }: { ed: Editor; spec: RenderSpec }) {
     );
     const box = (k: string, children: ReactNode, st: CSSProperties = {}) => {
       const e = els[k],
-        on = s.sel === k;
+        on = selected === k;
       if (!e || e.hidden) return null;
       return (
         <div
@@ -181,7 +199,7 @@ function AdCanvas({ ed, spec }: { ed: Editor; spec: RenderSpec }) {
           data-testid={`piece-${k}`}
           tabIndex={0}
           role="button"
-          aria-label={`${k}${isText(k) ? ", " + s.txt[k] : ""}. Arrow keys move it.`}
+          aria-label={`${k}${isText(k) ? ", " + design.words[k] : ""}. Arrow keys move it, Delete hides it.`}
           style={{
             left: `${e.x}%`,
             top: `${e.y}%`,
@@ -219,6 +237,10 @@ function AdCanvas({ ed, spec }: { ed: Editor; spec: RenderSpec }) {
         {showPhoto && (
           <div
             data-photo="1"
+            data-testid="piece-photo"
+            tabIndex={0}
+            role="button"
+            aria-label="photo. Arrow keys move it, Delete hides it."
             style={{
               position: "absolute",
               left: `${p.x}%`,
@@ -236,7 +258,7 @@ function AdCanvas({ ed, spec }: { ed: Editor; spec: RenderSpec }) {
                 <i
                   key={c}
                   className="hd"
-                  data-pc={c}
+                  data-c={c}
                   style={{
                     [c[1] === "l" ? "left" : "right"]: "6px",
                     [c[0] === "t" ? "top" : "bottom"]: "6px",
@@ -258,12 +280,12 @@ function AdCanvas({ ed, spec }: { ed: Editor; spec: RenderSpec }) {
               style={{ opacity: 0, display: "block", height: "2.6em", maxWidth: "30cqw", objectFit: "contain" }}
             />,
           )}
-        {box("headline", ed_("headline", s.txt.headline), {
+        {box("headline", ed_("headline", design.words.headline), {
           ...typing("headline", t.text, paper),
           fontWeight: 700,
           lineHeight: 1.15,
         })}
-        {box("tagline", ed_("tagline", s.txt.tagline), { ...typing("tagline", t.text, paper), lineHeight: 1.3 })}
+        {box("tagline", ed_("tagline", design.words.tagline), { ...typing("tagline", t.text, paper), lineHeight: 1.3 })}
         {box(
           "price",
           <>
@@ -273,14 +295,16 @@ function AdCanvas({ ed, spec }: { ed: Editor; spec: RenderSpec }) {
           </>,
           { ...typing("price", t.background, t.accent), padding: ".3em .7em", fontWeight: 700 },
         )}
-        {box("button", ed_("button", s.txt.button), {
+        {box("button", ed_("button", design.words.button), {
           ...typing("button", t.background, t.accent),
           padding: ".5em 1.1em",
           fontWeight: 700,
         })}
         {Object.keys(els)
           .filter(isExtra)
-          .map((k) => box(k, ed_(k, s.txt[k]), { ...typing(k, t.text, paper), fontWeight: 500, lineHeight: 1.3 }))}
+          .map((k) =>
+            box(k, ed_(k, design.words[k]), { ...typing(k, t.text, paper), fontWeight: 500, lineHeight: 1.3 }),
+          )}
       </>
     );
   }
@@ -296,6 +320,7 @@ function AdCanvas({ ed, spec }: { ed: Editor; spec: RenderSpec }) {
       onPointerUp={() => ed.pointerUp()}
       onPointerCancel={() => ed.pointerCancel()}
       onKeyDown={(e) => ed.keyDown(e.nativeEvent)}
+      onKeyUp={(e) => ed.keyUp(e.nativeEvent)}
     >
       {inner}
     </div>
@@ -506,32 +531,32 @@ const FIRST_PANEL: PanelView = {
 };
 
 function panelOf(ed: Editor, spec: RenderSpec, prev: PanelView): PanelView {
-  const { s } = ed;
-  const sel = s.sel,
-    e = sel ? s.els[sel] : undefined,
+  const { design, selected: sel } = ed.s.doc;
+  const photo = design.pieces.photo,
+    e = sel ? design.pieces[sel] : undefined,
     tx = !!(sel && e && (isText(sel) || sel === "price")),
     pic = sel === "photo",
-    T = spec.templates[s.tpl],
+    T = templateOf(spec, design.template),
     fillable = sel === "price" || sel === "button";
   return {
     tx,
     pic,
     isP: tx ? sel === "price" : prev.isP,
     fillable: tx ? fillable : prev.fillable,
-    delText: !sel ? "" : isExtra(sel) ? "Delete this text" : "Delete " + (PIECES[sel] || "piece").toLowerCase(),
+    delText: !sel ? "" : isExtra(sel) ? "Delete this text" : "Hide " + (PIECES[sel] || "piece").toLowerCase(),
     noSel: !sel,
     size: tx && e ? (e.fs ?? "") : prev.size,
     color: tx && e ? e.color || (fillable ? T.background : T.text) : prev.color,
     fill: tx && e && fillable ? e.fill || T.accent : prev.fill,
-    bgColor: s.bgColor || T.background,
-    bgClear: !!s.bgColor,
+    bgColor: design.adColour || T.background,
+    bgClear: !!design.adColour,
     ph: pic
       ? {
-          w: s.els.photo.w ?? "",
-          h: s.els.photo.h ?? "",
-          z: s.els.photo.zoom || 1,
-          x: s.els.photo.fx ?? 50,
-          y: s.els.photo.fy ?? 50,
+          w: photo.w ?? "",
+          h: photo.h ?? "",
+          z: photo.zoom || 1,
+          x: photo.fx ?? 50,
+          y: photo.fy ?? 50,
         }
       : prev.ph,
     tpOpen: tx,
@@ -542,15 +567,19 @@ function panelOf(ed: Editor, spec: RenderSpec, prev: PanelView): PanelView {
 
 const LayerList = ({ ed }: { ed: Editor }) => {
   const { s } = ed;
-  const keys = [...Object.keys(PIECES).filter((k) => k !== "logo" || s.logoUrl), ...Object.keys(s.els).filter(isExtra)];
+  const { pieces, words } = s.doc.design;
+  const keys = [
+    ...Object.keys(PIECES).filter((k) => k !== "logo" || s.logoUrl),
+    ...Object.keys(pieces).filter(isExtra),
+  ];
   return (
     <>
       {keys.map((k) => {
-        const e = s.els[k],
-          label = PIECES[k] || "Text: " + (s.txt[k] || "").slice(0, 22),
+        const e = pieces[k],
+          label = PIECES[k] || "Text: " + (words[k] || "").slice(0, 22),
           act = e.hidden ? "Show" : "Hide";
         return (
-          <li key={k} className={`${s.sel === k ? "on" : ""}${e.hidden ? " off" : ""}`}>
+          <li key={k} className={`${s.doc.selected === k ? "on" : ""}${e.hidden ? " off" : ""}`}>
             <button type="button" className="ly-name" data-pick={k} onClick={() => ed.select(k)}>
               {label}
             </button>
@@ -560,7 +589,7 @@ const LayerList = ({ ed }: { ed: Editor }) => {
               data-vis={k}
               aria-label={`${act} ${label}`}
               title={act}
-              onClick={() => ed.toggleHidden(k)}
+              onClick={() => ed.dispatch({ type: e.hidden ? "show" : "hide", piece: k })}
             >
               {act}
             </button>
@@ -571,7 +600,7 @@ const LayerList = ({ ed }: { ed: Editor }) => {
                 data-del={k}
                 aria-label={`Delete ${label}`}
                 title="Delete"
-                onClick={() => ed.removePiece(k)}
+                onClick={() => ed.dispatch({ type: "remove", piece: k })}
               >
                 ✕
               </button>
@@ -636,17 +665,20 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
       if (document.hidden) ed.saveIfPending();
     };
     document.addEventListener("visibilitychange", hide);
+    window.addEventListener("keydown", ed.shortcut);
     return () => {
       live = false;
+      ed.saveIfPending(); // leaving the page must not lose the last change
       ed.dropPreview(); // nobody would see it
       document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("keydown", ed.shortcut);
     };
   }, [ed, s]);
 
   /* a newly picked piece opens "Edit the selected piece" and brings it into view */
   useEffect(() => {
     if (s.phase !== "done") return;
-    if (s.sel && s.sel !== lastSel.current) {
+    if (s.doc.selected && s.doc.selected !== lastSel.current) {
       const se = editRef.current;
       if (se) {
         se.open = true;
@@ -659,7 +691,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
         }, 30);
       }
     }
-    lastSel.current = s.sel;
+    lastSel.current = s.doc.selected;
   });
 
   /* the post box grows with its text */
@@ -725,7 +757,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
   }
   const pv = panelRef.current;
   const done = s.phase === "done";
-  const sel = s.sel;
+  const { design, selected: sel } = s.doc;
   const a = ed.approval();
   const step = s.approved
     ? ["3 of 3", "Approve and download"]
@@ -754,23 +786,19 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
       block: "start",
     });
   };
-  const slider = (set: (v: number) => void) => ({
-    onInput: (e: { currentTarget: HTMLInputElement }) => {
-      const v = +e.currentTarget.value;
-      ed.tweak(() => set(v));
-    },
+  const slider = (change: (v: number) => EditorAction) => ({
+    onInput: (e: { currentTarget: HTMLInputElement }) => ed.dispatch(change(+e.currentTarget.value)),
     onChange: () => {},
     onPointerUp: ed.settle,
     onKeyUp: ed.settle,
   });
-  const picker = (set: (v: string) => void) => ({
-    onInput: (e: { currentTarget: HTMLInputElement }) => {
-      const v = e.currentTarget.value;
-      ed.tweak(() => set(v));
-    },
+  const picker = (change: (v: string) => EditorAction) => ({
+    onInput: (e: { currentTarget: HTMLInputElement }) => ed.dispatch(change(e.currentTarget.value)),
+    onChange: () => {},
     onBlur: ed.settle,
   });
-  const selEl = sel ? s.els[sel] : undefined;
+  const piece = sel ?? "";
+  const setWords = (k: string, value: string) => ed.dispatch({ type: "text", piece: k, value, live: true });
 
   return (
     // The old pages sat in a wrapper like this one, and the site's own styles (#root > div > header) reach in through it.
@@ -1075,8 +1103,8 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                   className="inp"
                   aria-label="Text"
                   hidden={pv.isP}
-                  value={sel && pv.tx ? s.txt[sel] || "" : ""}
-                  onChange={(e) => sel && ed.setText(sel, e.target.value)}
+                  value={sel && pv.tx ? design.words[sel] || "" : ""}
+                  onChange={(e) => sel && setWords(sel, e.target.value)}
                   onBlur={ed.settle}
                 />
                 <p id="tpPriceNote" className="sec-t" hidden={!pv.isP}>
@@ -1091,8 +1119,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                       aria-label="Text colour"
                       className="tp-color"
                       value={pv.color}
-                      {...picker((v) => selEl && (selEl.color = v))}
-                      onChange={() => {}}
+                      {...picker((value) => ({ type: "colour", piece, part: "color", value, live: true }))}
                     />
                   </label>
                   <label className="tp-size" id="tpFillL" hidden={!pv.fillable}>
@@ -1103,8 +1130,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                       aria-label="Colour behind the text"
                       className="tp-color"
                       value={pv.fill}
-                      {...picker((v) => selEl && (selEl.fill = v))}
-                      onChange={() => {}}
+                      {...picker((value) => ({ type: "colour", piece, part: "fill", value, live: true }))}
                     />
                   </label>
                   <label className="tp-size">
@@ -1116,7 +1142,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                       max={spec.limits.max_font_size}
                       step=".1"
                       value={pv.size}
-                      {...slider((v) => selEl && (selEl.fs = v))}
+                      {...slider((value) => ({ type: "fontSize", piece, value, live: true }))}
                     />
                   </label>
                 </div>
@@ -1124,13 +1150,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                   type="button"
                   id="tpClear"
                   className="btn-line sm"
-                  onClick={() => {
-                    if (!selEl) return;
-                    delete selEl.color;
-                    delete selEl.fill;
-                    ed.edited();
-                    ed.commit();
-                  }}
+                  onClick={() => ed.dispatch({ type: "standardColours", piece })}
                 >
                   Use the standard colours
                 </button>
@@ -1145,7 +1165,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                     max="100"
                     step="1"
                     value={pv.ph.w}
-                    {...slider((v) => (s.els.photo.w = v))}
+                    {...slider((w) => ({ type: "photo", focus: { w }, live: true }))}
                   />
                 </label>
                 <label className="tp-size">
@@ -1157,7 +1177,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                     max="100"
                     step="1"
                     value={pv.ph.h}
-                    {...slider((v) => (s.els.photo.h = v))}
+                    {...slider((h) => ({ type: "photo", focus: { h }, live: true }))}
                   />
                 </label>
                 <p className="sec-t">Drag the photo on the ad to move it, or use these. Zoom in to show the face.</p>
@@ -1170,7 +1190,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                     max="3"
                     step="0.05"
                     value={pv.ph.z}
-                    {...slider((v) => (s.els.photo.zoom = v))}
+                    {...slider((zoom) => ({ type: "photo", focus: { zoom }, live: true }))}
                   />
                 </label>
                 <label className="tp-size">
@@ -1182,7 +1202,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                     max="100"
                     step="1"
                     value={pv.ph.x}
-                    {...slider((v) => (s.els.photo.fx = v))}
+                    {...slider((fx) => ({ type: "photo", focus: { fx }, live: true }))}
                   />
                 </label>
                 <label className="tp-size">
@@ -1194,20 +1214,14 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                     max="100"
                     step="1"
                     value={pv.ph.y}
-                    {...slider((v) => (s.els.photo.fy = v))}
+                    {...slider((fy) => ({ type: "photo", focus: { fy }, live: true }))}
                   />
                 </label>
                 <button
                   type="button"
                   id="phReset"
                   className="btn-line sm"
-                  onClick={() => {
-                    delete s.els.photo.fx;
-                    delete s.els.photo.fy;
-                    delete s.els.photo.zoom;
-                    ed.edited();
-                    ed.commit();
-                  }}
+                  onClick={() => ed.dispatch({ type: "photoReset" })}
                 >
                   Reset photo position
                 </button>
@@ -1215,11 +1229,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                   type="button"
                   id="phFill"
                   className="btn-line sm"
-                  onClick={() => {
-                    Object.assign(s.els.photo, { x: 0, y: 0, w: 100, h: 100 });
-                    ed.edited();
-                    ed.commit();
-                  }}
+                  onClick={() => ed.dispatch({ type: "photo", focus: { x: 0, y: 0, w: 100, h: 100 } })}
                 >
                   Photo fills the whole ad
                 </button>
@@ -1229,7 +1239,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                 id="delSel"
                 className="btn-line sm"
                 hidden={!pv.delOpen}
-                onClick={() => sel && ed.removePiece(sel)}
+                onClick={() => sel && ed.dispatch({ type: isExtra(sel) ? "remove" : "hide", piece: sel })}
               >
                 {pv.delText}
               </button>
@@ -1246,8 +1256,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                     aria-label="Colour of the ad"
                     className="tp-color"
                     value={pv.bgColor}
-                    {...picker((v) => (s.bgColor = v))}
-                    onChange={() => {}}
+                    {...picker((value) => ({ type: "adColour", value, live: true }))}
                   />
                 </label>
                 <button
@@ -1255,11 +1264,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                   id="bgColorClear"
                   className="btn-line sm"
                   hidden={!pv.bgClear}
-                  onClick={() => {
-                    s.bgColor = null;
-                    ed.edited();
-                    ed.commit();
-                  }}
+                  onClick={() => ed.dispatch({ type: "adColour", value: null })}
                 >
                   Use the standard colour
                 </button>
@@ -1273,11 +1278,11 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                   type="button"
                   className="bg-opt"
                   data-b="-1"
-                  aria-pressed={s.bg < 0 && !s.bgAi}
+                  aria-pressed={design.background === null}
                   title="Plain colour"
-                  onClick={() => ed.setBg(-1)}
+                  onClick={() => ed.setBackground(null)}
                 >
-                  <span className="bg-sw" style={{ background: spec.templates[s.tpl].background }} />
+                  <span className="bg-sw" style={{ background: templateOf(spec, design.template).background }} />
                   Colour
                 </button>
                 {spec.backgrounds.map((b, i) => (
@@ -1286,9 +1291,9 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                     className="bg-opt"
                     data-b={i}
                     key={b.key}
-                    aria-pressed={i === s.bg}
+                    aria-pressed={b.key === design.background}
                     title={b.label}
-                    onClick={() => ed.setBg(i)}
+                    onClick={() => ed.setBackground(b.key)}
                   >
                     <span className="bg-sw" style={{ background: `url('${b.image_url}') center/cover` }} />
                     {b.label}
@@ -1336,12 +1341,8 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                 <input
                   type="checkbox"
                   id="panelTog"
-                  checked={s.panelOn}
-                  onChange={(e) => {
-                    s.panelOn = e.target.checked;
-                    ed.edited();
-                    ed.commit();
-                  }}
+                  checked={design.panel}
+                  onChange={(e) => ed.dispatch({ type: "panel", on: e.target.checked })}
                 />
                 {" Solid colour panel behind the words "}
                 <small>(when a background picture is used)</small>
@@ -1359,8 +1360,8 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                     disabled: !done,
                     placeholder: done ? "" : "Appears after you create your ad",
                     style: { fontFamily: s.lang === "bn" ? "'Hind Siliguri'" : "" },
-                    value: done ? s.txt[k] || "" : "",
-                    onChange: (e: { target: { value: string } }) => ed.setText(k, e.target.value),
+                    value: done ? design.words[k] || "" : "",
+                    onChange: (e: { target: { value: string } }) => setWords(k, e.target.value),
                     onBlur: ed.settle,
                   };
                   return (
@@ -1488,11 +1489,11 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                       key={t.key}
                       data-t={i}
                       data-testid={`template-${i}`}
-                      aria-pressed={i === s.tpl}
+                      aria-pressed={t.key === design.template}
                       aria-label={`${t.label} colors`}
                       title={t.label}
                       style={{ background: t.background }}
-                      onClick={() => ed.setTemplate(i)}
+                      onClick={() => ed.dispatch({ type: "template", template: t.key })}
                     >
                       <b style={{ background: t.accent }} />
                     </button>
@@ -1505,9 +1506,9 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                       className="chip-btn"
                       key={k}
                       data-s={k}
-                      aria-pressed={k === s.size}
+                      aria-pressed={k === design.size}
                       title={`${width}×${height}`}
-                      onClick={() => ed.setSize(k)}
+                      onClick={() => ed.dispatch({ type: "size", size: k })}
                     >
                       {SHORT[k]}
                     </button>
@@ -1519,8 +1520,9 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                     className="tb"
                     id="undo"
                     data-testid="undo"
-                    aria-label="Undo (up to 10)"
-                    disabled={s.hi <= 0}
+                    aria-label={`Undo (up to ${MAX_UNDO})`}
+                    aria-keyshortcuts="Control+Z Meta+Z"
+                    disabled={!canUndo(s.doc)}
                     onClick={ed.undo}
                   >
                     ↶
@@ -1530,8 +1532,9 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                     className="tb"
                     id="redo"
                     data-testid="redo"
-                    aria-label="Redo (up to 10)"
-                    disabled={s.hi >= s.hist.length - 1}
+                    aria-label={`Redo (up to ${MAX_UNDO})`}
+                    aria-keyshortcuts="Control+Y Meta+Y"
+                    disabled={!canRedo(s.doc)}
                     onClick={ed.redo}
                   >
                     ↷
@@ -1542,9 +1545,9 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
               <MissingLettersNotice
                 spec={spec}
                 language={s.lang}
-                words={Object.keys(s.txt)
+                words={Object.keys(design.words)
                   .filter(isText)
-                  .map((k) => s.txt[k])}
+                  .map((k) => design.words[k])}
               />
               <p id="progress" className="progress" hidden={s.progress == null} aria-live="polite">
                 {s.progress}
@@ -1596,7 +1599,10 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
               <p id="appHint" data-testid="approval-hint" className="sec-t">
                 {a.hint}
               </p>
-              <p className="hint">Drag to move. Click text to edit. Delete key removes.</p>
+              <p className="hint">
+                Drag to move, or use the arrow keys (Shift for bigger steps). Double-click text to edit it. Delete hides
+                a piece; Ctrl+Z takes a change back.
+              </p>
             </div>
           </section>
         </div>

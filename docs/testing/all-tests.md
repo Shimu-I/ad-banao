@@ -2931,7 +2931,7 @@ npx vitest run src/pages/create/picture.test.tsx
 
 </details>
 
-#### `web/src/pages/create/model.test.ts`
+#### `web/src/features/editor/model.test.ts`
 
 **What it checks:** The ad editor model: saved layouts round-trip, hidden extra texts are not saved, risky claims found and fixed, Bangla digits.
 
@@ -2941,8 +2941,8 @@ npx vitest run src/pages/create/picture.test.tsx
 
 ```bash
 cd web
-npx vitest run src/pages/create/model.test.ts
-npx vitest run src/pages/create/model.test.ts -t "a saved layout comes back as the same pi"   # tests whose name contains this text
+npx vitest run src/features/editor/model.test.ts
+npx vitest run src/features/editor/model.test.ts -t "a saved layout comes back as the same pi"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2951,6 +2951,71 @@ npx vitest run src/pages/create/model.test.ts -t "a saved layout comes back as t
 - the ad editor's model: hidden or empty extra texts are not saved
 - the ad editor's model: risky claims are found unless allowed, and Fix it takes them out
 - the ad editor's model: Bangla ads show Bangla digits
+
+</details>
+
+#### `web/src/features/editor/reducer.test.ts`
+
+**What it checks:** Every change that can be made to an ad, and the 50 undo steps.
+
+**Tests:** 19. **Case IDs:** UT-WEB-001 (others proposed as UT-WEB-024).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/reducer.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- the editor's reducer: [UT-WEB-001] moves, resizes, goes back twice and forward once
+- the editor's reducer: keeps the last 50 steps
+- the editor's reducer: makes one step of a change made in many small parts
+- the editor's reducer: knows whether there is a way back or forward
+- the editor's reducer: cannot resize words whose size on the screen is not known
+- the editor's reducer: does not make a step when nothing changed
+- the editor's reducer: keeps a moved piece on the ad
+- the editor's reducer: keeps the whole photo on the ad when it is moved
+- the editor's reducer: takes a photo without a size for one that fills the ad
+- the editor's reducer: resizes from each corner, and keeps the opposite one in its place
+- the editor's reducer: keeps the letters inside the sizes the server draws
+- the editor's reducer: changes words and colours, and goes back to the standard colours
+- the editor's reducer: hides a piece, forgets that it was picked, and shows it again
+- the editor's reducer: adds a text, hides it or removes it, and gives it back
+- the editor's reducer: adds no more texts than the server draws
+- the editor's reducer: points and zooms the photo, and puts it back
+- the editor's reducer: changes the look of the whole ad
+- the editor's reducer: forgets a picked piece that is no longer there after going back
+- the editor's reducer: opens another ad with a history of its own
+
+</details>
+
+#### `web/src/pages/create/editing.test.tsx`
+
+**What it checks:** Keys, dragging, typing on the ad and saving on the create page.
+
+**Tests:** 10. **Case IDs:** none yet (UT-WEB-023 proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/pages/create/editing.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- editing on the ad: moves a piece with the arrow keys, by 1 or with Shift by 10 percent
+- editing on the ad: goes back and forward with the keyboard; a held arrow key is one step
+- editing on the ad: leaves Ctrl+Z in a text box to the box
+- editing on the ad: hides a piece with Delete and leaves the keyboard on its Show button
+- editing on the ad: drags a piece as one step, cancels the approval and saves once after the pause
+- editing on the ad: resizes with a corner
+- editing on the ad: does not take a trembling finger for a drag, and puts a piece back when the touch is taken away
+- editing on the ad: keeps what was typed just before a drag that is interrupted
+- editing on the ad: gives the old words back on Escape, also to the server
+- editing on the ad: saves the last change when the page is left before the pause is over
 
 </details>
 

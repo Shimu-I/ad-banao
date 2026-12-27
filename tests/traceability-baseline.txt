@@ -46,7 +46,7 @@ web/src/pages/Privacy.test.tsx  # TODO(P1-25): legacy tests written before the c
 backend/tests/api/test_api_signup_code.py  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
 web/src/pages/Create.test.tsx  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
 web/src/pages/Terms.test.tsx  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
-web/src/pages/create/model.test.ts  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
+web/src/features/editor/model.test.ts  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
 web/src/app/ErrorBoundary.test.tsx  # TODO(P1-25): written in P4-01; its rows are proposed in docs/agent/P1-25-proposed-cases.md
 web/src/app/routes.test.ts  # TODO(P1-25): written in P4-01; its rows are proposed in docs/agent/P1-25-proposed-cases.md
 web/src/shared/api/queryKeys.test.ts  # TODO(P1-25): written in P4-02; its row is proposed in docs/agent/P1-25-proposed-cases.md
@@ -71,3 +71,5 @@ backend/tests/api/test_api_render.py  # TODO(P1-25): written in P4-06; its row (
 web/src/features/editor/preview.test.ts  # TODO(P1-25): written in P4-06; its row (UT-WEB-021) is proposed in docs/agent/P1-25-proposed-cases.md
 web/src/pages/create/picture.test.tsx  # TODO(P1-25): written in P4-06; its row (UT-WEB-021) is proposed in docs/agent/P1-25-proposed-cases.md
 web/src/features/editor/renderSpec.test.tsx  # TODO(P1-25): written in P4-06; its row (UT-WEB-022) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/pages/create/editing.test.tsx  # TODO(P1-25): written in P4-07; its row (UT-WEB-023) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/features/editor/reducer.test.ts  # TODO(P1-25): written in P4-07; UT-WEB-001 is tagged, the row of the others (UT-WEB-024) is proposed in docs/agent/P1-25-proposed-cases.md

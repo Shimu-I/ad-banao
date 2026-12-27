@@ -46,6 +46,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0039](0039-design-system-on-native-elements.md) | The design system uses the browser's own elements | Proposed (P4-03) |
 | [0040](0040-sign-in-pages-and-route-guards.md) | One cached answer decides who is signed in, and the router checks it before a page opens | Proposed (P4-04) |
 | [0041](0041-render-spec-and-server-previews.md) | The renderer describes itself, and the editor shows its pictures | Proposed (P4-06) |
+| [0042](0042-editor-reducer.md) | Every change to an ad in the editor goes through one pure reducer | Proposed (P4-07) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

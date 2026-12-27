@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { testSpec } from "@/features/editor/testing/spec";
+import { testSpec } from "./testing/spec";
 import { buildLayout, computeChecks, digits, findClaim, loadLayout, startPieces, stripClaims } from "./model";
 
 describe("the ad editor's model", () => {

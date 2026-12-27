@@ -93,7 +93,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P4-04 | done | P4-02 | Auth pages and route guards; remove AdBanaoAuth global | e2e auth |
 | P4-05 | done | P4-03 | Home page in React; delete home.ts/home.html | visual check |
 | P4-06 | done | P4-02 | Render spec API + server previews; delete duplicated constants/assets | preview == download test |
-| P4-07 | todo | P4-06 | Editor rewrite: state machine, undo/redo, keyboard a11y, versions | editor tests |
+| P4-07 | wip | P4-06 | Editor rewrite: state machine, undo/redo, keyboard a11y, versions | editor tests |
 | P4-08 | todo | P4-03 | Brands and products pages (RHF + Zod) | form tests |
 | P4-09 | todo | P4-07 | Dashboard, gallery, scorecard and approve flow | e2e approve |
 | P4-10 | wip | P4-03 | Admin console rewrite | e2e admin |

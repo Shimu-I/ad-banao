@@ -68,6 +68,16 @@ Decision record: [ADR 0040](adr/0040-sign-in-pages-and-route-guards.md).
 
 Decision record: [ADR 0041](adr/0041-render-spec-and-server-previews.md).
 
+### Editing an ad
+
+- `editorReducer` in `features/editor` makes every change to an ad and keeps 50 undo steps. It is a pure function.
+- Changes made in many parts (a drag, a slider, typing) are `live` until `settle` makes them one step.
+- Keys: arrows move a piece by 1%, with Shift by 10%; Delete hides it; Ctrl or Cmd with Z and Y go back and forward. In a text
+  box these keys belong to the box.
+- The draft is saved 1.5 s after the last change, and when the tab is hidden or the page is left.
+
+Decision record: [ADR 0042](adr/0042-editor-reducer.md).
+
 ### Import rules
 
 ESLint (`web/eslint.config.js`) enforces the table and the strict TypeScript, React hooks and accessibility rules on every
