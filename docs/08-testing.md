@@ -131,7 +131,8 @@ Every check goes through `scripts/verify.py` (wrapped by make), so a local run a
 | `make demo-tests` | demo | evaluator mode, `scripts/demo_tests.py` (visible browser, slow-mo) | live |
 
 The backend tests compare the API with `tests/contract/openapi.json` (LINT-API-014). After an intended API change, run
-`make openapi` and commit the file with the change.
+`make openapi`, then `cd web && npm run gen:api` (Linux with a Windows `node_modules`: `sh scripts/web_linux.sh gen:api`), and
+commit both files with the change. `npm test` fails when `web/src/shared/api/schema.d.ts` is stale (LINT-API-015).
 
 - Read `reports/summary.md` (under 40 lines): one row per step, then the first 10 failures as `ID | file:line | reason`,
   where ID is the failing test's case or the gate's LINT/SEC case. Full output per step is in `reports/logs/`, JUnit XML

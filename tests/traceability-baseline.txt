@@ -51,3 +51,4 @@ web/src/pages/Terms.test.tsx  # TODO(P1-25): written in the React migration (P4-
 web/src/pages/create/model.test.ts  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
 web/src/app/ErrorBoundary.test.tsx  # TODO(P1-25): written in P4-01; its rows are proposed in docs/agent/P1-25-proposed-cases.md
 web/src/app/routes.test.ts  # TODO(P1-25): written in P4-01; its rows are proposed in docs/agent/P1-25-proposed-cases.md
+web/src/shared/api/queryKeys.test.ts  # TODO(P1-25): written in P4-02; its row is proposed in docs/agent/P1-25-proposed-cases.md

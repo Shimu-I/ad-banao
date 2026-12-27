@@ -15,3 +15,4 @@ npm isobject | | old `licenses` array the lockfile drops; package.json and LICEN
 npm @isaacs/nonrecursive-glob-match | BlueOak-1.0.0 | Blue Oak Model License: permissive (OSI approved), dev only (ESLint, P4-01)
 npm minimatch | BlueOak-1.0.0 | Blue Oak Model License: permissive (OSI approved), dev only (ESLint, P4-01)
 npm caniuse-lite | CC-BY-4.0 | browser support data, attribution only; dev only, never shipped (eslint-plugin-react-hooks, P4-01)
+npm argparse | Python-2.0 | Python Software Foundation License 2.0: permissive, dev only (js-yaml, pulled in by openapi-typescript, P4-02)

@@ -590,3 +590,10 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The old folders (src/components, legacy, lib, pages) have about 860 findings under the strict rules; each page task clears its share.
 - shared/lib/nav.ts, shared/i18n and app/navigation.ts moved unchanged in behaviour; window.fetch is still wrapped for CSRF until P4-02.
 - After pulling, Windows needs `npm ci` in web/ (new packages). Update the two aliases in package.json when typescript-eslint supports TypeScript 7.
+
+## P4-02 Typed client
+- No page uses the typed client yet: the hooks come with each page task. The old `api()` stays for the password pages until P4-04.
+- window.fetch is still wrapped for CSRF, because the old pages call fetch themselves; the wrapper goes with them (P4-12).
+- The catalogue lists in the old pages are still copies; the render spec (P4-06) replaces them.
+- The OpenAPI document still names only 422 and `default` for errors (P1-14 note), so error codes are plain strings in the types.
+- openapi-typescript names only TypeScript 5; package.json overrides its peer version. Drop the override when it names 6 or 7.

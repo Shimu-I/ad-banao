@@ -40,6 +40,14 @@ A feature lists its pages in `routes/index.ts`; `app/router.tsx` puts the lists 
 pages. `api.ts` and `components/` appear in a feature with its first hook or component. Decision record:
 [ADR 0038](adr/0038-frontend-structure-and-eslint.md).
 
+### Calling the API
+
+- `shared/api/schema.d.ts` is generated from `tests/contract/openapi.json` by `npm run gen:api`; never edit it.
+- `client` in `shared/api/client.ts` (openapi-fetch) checks paths, parameters and bodies against it and sends the CSRF token.
+  In a hook: `useQuery({ queryKey: queryKeys.me, queryFn: () => unwrap(client.GET("/api/v1/users/me")) })`.
+- Every failure is an `ApiError` with `status`, `code`, `message`, `requestId` and `details`; status 0 means no connection.
+- Query keys come from `queryKeys` in `shared/api/queryKeys.ts`, so a change can refresh all lists of one kind.
+
 ### Import rules
 
 ESLint (`web/eslint.config.js`) enforces the table and the strict TypeScript, React hooks and accessibility rules on every

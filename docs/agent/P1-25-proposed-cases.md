@@ -74,6 +74,7 @@ deleted); the agent then tags the tests and drops the file from tests/traceabili
 | UT-WEB-007 | Privacy page content | P4 | render the privacy page | names what is kept, the AI and email services, and says photos are not sent to an AI | web/src/pages/Privacy.test.tsx (1 test) |
 | UT-WEB-008 | Error screen | P4 | a page throws an Error; a page throws an ApiError with a request id; nothing throws | plain message with reload and home link, not the error's text; the request id is shown, not the code; the page itself | web/src/app/ErrorBoundary.test.tsx (3 tests) |
 | UT-WEB-009 | Page addresses | P4 | list the router's addresses; load the page of each | the 10 addresses of docs/06-frontend.md and /hero-preview; every page loads | web/src/app/routes.test.ts (12 tests) |
+| UT-WEB-010 | Query keys | P4 | cache a brand list, a brand and a product; invalidate `queryKeys.brands.all`; lists with other filters | both brand entries are stale, the product is not; the lists have different keys | web/src/shared/api/queryKeys.test.ts (2 tests) |
 
 ## Proposed change to an existing case (needs team approval; the agent never edits a case)
 

@@ -12,6 +12,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --deny-warnings src && eslint --max-warnings 0 src",
+    "gen:api": "openapi-typescript ../tests/contract/openapi.json --output src/shared/api/schema.d.ts && prettier --write src/shared/api/schema.d.ts",
     "format": "prettier --write src",
     "format:check": "prettier --check src",
     "test": "vitest run",
@@ -29,6 +30,7 @@
     "clsx": "^2.1.1",
     "i18next": "^27.2.10",
     "lucide-react": "^1.87.0",
+    "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.92.0",
@@ -56,6 +58,7 @@
     "jsdom": "^31.0.1",
     "newman": "^6.2.3",
     "newman-reporter-htmlextra": "^1.23.1",
+    "openapi-typescript": "^7.13.0",
     "oxlint": "^1.96.0",
     "prettier": "3.10.3",
     "tailwindcss": "^4.3.5",
@@ -77,6 +80,9 @@
     "csv-parse": "^7.0.3",
     "eslint-plugin-jsx-a11y": {
       "eslint": "$eslint"
+    },
+    "openapi-typescript": {
+      "typescript": "$typescript"
     }
   }
 }

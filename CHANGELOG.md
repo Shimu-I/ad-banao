@@ -5,6 +5,9 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P4-02)
+- The web app has a typed API client, generated from the reviewed OpenAPI document; a test fails when it is out of date.
+
 ### Added (P4-01)
 - A page that fails shows a plain message in English or Bangla, with a way to load it again and the request id, instead of technical text.
 - ESLint checks the new web folders (`app`, `features`, `shared`), including which folder may import which.

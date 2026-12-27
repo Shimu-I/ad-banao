@@ -1,11 +1,14 @@
 /**
- * Static gates for the web app, run with the same node_modules as the unit tests (LINT-WEB-008..010 in
+ * Static gates for the web app, run with the same node_modules as the unit tests (LINT-WEB-008..010 and LINT-API-015 in
  * docs/testing/lint-static.md). They call the tools the npm scripts call, so `npm test` fails when
  * `npm run typecheck`, `npm run lint` or `npm run format:check` would.
  */
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { format, resolveConfig } from "prettier";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
@@ -23,6 +26,27 @@ function run(script: string, args: string[]): { status: number | null; output: s
 }
 
 describe("web static checks", () => {
+  it(
+    "[LINT-API-015] the generated API types match the reviewed OpenAPI document (npm run gen:api)",
+    async () => {
+      const folder = mkdtempSync(join(tmpdir(), "adbanao-api-"));
+      try {
+        const output = join(folder, "schema.d.ts");
+        const document = join(web, "../tests/contract/openapi.json");
+        const result = run("openapi-typescript/bin/cli.js", [document, "--output", output]);
+        expect(result.status, result.output).toBe(0);
+        const committed = join(web, "src/shared/api/schema.d.ts");
+        const options = { ...(await resolveConfig(committed, { editorconfig: true })), filepath: committed };
+        const fresh = await format(readFileSync(output, "utf-8"), options);
+        // Compared as a yes or no: a diff of 6,000 lines helps nobody.
+        expect(fresh === readFileSync(committed, "utf-8"), "schema.d.ts is stale: run npm run gen:api").toBe(true);
+      } finally {
+        rmSync(folder, { recursive: true, force: true });
+      }
+    },
+    TOOL_TIMEOUT_MS,
+  );
+
   it(
     "[LINT-WEB-008] the TypeScript type check has no errors",
     () => {

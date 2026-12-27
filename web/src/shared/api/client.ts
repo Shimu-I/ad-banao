@@ -1,24 +1,90 @@
 /** Calls the AdBanao API at the page's own address (/api/v1). The sign-in cookie travels automatically. */
 
-import { readServerError } from "@/shared/api/apiError";
+import createClient, { type Middleware } from "openapi-fetch";
+
+import { readServerError } from "./apiError";
+import { readCsrfToken } from "./csrf";
+import type { paths } from "./schema";
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** A refused request: the server's sentence, its stable code and the id to quote when asking for help. */
 export class ApiError extends Error {
   status: number;
   code: string;
   requestId: string | null;
+  /** Extra fields of the refusal, or the list of field problems of a "validation_error". */
+  details: unknown;
 
-  constructor(message: string, status: number, code: string, requestId: string | null) {
+  constructor(message: string, status: number, code: string, requestId: string | null, details: unknown = null) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.requestId = requestId;
+    this.details = details;
   }
 }
 
+/** The error of a refused answer; `text` is its body, which a proxy may have written instead of the API. */
+function toApiError(response: Response, text: string): ApiError {
+  let body: unknown = null;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    // not JSON: the status and the header's request id still say something
+  }
+  const { code, message, details, requestId } = readServerError(body);
+  return new ApiError(
+    message ?? `Request failed (${String(response.status)}).`,
+    response.status,
+    code ?? "error",
+    requestId ?? response.headers.get("X-Request-ID"),
+    details,
+  );
+}
+
+const csrf: Middleware = {
+  onRequest({ request }) {
+    const token = readCsrfToken();
+    if (token && !SAFE_METHODS.has(request.method)) request.headers.set("X-CSRF-Token", token);
+    return request;
+  },
+};
+
+const errors: Middleware = {
+  async onResponse({ response }) {
+    if (!response.ok) throw toApiError(response, await response.text());
+  },
+  onError({ error }) {
+    if (error instanceof Error && error.name === "AbortError") return error; // a cancelled query, not a failure
+    return new ApiError("Cannot reach the server. Check your connection and try again.", 0, "network_error", null);
+  },
+};
+
 /**
- * Send one request to the API.
+ * The API, typed from its OpenAPI document (`npm run gen:api`): paths, parameters, bodies and answers are checked by
+ * TypeScript. A refusal or a lost connection is thrown as an {@link ApiError}, so `error` in the result is never set.
+ */
+export const client = createClient<paths>({
+  baseUrl: window.location.origin,
+  fetch: (request) => globalThis.fetch(request), // looked up at each call: main.tsx and the tests replace it
+});
+client.use(csrf, errors);
+
+/**
+ * The body of a typed call, as a query or mutation function needs it.
+ *
+ * @param call - A call of {@link client}, such as `client.GET("/api/v1/users/me")`.
+ * @returns The JSON of the answer; undefined for 204 No Content.
+ * @throws ApiError when the server refuses or cannot be reached.
+ */
+export async function unwrap<T>(call: Promise<{ data?: T }>): Promise<T> {
+  return (await call).data as T;
+}
+
+/**
+ * Send one request to the API without types. TODO(P4-04): the password pages are its last users; move them to {@link client}.
  *
  * @param path - The path after /api/v1, such as "/users/me".
  * @param init - The `fetch` options; a body that is not a form is sent as JSON.
@@ -33,20 +99,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`/api/v1${path}`, { ...init, headers });
   if (response.status === 204) return undefined as T;
   const text = await response.text();
-  let body: unknown = null;
+  if (!response.ok) throw toApiError(response, text);
   try {
-    body = text ? JSON.parse(text) : null;
+    return (text ? JSON.parse(text) : null) as T;
   } catch {
-    body = null;
+    return null as T;
   }
-  if (!response.ok) {
-    const error = readServerError(body);
-    throw new ApiError(
-      error.message ?? `Request failed (${String(response.status)}).`,
-      response.status,
-      error.code ?? "error",
-      error.requestId ?? response.headers.get("X-Request-ID"),
-    );
-  }
-  return body as T;
 }

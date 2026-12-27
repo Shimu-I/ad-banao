@@ -44,6 +44,7 @@ every ad looks. Libraries such as scikit-image and imageio read images but do no
 | TanStack Router | Routes under `/next`, lazy page files, prefetch on hover, the page-change animation ([features/page-transitions.md](features/page-transitions.md)) | Type-safe routes; built-in view-transition hook |
 | TanStack Query | Server data helpers | Caching and retries without hand-written code |
 | React Hook Form + Zod | Forms and their checks | Same rules shown to the person and checked in code |
+| openapi-fetch | Typed API calls, checked against the OpenAPI document | ApiError and the CSRF token are added in one place (`web/src/shared/api/client.ts`) |
 | i18next, react-i18next | English and Bangla text (`web/src/shared/i18n/locales/`, `pages/adminCopy.ts`) | A test keeps the English and Bangla keys equal |
 | lucide-react, clsx, class-variance-authority, tailwind-merge | Icons and class handling | Small, tree-shaken |
 | Browser View Transition API | Slide and fade between pages | No library, no delay; skipped when "reduce motion" is set |
@@ -84,6 +85,7 @@ prices or claims: the words are checked against the product facts ([ADR 0003](ad
 | Vitest, Testing Library, jsdom | React component tests |
 | Postman collection + Newman | API tests importable in Postman (219 assertions) |
 | Ruff, mypy (strict), import-linter | Lint, format, types, layer rules |
+| openapi-typescript | Generates the web app's API types from the OpenAPI document |
 | ESLint (typescript-eslint, react-hooks, jsx-a11y, boundaries) | Strict lint and import rules for the new web code (ADR 0038) |
 | Oxlint, Prettier, tsc | Web lint for every file, format, types (TypeScript 7; ESLint reads types with TypeScript 6) |
 | Semgrep, pip-audit, npm audit, gitleaks, Trivy, Hadolint, OWASP ZAP | Code, dependency, secret, container and live-site scans; exceptions need a dated approval in `docs/testing/security.md` |
