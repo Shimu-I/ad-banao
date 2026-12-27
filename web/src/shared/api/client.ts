@@ -1,7 +1,8 @@
 /** Calls the AdBanao API at the page's own address (/api/v1). The sign-in cookie travels automatically. */
 
-import { readServerError } from "@/lib/apiError";
+import { readServerError } from "@/shared/api/apiError";
 
+/** A refused request: the server's sentence, its stable code and the id to quote when asking for help. */
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -16,6 +17,14 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Send one request to the API.
+ *
+ * @param path - The path after /api/v1, such as "/users/me".
+ * @param init - The `fetch` options; a body that is not a form is sent as JSON.
+ * @returns The JSON of the answer; undefined for 204 No Content.
+ * @throws ApiError when the server refuses.
+ */
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
@@ -33,7 +42,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!response.ok) {
     const error = readServerError(body);
     throw new ApiError(
-      error.message ?? `Request failed (${response.status}).`,
+      error.message ?? `Request failed (${String(response.status)}).`,
       response.status,
       error.code ?? "error",
       error.requestId ?? response.headers.get("X-Request-ID"),

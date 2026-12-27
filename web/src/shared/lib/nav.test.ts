@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appLinkTarget, SAME_PAGE } from "@/lib/nav";
+import { appLinkTarget, SAME_PAGE } from "@/shared/lib/nav";
 
 const link = (href: string, extra: Partial<HTMLAnchorElement> = {}) =>
   Object.assign(document.createElement("a"), { href }, extra);

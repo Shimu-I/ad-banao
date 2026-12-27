@@ -46,9 +46,9 @@ export function withCsrf(base: typeof fetch): typeof fetch {
 
 /** Installs the wrapper on `window.fetch`; calling it twice does nothing the second time. */
 export function installCsrf(): void {
-  const marked = window.fetch as typeof fetch & { csrf?: true };
-  if (marked.csrf) return;
-  const wrapped = withCsrf(window.fetch.bind(window)) as typeof fetch & { csrf?: true };
+  type Marked = typeof fetch & { csrf?: true };
+  if ((window.fetch as Marked).csrf) return;
+  const wrapped = withCsrf(window.fetch.bind(window)) as Marked;
   wrapped.csrf = true;
   window.fetch = wrapped;
 }

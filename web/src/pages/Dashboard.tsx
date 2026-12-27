@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 
 import { AppHeader, type HeaderLabels, type HeaderUser } from "@/components/AppHeader";
-import { go } from "@/lib/nav";
+import { go } from "@/shared/lib/nav";
 import { ApiError, isSuspended, knownUser, logout, request, requireUser, type User } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/dashboard.css?raw";
 import { EmailGate } from "@/components/EmailGate";
 import { takeConfirmedNotice } from "@/lib/emailGate";
-import { allPages, type Page } from "@/lib/pages";
+import { allPages, type Page } from "@/shared/api/pages";
 import { I18N } from "./dashboardCopy";
 
 const FONTS = [

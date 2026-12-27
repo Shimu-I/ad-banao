@@ -1,10 +1,10 @@
 import { useLayoutEffect, useState, type FormEvent } from "react";
 
-import { go } from "@/lib/nav";
+import { go } from "@/shared/lib/nav";
 import { adminLogin, ApiError } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/admin-login.css?raw";
-import { SunMoon } from "@/components/SunMoon";
+import { SunMoon } from "@/shared/ui/SunMoon";
 
 type Lang = "en" | "bn";
 

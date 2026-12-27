@@ -583,6 +583,12 @@ def static_steps(context: Context) -> list[Step]:
             "LINT-WEB-009",
             cwd=web,
         ),
+        Step(
+            "web eslint",
+            ["npx", "--no-install", "eslint", "--max-warnings", "0", "--format", "./eslint-lines.js", "src"],
+            "LINT-WEB-009",
+            cwd=web,
+        ),
         Step("web format", ["npx", "--no-install", "prettier", "--check", "src"], "LINT-WEB-010", cwd=web),
     ]
 

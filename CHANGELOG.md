@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P4-01)
+- A page that fails shows a plain message in English or Bangla, with a way to load it again and the request id, instead of technical text.
+- ESLint checks the new web folders (`app`, `features`, `shared`), including which folder may import which.
+
 ### Changed (P3-18)
 - Signing up, changing a password and resetting it refuse the 10,000 most common passwords. Existing passwords keep working.
 

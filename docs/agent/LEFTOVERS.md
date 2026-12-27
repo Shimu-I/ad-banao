@@ -582,3 +582,11 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - People who already have a common password keep it; sign-in does not ask them to change it.
 - ADMIN_BOOTSTRAP_PASSWORD is not checked against the list: a refusal there could lock the owner out.
 - The 21 catalogue cases of the cut OAuth tasks moved to P8 (P8-16, P8-17) by the user, 2026-12-27; no expected result changed.
+
+## P4-01 Web structure
+- No feature has api.ts or components/ yet: the hooks need the generated client (P4-02), and each page task (P4-04 to P4-10) adds its own.
+- brands and products have no pages, so their route lists are empty until P4-08.
+- No task names the rewrite of the profile page; features/profile says P4-12. The user may want a row for it.
+- The old folders (src/components, legacy, lib, pages) have about 860 findings under the strict rules; each page task clears its share.
+- shared/lib/nav.ts, shared/i18n and app/navigation.ts moved unchanged in behaviour; window.fetch is still wrapped for CSRF until P4-02.
+- After pulling, Windows needs `npm ci` in web/ (new packages). Update the two aliases in package.json when typescript-eslint supports TypeScript 7.

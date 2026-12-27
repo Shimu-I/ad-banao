@@ -21,7 +21,7 @@ import {
 } from "@/lib/auth";
 import homeHtml from "@/legacy/home.html?raw";
 import { AUTH, type Lang } from "./copy";
-import { SunMoon } from "@/components/SunMoon";
+import { SunMoon } from "@/shared/ui/SunMoon";
 
 export type AuthMode = "in" | "up";
 type Theme = "light" | "dark";

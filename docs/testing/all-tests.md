@@ -64,7 +64,7 @@ by name.
 | backend tests with coverage | `make coverage` (85% total, 95% for `app/domain`) |
 | the Schemathesis fuzz test only | `.venv/bin/python -m pytest backend/tests/api -m fuzz -v` |
 | read-only API tests against a live server | `.venv/bin/python -m pytest backend/tests/api --base-url https://adbanao.onrender.com` |
-| one web file | `cd web && npx vitest run src/lib/csrf.test.ts` |
+| one web file | `cd web && npx vitest run src/shared/api/csrf.test.ts` |
 | web tests by name | `cd web && npx vitest run -t "CSRF"` |
 | web tests in watch mode while you edit | `cd web && npx vitest` |
 | one Selenium file | `.venv/bin/python -m pytest tests/e2e/test_auth.py -v` (stack at :8001, see 4.6) |
@@ -2336,7 +2336,7 @@ Checks on the local start-up helpers.
 
 React components and browser-side helpers, run in jsdom. Install once with `cd web && npm ci`.
 
-#### `web/src/api/client.test.ts`
+#### `web/src/shared/api/client.test.ts`
 
 **What it checks:** The web API client: calls under /api/v1, JSON bodies, 204 answers, and error bodies turned into ApiError with the request id.
 
@@ -2346,8 +2346,8 @@ React components and browser-side helpers, run in jsdom. Install once with `cd w
 
 ```bash
 cd web
-npx vitest run src/api/client.test.ts
-npx vitest run src/api/client.test.ts -t "calls the API under /api/v1 and returns "   # tests whose name contains this text
+npx vitest run src/shared/api/client.test.ts
+npx vitest run src/shared/api/client.test.ts -t "calls the API under /api/v1 and returns "   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2601,7 +2601,7 @@ npx vitest run src/legacy/pages/postText.test.ts -t "joins words and drops symbo
 
 </details>
 
-#### `web/src/lib/csrf.test.ts`
+#### `web/src/shared/api/csrf.test.ts`
 
 **What it checks:** The web side of CSRF: reading the token cookie and adding the header only to changes sent to our own API.
 
@@ -2611,8 +2611,8 @@ npx vitest run src/legacy/pages/postText.test.ts -t "joins words and drops symbo
 
 ```bash
 cd web
-npx vitest run src/lib/csrf.test.ts
-npx vitest run src/lib/csrf.test.ts -t "finds the token among other cookies"   # tests whose name contains this text
+npx vitest run src/shared/api/csrf.test.ts
+npx vitest run src/shared/api/csrf.test.ts -t "finds the token among other cookies"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2629,7 +2629,7 @@ npx vitest run src/lib/csrf.test.ts -t "finds the token among other cookies"   #
 
 </details>
 
-#### `web/src/lib/nav.test.ts`
+#### `web/src/shared/lib/nav.test.ts`
 
 **What it checks:** In-app navigation without page reloads, while new-tab, download and outside links are left to the browser.
 
@@ -2639,8 +2639,8 @@ npx vitest run src/lib/csrf.test.ts -t "finds the token among other cookies"   #
 
 ```bash
 cd web
-npx vitest run src/lib/nav.test.ts
-npx vitest run src/lib/nav.test.ts -t "takes a link to another page of the app"   # tests whose name contains this text
+npx vitest run src/shared/lib/nav.test.ts
+npx vitest run src/shared/lib/nav.test.ts -t "takes a link to another page of the app"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2651,7 +2651,7 @@ npx vitest run src/lib/nav.test.ts -t "takes a link to another page of the app" 
 
 </details>
 
-#### `web/src/lib/utils.test.ts`
+#### `web/src/shared/lib/utils.test.ts`
 
 **What it checks:** The cn() class-name helper.
 
@@ -2661,8 +2661,8 @@ npx vitest run src/lib/nav.test.ts -t "takes a link to another page of the app" 
 
 ```bash
 cd web
-npx vitest run src/lib/utils.test.ts
-npx vitest run src/lib/utils.test.ts -t "joins class names and drops falsy ones"   # tests whose name contains this text
+npx vitest run src/shared/lib/utils.test.ts
+npx vitest run src/shared/lib/utils.test.ts -t "joins class names and drops falsy ones"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2672,7 +2672,7 @@ npx vitest run src/lib/utils.test.ts -t "joins class names and drops falsy ones"
 
 </details>
 
-#### `web/src/locales/locales.test.ts`
+#### `web/src/shared/i18n/locales/locales.test.ts`
 
 **What it checks:** English and Bangla have the same keys, no empty text, and Bangla text really is Bangla.
 
@@ -2682,8 +2682,8 @@ npx vitest run src/lib/utils.test.ts -t "joins class names and drops falsy ones"
 
 ```bash
 cd web
-npx vitest run src/locales/locales.test.ts
-npx vitest run src/locales/locales.test.ts -t "English and Bangla have the same keys"   # tests whose name contains this text
+npx vitest run src/shared/i18n/locales/locales.test.ts
+npx vitest run src/shared/i18n/locales/locales.test.ts -t "English and Bangla have the same keys"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2930,7 +2930,7 @@ npx vitest run src/pages/create/model.test.ts -t "a saved layout comes back as t
 
 </details>
 
-#### `web/src/router.test.ts`
+#### `web/src/app/router.test.ts`
 
 **What it checks:** Which way the page slides on a page change: forward when going deeper, back when going up, a gentle rise between pages of the same level.
 
@@ -2940,8 +2940,8 @@ npx vitest run src/pages/create/model.test.ts -t "a saved layout comes back as t
 
 ```bash
 cd web
-npx vitest run src/router.test.ts
-npx vitest run src/router.test.ts -t "goes forward when the next page is deepe"   # tests whose name contains this text
+npx vitest run src/app/router.test.ts
+npx vitest run src/app/router.test.ts -t "goes forward when the next page is deepe"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2954,9 +2954,9 @@ npx vitest run src/router.test.ts -t "goes forward when the next page is deepe" 
 
 #### `web/src/test/static-checks.test.ts`
 
-**What it checks:** The web static gates run inside npm test: TypeScript, Oxlint and Prettier.
+**What it checks:** The web static gates run inside npm test: TypeScript, Oxlint, ESLint and Prettier.
 
-**Tests:** 3. **Case IDs:** LINT-WEB-008, LINT-WEB-009, LINT-WEB-010.
+**Tests:** 4. **Case IDs:** LINT-WEB-008, LINT-WEB-009, LINT-WEB-010.
 
 **Run it by hand:**
 
@@ -2970,6 +2970,7 @@ npx vitest run src/test/static-checks.test.ts -t "the TypeScript type check has 
 
 - web static checks: [LINT-WEB-008] the TypeScript type check has no errors
 - web static checks: [LINT-WEB-009] the linter reports no errors and no warnings
+- web static checks: [LINT-WEB-009] ESLint reports no errors and no warnings
 - web static checks: [LINT-WEB-010] every source file is formatted by Prettier
 
 </details>

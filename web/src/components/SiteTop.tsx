@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 
-import { SunMoon } from "@/components/SunMoon";
+import { SunMoon } from "@/shared/ui/SunMoon";
 
 function storedTheme(): "light" | "dark" {
   try {

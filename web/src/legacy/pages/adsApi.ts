@@ -3,8 +3,8 @@
 Everything here is a plain request with the sign-in cookie. Nothing is invented on the way: the server writes the ad text,
 draws the picture and saves the draft. */
 
-import { readServerError, type ServerError } from "@/lib/apiError";
-import { allPages, type Page } from "@/lib/pages";
+import { readServerError, type ServerError } from "@/shared/api/apiError";
+import { allPages, type Page } from "@/shared/api/pages";
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 

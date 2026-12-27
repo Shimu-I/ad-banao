@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import css from "@/pages/legal.css?raw";
 import { SiteTop } from "@/components/SiteTop";
-import { setLang } from "@/i18n";
+import { setLang } from "@/shared/i18n";
 import { usePageChrome } from "@/lib/usePageChrome";
 
 const FONTS = [

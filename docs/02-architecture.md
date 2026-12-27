@@ -96,7 +96,7 @@ check run ([ADR 0031](adr/0031-check-runs-and-ad-state.md)). Going back to an ea
 | `backend/app/core/` | Settings, logging, errors, request-id middleware |
 | `backend/app/schemas/` | Request and response models |
 | `backend/alembic/` | Migrations |
-| `web/src/` | React app (`legacy/` keeps helper styles and scripts the pages still use); `web/public/img` holds its photos |
+| `web/src/` | React app: `app/`, `features/` and `shared/` are the new structure, the other folders are old pages (`legacy/` keeps helper styles and scripts the pages still use); `web/public/img` holds its photos |
 | `scripts/` | Start, seed, check and test helpers (see `scripts/README.md`) |
 
 ## Target layout
@@ -130,5 +130,6 @@ Decision record: [ADR 0009](adr/0009-layered-backend-and-import-contracts.md).
   records through the Protocols in `app/domain/records.py`.
 - `import-linter` enforces both rules (`[tool.importlinter]` in `pyproject.toml`, run by `make lint` and CI). Today's
   exceptions are listed there, each with the task that removes it; the list may only shrink.
-- Web features never import another feature's internals; they use `shared/` or the feature's `index.ts`.
+- Web features never import another feature's internals; they use `shared/` or the feature's `index.ts`. ESLint checks it
+  (`web/eslint.config.js`, [ADR 0038](adr/0038-frontend-structure-and-eslint.md)).
 - Network calls never happen inside an open database transaction; long AI calls run as jobs when the client asks (the create page does).

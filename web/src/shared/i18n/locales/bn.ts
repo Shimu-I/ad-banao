@@ -201,4 +201,11 @@ export const bn: Record<keyof typeof en, string> = {
   "auth.cdn": "নতুন কোড পাঠানো হচ্ছে। ইনবক্স ও স্প্যাম দেখুন।",
   "auth.cdbad": "ইমেইলে পাওয়া ৬টি অঙ্ক লিখুন।",
   "auth.cdback": "অন্য ইমেইল ব্যবহার করুন",
+
+  // Shown by the app itself, around the pages
+  "error.title": "কিছু একটা ভুল হয়েছে",
+  "error.body": "এই পেজটি দেখানো যায়নি। আপনার সেভ করা কাজ নিরাপদ আছে। পেজটি আবার লোড করুন, অথবা শুরুতে ফিরে যান।",
+  "error.reference": "সাহায্য চাইলে এই নম্বরটি দিন: {{id}}",
+  "error.reload": "পেজটি আবার লোড করুন",
+  "notFound.body": "এই পেজটি নেই।",
 };

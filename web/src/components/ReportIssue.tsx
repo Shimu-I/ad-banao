@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { serverMessage } from "@/lib/apiError";
+import { serverMessage } from "@/shared/api/apiError";
 import { apiBase } from "@/lib/auth";
 import css from "./reportIssue.css?raw";
 

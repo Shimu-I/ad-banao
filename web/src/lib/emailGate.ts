@@ -1,7 +1,7 @@
 /** Small helpers for the "confirm your email" box (components/EmailGate.tsx). */
 
 import { apiBase, ApiError, detailOf } from "@/legacy/pages/adsApi";
-import { readServerError } from "./apiError";
+import { readServerError } from "@/shared/api/apiError";
 
 export type Doer = (path: string, body?: unknown) => Promise<unknown>;
 

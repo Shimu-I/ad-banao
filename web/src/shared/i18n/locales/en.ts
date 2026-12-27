@@ -197,4 +197,11 @@ export const en = {
   "auth.cdn": "A new code is on its way. Check your inbox and spam.",
   "auth.cdbad": "Type the 6 digits from the email.",
   "auth.cdback": "Use a different email",
+
+  // Shown by the app itself, around the pages
+  "error.title": "Something went wrong",
+  "error.body": "This page could not be shown. Your saved work is safe. Load the page again, or go back to the start.",
+  "error.reference": "If you ask for help, give this number: {{id}}",
+  "error.reload": "Load the page again",
+  "notFound.body": "This page does not exist.",
 } as const;

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import i18n from "@/i18n";
+import i18n from "@/shared/i18n";
 import { Privacy } from "./Privacy";
 import { Terms } from "./Terms";
 

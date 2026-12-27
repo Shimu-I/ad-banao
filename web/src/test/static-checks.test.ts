@@ -26,7 +26,7 @@ describe("web static checks", () => {
   it(
     "[LINT-WEB-008] the TypeScript type check has no errors",
     () => {
-      const { status, output } = run("typescript/bin/tsc", ["--noEmit", "-p", "."]);
+      const { status, output } = run("@typescript/native/bin/tsc", ["--noEmit", "-p", "."]);
       expect(status, output).toBe(0);
     },
     TOOL_TIMEOUT_MS,
@@ -36,6 +36,15 @@ describe("web static checks", () => {
     "[LINT-WEB-009] the linter reports no errors and no warnings",
     () => {
       const { status, output } = run("oxlint/bin/oxlint", ["--deny-warnings", "src"]);
+      expect(status, output).toBe(0);
+    },
+    TOOL_TIMEOUT_MS,
+  );
+
+  it(
+    "[LINT-WEB-009] ESLint reports no errors and no warnings",
+    () => {
+      const { status, output } = run("eslint/bin/eslint.js", ["--max-warnings", "0", "src"]);
       expect(status, output).toBe(0);
     },
     TOOL_TIMEOUT_MS,

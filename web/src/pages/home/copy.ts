@@ -1,7 +1,7 @@
 /* The words of the home page and of its sign-in screen, in English and Bangla (the words themselves are in src/locales). */
 
-import { bn } from "@/locales/bn";
-import { en } from "@/locales/en";
+import { bn } from "@/shared/i18n/locales/bn";
+import { en } from "@/shared/i18n/locales/en";
 
 export type Lang = "en" | "bn";
 

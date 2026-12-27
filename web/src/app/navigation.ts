@@ -1,6 +1,6 @@
-import type { AnyRouter } from "@tanstack/react-router";
+import type { RegisteredRouter } from "@tanstack/react-router";
 
-import { appLinkTarget, go, registerNavigator, SAME_PAGE, warmOnce } from "@/lib/nav";
+import { appLinkTarget, go, registerNavigator, SAME_PAGE, warmOnce } from "@/shared/lib/nav";
 
 const BASE = "/next";
 // The pages a signed-in person moves between all day: fetched in the background once the first page is quiet.
@@ -21,9 +21,9 @@ function saveData(): boolean {
  * Make page changes feel instant: links open without a reload, the next page's code is fetched while the pointer is
  * still on its way to the link, and the common pages are fetched when the browser is idle.
  */
-export function installNavigation(router: AnyRouter): void {
+export function installNavigation(router: RegisteredRouter): void {
   registerNavigator((to) => {
-    void router.history.push(to);
+    router.history.push(to);
   });
 
   const warm = (a: HTMLAnchorElement | null) => {
@@ -31,14 +31,19 @@ export function installNavigation(router: AnyRouter): void {
     if (!target) return;
     const path = routePath(target);
     warmOnce(path, () => {
-      void router.preloadRoute({ to: path as never }).catch(() => warmedFailed(path));
+      router.preloadRoute({ to: path }).catch(() => undefined); // the click tries again and shows the error
     });
   };
-  const warmedFailed = (path: string) => void path; // the click will try again and show the real error
 
-  const linkOf = (e: Event) => (e.target as Element | null)?.closest?.("a") as HTMLAnchorElement | null;
+  const linkOf = (e: Event) => (e.target instanceof Element ? e.target.closest("a") : null);
   for (const type of ["pointerover", "focusin", "touchstart"] as const)
-    document.addEventListener(type, (e) => warm(linkOf(e)), { passive: true });
+    document.addEventListener(
+      type,
+      (e) => {
+        warm(linkOf(e));
+      },
+      { passive: true },
+    );
 
   document.addEventListener("click", (e) => {
     const a = linkOf(e);

@@ -1,9 +1,9 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { api, ApiError } from "@/api/client";
+import { api, ApiError } from "@/shared/api/client";
 import { SiteTop } from "@/components/SiteTop";
-import { setLang } from "@/i18n";
+import { setLang } from "@/shared/i18n";
 import { usePageChrome } from "@/lib/usePageChrome";
 import legalCss from "@/pages/legal.css?raw";
 import css from "@/pages/passwordReset.css?raw";

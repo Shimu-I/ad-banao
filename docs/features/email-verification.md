@@ -21,7 +21,7 @@ Task P4-12.
 | Email text | One template: subject, plain text and HTML | `backend/app/domain/mail_templates.py` |
 | Sending | `httpx` over HTTPS to a **Google Apps Script web app** on the owner's Gmail (`MailApp.sendEmail`); fallbacks: SMTP (`smtplib`), Mailjet API, Brevo API | `backend/app/providers/mail.py` |
 | Settings | `GMAIL_SCRIPT_URL`, `GMAIL_SCRIPT_SECRET`, `MAIL_FROM_NAME`, optional `SMTP_*`, `MAILJET_*`, `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, test-only `MAIL_SINK`, `MAIL_SINK_DIR` | `backend/app/core/config.py` |
-| Web page | React + TypeScript: the sign-up form and a code step in the sign-in panel; English and Bangla text | `web/src/pages/home/AuthView.tsx`, `web/src/lib/auth.ts`, `web/src/locales/` |
+| Web page | React + TypeScript: the sign-up form and a code step in the sign-in panel; English and Bangla text | `web/src/pages/home/AuthView.tsx`, `web/src/lib/auth.ts`, `web/src/shared/i18n/locales/` |
 | Hosting | Render free web service (blocks outgoing SMTP, allows HTTPS) | see [../07-operations.md](../07-operations.md) |
 | Tests | pytest API and unit tests with the file mail sink; Selenium and Newman read the code through `GET /test/mail/latest` (only with `APP_ENV=test`) | `backend/tests/api/test_api_signup_code.py`, `backend/tests/unit/test_mail.py` |
 

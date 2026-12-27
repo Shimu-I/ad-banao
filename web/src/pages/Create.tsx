@@ -13,7 +13,7 @@ import {
 
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
 import { ReportIssue } from "@/components/ReportIssue";
-import { go } from "@/lib/nav";
+import { go } from "@/shared/lib/nav";
 import { apiBase, knownUser, logout, requireUser, type User } from "@/lib/auth";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/create.css?raw";

@@ -42,6 +42,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0035](0035-signed-picture-links.md) | Pictures in the bucket are shown through signed links that work for five minutes | Proposed (P7-01) |
 | [0036](0036-database-backups.md) | A nightly dump of the database goes to a private bucket, with a list of what it must contain | Proposed (P7-04) |
 | [0037](0037-dropping-the-old-columns.md) | The old columns and tables go in three revisions that stop before anything is lost | Proposed (P3-11) |
+| [0038](0038-frontend-structure-and-eslint.md) | The web app is split into app, features and shared, and ESLint checks the borders | Proposed (P4-01) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

@@ -12,7 +12,7 @@ import {
 import { flushSync } from "react-dom";
 
 import { NotificationBell } from "@/components/NotificationBell";
-import { go } from "@/lib/nav";
+import { go } from "@/shared/lib/nav";
 import { apiBase, logout, me, type User } from "@/lib/auth";
 import "@/legacy/home.css";
 import "@/legacy/compat.css";

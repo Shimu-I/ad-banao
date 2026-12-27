@@ -14,7 +14,7 @@ in [testing/all-tests.md](testing/all-tests.md).
 
 | Suite | Tool | Where | Run with |
 | --- | --- | --- | --- |
-| Static (LINT) | Ruff, mypy strict, import-linter; tsc, Oxlint, Prettier | `pyproject.toml`, `web/` | `make lint`; `cd web && npm run typecheck && npm run lint && npm run format:check` |
+| Static (LINT) | Ruff, mypy strict, import-linter; tsc, ESLint, Oxlint, Prettier | `pyproject.toml`, `web/` | `make lint`; `cd web && npm run typecheck && npm run lint && npm run format:check` |
 | Unit (UT) | pytest; Vitest + Testing Library | `backend/tests/unit/`; `web/src/**/*.test.ts(x)` | `make test`; `cd web && npm test` |
 | Integration and API (IT, API) | pytest + FastAPI test client, SQLite and PostgreSQL | `backend/tests/integration/` | `make test`, `make test-pg` |
 | Browser (E2E) | Selenium 4 + pytest, page objects, desktop and mobile profiles, axe-core, Allure | `tests/e2e/` | `make verify-e2e`, `make demo-tests` |
@@ -123,7 +123,7 @@ Every check goes through `scripts/verify.py` (wrapped by make), so a local run a
 
 | Command | Stage | What runs | Target time |
 | --- | --- | --- | --- |
-| `make verify-fast` | fast | Ruff format and lint, mypy, import contracts, `TODO` tags, tsc, Oxlint; the backend tests the diff affects (pytest-testmon) and the changed web tests (`vitest --changed`) | < 60 s |
+| `make verify-fast` | fast | Ruff format and lint, mypy, import contracts, `TODO` tags, tsc, ESLint, Oxlint; the backend tests the diff affects (pytest-testmon) and the changed web tests (`vitest --changed`) | < 60 s |
 | `make verify` | full | the static steps, all backend tests with coverage and the coverage gates, all web tests with coverage, traceability, Schemathesis, Semgrep, pip-audit, npm audit and the exceptions table | < 6 min |
 | `make verify-e2e` | e2e | Newman and Selenium (headless) (desktop, then the mobile profile): Newman against `--base-url` (:8000), Selenium against `--selenium-url` (:8001). Stacks that already answer are used; otherwise `docker compose -f compose.test.yml up` when Docker runs, else throw-away local APIs with fake AI; whatever was started is stopped | < 8 min |
 | `make verify-security` | security | SEC-SCAN-001..010: Ruff `S`, Semgrep, pip-audit, osv-scanner, npm audit, gitleaks, Trivy, ZAP baseline and API scan, Schemathesis, Hadolint (needs `make security-tools` and Docker) | < 10 min |

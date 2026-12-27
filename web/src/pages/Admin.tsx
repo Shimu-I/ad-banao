@@ -11,8 +11,8 @@ import {
 } from "react";
 
 import { NotificationBell } from "@/components/NotificationBell";
-import { readServerError, sentenceFor } from "@/lib/apiError";
-import { go } from "@/lib/nav";
+import { readServerError, sentenceFor } from "@/shared/api/apiError";
+import { go } from "@/shared/lib/nav";
 import { usePageChrome } from "@/lib/usePageChrome";
 import css from "@/legacy/pages/admin.css?raw";
 import contentCss from "./adminContent.css?raw";

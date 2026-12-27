@@ -1,4 +1,4 @@
-import { readServerError, type ServerError } from "./apiError";
+import { readServerError, type ServerError } from "@/shared/api/apiError";
 
 /** The sign-in calls the pages use. The browser keeps the httpOnly cookie, so no password or token is ever stored here. */
 
