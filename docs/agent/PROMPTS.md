@@ -48,8 +48,8 @@ Use expand -> backfill -> switch -> contract. One concern per Alembic revision, 
 idempotent and batched. Rehearse every migration on local Postgres with production-shaped seed data (local first, ADR 0013);
 the rehearsal on a Neon branch of production happens once, in P8-05. Never run destructive steps (P3-11) without my explicit approval and a verified
 backup. Write the cross-tenant test suite (P3-03) before switching repositories. Report each migration's up/down timings.
-Then authentication (P3-13..P3-17): genuine email policy, verification v2 and password reset, Google sign-in with PKCE, state
-and nonce, safe account linking; Facebook only behind its flag. Every EMAIL, OAUTH and SEC-AUTHN/SESS/OAUTH/EMAIL case must pass,
+Then authentication (P3-13, P3-14): genuine email policy, verification v2 and password reset (Google sign-in with PKCE, state
+and nonce, and safe account linking are P8-16 and P8-17). Every EMAIL and SEC-AUTHN/SESS/EMAIL case must pass (OAUTH moved to P8),
 and `make verify-security` must be clean before each auth PR. Tell me exactly which Google Cloud and Brevo settings to create;
 never ask me to paste secrets into chat.
 ```

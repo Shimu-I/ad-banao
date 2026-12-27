@@ -12,7 +12,7 @@
 #   api       :8000  email off, the admin by ADMIN_EMAILS (PM-ADMIN-001). Newman runs here: a sign-up answers 201 at once
 #                    (PM-AUTH-001) only while email is off. PM-AUTH-004 alone runs at api-mail.
 #   api-mail  :8001  APP_ENV=test with a mail sink (GET /test/mail/latest) and the same admin. Selenium
-#                    runs here. DNS_FAKE and OAUTH_FAKE_IDP join when the app has DNS checks and Google sign-in (P3).
+#                    runs here. DNS_FAKE and OAUTH_FAKE_IDP join when the app has DNS checks (P3) and Google sign-in (P8-16).
 # Values here are for this throw-away stack only; none of them is a secret.
 
 # Its own project name, so `docker compose up db` (compose.yml, the dev database) never replaces this stack's db.

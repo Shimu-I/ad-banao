@@ -1,11 +1,11 @@
 # STATE (keep under 25 lines; overwrite, do not append history beyond 5 log lines)
 
 phase: P3 (started 2026-12-25 at the user's request, before PR #203 is merged; P2 exit gate passes except the deploy branch check; P1 people items still open: P1-25, P1-29, P1-31; P0-07 user-owned)
-active: P3-18, built; waits for the user's decision about the OAuth cases; P2-01..15, P3-01..14, P7-01, P7-04 done on agent/work (draft PR #203)
+active: none; P2-01..15, P3-01..14, P3-18, P7-01, P7-04 done on agent/work (draft PR #203)
 branch: agent/work -> draft PR into step-01-repo-setup (CLAUDE.md HARD RULE); the user merges
 last_green: 2026-12-27 backend suites (PostgreSQL 18 and SQLite), full gate, verify-e2e on local APIs and verify-security PASS; Trivy and ZAP only in CI (no Docker here)
 plan: local first (ADR 0013): P0-P7 on the local stack, go live once in P8; only agent/work is pushed; the user merges its draft PR (Render deploys after CI passes)
-next: the user decides whether the catalogue cases of the cut OAuth tasks (P3-15..17) leave the catalogue or move to a later phase; then P3-18 and P3 close. Do not merge PR #203 before P8-05 is rehearsed: a merge deploys and runs 0014+ on production; after the user merges: check the deploy branch is green; P1 exit gate (verify-security, evidence site) still owed
+next: P4 (every P3 task is done or skipped; the P3 exit gate still needs the deploy branch check). Do not merge PR #203 before P8-05 is rehearsed: a merge deploys and runs 0014+ on production; after the user merges: check the deploy branch is green; P1 exit gate (verify-security, evidence site) still owed
 
 ## notes (current task only)
 - Unfinished parts of done tasks: docs/agent/LEFTOVERS.md.
@@ -17,7 +17,7 @@ next: the user decides whether the catalogue cases of the cut OAuth tasks (P3-15
 - Selenium stack for tests/e2e: :8001 (APP_ENV=test, mail sink, e2e admin); verify-e2e starts local stacks without Docker.
 
 ## log (last 5)
-- 2026-12-27 P3-18 built: the 10,000 most common passwords (SecLists, MIT, shipped in app/data) are refused at sign-up, change and reset; PM-AUTH-004 runs in Newman at the mail-sink stack (mail_url).
+- 2026-12-27 P3-18 done (the user moved the OAuth cases to P8-16 and P8-17): the 10,000 most common passwords (SecLists, MIT, shipped in app/data) are refused at sign-up, change and reset; PM-AUTH-004 runs in Newman at the mail-sink stack (mail_url).
 - 2026-12-27 P3-11 done: revisions 0051-0053 drop the old columns and tables, run on local databases only; they refuse when a password, version or words would be lost; ads always have a version; photo bytes split off to P8-15 by the user; ADR 0037 proposed.
 - 2026-12-26 P7-04 done: scripts/backup_db.py (`make backup`, `make restore`; 7 daily, 4 weekly, rows compared), timed local drill in 07-operations, backup.yml off until BACKUP_ENABLED (P8-11), ADR 0036 proposed.
 - 2026-12-26 P7-01 done: signed picture links (5 min), S3_PATH_STYLE, `python -m app.cli copy-files` (verified by SHA-256, tried on test data only), database storage refused online once a bucket is set, moto instead of the archived MinIO, ADR 0035 proposed.

@@ -71,9 +71,9 @@ pip-audit and osv-scanner), trivy (CVE, package), zap (plugin id, URL prefix); `
 | SEC-LOG-001 | No secrets in logs | P1 | run full suite with log capture; grep for passwords, tokens, codes, API keys, cookie values | 0 matches | IT | A09 |
 | SEC-LOG-002 | Security events audited | P2 | login fail/success, password change, role change, suspend, approval | audit_events row each with actor and request_id | IT | A09 |
 | SEC-SSRF-001 | No user-controlled outbound URLs | P1 | static check: providers call only configured hosts; OAuth redirect_uri from settings only | allow-list test passes | UT | A10 |
-| SEC-OAUTH-001 | Redirect URI exact match | P3 | callback with altered redirect_uri / open redirect `next=https://evil` | rejected; `next` only relative paths | API | A01 |
-| SEC-OAUTH-002 | state/nonce/PKCE enforced | P3 | missing or wrong each | 400; no session | API | RFC 9700 |
-| SEC-OAUTH-003 | Account takeover via unverified provider email | P3 | IdP returns email of victim with email_verified false | no link, no sign-in to victim account | API | A07 |
+| SEC-OAUTH-001 | Redirect URI exact match | P8 | callback with altered redirect_uri / open redirect `next=https://evil` | rejected; `next` only relative paths | API | A01 |
+| SEC-OAUTH-002 | state/nonce/PKCE enforced | P8 | missing or wrong each | 400; no session | API | RFC 9700 |
+| SEC-OAUTH-003 | Account takeover via unverified provider email | P8 | IdP returns email of victim with email_verified false | no link, no sign-in to victim account | API | A07 |
 | SEC-EMAIL-001 | Code brute force | P3 | guess codes | locked after 5 attempts; new code required; rate limited per account and IP | API | A07 |
 | SEC-EMAIL-002 | Disposable and undeliverable domains | P3 | blocklist and DNS fixtures | refused (API-EMAIL-001/002) | API | abuse |
 | SEC-EMAIL-003 | Reset token single use and expiry | P3 | reuse; after 30 min | 400 | API | ASVS 2.5 |

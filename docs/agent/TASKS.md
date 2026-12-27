@@ -86,7 +86,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P3-15 | skip | P3-02 | Google sign-in (OIDC code + PKCE, state, nonce, JWKS validation) + oauth_accounts | UT-OAUTH, API-OAUTH |
 | P3-16 | skip | P3-15 | Account linking settings: link/unlink, safe link rules, last-method protection | API-OAUTH-006..008, SEC-OAUTH |
 | P3-17 | skip | P3-16 | Facebook Login (optional, flag off by default) | same cases with provider facebook |
-| P3-18 | wip | P3-02 | Refuse the 10,000 most common passwords (local list); Postman case for a verified email; the user decides what happens to the catalogue cases of the cut OAuth tasks | SEC-AUTHN-004, PM-AUTH-004 |
+| P3-18 | done | P3-02 | Refuse the 10,000 most common passwords (local list); Postman case for a verified email; the user decides what happens to the catalogue cases of the cut OAuth tasks | SEC-AUTHN-004, PM-AUTH-004 |
 | P4-01 | todo | P2-14 | Frontend architecture: app/features/shared, ESLint boundaries, Prettier | lint boundaries |
 | P4-02 | todo | P4-01 | Generated OpenAPI client + Query hooks + error handling | contract test in CI |
 | P4-03 | todo | P4-01 | Design system tokens and base components; Bangla fonts; dark mode | component tests, axe |
@@ -151,3 +151,5 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P8-13 | todo | P8-07..12 | Live sweep: every done task works on the deployed app; live demo rehearsal checklist | checklist ticked |
 | P8-14 | todo | P8-13 | Release v1.0.0: tag pushed, changelog final | tag pushed |
 | P8-15 | todo | P8-06,P8-11 | Remove the photo bytes from the database (split from P3-11 by the user, 2026-12-27) | second copy finds nothing left; app shows every picture |
+| P8-16 | todo | P8-14 | Google sign-in, moved from P3-15 by the user (2026-12-27); after the release | UT-OAUTH-001..005, API-OAUTH-001..005/009, SEC-OAUTH-001/002, IT-OAUTH-001, E2E-AUTH-005 |
+| P8-17 | todo | P8-16 | Account linking, moved from P3-16 by the user (2026-12-27); Facebook (P3-17) stays cut | UT-OAUTH-006/007, API-OAUTH-006..008, SEC-OAUTH-003 |

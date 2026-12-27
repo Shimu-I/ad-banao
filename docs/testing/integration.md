@@ -24,7 +24,7 @@ Real PostgreSQL (Docker locally, service container in CI). Each test runs in a t
 | IT-STOR-002 | File GC | P3 | referenced, unreferenced-old, unreferenced-new objects | only unreferenced-old deleted | P1 |
 | IT-QUOTA-001 | Atomic consume | P3 | 20 parallel consumes, limit 5 | exactly 5 succeed | P1 |
 | IT-RATE-001 | Bucket upsert | P2 | parallel hits | count exact | P2 |
-| IT-OAUTH-001 | Fake IdP full exchange | P3 | real HTTP to local fake IdP (JWKS, token endpoint) | tokens verified; account created | P1 |
+| IT-OAUTH-001 | Fake IdP full exchange | P8 | real HTTP to local fake IdP (JWKS, token endpoint) | tokens verified; account created | P1 |
 | IT-MAIL-001 | Mail provider adapter | P3 | Brevo/Mailjet adapter against a recorded HTTP mock (respx) | correct payload; errors mapped to MailError | P1 |
 
 ## INFRA: test infrastructure (P1-13)

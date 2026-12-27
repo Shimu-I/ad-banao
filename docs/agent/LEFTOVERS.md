@@ -581,4 +581,4 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   `GET /users/me`, which shows the address confirmed. The catalogue row is unchanged.
 - People who already have a common password keep it; sign-in does not ask them to change it.
 - ADMIN_BOOTSTRAP_PASSWORD is not checked against the list: a refusal there could lock the owner out.
-- The catalogue cases of the cut OAuth tasks wait for the user's decision; P3 closes after it.
+- The 21 catalogue cases of the cut OAuth tasks moved to P8 (P8-16, P8-17) by the user, 2026-12-27; no expected result changed.

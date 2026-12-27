@@ -12,7 +12,7 @@ Accessibility: axe-core injected on every page visited; 0 serious/critical viola
 | E2E-AUTH-002 | Sign in / sign out | P0* | sign in with existing user; open avatar menu; Sign out | dashboard then home; protected URL /dashboard redirects to sign-in | P1 |
 | E2E-AUTH-003 | Wrong password message | P1 | sign in with wrong password | generic error; no field reveals which part was wrong | P1 |
 | E2E-AUTH-004 | Disposable email refused | P3 | sign up with x@mailinator.com | inline error "use a permanent email" ; no account | P1 |
-| E2E-AUTH-005 | Google sign-in (fake IdP) | P3 | click "Continue with Google"; fake IdP consent; approve | dashboard; profile shows Google linked | P1 |
+| E2E-AUTH-005 | Google sign-in (fake IdP) | P8 | click "Continue with Google"; fake IdP consent; approve | dashboard; profile shows Google linked | P1 |
 | E2E-AUTH-006 | Password reset | P3 | Forgot password; open link from sink; set new; sign in | succeeds with new password only | P1 |
 | E2E-AD-001 | First ad, happy path | P0* | new user: add brand, product (name, price 285, photo fixture), Create ad | ad image visible; AI-labelled text; status Draft | P1 |
 | E2E-AD-002 | Edit on the ad | P1 | double-click headline, type; drag price; change template; undo; redo | preview updates; saved indicator; reload keeps edits | P1 |

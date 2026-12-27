@@ -37,18 +37,18 @@ Fixture `user_a` / `user_b`: verified users with one brand, one product (with ph
 | API-EMAIL-010 | Password reset request does not leak | P3 | POST /auth/password/forgot for known and unknown address | both 202 identical; mail only for known | P1 |
 | API-EMAIL-011 | Password reset complete | P3 | POST /auth/password/reset {token,new} | 204; all sessions revoked; token single-use | P1 |
 
-## OAUTH (P3-15..17), against the fake identity provider
+## OAUTH (P8-16 and P8-17), against the fake identity provider
 | ID | Title | Phase | Steps | Expected | Pri |
 |---|---|---|---|---|---|
-| API-OAUTH-001 | Start | P3 | GET /auth/oauth/google/start | 302 to IdP with response_type=code, scope "openid email profile", state, nonce, code_challenge S256, exact redirect_uri | P1 |
-| API-OAUTH-002 | Callback creates verified account | P3 | callback with valid code (new email, email_verified true) | 302 to app; user created, email_verified_at set; oauth_accounts row (provider, subject) | P1 |
-| API-OAUTH-003 | Callback signs in existing linked user | P3 | same subject again | same user id; new session | P1 |
-| API-OAUTH-004 | State mismatch | P3 | callback with altered state | 400 "oauth_state_invalid"; no session | P1 |
-| API-OAUTH-005 | Replay | P3 | reuse same code/state | 400; no second session | P1 |
-| API-OAUTH-006 | Existing password account with same email | P3 | callback for email of existing account | no auto-link; 302 to "sign in to link" page | P1 |
-| API-OAUTH-007 | Link from settings | P3 | signed in, POST /users/me/oauth/google/link -> callback | linked; GET /users/me shows providers ["google"] | P1 |
-| API-OAUTH-008 | Unlink last method | P3 | OAuth-only user unlinks google | 409 "set a password first" | P1 |
-| API-OAUTH-009 | Provider error | P3 | callback ?error=access_denied | 302 to sign-in with message; no account | P1 |
+| API-OAUTH-001 | Start | P8 | GET /auth/oauth/google/start | 302 to IdP with response_type=code, scope "openid email profile", state, nonce, code_challenge S256, exact redirect_uri | P1 |
+| API-OAUTH-002 | Callback creates verified account | P8 | callback with valid code (new email, email_verified true) | 302 to app; user created, email_verified_at set; oauth_accounts row (provider, subject) | P1 |
+| API-OAUTH-003 | Callback signs in existing linked user | P8 | same subject again | same user id; new session | P1 |
+| API-OAUTH-004 | State mismatch | P8 | callback with altered state | 400 "oauth_state_invalid"; no session | P1 |
+| API-OAUTH-005 | Replay | P8 | reuse same code/state | 400; no second session | P1 |
+| API-OAUTH-006 | Existing password account with same email | P8 | callback for email of existing account | no auto-link; 302 to "sign in to link" page | P1 |
+| API-OAUTH-007 | Link from settings | P8 | signed in, POST /users/me/oauth/google/link -> callback | linked; GET /users/me shows providers ["google"] | P1 |
+| API-OAUTH-008 | Unlink last method | P8 | OAuth-only user unlinks google | 409 "set a password first" | P1 |
+| API-OAUTH-009 | Provider error | P8 | callback ?error=access_denied | 302 to sign-in with message; no account | P1 |
 
 ## Catalogue (brands, products, images)
 | ID | Title | Phase | Steps | Expected | Pri |

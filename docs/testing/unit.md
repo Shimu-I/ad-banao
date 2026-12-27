@@ -92,16 +92,16 @@ Fake providers: `Ok(json)`, `Fail(ProviderError)`, `Invents(json with 199)`.
 | UT-EMAIL-011 | Code generation | P3 | 10,000 codes | 6 digits, uniform first digit (chi-square p > 0.0001), stored only as hash | P1 |
 | UT-EMAIL-012 | Code expiry and attempts | P3 | consume after 10 min; 6th wrong attempt | expired; locked, code invalidated | P1 |
 
-## OAUTH (new, P3-15)
+## OAUTH (new, P8-16 and P8-17)
 | ID | Title | Phase | Steps | Expected | Pri |
 |---|---|---|---|---|---|
-| UT-OAUTH-001 | PKCE pair | P3 | make_pkce() | verifier 43-128 chars; challenge = base64url(sha256(verifier)) no padding | P1 |
-| UT-OAUTH-002 | State and nonce | P3 | start flow twice | different 32-byte urlsafe values; stored hashed with 10-min expiry | P1 |
-| UT-OAUTH-003 | ID token valid | P3 | token signed by fake JWKS, correct iss/aud/nonce, exp in future | claims returned | P1 |
-| UT-OAUTH-004 | ID token invalid | P3 | wrong iss; wrong aud; expired; nonce mismatch; alg "none"; unknown kid; tampered signature | each rejected with distinct error code | P1 |
-| UT-OAUTH-005 | Unverified email | P3 | email_verified false | sign-in allowed only to an already linked account; no auto-link; no new account | P1 |
-| UT-OAUTH-006 | Linking rules | P3 | provider email == existing verified local account email | link allowed only after the user signs in with password (no silent auto-link) | P1 |
-| UT-OAUTH-007 | Last method protection | P3 | unlink the only sign-in method | Conflict "set a password first" | P1 |
+| UT-OAUTH-001 | PKCE pair | P8 | make_pkce() | verifier 43-128 chars; challenge = base64url(sha256(verifier)) no padding | P1 |
+| UT-OAUTH-002 | State and nonce | P8 | start flow twice | different 32-byte urlsafe values; stored hashed with 10-min expiry | P1 |
+| UT-OAUTH-003 | ID token valid | P8 | token signed by fake JWKS, correct iss/aud/nonce, exp in future | claims returned | P1 |
+| UT-OAUTH-004 | ID token invalid | P8 | wrong iss; wrong aud; expired; nonce mismatch; alg "none"; unknown kid; tampered signature | each rejected with distinct error code | P1 |
+| UT-OAUTH-005 | Unverified email | P8 | email_verified false | sign-in allowed only to an already linked account; no auto-link; no new account | P1 |
+| UT-OAUTH-006 | Linking rules | P8 | provider email == existing verified local account email | link allowed only after the user signs in with password (no silent auto-link) | P1 |
+| UT-OAUTH-007 | Last method protection | P8 | unlink the only sign-in method | Conflict "set a password first" | P1 |
 
 ## IMG: uploads (`app/domain/images.py`)
 | ID | Title | Phase | Steps | Expected | Pri |
