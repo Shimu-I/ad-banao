@@ -1,7 +1,46 @@
 @import "tailwindcss";
 @import "./shared/ui/tokens.css";
 
-/* The old pages bring their own styles: src/legacy/home.css holds those of the old home page, copied unchanged. */
+/* Every page starts from this. The old pages add their own styles on top while they are open (usePageChrome).
+   --z is the zoom of big screens: rules that use the window height divide by it, as in calc(100svh / var(--z)). */
+html {
+  --z: 1;
+  scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
+}
+@media (min-width: 1400px) and (min-height: 740px) {
+  html {
+    --z: 1.1;
+    zoom: 1.1;
+  }
+}
+@media (min-width: 1700px) and (min-height: 920px) {
+  html {
+    --z: 1.25;
+    zoom: 1.25;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+body {
+  background: var(--ui-canvas);
+  color: var(--ui-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 
 /* Page changes. The router starts a view transition for every change (router.tsx) and names its direction:
    "forward" (deeper into the app), "back" (up again) or "level" (a sibling page). The old page eases out and the new one

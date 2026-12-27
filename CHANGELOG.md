@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed (P4-05)
+- The home page has the new design system: DM Sans and Noto Sans Bengali, larger touch targets, and full use by keyboard. Its layout, artwork and motion stay.
+- The footer says that what you make is saved in your account (before: that nothing is saved), and links to the Terms and the Privacy notice.
+
+### Fixed (P4-05)
+- Links to a section of the home page (`/next/#features`) from other pages lead to that section.
+- On phones the account buttons no longer cover the logo.
+- The short messages of the Create and Admin pages (such as "saved" or "failed") can be seen again; a style of the old home page hid them.
+
 ### Added (P4-04)
 - Sign in, sign up and confirming an email address have pages of their own (`/next/signin`, `/next/signup`, `/next/verify-email`). Older links to them still work.
 - When a session ends, the app says so, asks to sign in and returns to the same page.

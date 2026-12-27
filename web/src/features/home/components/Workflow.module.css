@@ -1,0 +1,98 @@
+.steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.8rem 1rem;
+}
+.arrow {
+  display: none;
+  margin-top: 1.6rem;
+  color: var(--home-leaf);
+}
+.arrow svg {
+  width: 2.2rem;
+  height: 2.2rem;
+}
+.step {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.5rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.6rem 0.4rem;
+  border-radius: 1rem;
+  text-align: center;
+  transition: background-color 0.25s;
+}
+.step:hover {
+  background: color-mix(in srgb, var(--home-sage) 55%, transparent);
+}
+.step strong {
+  margin-top: 0.3rem;
+  font-size: 1.125rem;
+}
+.step > span:last-child {
+  max-width: 13.5rem;
+  color: var(--ui-fg-soft);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4.4rem;
+  height: 4.4rem;
+  border-radius: 50%;
+  background: var(--home-sage);
+  color: var(--ui-outline);
+}
+.icon svg {
+  width: 2rem;
+  height: 2rem;
+}
+.step[aria-current] .icon {
+  box-shadow: 0 0 0 5px color-mix(in srgb, #e8b84a 55%, transparent);
+}
+.icon .done {
+  position: absolute;
+  right: -0.1rem;
+  top: -0.1rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0.18rem;
+  border: 2px solid var(--ui-canvas);
+  border-radius: 50%;
+  background: var(--ui-brand);
+  color: #fff;
+}
+
+/* "See how it works" lights up the steps one after the other. */
+.steps[data-touring] .step {
+  animation: light 0.9s ease;
+}
+.steps[data-touring] li:nth-child(3) .step {
+  animation-delay: 0.9s;
+}
+.steps[data-touring] li:nth-child(5) .step {
+  animation-delay: 1.8s;
+}
+.steps[data-touring] li:nth-child(7) .step {
+  animation-delay: 2.7s;
+}
+@keyframes light {
+  20%,
+  80% {
+    background: color-mix(in srgb, var(--home-sage-deep) 75%, transparent);
+  }
+}
+
+@media (min-width: 860px) {
+  .steps {
+    grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr;
+    gap: 0.5rem;
+  }
+  .arrow {
+    display: block;
+  }
+}

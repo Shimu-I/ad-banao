@@ -287,10 +287,9 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - P2-12 done: SEC-HDR-001 and SEC-CSRF-001 tagged and passing (backend/tests/api/test_api_headers_csrf.py, 22 tests).
   Checked again on 2026-12-25 after P2-01..11; the 500 answer now carries the headers too. PR #165 merged with its `parity` check failing; that check was
   removed in #195, and the follow-up #186 passed every check.
-- P4-05 wip: Home.tsx in React (#153, #162, #173); web/src/legacy/home.html still exists.
 - P4-10 wip: admin pages in React (analytics, users, notify, reports, content: #160, #161, #174, #182).
 - P4-12 wip: frontend/ removed (#196), old page copies and pixel checks removed (#195). Left: web/src/legacy/
-  (home.html, pages/, css), LEGACY_PAGE_REDIRECTS in backend/app/main.py, SPA still mounted at /next, not /.
+  (pages/, shell.css, compat.css), LEGACY_PAGE_REDIRECTS in backend/app/main.py, SPA still mounted at /next, not /.
 - P4-13 / P4-14 new rows: notifications and problem reports were built without their own catalogue cases; the team
   must add cases (invariant 9) before they can be done.
 - P7-03 wip: route splitting, caching and compression (#167), keep-warm ping (#191); no Lighthouse check yet.
@@ -609,3 +608,9 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - There is no Google button: the OAuth routes are P8-16 and P8-17.
 - The old pages keep their own language and theme state; a new page reads the stored choice when it opens (until P4-12).
 - P4-11 can add the new e2e test (ended session, return to the same page) to the catalogue; its row is proposed in P1-25-proposed-cases.md.
+
+## P4-05 Home
+- pages/hero-new and /hero-preview (a second hero, not used by the home page) stay until the user decides; so does pages/home-archive.
+- What the sample ad checks (price, claims, typos) is a small copy for show; the real checks are the server's.
+- The example pictures in web/public/img keep their hashed names; P4-06 deletes the backgrounds the render spec replaces.
+- Terms and Privacy are wider than the window at 1920 px (scroll width 2160), as before; they are rebuilt with P4-12.

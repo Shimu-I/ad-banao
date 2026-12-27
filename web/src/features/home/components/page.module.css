@@ -1,0 +1,87 @@
+/* What the parts of the home page share. The artwork needs a few greens the design system does not have; they are
+   defined here and nowhere else. */
+.page {
+  --home-leaf: #2f6b45;
+  --home-sage: #dce6cb;
+  --home-sage-deep: #c9d9b3;
+  --home-pane: #f3eedc;
+  --home-banner: #1d4d35;
+  --home-closing-from: #e9efdb;
+  --home-closing-to: #d3e0bd;
+  --home-hill: #c3d4ac;
+  --home-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  overflow-x: clip;
+  background: var(--ui-canvas);
+  color: var(--ui-fg);
+  font-family: var(--font-sans);
+}
+:root[data-theme="dark"] .page {
+  --home-leaf: #74d493;
+  --home-sage: #17301f;
+  --home-sage-deep: #1d3c2a;
+  --home-pane: #0f1d15;
+  --home-banner: #14392a;
+  --home-closing-from: #10231a;
+  --home-closing-to: #173225;
+  --home-hill: #21412f;
+}
+.page :focus-visible {
+  outline: 3px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+
+.section {
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: 3.6rem 1rem;
+  scroll-margin-top: 1rem;
+}
+.sectionHead {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: center;
+  margin-bottom: 2.2rem;
+  text-align: center;
+}
+.sectionHead > p:not(.eyebrow) {
+  max-width: 38rem;
+  color: var(--ui-fg-soft);
+}
+.sectionTitle {
+  font-size: clamp(1.8rem, 3.6vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ui-outline);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.eyebrow::before {
+  content: "";
+  width: 1.5rem;
+  height: 2px;
+  background: currentcolor;
+}
+/* Bangla joins its letters and has no capitals. */
+:root[lang="bn"] .eyebrow {
+  letter-spacing: 0;
+}
+:root[lang="bn"] .sectionTitle {
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+
+@media (min-width: 960px) {
+  .section {
+    padding-block: 2.4rem;
+  }
+}

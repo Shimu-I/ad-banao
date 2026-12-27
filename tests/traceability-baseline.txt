@@ -45,7 +45,6 @@ web/src/shared/i18n/locales/locales.test.ts  # TODO(P1-25): legacy tests written
 web/src/pages/Privacy.test.tsx  # TODO(P1-25): legacy tests written before the catalogue
 backend/tests/api/test_api_signup_code.py  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
 web/src/pages/Create.test.tsx  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
-web/src/pages/Home.test.tsx  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
 web/src/pages/Terms.test.tsx  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
 web/src/pages/create/model.test.ts  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
 web/src/app/ErrorBoundary.test.tsx  # TODO(P1-25): written in P4-01; its rows are proposed in docs/agent/P1-25-proposed-cases.md
@@ -64,3 +63,5 @@ web/src/features/profile/account.test.ts  # TODO(P1-25): written in P4-04; its r
 web/src/features/auth/passwordAndEmail.test.tsx  # TODO(P1-25): written in P4-04; its row (UT-WEB-015) is proposed in docs/agent/P1-25-proposed-cases.md
 tests/e2e/test_session.py  # TODO(P1-25): written in P4-04; its row (E2E-AUTH-007) is proposed in docs/agent/P1-25-proposed-cases.md
 web/src/shared/api/errorSentence.test.ts  # TODO(P1-25): written in P4-04; its row (UT-WEB-018) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/features/home/adDemo.test.ts  # TODO(P1-25): written in P4-05; its row (UT-WEB-019) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/features/home/home.test.tsx  # TODO(P1-25): written in P4-05; its row (UT-WEB-020) is proposed in docs/agent/P1-25-proposed-cases.md

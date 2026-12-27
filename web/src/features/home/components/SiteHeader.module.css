@@ -1,0 +1,179 @@
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--ui-canvas);
+}
+/* The green line that shows where the bar ends when the page scrolls under it. */
+.bar::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 4px;
+  pointer-events: none;
+  background: linear-gradient(90deg, #14402b 0%, #2f7a4f 24%, #8cc9a2 46%, #d6d28c 58%, #2f7a4f 78%, #14402b 100%);
+  box-shadow: 0 8px 18px -6px rgb(20 64 43 / 0.5);
+}
+:root[data-theme="dark"] .bar::after {
+  background: linear-gradient(90deg, #1e5a3a 0%, #3e9a63 26%, #8fe0a8 48%, #d6d28c 60%, #3e9a63 80%, #1e5a3a 100%);
+  box-shadow: 0 8px 18px -6px rgb(0 0 0 / 0.7);
+}
+.row,
+.menu {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.8rem;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: var(--spacing-touch);
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.logo {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  padding-bottom: 0.12rem;
+  border-radius: 0.6rem;
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.sections {
+  display: none;
+  gap: 2.2rem;
+}
+.sections a {
+  padding-block: 0.6rem;
+  background: linear-gradient(var(--ui-outline), var(--ui-outline)) 0 85% / 0 2px no-repeat;
+  transition: background-size 0.2s;
+}
+.sections a:hover {
+  background-size: 100% 2px;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.wide {
+  display: none;
+}
+
+.menu {
+  padding-bottom: 1rem;
+}
+.menu a,
+.menu button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--spacing-touch);
+  border-bottom: 1px solid var(--ui-line);
+  text-align: start;
+}
+
+.account {
+  position: relative;
+}
+.avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+  border: 2px solid var(--ui-line);
+  border-radius: 50%;
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  font-weight: 700;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.avatar::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--ui-canvas);
+  border-radius: 50%;
+  background: #2fbf6b;
+}
+.accountMenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 50;
+  width: 15rem;
+  padding: 0.4rem;
+  border: 1px solid var(--ui-line);
+  border-radius: 0.75rem;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+}
+.accountMenu a,
+.accountMenu button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--spacing-touch);
+  padding-inline: 0.7rem;
+  border-radius: 0.5rem;
+  text-align: start;
+}
+.accountMenu a:hover,
+.accountMenu button:hover {
+  background: var(--ui-sunken);
+}
+.who {
+  display: grid;
+  margin-bottom: 0.3rem;
+  padding: 0.4rem 0.7rem 0.6rem;
+  border-bottom: 1px solid var(--ui-line);
+}
+.who > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who span {
+  color: var(--ui-fg-soft);
+  font-size: 0.8125rem;
+}
+
+@media (min-width: 640px) {
+  .wide {
+    display: inline-flex;
+  }
+}
+@media (min-width: 960px) {
+  .row {
+    padding-inline: clamp(32px, 5vw, 72px);
+  }
+  .sections {
+    display: flex;
+  }
+  .menu,
+  .tools > .menuButton {
+    display: none;
+  }
+}

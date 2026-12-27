@@ -16,7 +16,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
-    css: false,
+    // Styles are not applied in tests, but a test that asks for the text of a stylesheet (?raw) gets it.
+    css: { include: [/\.css\?raw$/] },
     // Coverage gate (P1-05): the target structure must stay at 80% or more. Pages still outside features/ and
     // shared/ are not measured until they move there in P4.
     coverage: {

@@ -11,7 +11,7 @@ class HomePage(Page):
     """The home page."""
 
     def open(self, fragment: str = "") -> HomePage:
-        """Go to the home page (optionally with #signin or #signup)."""
+        """Go to the home page (optionally at one of its sections, such as #faq)."""
         self.driver.get(f"{self.base_url}/next/{fragment}")
         return self
 

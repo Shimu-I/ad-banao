@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 
+import { usePageChrome } from "@/legacy/usePageChrome";
+
 import "./hero-new.css";
 
 import bg from "./assets/bg.webp";
 import bgDark from "./assets/bg-dark.webp";
 import avatar from "./assets/avatar.webp";
-import adReady from "./assets/ad-ready.webp";
-import chart from "./assets/chart.webp";
-import detailsChecked from "./assets/details-checked.webp";
-import image from "./assets/image.webp";
-import megaphone from "./assets/megaphone.webp";
+import adReady from "@/features/home/assets/ad-ready.webp";
+import chart from "@/features/home/assets/chart.webp";
+import detailsChecked from "@/features/home/assets/details-checked.webp";
+import image from "@/features/home/assets/image.webp";
+import megaphone from "@/features/home/assets/megaphone.webp";
 import panjabi from "./assets/panjabi.webp";
 import frameFlat from "./assets/frame-flat.webp";
 import frameTilted from "./assets/frame-tilted.webp";
@@ -17,7 +19,7 @@ import frameTilted from "./assets/frame-tilted.webp";
 /**
  * A second hero for the Home page, built next to the current one and not wired into it.
  * Every class starts with "nh-" and every style lives under ".nh-hero", so nothing here can leak into
- * (or be changed by) the global home.css. The only way to see it is the /hero-preview route.
+ * (or be changed by) the styles of other pages. The only way to see it is the /hero-preview route.
  */
 
 const FEATURES = [
@@ -391,6 +393,7 @@ export function HeroNew({ embedded = false, dark: darkProp, onTry, onTour, tilt 
 }
 
 export function HeroPreview() {
+  usePageChrome({ title: "AdBanao – Hero preview", css: "" });
   // /hero-preview?tilt=right shows the mirrored, right-leaning frame
   const tilt = new URLSearchParams(globalThis.location?.search).get("tilt") === "right" ? "right" : "left";
   return <HeroNew tilt={tilt} />;

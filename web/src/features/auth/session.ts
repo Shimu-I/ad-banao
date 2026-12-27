@@ -37,13 +37,17 @@ export const currentUser = (): Promise<User | null> => queryClient.query(meQuery
 export const knownUser = (): User | null => queryClient.getQueryData(meQuery.queryKey) ?? null;
 
 /**
- * Records that a person signed in or out. What the cache holds belongs to the person before, so it is emptied.
+ * Records that a person signed in or out. What the cache holds belongs to the person before, so it is emptied. Only the
+ * entry that says who is signed in stays, with its new value: a page that is showing it would not notice a new entry.
  *
  * @param user - The person now signed in, or null.
  */
 export function startSession(user: User | null): void {
-  queryClient.clear();
+  // An answer still on its way is about the person before.
+  void queryClient.cancelQueries({ queryKey: meQuery.queryKey }, { revert: false, silent: true });
   queryClient.setQueryData(meQuery.queryKey, user);
+  queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== queryKeys.me[0] });
+  queryClient.getMutationCache().clear();
 }
 
 /** Records changes to the signed-in person's own account. */

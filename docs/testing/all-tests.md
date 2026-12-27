@@ -2773,29 +2773,6 @@ npx vitest run src/pages/Create.test.tsx -t "keeps every data-testid of the old 
 
 </details>
 
-#### `web/src/pages/Home.test.tsx`
-
-**What it checks:** The React Home page keeps every data-testid and opens the sign-in and sign-up pages from its buttons.
-
-**Tests:** 4. **Case IDs:** UT-WEB-003.
-
-**Run it by hand:**
-
-```bash
-cd web
-npx vitest run src/pages/Home.test.tsx
-npx vitest run src/pages/Home.test.tsx -t "keeps every data-testid of the old page,"   # tests whose name contains this text
-```
-
-<details><summary>Every test in this file</summary>
-
-- Home page in React: keeps every data-testid of the old page, so the browser tests still find each part
-- Home page in React: marks the emphasised words of the headline in both languages, so both get the curved line
-- Home page in React: opens the sign-in and sign-up pages from its buttons
-- Home page in React: [UT-WEB-003] shows the notification bell in the top bar only when signed in
-
-</details>
-
 #### `web/src/pages/Legal.test.tsx`
 
 **What it checks:** The Terms and Privacy pages can be read in Bangla and switched back to English.
@@ -2913,6 +2890,69 @@ npx vitest run src/app/router.test.ts -t "goes forward when the next page is dee
 cd web
 npx vitest run src/app/guards.test.tsx
 ```
+
+#### `web/src/features/home/adDemo.test.ts`
+
+**What it checks:** The sample ad: prices in both kinds of digits, box and slider together, and what counts as a problem.
+
+**Tests:** 5. **Case IDs:** none yet (UT-WEB-019 proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/home/adDemo.test.ts
+npx vitest run src/features/home/adDemo.test.ts -t "reads a price as people type it, in both kinds of digits"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the sample ad: reads a price as people type it, in both kinds of digits
+- the sample ad: keeps the price box, the slider and the price tag together
+- the sample ad: does not guess a price it cannot read
+- the sample ad: finds a wrong price, a risky claim and a common typo
+- the sample ad: follows the steps of the workflow, and every change asks for a new check
+
+</details>
+
+#### `web/src/features/home/home.test.tsx`
+
+**What it checks:** The home page: words, links, account menu, sample ad, feature cards, examples and motion.
+
+**Tests:** 20. **Case IDs:** UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/home/home.test.tsx
+npx vitest run src/features/home/home.test.tsx -t "has its words in both languages, with the emphasised words of the headline marked"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the home page: has its words in both languages, with the emphasised words of the headline marked
+- the home page: has no accessibility problems, for a visitor and for a signed-in person
+- the home page: leads visitors to sign-in, sign-up, the notices and every section
+- the top bar: [UT-WEB-003] shows the notification bell in the top bar only when signed in
+- the top bar: shows the account, and the visitor's links again after signing out
+- the top bar: shows the photo and the admin link to those who have them
+- the top bar: closes the small-screen menu after a choice, a click beside it and Escape
+- the sample ad on the page: shows what is typed in the form on the ad, and what is typed on the ad in the form
+- the sample ad on the page: generates only with complete details, and moves the workflow on
+- the sample ad on the page: leads from a workflow step to its place in the sample, and plays the tour once
+- the feature cards: types the new price over the end of the old one
+- the feature cards: plays a card while it holds the focus, and stops when a finger touches something else
+- the feature cards: shows the result at once to people who asked for less motion
+- the feature cards: lets the visitor pick a file format and a language
+- the examples: changes with a click and the arrow keys, and goes round at the end
+- the examples: puts the example on the sample ad
+- the examples: writes the numbers in Bangla digits on the Bangla page
+- the motion of the page: lets each part rise in once, when it comes into view, and turns the card
+- the motion of the page: holds still for people who asked for less motion
+- the motion of the page: moves the shield with the mouse only
+
+</details>
 
 #### `web/src/features/auth/signIn.test.tsx`
 

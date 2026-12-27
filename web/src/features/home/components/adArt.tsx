@@ -4,15 +4,17 @@ import type { ReactElement } from "react";
 export type Art = "panjabi" | "cake" | "beauty" | "phones";
 
 const diamonds = (x: number, y0: number, n: number, st: number, c: string) =>
-  Array.from({ length: n }, (_, i) => <path key={i} d={`M${x} ${y0 + i * st - 4}l3 4-3 4-3-4z`} fill={c} />);
+  Array.from({ length: n }, (_, i) => (
+    <path key={i} d={`M${String(x)} ${String(y0 + i * st - 4)}l3 4-3 4-3-4z`} fill={c} />
+  ));
 
 const leaf = (px: number, py: number, a: number, k: number, c: string) => (
-  <g transform={`translate(${px} ${py}) rotate(${a}) scale(${k})`}>
+  <g transform={`translate(${String(px)} ${String(py)}) rotate(${String(a)}) scale(${String(k)})`}>
     <path d="M0 0C6-10 20-12 30 0C20 12 6 10 0 0Z" fill={c} />
   </g>
 );
 const branch = (x: number, y: number, r: number, s: number, c: string) => (
-  <g transform={`translate(${x} ${y}) rotate(${r}) scale(${s})`} opacity=".7">
+  <g transform={`translate(${String(x)} ${String(y)}) rotate(${String(r)}) scale(${String(s)})`} opacity=".7">
     <path d="M0 0C6-30 22-60 50-90" fill="none" stroke={c} strokeWidth="2.4" strokeLinecap="round" />
     {leaf(6, -24, -150, 1, c)}
     {leaf(8, -24, -20, 1, c)}

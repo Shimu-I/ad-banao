@@ -91,7 +91,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P4-02 | done | P4-01 | Generated OpenAPI client + Query hooks + error handling | contract test in CI |
 | P4-03 | done | P4-01 | Design system tokens and base components; Bangla fonts; dark mode | component tests, axe |
 | P4-04 | done | P4-02 | Auth pages and route guards; remove AdBanaoAuth global | e2e auth |
-| P4-05 | wip | P4-03 | Home page in React; delete home.ts/home.html | visual check |
+| P4-05 | done | P4-03 | Home page in React; delete home.ts/home.html | visual check |
 | P4-06 | todo | P4-02 | Render spec API + server previews; delete duplicated constants/assets | preview == download test |
 | P4-07 | todo | P4-06 | Editor rewrite: state machine, undo/redo, keyboard a11y, versions | editor tests |
 | P4-08 | todo | P4-03 | Brands and products pages (RHF + Zod) | form tests |

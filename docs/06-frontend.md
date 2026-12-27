@@ -35,10 +35,10 @@ Phase P4 rebuilds these as React features on a shared design system and removes 
 | `app/` | Router, providers, error boundary, layout | `shared/`, a feature's `index.ts` |
 | `features/<name>/` | One part of the product: `api.ts` (hooks), `components/`, `routes/`, tests, and `index.ts`, its only public file | itself, `shared/`, another feature's `index.ts`; the old folders until P4-12 |
 | `shared/` | `ui/` (design system), `api/` (client, errors, CSRF), `lib/`, `i18n/`, `testing/` (helpers for tests) | `shared/` |
-| `components/`, `legacy/`, `pages/` | Old code, replaced page by page (P4-05 to P4-12) | anything |
+| `components/`, `legacy/`, `pages/` | Old code, replaced page by page (P4-06 to P4-12); `legacy/shell.css` holds what the old pages share | anything |
 
-A feature lists its pages in `routes/index.ts`; `app/router.tsx` puts the lists together. Today those routes load the old
-pages. `api.ts` and `components/` appear in a feature with its first hook or component. Decision record:
+A feature lists its pages in `routes/index.ts`; `app/router.tsx` puts the lists together. The home and
+sign-in pages are new; the other routes still load the old pages. `api.ts` and `components/` appear in a feature with its first hook or component. Decision record:
 [ADR 0038](adr/0038-frontend-structure-and-eslint.md).
 
 ### Calling the API
@@ -113,6 +113,10 @@ below; the old pages keep their own styles and fonts until they are replaced. De
 - Both fonts are served by the app (Fontsource packages, SIL Open Font License). A browser fetches a file only when a page
   uses its letters.
 - `tokens.test.ts` fails when a theme misses a token, a text pair has less than 4.5 to 1 contrast, or a line less than 3 to 1.
+- Artwork and layouts that classes cannot express go into a CSS module beside the component (`Hero.module.css`). It uses the
+  `--ui-*` variables; a colour of its own is allowed only for artwork (the home page keeps its greens in `page.module.css`).
+- `styles.css` holds what every page starts from: ground, font, smooth scrolling, the zoom of big screens (`--z`) and less
+  motion for people who ask for it.
 - Join classes with `cn()`; a new type size also goes into `TEXT_SIZES` in `shared/lib/utils.ts`.
 
 ### Components
