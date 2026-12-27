@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validat
 
 from app.domain.catalog import Language
 from app.domain.security import is_valid_email, normalize_email, password_problem
+from app.providers.common_passwords import common_passwords
 from app.schemas.types import UtcDateTime
 
 
@@ -17,6 +18,14 @@ def _clean_email(value: str) -> str:
     if "\x00" in value:
         raise ValueError("Enter a valid email address.")
     return normalize_email(value)
+
+
+def _acceptable_password(value: str, email: str = "") -> str:
+    """Refuse a password that is too weak, or one of the most common ones."""
+    problem = password_problem(value, email, common_passwords())
+    if problem:
+        raise ValueError(problem)
+    return value
 
 
 class SignupRequest(BaseModel):
@@ -48,10 +57,7 @@ class SignupRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def _password(cls, v: str, info: ValidationInfo) -> str:
-        problem = password_problem(v, info.data.get("email", ""))
-        if problem:
-            raise ValueError(problem)
-        return v
+        return _acceptable_password(v, info.data.get("email", ""))
 
 
 class LoginRequest(BaseModel):
@@ -159,10 +165,7 @@ class PasswordChange(BaseModel):
     @field_validator("new_password")
     @classmethod
     def _password(cls, v: str) -> str:
-        problem = password_problem(v)
-        if problem:
-            raise ValueError(problem)
-        return v
+        return _acceptable_password(v)
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -185,10 +188,7 @@ class ResetPasswordRequest(BaseModel):
     @field_validator("new_password")
     @classmethod
     def _password(cls, v: str) -> str:
-        problem = password_problem(v)
-        if problem:
-            raise ValueError(problem)
-        return v
+        return _acceptable_password(v)
 
 
 class MessageRead(BaseModel):

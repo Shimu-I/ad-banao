@@ -160,7 +160,7 @@ The backend tests compare the API with `tests/contract/openapi.json` (LINT-API-0
   next to the screenshots and a summary in `reports/e2e/axe-summary.json`. It reports only; `--a11y-gate` fails a test on
   a serious or critical finding (SEC-A11Y-001, due in P4).
 - **Stacks:** `compose.test.yml` brings up PostgreSQL, the Newman API on :8000 (email off) and the Selenium API on :8001
-  (`APP_ENV=test`, email written to a mail sink served by `GET /test/mail/latest`, the e2e admin from `ADMIN_EMAILS`).
+  (which also answers PM-AUTH-004; `APP_ENV=test`, email written to a mail sink served by `GET /test/mail/latest`, the e2e admin from `ADMIN_EMAILS`).
   The API serves the built web app, so there is no separate web container. All AI is fake.
 - **One case:** `pytest tests/e2e --tc AD-005 --base-url http://localhost:8001` (add `--device mobile --headed` to watch it).
 
@@ -176,6 +176,9 @@ The backend tests compare the API with `tests/contract/openapi.json` (LINT-API-0
   `--check` reports drift without writing.
 - **CSRF:** the collection keeps the newest `csrf_token` cookie and sends it as `X-CSRF-Token` on every POST, PATCH and
   DELETE; PM-SEC-004 removes it and expects 403.
+- **Confirming an email:** PM-AUTH-004 runs at `mail_url` (:8001 in `local` and `ci`), the stack that keeps its emails for
+  `GET /test/mail/latest`; every other request runs at `base_url`, where email is off. With only :8000 running, pass
+  `--env-var mail_url=` to skip it.
 - **Environments:** `local` (:8000, the e2e admin of the test stacks), `ci` (:8000, the seeded demo admin) and `live`
   (Smoke folder only; the smoke account is passed with `--env-var`, never saved). The Admin folder skips itself when the
   environment has no admin.

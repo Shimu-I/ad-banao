@@ -265,8 +265,9 @@ def start_local_stack(base_url: str, *, mail: bool = False) -> subprocess.Popen 
     """A throw-away API with the built web app, fake AI and a SQLite file, for a demo without Docker or keys.
 
     With ``mail`` it is the Selenium stack of compose.test.yml: APP_ENV=test, email on and written to a mail sink that
-    `GET /test/mail/latest` serves. Without it, email is off (the Newman stack: the collection confirms email only
-    from PM-AUTH-004, P3). Both have the e2e and demo admins by ADMIN_EMAILS.
+    `GET /test/mail/latest` serves. Without it, email is off (the Newman stack; the
+    one Postman case that needs email, PM-AUTH-004, runs at the Selenium stack). Both have the e2e and demo admins by
+    ADMIN_EMAILS.
     """
     if not base_url.startswith(("http://localhost", "http://127.0.0.1")):
         return None
@@ -379,11 +380,12 @@ def main(argv: list[str]) -> int:
     try:
         banner("3/4  Postman collection (Newman)")
         npm = shutil.which("npm")
-        if npm and healthy(base_url):
-            command = [npm, "run", "-s", "test:api", "--", "--color", "on", "--env-var", f"base_url={base_url}"]
+        if npm and healthy(base_url) and healthy(selenium_url):
+            command = [npm, "run", "-s", "test:api", "--", "--color", "on", "--env-var", f"base_url={base_url}",
+                       "--env-var", f"mail_url={selenium_url}"]  # fmt: skip
             results.append(run(command, cwd=ROOT / "web", log=REPORTS / "newman" / "cli.txt"))
         else:
-            print("Skipped: npm is missing or nothing answers at " + base_url)
+            print(f"Skipped: npm is missing or nothing answers at {base_url} or {selenium_url}")
             results.append(1)
 
         banner("4/4  Selenium journeys" + ("" if args.headless else " (visible Chrome, slow-mo)"))

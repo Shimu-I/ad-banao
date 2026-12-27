@@ -484,6 +484,8 @@ def _docker_ready() -> bool:
 class E2eStacks:
     """The two stacks the e2e stage needs: Newman's at base_url and Selenium's (mail sink) at selenium_url.
 
+    Newman also confirms an email address at selenium_url (PM-AUTH-004).
+
     Stacks that already answer are used as they are. Otherwise compose.test.yml when Docker runs, else throw-away local
     APIs (SQLite, fake AI). Only what this object started is stopped.
     """
@@ -653,12 +655,13 @@ def stage_steps(stage: str, context: Context) -> list[Step]:
             Step("traceability", [python, "scripts/traceability.py"], "LINT-ALL-018"),
         ]
     if stage == "e2e":
+        newman_urls = ["--env-var", f"base_url={context.base_url}", "--env-var", f"mail_url={context.selenium_url}"]
         selenium = ["tests/e2e", "--base-url", context.selenium_url, "--alluredir", "reports/allure-results",
                     "--axe-js", str(context.web / "node_modules" / "axe-core" / "axe.min.js")]  # fmt: skip
         return [
             Step(
                 "newman",
-                ["npm", "run", "-s", "test:api", "--", "--env-var", f"base_url={context.base_url}"],
+                ["npm", "run", "-s", "test:api", "--", *newman_urls],
                 cwd=context.web,
                 junit=reports / "newman" / "junit.xml",
             ),

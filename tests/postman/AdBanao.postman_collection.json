@@ -65,6 +65,18 @@
       "value": ""
     },
     {
+      "key": "email_in_url",
+      "value": ""
+    },
+    {
+      "key": "signup_token",
+      "value": ""
+    },
+    {
+      "key": "email_code",
+      "value": ""
+    },
+    {
       "key": "schema_AdPage",
       "value": "{\"properties\":{\"items\":{\"items\":{\"properties\":{\"approved\":{\"type\":\"boolean\"},\"background\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"copy_source\":{\"type\":\"string\"},\"created_at\":{\"type\":\"string\"},\"cta\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"description\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"headline\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"id\":{\"type\":\"integer\"},\"image_url\":{\"type\":\"string\"},\"language\":{\"type\":\"string\"},\"layout\":{\"anyOf\":[{\"additionalProperties\":true,\"type\":\"object\"},{\"type\":\"null\"}]},\"post\":{\"anyOf\":[{\"additionalProperties\":true,\"type\":\"object\"},{\"type\":\"null\"}]},\"product_id\":{\"type\":\"integer\"},\"product_name\":{\"type\":\"string\"},\"size\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"tagline\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]},\"template\":{\"type\":\"string\"},\"updated_at\":{\"type\":\"string\"}},\"required\":[\"id\",\"product_id\",\"product_name\",\"status\",\"headline\",\"tagline\",\"cta\",\"description\",\"language\",\"size\",\"template\",\"background\",\"copy_source\",\"image_url\",\"approved\",\"created_at\",\"updated_at\"],\"type\":\"object\"},\"type\":\"array\"},\"next_cursor\":{\"anyOf\":[{\"type\":\"string\"},{\"type\":\"null\"}]}},\"required\":[\"items\",\"next_cursor\"],\"type\":\"object\"}"
     },
@@ -112,7 +124,7 @@
   "item": [
     {
       "name": "Auth",
-      "description": "Sign up, who am I, wrong password, sign out (PM-AUTH-*).",
+      "description": "Sign up, who am I, wrong password, sign out, verify an email (PM-AUTH-*). PM-AUTH-004 runs at mail_url, the stack with a mail sink.",
       "item": [
         {
           "name": "PM-AUTH-001 Sign up",
@@ -291,6 +303,199 @@
               "raw": "{{base_url}}/api/v1/users/me",
               "host": [
                 "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Setup: start a sign-up that emails a code (Auth)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"mail_url\")) { pm.execution.skipRequest(); }  // no stack with a mail sink in this environment",
+                  "const address = `pm+${Date.now()}${Math.floor(Math.random() * 1000)}@adbanao.test`;",
+                  "pm.collectionVariables.set(\"email\", address);",
+                  "pm.collectionVariables.set(\"email_in_url\", encodeURIComponent(address));  // a bare + in a query means a space",
+                  "pm.collectionVariables.set(\"password\", \"blue-River-42\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Email is on at mail_url: no account yet, a code is sent.",
+                  "pm.test(\"status 202\", () => pm.response.to.have.status(202));",
+                  "pm.collectionVariables.set(\"signup_token\", pm.response.json().signup_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{mail_url}}/api/v1/auth/signup",
+              "host": [
+                "{{mail_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "signup"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"display_name\": \"Postman Tester\"\n}"
+            }
+          }
+        },
+        {
+          "name": "PM-AUTH-004 Read the emailed code",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"mail_url\")) { pm.execution.skipRequest(); }  // no stack with a mail sink in this environment"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[PM-AUTH-004] status 200\", () => pm.response.to.have.status(200));",
+                  "const code = (pm.response.json().text.match(/\\b\\d{6}\\b/) || [\"\"])[0];",
+                  "pm.test(\"[PM-AUTH-004] the email holds a 6-digit code\", () => pm.expect(code).to.match(/^\\d{6}$/));",
+                  "pm.collectionVariables.set(\"email_code\", code);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mail_url}}/test/mail/latest?to={{email_in_url}}",
+              "host": [
+                "{{mail_url}}"
+              ],
+              "path": [
+                "test",
+                "mail",
+                "latest"
+              ],
+              "query": [
+                {
+                  "key": "to",
+                  "value": "{{email_in_url}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "PM-AUTH-004 Verify email",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"mail_url\")) { pm.execution.skipRequest(); }  // no stack with a mail sink in this environment"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// 201, not 200: the right code is what creates the account.",
+                  "pm.test(\"[PM-AUTH-004] the code is accepted\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"[PM-AUTH-004] schema UserRead\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_UserRead\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{mail_url}}/api/v1/auth/signup/verify",
+              "host": [
+                "{{mail_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "signup",
+                "verify"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"signup_token\": \"{{signup_token}}\",\n  \"code\": \"{{email_code}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "PM-AUTH-004 Me after verifying",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get(\"mail_url\")) { pm.execution.skipRequest(); }  // no stack with a mail sink in this environment"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"[PM-AUTH-004] status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"[PM-AUTH-004] verified true\", () => pm.expect(pm.response.json().needs_email_verification).to.eql(false));",
+                  "pm.test(\"[PM-AUTH-004] email equals variable\", () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get(\"email\").toLowerCase()));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{mail_url}}/api/v1/users/me",
+              "host": [
+                "{{mail_url}}"
               ],
               "path": [
                 "api",

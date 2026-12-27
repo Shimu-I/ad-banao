@@ -196,7 +196,7 @@ One block per finished task. Remove a line when it is done; name the task that w
 - compose.test.yml was never run (no Docker here); verify-e2e used throw-away local APIs. Run `make verify-e2e` once
   with Docker. There is no web container: the API serves web/dist.
 - DNS_FAKE and OAUTH_FAKE_IDP are not in the stack yet (P3, with the sign-up domain checks and Google sign-in).
-- The Newman stack (:8000) keeps email off until PM-AUTH-004 confirms email in the collection (P3).
+- The Newman stack (:8000) keeps email off for good: PM-AUTH-001 expects 201 at once. PM-AUTH-004 runs at :8001 (P3-18).
 - axe reports 16 serious findings (label-content-name-mismatch x14, color-contrast, aria-dialog-name) on 14 scans; the
   SEC-A11Y-001 gate (`--a11y-gate`) is due in P4. Details: reports/e2e/axe-summary.json.
 - create and profile have no language switch; E2E-I18N-001 checks them only for raw keys (P4-11).
@@ -211,7 +211,7 @@ One block per finished task. Remove a line when it is done; name the task that w
   `make verify` if schema drift becomes a problem (needs a LINT case from the user).
 - The OpenAPI-made schemas check required fields and types but not values such as `status` enums (OpenAPI types them
   as plain strings); the requests check the values they care about in separate tests.
-- PM-AUTH-004 (verify email through the mail sink) is P3 and will move Newman to the mail-sink stack (:8001).
+- PM-AUTH-004 (verify email through the mail sink) is done in P3-18; only that case runs at the mail-sink stack (:8001).
 
 ## P1-17 (security pipeline)
 - `make verify-security` passed once with Docker (2026-12-17 09:38): all 12 steps, Trivy and both ZAP scans included.
@@ -463,7 +463,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   that skips tables of later revisions. No expected result changed.
 - `one_time_codes.token_hash` stays for good: links are stored tokens, not signed ones (ADR 0034).
 - The privacy page does not mention the user agent and address digest of a session yet; the wording is the owner's.
-- SEC-AUTHN-004 (common passwords) is due with P3 and has no test yet: P3-18. The same goes for PM-AUTH-004 (verify an email in Postman).
+- SEC-AUTHN-004 (common passwords) and PM-AUTH-004 (verify an email in Postman) are done in P3-18.
 - Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
 
 ## P3-03 Workspaces
@@ -575,3 +575,10 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Proposed rows for docs/testing/integration.md (need human approval; the tests carry IT-STOR-001 for now):
   IT-BKP-001 Restore gives the same database | P3 | back up, restore into an empty database | same rows, indexes, views, bytes; a filled or damaged one refused
   IT-BKP-002 Retention | P3 | 90 nightly backups | 7 days and 4 weeks stay; nothing else in the bucket is touched
+
+## P3-18 Common passwords and PM-AUTH-004
+- PM-AUTH-004 says 200, but the sign-up code answers 201, because it creates the account. The case checks 200 on reading the mail and on
+  `GET /users/me`, which shows the address confirmed. The catalogue row is unchanged.
+- People who already have a common password keep it; sign-in does not ask them to change it.
+- ADMIN_BOOTSTRAP_PASSWORD is not checked against the list: a refusal there could lock the owner out.
+- The catalogue cases of the cut OAuth tasks wait for the user's decision; P3 closes after it.

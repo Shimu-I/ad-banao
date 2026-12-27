@@ -5,6 +5,9 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed (P3-18)
+- Signing up, changing a password and resetting it refuse the 10,000 most common passwords. Existing passwords keep working.
+
 ### Fixed (P2-15)
 - Uploading a profile photo, downloading or restoring a backup and deleting an account no longer hold a database connection while pictures are read, stored or deleted.
 

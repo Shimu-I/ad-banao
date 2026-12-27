@@ -16,6 +16,7 @@ from app.db.models import User  # noqa: E402
 from app.db.session import make_engine, make_sessionmaker  # noqa: E402
 from app.domain.roles import Role, secret_word_problem  # noqa: E402
 from app.domain.security import hash_password, password_problem  # noqa: E402
+from app.providers.common_passwords import common_passwords  # noqa: E402
 
 if creds.app_env() == "production":
     sys.exit("ERROR  setup_admin.py is for your own computer only and refuses to run when APP_ENV=production.")
@@ -28,7 +29,7 @@ if creds.ensure():
 else:
     EMAIL, PASSWORD, SECRET = creds.load()
 
-problem = password_problem(PASSWORD, EMAIL) or secret_word_problem(SECRET, PASSWORD)
+problem = password_problem(PASSWORD, EMAIL, common_passwords()) or secret_word_problem(SECRET, PASSWORD)
 if problem:
     sys.exit(f"ERROR  {problem}  Fix ADBANAO_ADMIN_* in .env.")
 

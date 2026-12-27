@@ -16,7 +16,7 @@ Task P4-12.
 | Code rules | Pure Python: `secrets` for the code and token, SHA-256 (`hashlib`), constant-time compare (`hmac.compare_digest`) | `backend/app/domain/one_time_codes.py` |
 | Pending sign-ups | SQLAlchemy service: start, find, resend, check, finish, forget old | `backend/app/services/pending_signups.py` |
 | Database | PostgreSQL table `pending_signups`, Alembic migration `0010` (adds a table only; `users` is untouched) | `backend/alembic/versions/0010_pending_signups.py`, `backend/app/db/models.py` |
-| Passwords | Salted scrypt (`hashlib.scrypt`), hashed before the row is stored | `backend/app/domain/security.py` |
+| Passwords | Salted scrypt (`hashlib.scrypt`), hashed before the row is stored; the 10,000 most common passwords are refused | `backend/app/domain/security.py` |
 | Address checks | `email-validator` syntax, disposable-domain lists (refreshed weekly by `blocklist.yml`), DNS MX/A lookup, typo hint ("did you mean gmail.com?") | `backend/app/domain/email_policy.py`, `backend/app/services/email_policy.py` |
 | Email text | One template: subject, plain text and HTML | `backend/app/domain/mail_templates.py` |
 | Sending | `httpx` over HTTPS to a **Google Apps Script web app** on the owner's Gmail (`MailApp.sendEmail`); fallbacks: SMTP (`smtplib`), Mailjet API, Brevo API | `backend/app/providers/mail.py` |

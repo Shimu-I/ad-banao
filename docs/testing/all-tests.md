@@ -3155,7 +3155,7 @@ Run it by hand:
 
 ```bash
 make run                                   # API at http://localhost:8000, in another terminal
-cd web && npm run test:api                 # whole collection; reports in reports/newman/index.html
+cd web && npm run test:api -- --env-var mail_url=   # whole collection without PM-AUTH-004, which needs the stack at :8001
 cd web && npx newman run ../tests/postman/AdBanao.postman_collection.json \
   -e ../tests/postman/local.postman_environment.json --folder Ads      # one folder
 ```
@@ -3174,6 +3174,10 @@ smoke_password=...` (the smoke account lives only in your environment, never in 
 | PM-AUTH-003 Sign in wrong password | `POST /api/v1/auth/login` | status 401; schema ErrorBody; body has no stack trace or SQL |
 | PM-AUTH-005 Sign out | `POST /api/v1/auth/logout` | status 204 |
 | PM-AUTH-005 Me after sign out | `GET /api/v1/users/me` | status 401; schema ErrorBody |
+| Setup: start a sign-up that emails a code (Auth) | `POST /api/v1/auth/signup` at `mail_url` | status 202 |
+| PM-AUTH-004 Read the emailed code | `GET /test/mail/latest` at `mail_url` | status 200; the email holds a 6-digit code |
+| PM-AUTH-004 Verify email | `POST /api/v1/auth/signup/verify` at `mail_url` | the code is accepted (201); schema UserRead |
+| PM-AUTH-004 Me after verifying | `GET /api/v1/users/me` at `mail_url` | status 200; verified true; email equals variable |
 
 #### Folder "Email policy"
 
