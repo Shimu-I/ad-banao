@@ -55,7 +55,7 @@ from app.domain.pagination import cut_page
 from app.domain.profile_checks import blocked_for, check_product
 from app.domain.quotas import QuotaKind
 from app.providers import backgrounds
-from app.rendering.drawing import check_choices, render_scene
+from app.rendering.drawing import check_choices, preview_scene, render_scene
 from app.rendering.render import can_read_photo
 from app.rendering.scene import RENDERER_VERSION, SIZES
 from app.repositories import AdRepository, ProductRepository
@@ -64,6 +64,7 @@ from app.schemas.ads import (
     AdCreate,
     AdListQuery,
     AdPage,
+    AdPreview,
     AdRead,
     AdRewrite,
     AdUpdate,
@@ -245,24 +246,31 @@ class AdService:
 
     def edit(self, user_id: int, ad_id: int, command: AdUpdate) -> AdRead:
         """Change the words or the choices and draw the ad again. An approved ad goes back to draft."""
-        changes = command.model_dump(exclude_unset=True)
-        if "layout" in changes:
-            changes["layout"] = command.layout.model_dump(exclude_none=True) if command.layout is not None else None
+        changes = _changes(command)
         with self._units() as uow:
             ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             snapshot = _snapshot(ad)
-            for name in (*TEXT_FIELDS, "size", "template", "language"):
-                if name in changes and changes[name] is None:
-                    raise ValidationFailedError(f"{name} cannot be empty")
             if not changes:
                 return ad_read(ad)
             scene = edited_scene(snapshot.scene, changes, logo_key=ad.product.brand.logo_path)
-        reject_bad_words("ad text", *[changes.get(name) for name in TEXT_FIELDS])
         if command.post is not None:
             reject_bad_words("post text", command.post.texts, command.post.info)
         _check_choices(scene["size"], scene["template"], scene.get("background"))
         edited = _Happened(events.AD_UPDATED, snapshot.product_name, AdEventKind.EDITED)
         return self._save_edit(user_id, snapshot, self._draw(scene), edited)
+
+    def preview(self, user_id: int, command: AdPreview) -> Picture:
+        """A small picture of the ad as edit() would draw it with these changes. Nothing is stored."""
+        changes = _changes(command)
+        changes.pop("ad_id")
+        with self._units() as uow:
+            ad = _owned_ad(uow, scope(uow, user_id), command.ad_id)
+            scene = edited_scene(_snapshot(ad).scene, changes, logo_key=ad.product.brand.logo_path)
+        try:
+            with self._drawing_turn:
+                return Picture(preview_scene(scene, self._storage), "image/png")
+        except SceneError as exc:
+            raise ValidationFailedError(str(exc)) from exc
 
     def rewrite_field(self, user_id: int, ad_id: int, command: AdRewrite) -> AdRead:
         """Ask an AI for new wording of one text and draw the ad again.
@@ -469,6 +477,22 @@ def _snapshot(ad: Ad) -> _Snapshot:
     if version is None or version.scene is None:
         raise ConflictError(NO_SCENE)
     return _Snapshot(ad.id, version.id, dict(version.scene), ad.product.name)
+
+
+def _changes(command: AdUpdate | AdPreview) -> dict[str, Any]:
+    """The fields the user sent, checked the same way for saving and for a preview.
+
+    Raises:
+        ValidationFailedError: A text or choice an ad cannot be without was emptied, or a text has bad words.
+    """
+    changes = command.model_dump(exclude_unset=True)
+    if "layout" in changes:
+        changes["layout"] = command.layout.model_dump(exclude_none=True) if command.layout is not None else None
+    for name in (*TEXT_FIELDS, "size", "template", "language"):
+        if name in changes and changes[name] is None:
+            raise ValidationFailedError(f"{name} cannot be empty")
+    reject_bad_words("ad text", *[changes.get(name) for name in TEXT_FIELDS])
+    return changes
 
 
 def _check_choices(size: str, template: str, background: str | None) -> None:

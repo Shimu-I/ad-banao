@@ -264,6 +264,114 @@
         "title": "AdPage",
         "type": "object"
       },
+      "AdPreview": {
+        "additionalProperties": false,
+        "description": "Draw a saved ad with changes that are not saved. The photo, logo and price are always the ad's own.",
+        "properties": {
+          "ad_id": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Ad Id",
+            "type": "integer"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background"
+          },
+          "cta": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cta"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdLayout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          },
+          "tagline": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tagline"
+          },
+          "template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template"
+          }
+        },
+        "required": [
+          "ad_id"
+        ],
+        "title": "AdPreview",
+        "type": "object"
+      },
       "AdRead": {
         "description": "An ad as the API returns it.",
         "properties": {
@@ -439,6 +547,17 @@
         ],
         "title": "AdRewrite",
         "type": "object"
+      },
+      "AdSize": {
+        "description": "Where the ad will be posted; each size has its own picture dimensions and layout (app/rendering/scene.py).",
+        "enum": [
+          "fb",
+          "ig",
+          "story",
+          "banner"
+        ],
+        "title": "AdSize",
+        "type": "string"
       },
       "AdUpdate": {
         "additionalProperties": false,
@@ -1287,6 +1406,60 @@
         "title": "Analytics",
         "type": "object"
       },
+      "ArchetypeSpec": {
+        "description": "One way to arrange the pieces, with its slots for every size.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "layouts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SlotsSpec"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/AdSize"
+            },
+            "title": "Layouts",
+            "type": "object"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "layouts"
+        ],
+        "title": "ArchetypeSpec",
+        "type": "object"
+      },
+      "BackgroundSpec": {
+        "description": "One picture that can go behind an ad.",
+        "properties": {
+          "image_url": {
+            "title": "Image Url",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "image_url"
+        ],
+        "title": "BackgroundSpec",
+        "type": "object"
+      },
       "Body_restore_from_backup": {
         "properties": {
           "file": {
@@ -2061,6 +2234,28 @@
         "title": "ExtraText",
         "type": "object"
       },
+      "FontSpec": {
+        "description": "One font the renderer has. Letters of a language no font lists come out as empty boxes.",
+        "properties": {
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/Language"
+            },
+            "title": "Languages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "family",
+          "languages"
+        ],
+        "title": "FontSpec",
+        "type": "object"
+      },
       "ForgotPasswordRequest": {
         "description": "Ask for a password reset link.",
         "properties": {
@@ -2389,6 +2584,60 @@
         ],
         "title": "Language",
         "type": "string"
+      },
+      "LimitsSpec": {
+        "description": "Where the renderer stops a user's numbers, in percent of the picture unless said otherwise.",
+        "properties": {
+          "max_extra_text": {
+            "title": "Max Extra Text",
+            "type": "integer"
+          },
+          "max_extras": {
+            "title": "Max Extras",
+            "type": "integer"
+          },
+          "max_font_size": {
+            "title": "Max Font Size",
+            "type": "number"
+          },
+          "max_position": {
+            "title": "Max Position",
+            "type": "number"
+          },
+          "max_zoom": {
+            "title": "Max Zoom",
+            "type": "number"
+          },
+          "min_font_size": {
+            "title": "Min Font Size",
+            "type": "number"
+          },
+          "min_photo_size": {
+            "title": "Min Photo Size",
+            "type": "number"
+          },
+          "min_text_width": {
+            "title": "Min Text Width",
+            "type": "number"
+          },
+          "preview_max_side": {
+            "title": "Preview Max Side",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_position",
+          "min_text_width",
+          "min_photo_size",
+          "min_font_size",
+          "max_font_size",
+          "max_zoom",
+          "max_extras",
+          "max_extra_text",
+          "preview_max_side"
+        ],
+        "title": "LimitsSpec",
+        "type": "object"
       },
       "LoginRequest": {
         "description": "The sign-in form.",
@@ -3393,6 +3642,69 @@
         "title": "ReadinessIssue",
         "type": "object"
       },
+      "RenderSpec": {
+        "description": "What the renderer can draw and where it puts things. The first of each list is the default.",
+        "properties": {
+          "archetypes": {
+            "items": {
+              "$ref": "#/components/schemas/ArchetypeSpec"
+            },
+            "title": "Archetypes",
+            "type": "array"
+          },
+          "backgrounds": {
+            "items": {
+              "$ref": "#/components/schemas/BackgroundSpec"
+            },
+            "title": "Backgrounds",
+            "type": "array"
+          },
+          "fonts": {
+            "items": {
+              "$ref": "#/components/schemas/FontSpec"
+            },
+            "title": "Fonts",
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsSpec"
+          },
+          "renderer_version": {
+            "title": "Renderer Version",
+            "type": "integer"
+          },
+          "sizes": {
+            "items": {
+              "$ref": "#/components/schemas/SizeSpec"
+            },
+            "title": "Sizes",
+            "type": "array"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateSpec"
+            },
+            "title": "Templates",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "renderer_version",
+          "sizes",
+          "archetypes",
+          "templates",
+          "backgrounds",
+          "fonts",
+          "limits"
+        ],
+        "title": "RenderSpec",
+        "type": "object"
+      },
       "ReportCreate": {
         "description": "What a person writes when something goes wrong.",
         "properties": {
@@ -3624,6 +3936,119 @@
         "title": "SignupToken",
         "type": "object"
       },
+      "SizeSpec": {
+        "description": "One picture size, in pixels.",
+        "properties": {
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "key": {
+            "$ref": "#/components/schemas/AdSize"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "width",
+          "height"
+        ],
+        "title": "SizeSpec",
+        "type": "object"
+      },
+      "SlotSpec": {
+        "description": "Where a piece starts, in percent of the picture; the names are those of a saved layout.",
+        "properties": {
+          "fs": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fs"
+          },
+          "h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H"
+          },
+          "w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "W"
+          },
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "SlotSpec",
+        "type": "object"
+      },
+      "SlotsSpec": {
+        "description": "The pieces of an ad and where they start.",
+        "properties": {
+          "button": {
+            "$ref": "#/components/schemas/SlotSpec"
+          },
+          "headline": {
+            "$ref": "#/components/schemas/SlotSpec"
+          },
+          "logo": {
+            "$ref": "#/components/schemas/SlotSpec"
+          },
+          "photo": {
+            "$ref": "#/components/schemas/SlotSpec"
+          },
+          "price": {
+            "$ref": "#/components/schemas/SlotSpec"
+          },
+          "tagline": {
+            "$ref": "#/components/schemas/SlotSpec"
+          }
+        },
+        "required": [
+          "photo",
+          "logo",
+          "headline",
+          "tagline",
+          "price",
+          "button"
+        ],
+        "title": "SlotsSpec",
+        "type": "object"
+      },
       "Stat": {
         "description": "One dashboard number and its change against the previous period.",
         "properties": {
@@ -3653,6 +4078,40 @@
           "change_pct"
         ],
         "title": "Stat",
+        "type": "object"
+      },
+      "TemplateSpec": {
+        "description": "One colour set, as #rrggbb. The accent is behind the price and the button, whose words use the background.",
+        "properties": {
+          "accent": {
+            "title": "Accent",
+            "type": "string"
+          },
+          "background": {
+            "title": "Background",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "background",
+          "text",
+          "accent"
+        ],
+        "title": "TemplateSpec",
         "type": "object"
       },
       "TopUser": {
@@ -9222,6 +9681,194 @@
         "summary": "Restore Product",
         "tags": [
           "products"
+        ]
+      }
+    },
+    "/api/v1/render/background": {
+      "get": {
+        "description": "One of the backgrounds the spec lists.",
+        "operationId": "get_render_background",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "A small copy of the background."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Get Render Background",
+        "tags": [
+          "render"
+        ]
+      }
+    },
+    "/api/v1/render/preview": {
+      "post": {
+        "description": "Draw an ad with changes that are not saved. The words, choices and layout are those of PATCH /ads/{id}.",
+        "operationId": "preview_ad",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdPreview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The ad with the changes, at most 600 pixels on its longer side."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Preview Ad",
+        "tags": [
+          "render"
+        ]
+      }
+    },
+    "/api/v1/render/spec": {
+      "get": {
+        "description": "Sizes, arrangements, colour sets, backgrounds, fonts and limits of the renderer.",
+        "operationId": "get_render_spec",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "if-none-match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderSpec"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "The version named in If-None-Match is still the current one."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Get Render Spec",
+        "tags": [
+          "render"
         ]
       }
     },

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Ad } from "@/legacy/pages/adsApi";
+import { testSpec } from "@/features/editor/testing/spec";
 import { makeEditor } from "./editor";
 
 const AUTOSAVE_PAUSE = 1000; // a little over the pause the page waits after an edit
@@ -10,7 +11,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("saving on the create page", () => {
   it("[REG-036] does not say Saved while a newer edit is still waiting", async () => {
-    const editor = makeEditor(() => {});
+    const editor = makeEditor(() => {}, testSpec);
     editor.s.adId = 1;
     editor.s.phase = "done";
     const answers: Array<() => void> = [];

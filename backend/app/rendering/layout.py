@@ -18,8 +18,14 @@ from dataclasses import dataclass, field
 from typing import Any, TypedDict
 
 ELEMENTS = ("logo", "headline", "tagline", "price", "button")
+# Where a user's numbers stop, all in percent. The render spec tells the editor the same ones.
 MAX_EXTRAS = 6
-_MIN_PHOTO_SIZE = 5  # percent of the canvas; a smaller photo box would be invisible
+MAX_EXTRA_TEXT = 200  # characters
+MAX_POSITION = 95.0  # a piece further out would leave the picture
+MIN_TEXT_WIDTH = 10.0
+MIN_FONT_SIZE, MAX_FONT_SIZE = 1.0, 12.0
+MIN_PHOTO_SIZE = 5.0  # a smaller photo box would be invisible
+MAX_ZOOM = 4.0
 _WIDTH = 2  # index of the width in a [x, y, w(, h)] box
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -76,7 +82,7 @@ def apply_layout(
     for key in ELEMENTS:
         if isinstance(layout.get(key), dict):
             _place_element(key, layout[key], lay[key], ov)
-            size = _num(layout[key].get("fs"), 1.0, 12.0)
+            size = _num(layout[key].get("fs"), MIN_FONT_SIZE, MAX_FONT_SIZE)
             if size is not None:
                 pct[key] = size
     ov.bg_color = _color(layout.get("bg_color"))
@@ -93,9 +99,9 @@ def _place_photo(photo: Mapping[str, Any], box: list[float], ov: Overrides) -> N
         ov.hidden.add("photo")
     for i, key in enumerate(("x", "y", "w", "h")):
         n = _num(photo.get(key), 0, 100)
-        if n is not None and (key in {"x", "y"} or n >= _MIN_PHOTO_SIZE):
+        if n is not None and (key in {"x", "y"} or n >= MIN_PHOTO_SIZE):
             box[i] = n
-    fx, fy, zoom = _num(photo.get("fx"), 0, 100), _num(photo.get("fy"), 0, 100), _num(photo.get("zoom"), 1, 4)
+    fx, fy, zoom = _num(photo.get("fx"), 0, 100), _num(photo.get("fy"), 0, 100), _num(photo.get("zoom"), 1, MAX_ZOOM)
     if (fx, fy, zoom) != (None, None, None):
         ov.photo_focus = (_or(fx, 50.0), _or(fy, 50.0), _or(zoom, 1.0))
 
@@ -104,10 +110,10 @@ def _place_element(key: str, item: Mapping[str, Any], box: list[float], ov: Over
     """Move one piece in place (and widen it, when it has a width), and note whether it is hidden and its colours."""
     if item.get("hidden") is True:
         ov.hidden.add(key)
-    box[0] = _or(_num(item.get("x"), 0, 95), box[0])
-    box[1] = _or(_num(item.get("y"), 0, 95), box[1])
+    box[0] = _or(_num(item.get("x"), 0, MAX_POSITION), box[0])
+    box[1] = _or(_num(item.get("y"), 0, MAX_POSITION), box[1])
     if len(box) > _WIDTH:
-        box[_WIDTH] = _or(_num(item.get("w"), 10, 100), box[_WIDTH])
+        box[_WIDTH] = _or(_num(item.get("w"), MIN_TEXT_WIDTH, 100), box[_WIDTH])
     if color := _color(item.get("color")):
         ov.colors[key] = color
     if key in {"price", "button"} and (fill := _color(item.get("fill"))):
@@ -119,10 +125,10 @@ def _extra(item: object) -> ExtraText | None:
     if not isinstance(item, dict) or not isinstance(item.get("text"), str) or not item["text"].strip():
         return None
     return {
-        "text": item["text"].strip()[:200],
-        "x": _or(_num(item.get("x"), 0, 95), 10),
-        "y": _or(_num(item.get("y"), 0, 95), 50),
-        "w": _or(_num(item.get("w"), 10, 100), 40),
-        "fs": _or(_num(item.get("fs"), 1.0, 12.0), 2.4),
+        "text": item["text"].strip()[:MAX_EXTRA_TEXT],
+        "x": _or(_num(item.get("x"), 0, MAX_POSITION), 10),
+        "y": _or(_num(item.get("y"), 0, MAX_POSITION), 50),
+        "w": _or(_num(item.get("w"), MIN_TEXT_WIDTH, 100), 40),
+        "fs": _or(_num(item.get("fs"), MIN_FONT_SIZE, MAX_FONT_SIZE), 2.4),
         "color": _color(item.get("color")),
     }

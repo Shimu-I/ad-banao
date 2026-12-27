@@ -1,12 +1,9 @@
-/* The ad editor's data: sizes, starting places of the pieces, colour sets, and the rules that turn the editor's pieces
-into the layout the server keeps (and back). Plain functions with no page in them, so they can be tested. */
+/* The ad editor's data: the pieces, and the rules that turn them into the layout the server keeps (and back). Sizes,
+starting places, colour sets and backgrounds come from the server's render spec. Plain functions with no page in them, so they can be tested. */
 
-import bgGingko from "@/legacy/pages/backgrounds/gingko-autumn.jpg";
-import bgTeal from "@/legacy/pages/backgrounds/teal-wash.jpg";
-import bgTricolour from "@/legacy/pages/backgrounds/tricolour-brush.jpg";
-import bgGreenYellow from "@/legacy/pages/backgrounds/green-yellow-wash.jpg";
+import type { AdSize, RenderSpec } from "@/features/editor";
 
-export type Size = "fb" | "ig" | "story" | "banner";
+export type Size = AdSize;
 export type Lang = "en" | "bn";
 export type Phase = "empty" | "generating" | "done";
 
@@ -27,67 +24,6 @@ export interface Piece {
 export type Pieces = Record<string, Piece>;
 export type Texts = Record<string, string>;
 
-export const SZ: Record<Size, { w: number; h: number; n: string }> = {
-  fb: { w: 1200, h: 630, n: "Facebook post" },
-  ig: { w: 1080, h: 1080, n: "Instagram square" },
-  story: { w: 1080, h: 1920, n: "Instagram story" },
-  banner: { w: 1200, h: 300, n: "Banner" },
-};
-type Place = {
-  photo: number[];
-  logo: number[];
-  headline: number[];
-  tagline: number[];
-  price: number[];
-  button: number[];
-};
-const L: Record<Size, Place> = {
-  fb: {
-    photo: [0, 0, 44, 100],
-    logo: [50, 8],
-    headline: [50, 22, 46],
-    tagline: [50, 55, 46],
-    price: [50, 70],
-    button: [74, 74],
-  },
-  ig: {
-    photo: [0, 0, 100, 56],
-    logo: [6, 4],
-    headline: [6, 60, 88],
-    tagline: [6, 75, 88],
-    price: [6, 85],
-    button: [62, 86],
-  },
-  story: {
-    photo: [0, 0, 100, 50],
-    logo: [8, 3],
-    headline: [8, 54, 84],
-    tagline: [8, 69, 84],
-    price: [8, 80],
-    button: [8, 90],
-  },
-  banner: {
-    photo: [0, 0, 24, 100],
-    logo: [27, 10],
-    headline: [27, 28, 42],
-    tagline: [27, 64, 42],
-    price: [74, 18],
-    button: [74, 60],
-  },
-};
-const S: Record<Size, Record<string, number>> = {
-  fb: { logo: 2.4, headline: 4.2, tagline: 2.4, price: 3.4, button: 2.2 },
-  ig: { logo: 3.4, headline: 6, tagline: 3.4, price: 5, button: 3.2 },
-  story: { logo: 4, headline: 7.4, tagline: 4, price: 6, button: 4 },
-  banner: { logo: 1.8, headline: 3, tagline: 1.8, price: 3, button: 1.8 },
-};
-export const TPL = [
-  { n: "Forest", bg: "#1d4a37", fg: "#f6f0e4", ac: "#8cc9a2" },
-  { n: "Cream", bg: "#f6f0e4", fg: "#12221b", ac: "#1d4a37" },
-  { n: "Sunrise", bg: "#f4c95d", fg: "#3b2300", ac: "#b4440e" },
-  { n: "Midnight", bg: "#101f2e", fg: "#f3f6fa", ac: "#6fb7ff" },
-  { n: "Sage", bg: "#dcebe0", fg: "#12221b", ac: "#2f6b4f" },
-];
 export const UNSUP = ["best in bangladesh", "বাংলাদেশের সেরা", "number 1", "#1", "cheapest"];
 export const SHORT: Record<Size, string> = { fb: "Facebook", ig: "Square", story: "Story", banner: "Banner" };
 export const SYM: Record<string, string> = { BDT: "৳", USD: "$", EUR: "€", GBP: "£", INR: "₹" };
@@ -107,15 +43,7 @@ export const PIECES: Record<string, string> = {
   price: "Price",
   button: "Button",
 };
-/** Backgrounds the user can choose; -1 means the plain colour of the chosen colour set. Nothing is picked for them. */
-export const BGS = [
-  { n: "Autumn leaves", k: "autumn-leaves", u: bgGingko },
-  { n: "Teal wash", k: "teal-wash", u: bgTeal },
-  { n: "Tricolour brush", k: "tricolour-brush", u: bgTricolour },
-  { n: "Green and yellow", k: "green-yellow", u: bgGreenYellow },
-];
 export const MAX_UNDO = 10; // at most 10 steps back, and so at most 10 forward
-export const MAX_EXTRAS = 6;
 
 export const isText = (k: string) => ["headline", "tagline", "button"].includes(k) || k.startsWith("ex_");
 export const isExtra = (k: string) => k.startsWith("ex_");
@@ -123,15 +51,15 @@ export const isExtra = (k: string) => k.startsWith("ex_");
 export const digits = (s: string, lang: Lang) =>
   lang === "bn" ? String(s).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[+d]) : String(s);
 
-/** The pieces in their starting places for one size. */
-export function startPieces(size: Size): Pieces {
-  const l = L[size],
-    s = S[size];
-  const els: Pieces = { photo: { x: l.photo[0], y: l.photo[1], w: l.photo[2], h: l.photo[3] } };
-  (["logo", "headline", "tagline", "price", "button"] as const).forEach(
-    (k) => (els[k] = { x: l[k][0], y: l[k][1], w: l[k][2] || null, fs: s[k] }),
+/** The pieces in their starting places for one size, as the server's renderer has them. */
+export function startPieces(spec: RenderSpec, size: Size): Pieces {
+  const slots = spec.archetypes[0].layouts[size];
+  return Object.fromEntries(
+    Object.entries(slots).map(([k, { x, y, w, h, fs }]) => [
+      k,
+      k === "photo" ? { x, y, w, h: h ?? undefined } : { x, y, w: w || null, fs: fs ?? undefined },
+    ]),
   );
-  return els;
 }
 
 /** The first risky phrase in the words that the user did not allow, if any. */

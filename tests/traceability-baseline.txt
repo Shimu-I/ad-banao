@@ -65,3 +65,9 @@ tests/e2e/test_session.py  # TODO(P1-25): written in P4-04; its row (E2E-AUTH-00
 web/src/shared/api/errorSentence.test.ts  # TODO(P1-25): written in P4-04; its row (UT-WEB-018) is proposed in docs/agent/P1-25-proposed-cases.md
 web/src/features/home/adDemo.test.ts  # TODO(P1-25): written in P4-05; its row (UT-WEB-019) is proposed in docs/agent/P1-25-proposed-cases.md
 web/src/features/home/home.test.tsx  # TODO(P1-25): written in P4-05; its row (UT-WEB-020) is proposed in docs/agent/P1-25-proposed-cases.md
+backend/tests/unit/test_render_preview.py  # TODO(P1-25): written in P4-06; its row (UT-RND-017) is proposed in docs/agent/P1-25-proposed-cases.md
+backend/tests/unit/test_render_spec.py  # TODO(P1-25): written in P4-06; its row (UT-RND-018) is proposed in docs/agent/P1-25-proposed-cases.md
+backend/tests/api/test_api_render.py  # TODO(P1-25): written in P4-06; its row (API-RND-001 and 002) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/features/editor/preview.test.ts  # TODO(P1-25): written in P4-06; its row (UT-WEB-021) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/pages/create/picture.test.tsx  # TODO(P1-25): written in P4-06; its row (UT-WEB-021) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/features/editor/renderSpec.test.tsx  # TODO(P1-25): written in P4-06; its row (UT-WEB-022) is proposed in docs/agent/P1-25-proposed-cases.md

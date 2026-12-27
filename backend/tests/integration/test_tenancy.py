@@ -112,6 +112,8 @@ def _call(client, route, ids, **headers):
     kwargs = dict(BODIES.get(operation, {}))
     if operation == "create_product":
         kwargs = {"json": {"brand_id": ids["brand_id"], "name": "Another product"}}
+    if operation == "preview_ad":
+        kwargs = {"json": {"ad_id": ids["ad_id"]}}
     return client.request(method.upper(), path.format(**ids), headers=headers, **kwargs)
 
 

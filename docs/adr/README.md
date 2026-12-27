@@ -44,6 +44,8 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0037](0037-dropping-the-old-columns.md) | The old columns and tables go in three revisions that stop before anything is lost | Proposed (P3-11) |
 | [0038](0038-frontend-structure-and-eslint.md) | The web app is split into app, features and shared, and ESLint checks the borders | Proposed (P4-01) |
 | [0039](0039-design-system-on-native-elements.md) | The design system uses the browser's own elements | Proposed (P4-03) |
+| [0040](0040-sign-in-pages-and-route-guards.md) | One cached answer decides who is signed in, and the router checks it before a page opens | Proposed (P4-04) |
+| [0041](0041-render-spec-and-server-previews.md) | The renderer describes itself, and the editor shows its pictures | Proposed (P4-06) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

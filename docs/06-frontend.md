@@ -35,7 +35,7 @@ Phase P4 rebuilds these as React features on a shared design system and removes 
 | `app/` | Router, providers, error boundary, layout | `shared/`, a feature's `index.ts` |
 | `features/<name>/` | One part of the product: `api.ts` (hooks), `components/`, `routes/`, tests, and `index.ts`, its only public file | itself, `shared/`, another feature's `index.ts`; the old folders until P4-12 |
 | `shared/` | `ui/` (design system), `api/` (client, errors, CSRF), `lib/`, `i18n/`, `testing/` (helpers for tests) | `shared/` |
-| `components/`, `legacy/`, `pages/` | Old code, replaced page by page (P4-06 to P4-12); `legacy/shell.css` holds what the old pages share | anything |
+| `components/`, `legacy/`, `pages/` | Old code, replaced page by page (P4-07 to P4-12); `legacy/shell.css` holds what the old pages share | anything |
 
 A feature lists its pages in `routes/index.ts`; `app/router.tsx` puts the lists together. The home and
 sign-in pages are new; the other routes still load the old pages. `api.ts` and `components/` appear in a feature with its first hook or component. Decision record:
@@ -59,6 +59,14 @@ sign-in pages are new; the other routes still load the old pages. `api.ts` and `
 - The API checks every request itself; a guard only spares the person a page that would fail.
 
 Decision record: [ADR 0040](adr/0040-sign-in-pages-and-route-guards.md).
+
+### The picture of an ad
+
+- The server draws every ad; no page draws one itself. Sizes, places, colours, backgrounds and limits come from the render spec:
+  `RenderSpecGate` in `features/editor` loads it before the editor opens.
+- `createPreviewer` asks for a new picture 300 ms after the last change, one at a time. When that fails, the saved picture is shown.
+
+Decision record: [ADR 0041](adr/0041-render-spec-and-server-previews.md).
 
 ### Import rules
 

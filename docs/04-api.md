@@ -34,7 +34,7 @@ has this body, also those of unknown addresses, the CSRF and size checks and bug
 | `conflict` | 409 | Clashes with the current state |
 | `too_large` | 413 | The request body is over the limit (13 MB: the largest photo plus the form); refused before it is read |
 | `validation_error` | 422 | The request does not match the schema; `details` is the list of problems, field by field |
-| `rate_limited` | 429 | Too many tries, or today's AI backgrounds are used up; `Retry-After` says how many seconds to wait. Sign-in, sign-up, code, password reset and AI routes are limited per address and per account ([ADR 0020](adr/0020-rate-limits-in-postgres.md)) |
+| `rate_limited` | 429 | Too many tries, or today's AI backgrounds are used up; `Retry-After` says how many seconds to wait. Sign-in, sign-up, code, password reset, AI and preview routes are limited per address and per account ([ADR 0020](adr/0020-rate-limits-in-postgres.md)) |
 | `unavailable` | 503 | A dependency (database, provider) is down |
 | `internal_error` | 500 | A bug: generic message to the client, cause and stack trace only in the log |
 
@@ -88,6 +88,7 @@ names its `operation_id` (snake_case, unique); the generated web client uses the
 | Brands | `POST`/`GET /brands`, `GET`/`PATCH /brands/{id}`, `POST /brands/{id}/archive`, `/restore`, `GET`/`POST /brands/{id}/logo` |
 | Products | `POST`/`GET /products`, `GET`/`PATCH /products/{id}`, archive, restore, `POST /products/{id}/image`, `GET /products/{id}/photo`, `GET /products/{id}/readiness`, `POST /products/{id}/generate-copy` |
 | Ads | `POST /products/{id}/ads`, `GET /ads`, `GET`/`PATCH /ads/{id}`, `GET /ads/{id}/image`, `POST /ads/{id}/rewrite` |
+| Render | `GET /render/spec` (sizes, arrangements with their slots in percent, colour sets, backgrounds, fonts, limits; no sign-in; `ETag` and 304), `GET /render/background?key=` (a small copy, for choosing), `POST /render/preview` (`ad_id` and the changes of `PATCH /ads/{id}`: a PNG of at most 600 pixels, nothing is stored; 150 in 5 minutes per person) ([ADR 0041](adr/0041-render-spec-and-server-previews.md)) |
 | AI background | `GET /ai/backgrounds` (moods), `POST /ads/{id}/ai-background`, `GET /ads/{id}/background` |
 | Jobs | `GET /jobs/{id}`: `status`, then `result` (`ad_id`, `content_hash`) or `error` (`status`, `code`, `message`, `details`, as the request would have answered). Made by sending `Prefer: respond-async` with `POST /products/{id}/ads`, `PATCH /ads/{id}`, `POST /ads/{id}/rewrite` or `POST /ads/{id}/ai-background`: the answer is then 202 `{job_id, status}`. Without that header they answer with the ad, as before |
 | Checks and approval | `POST /ads/{id}/verify`, `GET /ads/{id}/verification`, `POST /ads/{id}/approve` (409 `not_verified` unless the latest check run is current and verified), `GET /ads/{id}/download` (409 `not_approved` unless the current version is approved) |

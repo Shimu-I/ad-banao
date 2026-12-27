@@ -13,6 +13,7 @@ import {
 
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
 import { ReportIssue } from "@/components/ReportIssue";
+import { MissingLettersNotice, RenderSpecGate, type RenderSpec } from "@/features/editor";
 import { go } from "@/shared/lib/nav";
 import { knownUser, logout, me, type User } from "@/features/auth";
 import { API_BASE } from "@/shared/api/client";
@@ -21,21 +22,7 @@ import css from "@/legacy/pages/create.css?raw";
 import { PLATFORMS } from "@/legacy/pages/postText";
 import { makeEditor, type Editor, type FormField } from "./create/editor";
 import { CreateGuide } from "./create/CreateGuide";
-import {
-  BGS,
-  CURRENCIES,
-  digits,
-  FIELDS,
-  isExtra,
-  isText,
-  PIECES,
-  SHORT,
-  SYM,
-  SZ,
-  TPL,
-  type Piece,
-  type Size,
-} from "./create/model";
+import { CURRENCIES, digits, FIELDS, isExtra, isText, PIECES, SHORT, SYM } from "./create/model";
 
 const FONTS = [
   "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap",
@@ -106,8 +93,8 @@ const IdleIcon = () => (
   </svg>
 );
 
-/** The product photo inside its frame, moved and zoomed as the user set it, or a drawn stand-in before there is one. */
-function PhotoArt({ ed, focus }: { ed: Editor; focus?: Piece }) {
+/** The product photo in the form, or a drawn stand-in before there is one. */
+function PhotoArt({ ed }: { ed: Editor }) {
   const { s } = ed;
   if (!s.photoUrl)
     return (
@@ -126,31 +113,9 @@ function PhotoArt({ ed, focus }: { ed: Editor; focus?: Piece }) {
         <ellipse cx="50" cy="74" rx="16" ry="3" fill="rgba(0,0,0,.15)" />
       </svg>
     );
-  const src = s.cutKept || s.photoUrl;
-  if (focus && (focus.fx != null || focus.fy != null || (focus.zoom ?? 0) > 1)) {
-    const z = focus.zoom || 1,
-      fx = focus.fx ?? 50,
-      fy = focus.fy ?? 50;
-    return (
-      <img
-        src={src}
-        alt="Your product photo"
-        draggable={false}
-        style={{
-          position: "absolute",
-          width: `${z * 100}%`,
-          height: `${z * 100}%`,
-          left: `${-(z - 1) * fx}%`,
-          top: `${-(z - 1) * fy}%`,
-          objectFit: "cover",
-          objectPosition: `${fx}% ${fy}%`,
-        }}
-      />
-    );
-  }
   return (
     <img
-      src={src}
+      src={s.cutKept || s.photoUrl}
       alt="Your product photo"
       draggable={false}
       style={{ width: "100%", height: "100%", objectFit: "cover" }}
@@ -161,14 +126,14 @@ function PhotoArt({ ed, focus }: { ed: Editor; focus?: Piece }) {
 const CORNERS = ["tl", "tr", "bl", "br"] as const;
 const cornerCursor = (c: string) => (c === "tl" || c === "br" ? "nwse-resize" : "nesw-resize");
 
-/** The ad itself, drawn from the editor's pieces. */
-function AdCanvas({ ed }: { ed: Editor }) {
+/** The server's picture of the ad, with a see-through handle over each piece to select, move, resize and type in it. */
+function AdCanvas({ ed, spec }: { ed: Editor; spec: RenderSpec }) {
   const { s } = ed;
-  const z = SZ[s.size],
-    t = TPL[s.tpl],
-    r = z.w / z.h;
+  const z = spec.sizes.find((size) => size.key === s.size) ?? spec.sizes[0],
+    t = spec.templates[s.tpl],
+    r = z.width / z.height;
   const style = {
-    "--ar": `${z.w} / ${z.h}`,
+    "--ar": `${z.width} / ${z.height}`,
     "--rr": r,
     "--cw": `max(16rem, calc((100svh / var(--z, 1) - 24rem) * ${r}))`,
     fontFamily: s.lang === "bn" ? "'Hind Siliguri'" : "'DM Sans'",
@@ -194,10 +159,12 @@ function AdCanvas({ ed }: { ed: Editor }) {
     const els = s.els,
       p = els.photo,
       showPhoto = !p.hidden,
-      bgc = s.bgColor || t.bg,
-      wide = (p.w ?? 0) < 100,
+      paper = s.bgColor || t.background,
+      picture = ed.picture(),
       selPhoto = s.sel === "photo";
-    const col = (k: string) => els[k].color || t.fg;
+    /** The colours of the words while someone types over the picture. */
+    const typing = (k: string, ink: string, ground: string) =>
+      ({ "--ink": els[k].color || ink, "--ground": els[k].fill || ground }) as CSSProperties;
     const ed_ = (k: string, text: ReactNode) => (
       <span className="ed" data-ed={k} key={`${k}-${s.editGen}`}>
         {text}
@@ -221,7 +188,7 @@ function AdCanvas({ ed }: { ed: Editor }) {
             width: e.w ? `${e.w}%` : "max-content",
             fontSize: `${e.fs}cqw`,
             ...st,
-            ...(on ? { outline: `2px dashed ${t.ac}`, outlineOffset: "5px" } : {}),
+            ...(on ? { outline: `2px dashed ${t.accent}`, outlineOffset: "5px" } : {}),
           }}
         >
           {children}
@@ -244,25 +211,10 @@ function AdCanvas({ ed }: { ed: Editor }) {
     const orig = s.form.orig.trim();
     inner = (
       <>
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            background: !ed.hasBg() ? bgc : `url('${ed.bgUrl()}') center/cover, ${bgc}`,
-          }}
-        />
-        {/* with a picture behind the ad, a soft panel of the colour keeps the words readable (same rule as the server) */}
-        {ed.hasBg() && s.panelOn && (
-          <div
-            style={{
-              position: "absolute",
-              left: `${wide && showPhoto ? p.x + (p.w ?? 0) : 0}%`,
-              top: `${wide ? 0 : showPhoto ? p.y + (p.h ?? 0) : 0}%`,
-              right: 0,
-              bottom: 0,
-              background: `${bgc}e0`,
-            }}
-          />
+        {picture ? (
+          <img className="cv-pic" data-testid="ad-picture" src={picture} alt="Your ad" draggable={false} />
+        ) : (
+          <div className="cv-gen" />
         )}
         {showPhoto && (
           <div
@@ -275,11 +227,10 @@ function AdCanvas({ ed }: { ed: Editor }) {
               height: `${p.h}%`,
               overflow: "hidden",
               ...(selPhoto
-                ? { outline: `3px dashed ${t.ac}`, outlineOffset: "-3px", cursor: "move", touchAction: "none" }
+                ? { outline: `3px dashed ${t.accent}`, outlineOffset: "-3px", cursor: "move", touchAction: "none" }
                 : {}),
             }}
           >
-            <PhotoArt ed={ed} focus={p} />
             {selPhoto &&
               CORNERS.map((c) => (
                 <i
@@ -304,44 +255,32 @@ function AdCanvas({ ed }: { ed: Editor }) {
             <img
               src={s.logoUrl}
               alt="Logo"
-              style={{ display: "block", height: "2.6em", maxWidth: "30cqw", objectFit: "contain" }}
+              style={{ opacity: 0, display: "block", height: "2.6em", maxWidth: "30cqw", objectFit: "contain" }}
             />,
           )}
         {box("headline", ed_("headline", s.txt.headline), {
-          color: col("headline"),
+          ...typing("headline", t.text, paper),
           fontWeight: 700,
           lineHeight: 1.15,
         })}
-        {box("tagline", ed_("tagline", s.txt.tagline), { color: col("tagline"), lineHeight: 1.3 })}
+        {box("tagline", ed_("tagline", s.txt.tagline), { ...typing("tagline", t.text, paper), lineHeight: 1.3 })}
         {box(
           "price",
           <>
-            {orig && (
-              <s style={{ fontSize: ".6em", opacity: 0.75, marginRight: ".4em" }}>
-                {SYM[s.form.cur] + digits(orig, s.lang)}
-              </s>
-            )}
+            {orig && <s style={{ fontSize: ".6em", marginRight: ".4em" }}>{SYM[s.form.cur] + digits(orig, s.lang)}</s>}
             {ed_("price", ed.priceStr())}
             <small style={{ fontSize: ".5em", marginLeft: ".4em", fontWeight: 500 }}>{s.form.unit}</small>
           </>,
-          {
-            background: els.price.fill || t.ac,
-            color: els.price.color || t.bg,
-            padding: ".3em .7em",
-            borderRadius: ".5em",
-            fontWeight: 700,
-          },
+          { ...typing("price", t.background, t.accent), padding: ".3em .7em", fontWeight: 700 },
         )}
         {box("button", ed_("button", s.txt.button), {
-          background: els.button.fill || t.ac,
-          color: els.button.color || t.bg,
+          ...typing("button", t.background, t.accent),
           padding: ".5em 1.1em",
-          borderRadius: ".6em",
           fontWeight: 700,
         })}
         {Object.keys(els)
           .filter(isExtra)
-          .map((k) => box(k, ed_(k, s.txt[k]), { color: col(k), fontWeight: 500, lineHeight: 1.3 }))}
+          .map((k) => box(k, ed_(k, s.txt[k]), { ...typing(k, t.text, paper), fontWeight: 500, lineHeight: 1.3 }))}
       </>
     );
   }
@@ -566,13 +505,13 @@ const FIRST_PANEL: PanelView = {
   delOpen: false,
 };
 
-function panelOf(ed: Editor, prev: PanelView): PanelView {
+function panelOf(ed: Editor, spec: RenderSpec, prev: PanelView): PanelView {
   const { s } = ed;
   const sel = s.sel,
     e = sel ? s.els[sel] : undefined,
     tx = !!(sel && e && (isText(sel) || sel === "price")),
     pic = sel === "photo",
-    T = TPL[s.tpl],
+    T = spec.templates[s.tpl],
     fillable = sel === "price" || sel === "button";
   return {
     tx,
@@ -582,9 +521,9 @@ function panelOf(ed: Editor, prev: PanelView): PanelView {
     delText: !sel ? "" : isExtra(sel) ? "Delete this text" : "Delete " + (PIECES[sel] || "piece").toLowerCase(),
     noSel: !sel,
     size: tx && e ? (e.fs ?? "") : prev.size,
-    color: tx && e ? e.color || (fillable ? T.bg : T.fg) : prev.color,
-    fill: tx && e && fillable ? e.fill || T.ac : prev.fill,
-    bgColor: s.bgColor || T.bg,
+    color: tx && e ? e.color || (fillable ? T.background : T.text) : prev.color,
+    fill: tx && e && fillable ? e.fill || T.accent : prev.fill,
+    bgColor: s.bgColor || T.background,
     bgClear: !!s.bgColor,
     ph: pic
       ? {
@@ -646,9 +585,13 @@ const LayerList = ({ ed }: { ed: Editor }) => {
 
 /** The ad maker at /next/create: product form, the ad and its editor, its checks, Approve and Download. */
 export function Create() {
+  return <RenderSpecGate>{(spec) => <CreatePage spec={spec} />}</RenderSpecGate>;
+}
+
+function CreatePage({ spec }: { spec: RenderSpec }) {
   usePageChrome({ title: "Create an ad – AdBanao", css, fonts: FONTS });
   const [, repaint] = useReducer((n: number) => n + 1, 0);
-  const [ed] = useState(() => makeEditor(() => repaint()));
+  const [ed] = useState(() => makeEditor(() => repaint(), spec));
   const { s } = ed;
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [user, setUser] = useState<User | null>(() => knownUser());
@@ -695,6 +638,7 @@ export function Create() {
     document.addEventListener("visibilitychange", hide);
     return () => {
       live = false;
+      ed.dropPreview(); // nobody would see it
       document.removeEventListener("visibilitychange", hide);
     };
   }, [ed, s]);
@@ -773,10 +717,10 @@ export function Create() {
     : null;
 
   // While someone types straight into a piece, the ad is left alone: redrawing it would throw the cursor away.
-  if (!s.typingIn || !canvasEl.current) canvasEl.current = <AdCanvas ed={ed} />;
+  if (!s.typingIn || !canvasEl.current) canvasEl.current = <AdCanvas ed={ed} spec={spec} />;
   // The piece list and the editing panel change only once an ad exists, as on the old page.
   if (s.phase === "done" && !s.typingIn) {
-    panelRef.current = panelOf(ed, panelRef.current);
+    panelRef.current = panelOf(ed, spec, panelRef.current);
     layersRef.current = <LayerList ed={ed} />;
   }
   const pv = panelRef.current;
@@ -1168,8 +1112,8 @@ export function Create() {
                     <input
                       id="tpSize"
                       type="range"
-                      min="1"
-                      max="12"
+                      min={spec.limits.min_font_size}
+                      max={spec.limits.max_font_size}
                       step=".1"
                       value={pv.size}
                       {...slider((v) => selEl && (selEl.fs = v))}
@@ -1333,21 +1277,21 @@ export function Create() {
                   title="Plain colour"
                   onClick={() => ed.setBg(-1)}
                 >
-                  <span className="bg-sw" style={{ background: TPL[s.tpl].bg }} />
+                  <span className="bg-sw" style={{ background: spec.templates[s.tpl].background }} />
                   Colour
                 </button>
-                {BGS.map((b, i) => (
+                {spec.backgrounds.map((b, i) => (
                   <button
                     type="button"
                     className="bg-opt"
                     data-b={i}
-                    key={b.k}
+                    key={b.key}
                     aria-pressed={i === s.bg}
-                    title={b.n}
+                    title={b.label}
                     onClick={() => ed.setBg(i)}
                   >
-                    <span className="bg-sw" style={{ background: `url('${b.u}') center/cover` }} />
-                    {b.n}
+                    <span className="bg-sw" style={{ background: `url('${b.image_url}') center/cover` }} />
+                    {b.label}
                   </button>
                 ))}
               </div>
@@ -1538,31 +1482,31 @@ export function Create() {
             <div className="cr-card cr-canvas-card">
               <div className="cr-bar">
                 <div id="tpls" className="tpls" role="group" aria-label="Colours">
-                  {TPL.map((t, i) => (
+                  {spec.templates.map((t, i) => (
                     <button
                       type="button"
-                      key={t.n}
+                      key={t.key}
                       data-t={i}
                       data-testid={`template-${i}`}
                       aria-pressed={i === s.tpl}
-                      aria-label={`${t.n} colors`}
-                      title={t.n}
-                      style={{ background: t.bg }}
+                      aria-label={`${t.label} colors`}
+                      title={t.label}
+                      style={{ background: t.background }}
                       onClick={() => ed.setTemplate(i)}
                     >
-                      <b style={{ background: t.ac }} />
+                      <b style={{ background: t.accent }} />
                     </button>
                   ))}
                 </div>
                 <div id="sizes" className="sizes" role="group" aria-label="Size">
-                  {(Object.entries(SZ) as Array<[Size, (typeof SZ)[Size]]>).map(([k, z]) => (
+                  {spec.sizes.map(({ key: k, width, height }) => (
                     <button
                       type="button"
                       className="chip-btn"
                       key={k}
                       data-s={k}
                       aria-pressed={k === s.size}
-                      title={`${z.w}×${z.h}`}
+                      title={`${width}×${height}`}
                       onClick={() => ed.setSize(k)}
                     >
                       {SHORT[k]}
@@ -1595,6 +1539,13 @@ export function Create() {
                 </div>
               </div>
               <div className="cv-wrap">{canvasEl.current}</div>
+              <MissingLettersNotice
+                spec={spec}
+                language={s.lang}
+                words={Object.keys(s.txt)
+                  .filter(isText)
+                  .map((k) => s.txt[k])}
+              />
               <p id="progress" className="progress" hidden={s.progress == null} aria-live="polite">
                 {s.progress}
               </p>

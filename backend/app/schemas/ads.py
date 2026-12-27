@@ -114,15 +114,26 @@ class AdAiBackground(BaseModel):
     mood: str
 
 
-class AdUpdate(_AdText):
-    """Only what is sent is changed. Send "background": null to go back to the plain colour."""
+class _AdLook(_AdText):
+    """The changes that show in the picture."""
 
     size: str | None = None
     template: str | None = None
     background: str | None = None
-    language: Language | None = None
     layout: AdLayout | None = None
+
+
+class AdUpdate(_AdLook):
+    """Only what is sent is changed. Send "background": null to go back to the plain colour."""
+
+    language: Language | None = None
     post: PostInfo | None = None
+
+
+class AdPreview(_AdLook):
+    """Draw a saved ad with changes that are not saved. The photo, logo and price are always the ad's own."""
+
+    ad_id: DbId
 
 
 class AdRewrite(BaseModel):

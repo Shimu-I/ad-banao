@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { testSpec } from "@/features/editor/testing/spec";
 import { buildLayout, computeChecks, digits, findClaim, loadLayout, startPieces, stripClaims } from "./model";
 
 describe("the ad editor's model", () => {
   it("a saved layout comes back as the same pieces", () => {
-    const els = startPieces("ig");
+    const els = startPieces(testSpec, "ig");
     els.headline.x = 12.5;
     els.price.fill = "#ff0000";
     els.tagline.hidden = true;
@@ -15,7 +16,7 @@ describe("the ad editor's model", () => {
     const layout = buildLayout(els, txt, false, "#abcdef");
     expect(layout.extras).toEqual([{ id: "abc", text: "Extra", x: 10, y: 88, w: 40, fs: 2.6, color: "#123456" }]);
 
-    const back = startPieces("ig");
+    const back = startPieces(testSpec, "ig");
     const backTxt = { headline: "H", tagline: "T", button: "B", desc: "D" } as Record<string, string>;
     expect(loadLayout(layout, back, backTxt)).toEqual({ panelOn: false, bgColor: "#abcdef" });
     expect(back.headline.x).toBe(12.5);
@@ -27,7 +28,7 @@ describe("the ad editor's model", () => {
   });
 
   it("hidden or empty extra texts are not saved", () => {
-    const els = startPieces("fb");
+    const els = startPieces(testSpec, "fb");
     els.ex_a = { x: 1, y: 1, w: 40, fs: 2, hidden: true };
     els.ex_b = { x: 1, y: 1, w: 40, fs: 2 };
     const layout = buildLayout(

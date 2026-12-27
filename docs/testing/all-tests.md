@@ -1091,6 +1091,53 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_render_preview.py`
+
+**What it checks:** A preview is the finished picture made smaller: compared with every golden picture, with long words and moved pieces.
+
+**Tests:** 4 test functions. **Case IDs:** none yet (UT-RND-017 proposed).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_render_preview.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_render_preview.py::test_a_preview_is_its_golden_picture_made_smaller" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_preview_is_its_golden_picture_made_smaller`: A preview is its golden picture made smaller
+- `test_shortened_words_and_moved_pieces_are_the_same_in_the_preview`: Shortened words and moved pieces are the same in the preview
+- `test_no_side_of_a_preview_is_longer_than_the_limit`: No side of a preview is longer than the limit
+- `test_a_limit_above_the_real_size_does_not_enlarge_the_picture`: A limit above the real size does not enlarge the picture
+
+</details>
+
+#### `backend/tests/unit/test_render_spec.py`
+
+**What it checks:** The render spec equals the renderer's own sizes, slots, colours, limits, fonts and backgrounds, and its version follows its content.
+
+**Tests:** 7 test functions. **Case IDs:** none yet (UT-RND-018 proposed).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_render_spec.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_render_spec.py::test_sizes_and_colour_sets_are_the_renderers_own" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_sizes_and_colour_sets_are_the_renderers_own`: Sizes and colour sets are the renderers own
+- `test_every_slot_is_where_the_renderer_puts_the_piece`: Every slot is where the renderer puts the piece
+- `test_the_limits_are_where_the_renderer_stops`: The limits are where the renderer stops
+- `test_the_fonts_say_which_languages_they_can_draw`: The fonts say which languages they can draw
+- `test_the_version_follows_the_content`: The version follows the content
+- `test_every_background_has_a_small_picture`: Every background has a small picture
+- `test_a_background_that_is_not_listed_is_not_found`: A background that is not listed is not found
+
+</details>
+
 #### `backend/tests/unit/test_render_cases.py`
 
 **What it checks:** The UT-RND catalogue cases: long headlines fit or shorten, layouts are clamped, a hidden price is not drawn.
@@ -1704,6 +1751,34 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 - `test_an_out_of_range_number_is_refused`: An out of range number is refused (16 cases; REG-014)
 - `test_an_out_of_range_user_id_is_refused`: An out of range user id is refused (3 cases; REG-014)
 - `test_an_out_of_range_brand_id_in_a_body_is_refused`: An out of range brand id in a body is refused (REG-014)
+
+</details>
+
+#### `backend/tests/api/test_api_render.py`
+
+**What it checks:** The render spec with its cache headers, the background pictures, and previews: what they show, refuse, limit and never store.
+
+**Tests:** 10 test functions. **Case IDs:** none yet (API-RND-001 and 002 proposed).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_render.py -v
+.venv/bin/python -m pytest "backend/tests/api/test_api_render.py::test_the_spec_is_kept_by_the_browser_and_asked_for_again_by_its_version" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_spec_is_kept_by_the_browser_and_asked_for_again_by_its_version`: The spec is kept by the browser and asked for again by its version
+- `test_every_background_of_the_spec_has_its_picture`: Every background of the spec has its picture
+- `test_a_preview_shows_the_change_and_saves_nothing`: A preview shows the change and saves nothing
+- `test_a_preview_is_what_saving_the_same_change_draws`: A preview is what saving the same change draws
+- `test_a_preview_without_changes_shows_the_saved_ad`: A preview without changes shows the saved ad
+- `test_an_approval_survives_a_preview`: An approval survives a preview
+- `test_a_change_that_cannot_be_saved_has_no_preview`: A change that cannot be saved has no preview
+- `test_words_that_cannot_be_saved_have_no_preview`: Words that cannot be saved have no preview
+- `test_a_preview_needs_the_ads_own_workspace`: A preview needs the ads own workspace
+- `test_previews_have_a_limit_of_their_own`: Previews have a limit of their own
 
 </details>
 
@@ -2833,6 +2908,29 @@ npx vitest run src/pages/Terms.test.tsx -t "says what the site is, who is respon
 
 </details>
 
+#### `web/src/pages/create/picture.test.tsx`
+
+**What it checks:** The picture on the create page: saved first, preview after a change, saved again when a preview is refused.
+
+**Tests:** 5. **Case IDs:** none yet (UT-WEB-021 proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/pages/create/picture.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- the picture on the create page: shows the saved picture first, and the server's preview after a change
+- the picture on the create page: puts a handle over each piece where the spec says
+- the picture on the create page: warns about Bangla letters on the ad, not about those in the description, which is no part of it
+- the picture on the create page: never stretches a picture of another size
+- the picture on the create page: goes back to the saved picture when a preview is refused
+
+</details>
+
 #### `web/src/pages/create/model.test.ts`
 
 **What it checks:** The ad editor model: saved layouts round-trip, hidden extra texts are not saved, risky claims found and fixed, Bangla digits.
@@ -2890,6 +2988,54 @@ npx vitest run src/app/router.test.ts -t "goes forward when the next page is dee
 cd web
 npx vitest run src/app/guards.test.tsx
 ```
+
+#### `web/src/features/editor/preview.test.ts`
+
+**What it checks:** When the editor asks for a new picture: after 300 ms, one at a time, newest state only, and what happens on failure.
+
+**Tests:** 5. **Case IDs:** none yet (UT-WEB-021 proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/preview.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- the preview of the ad: asks 300 ms after the last change, once, with the newest state
+- the preview of the ad: draws one picture at a time, and then only the newest state
+- the preview of the ad: does not ask again for a state that is already in the picture, or when there is no ad
+- the preview of the ad: tells the editor about a failure and tries again with the next change
+- the preview of the ad: forgets answers and changes from before it was dropped
+
+</details>
+
+#### `web/src/features/editor/renderSpec.test.tsx`
+
+**What it checks:** Loading the render spec, the preview request, and the notice about Bangla letters.
+
+**Tests:** 7. **Case IDs:** none yet (UT-WEB-022 proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/renderSpec.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- the render spec: opens the editor when it has arrived
+- the render spec: says when it could not be loaded, and tries again on request
+- drawPreview: sends the ad with its changes and gives back the picture
+- the notice about missing letters: a Bangla ad
+- the notice about missing letters: Bangla words on an English ad
+- the notice about missing letters: an English ad with the taka sign
+- the notice about missing letters: a renderer that has the letters
+
+</details>
 
 #### `web/src/features/home/adDemo.test.ts`
 

@@ -199,6 +199,8 @@ export const en = {
   "ui.hidePassword": "Hide password",
   "ui.close": "Close",
   "ui.dismiss": "Close this message",
+  "editor.missingLetters":
+    "Bangla letters cannot be drawn in the picture yet. They show as empty boxes, in the downloaded file too. English words work.",
   "ui.loading": "Loading",
   "ui.retry": "Try again",
   "ui.error.body": "This part could not be loaded. Check your connection and try again.",

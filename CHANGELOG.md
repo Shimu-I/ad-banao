@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed (P4-06)
+- The ad on the Create page is now the server's own picture, the one that is downloaded, drawn again 300 ms after each change. Before, the browser drew a look-alike with other line breaks.
+- Moving a piece moves its outline; the picture follows when it is drawn.
+
+### Added (P4-06)
+- `GET /render/spec`, `GET /render/background` and `POST /render/preview`.
+- A notice that Bangla letters cannot be drawn in the picture yet. They always came out as empty boxes in the file; the page now shows it too.
+
 ### Changed (P4-05)
 - The home page has the new design system: DM Sans and Noto Sans Bengali, larger touch targets, and full use by keyboard. Its layout, artwork and motion stay.
 - The footer says that what you make is saved in your account (before: that nothing is saved), and links to the Terms and the Privacy notice.

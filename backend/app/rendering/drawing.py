@@ -10,7 +10,7 @@ from app.domain.ads import SceneError
 from app.domain.ai_background import KEY_PATTERN
 from app.domain.records import BlobStore
 from app.rendering.backgrounds import BACKGROUNDS, load_background
-from app.rendering.render import render_ad
+from app.rendering.render import PREVIEW_MAX_SIDE, render, render_ad
 from app.rendering.scene import SIZES, TEMPLATES, AdScene
 
 
@@ -41,26 +41,38 @@ def render_scene(scene: dict[str, Any], storage: BlobStore) -> bytes:
     Raises:
         SceneError: A choice is unknown, or the photo or the AI background is missing from storage.
     """
+    return render_ad(_ad_scene(scene, storage))
+
+
+def preview_scene(scene: dict[str, Any], storage: BlobStore) -> bytes:
+    """Draw the scene as a small PNG: the picture render_scene() makes, scaled down.
+
+    Raises:
+        SceneError: As for render_scene().
+    """
+    return render(_ad_scene(scene, storage), max_side=PREVIEW_MAX_SIDE).png
+
+
+def _ad_scene(scene: dict[str, Any], storage: BlobStore) -> AdScene:
+    """The saved scene with its pictures fetched, ready for the renderer."""
     check_choices(scene["size"], scene["template"], scene.get("background"))
     photo = storage.get(scene["photo_key"]) if scene.get("photo_key") else None
     if photo is None:
         raise SceneError("The product photo is missing. Add the photo again.")
     background = _background_bytes(scene.get("background"), storage)
     logo = storage.get(scene["logo_key"]) if scene.get("logo_key") else None
-    return render_ad(
-        AdScene(
-            headline=scene["headline"],
-            tagline=scene["tagline"],
-            cta=scene["cta"],
-            price=scene["price"],
-            brand_name=scene["brand_name"],
-            original_price=scene.get("original_price", ""),
-            unit=scene.get("unit", ""),
-            size=scene["size"],
-            template=scene["template"],
-            photo=photo,
-            background=background,
-            logo=logo,
-            layout=scene.get("layout"),
-        )
+    return AdScene(
+        headline=scene["headline"],
+        tagline=scene["tagline"],
+        cta=scene["cta"],
+        price=scene["price"],
+        brand_name=scene["brand_name"],
+        original_price=scene.get("original_price", ""),
+        unit=scene.get("unit", ""),
+        size=scene["size"],
+        template=scene["template"],
+        photo=photo,
+        background=background,
+        logo=logo,
+        layout=scene.get("layout"),
     )

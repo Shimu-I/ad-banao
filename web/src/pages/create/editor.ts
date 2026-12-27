@@ -15,20 +15,18 @@ import {
   type Verification,
 } from "@/legacy/pages/adsApi";
 import { prepareForUpload } from "@/legacy/pages/photoPrep";
+import { createPreviewer, drawPreview, type PreviewChange, type RenderSpec } from "@/features/editor";
 import { buildPost, PLATFORMS, type PlatformId } from "@/legacy/pages/postText";
 import {
-  BGS,
   buildLayout,
   computeChecks,
   digits,
   isExtra,
   loadLayout,
-  MAX_EXTRAS,
   MAX_UNDO,
   startPieces,
   stripClaims,
   SYM,
-  TPL,
   type Lang,
   type Phase,
   type Pieces,
@@ -70,7 +68,7 @@ interface Pan {
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null;
 
-export function makeEditor(paint: () => void) {
+export function makeEditor(paint: () => void, spec: RenderSpec) {
   const api = createAdsApi(); // the server: brand, product, photo and ad
 
   const s = {
@@ -105,7 +103,7 @@ export function makeEditor(paint: () => void) {
     cutBusy: false,
     cutMsg: "",
     txt: { headline: "", tagline: "", button: "", desc: "" } as Texts,
-    els: startPieces("fb") as Pieces,
+    els: startPieces(spec, "fb") as Pieces,
     hist: [] as string[],
     hi: -1,
     progress: null as string | null,
@@ -123,6 +121,8 @@ export function makeEditor(paint: () => void) {
     saveMsg: "",
     saveBad: false,
     savedPic: null as string | null,
+    savedSize: "fb" as Size,
+    preview: null as { url: string; size: Size } | null, // the ad with changes that are not saved yet
     toast: "",
     toastOn: false,
     typingIn: false, // true while someone types straight into a piece: redrawing then would throw the cursor away
@@ -141,10 +141,9 @@ export function makeEditor(paint: () => void) {
   let lastTap: { k: string; t: number } | null = null;
 
   const priceStr = () => SYM[s.form.cur] + digits(s.form.price.trim(), s.lang);
-  const hasBg = () => s.bg >= 0 || !!s.bgAi;
-  const bgKey = () => s.bgAi || (s.bg < 0 ? null : BGS[s.bg].k);
-  const bgUrl = () =>
-    s.bgAi && s.adId != null ? api.backgroundUrl(s.adId, s.bgAi.slice(-20)) : s.bg >= 0 ? BGS[s.bg].u : "";
+  const bgKey = () => s.bgAi || (s.bg < 0 ? null : spec.backgrounds[s.bg].key);
+  const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v));
+  const place = (v: number) => clamp(v, 0, spec.limits.max_position);
   const busy = () => !!saveTimer || s.checking || s.approving || s.exporting;
   const approval = () =>
     approvalState({ phase: s.phase, adId: s.adId, report: s.report, approved: s.approved, busy: busy() });
@@ -158,6 +157,26 @@ export function makeEditor(paint: () => void) {
       paint();
     }, 2600);
     paint();
+  }
+
+  /* ---------- the picture: always drawn by the server, so the ad on the page is the ad in the file ---------- */
+  const previewer = createPreviewer<PreviewChange>({
+    read: () => (s.phase === "done" && s.adId != null ? { ad_id: s.adId, ...adLook() } : null),
+    draw: drawPreview,
+    show: (url, change) => {
+      s.preview = { url, size: change.size as Size };
+      paint();
+    },
+    // The saved picture takes its place: saving draws the ad too, and says so when it cannot.
+    fail: () => {
+      s.preview = null;
+      paint();
+    },
+  });
+  /** The picture of the ad in its present size; null while the first one in a new size is drawn. */
+  function picture(): string | null {
+    if (s.preview) return s.preview.size === s.size ? s.preview.url : null;
+    return s.savedSize === s.size ? s.savedPic : null;
   }
 
   /* ---------- history ---------- */
@@ -253,6 +272,7 @@ export function makeEditor(paint: () => void) {
   /* ---------- every edit ---------- */
   function edited(silent = false) {
     refreshPost();
+    previewer.ask();
     scheduleSave();
     if (s.report) s.report = { ...s.report, current: false };
     if (s.approved) {
@@ -270,6 +290,25 @@ export function makeEditor(paint: () => void) {
   }
   function setSavedPic(ad: Ad) {
     s.savedPic = api.imageUrl(ad.id, ad.updated_at);
+    s.savedSize = ad.size as Size;
+  }
+  /** Show the saved picture: the ad was just drawn by something else than an edit here. */
+  function dropPreview() {
+    previewer.drop();
+    s.preview = null;
+  }
+  /** The words and choices that show in the picture, as the server takes them. */
+  function adLook() {
+    const words = Object.entries({ headline: s.txt.headline, tagline: s.txt.tagline, cta: s.txt.button })
+      .map(([k, v]) => [k, (v || "").trim()])
+      .filter(([, v]) => v); // an empty box is not sent, the server keeps the old words
+    return {
+      size: s.size,
+      template: spec.templates[s.tpl].key,
+      background: bgKey(),
+      layout: buildLayout(s.els, s.txt, s.panelOn, s.bgColor) as PreviewChange["layout"],
+      ...(Object.fromEntries(words) as { headline?: string; tagline?: string; cta?: string }),
+    };
   }
   function scheduleSave() {
     if (!s.adId || s.phase !== "done" || s.creating) return;
@@ -286,24 +325,12 @@ export function makeEditor(paint: () => void) {
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = null;
     const mine = ++saveSeq;
+    const description = (s.txt.desc || "").trim();
     const body: Record<string, unknown> = {
-      size: s.size,
-      template: TPL[s.tpl].n.toLowerCase(),
-      background: bgKey(),
-      layout: buildLayout(s.els, s.txt, s.panelOn, s.bgColor),
+      ...adLook(),
       post: buildPostSaved(),
+      ...(description ? { description } : {}),
     };
-    (
-      [
-        ["headline", "headline"],
-        ["tagline", "tagline"],
-        ["cta", "button"],
-        ["description", "desc"],
-      ] as const
-    ).forEach(([k, f]) => {
-      const v = (s.txt[f] || "").trim();
-      if (v) body[k] = v;
-    }); // an empty box is not sent, the server keeps the old words
     try {
       const ad = await api.updateAd(s.adId, body);
       if (mine !== saveSeq) return;
@@ -349,6 +376,7 @@ export function makeEditor(paint: () => void) {
 
   /* ---------- the draft on the server ---------- */
   function applyAd(ad: Ad) {
+    dropPreview();
     s.adId = ad.id;
     s.productId = ad.product_id;
     s.copySource = ad.copy_source;
@@ -360,18 +388,18 @@ export function makeEditor(paint: () => void) {
     };
     s.size = ad.size as Size;
     s.tpl = Math.max(
-      TPL.findIndex((t) => t.n.toLowerCase() === ad.template),
+      spec.templates.findIndex((t) => t.key === ad.template),
       0,
     );
     s.bgAi = ad.background && ad.background.startsWith("ai:") ? ad.background : null;
-    s.bg = BGS.findIndex((b) => b.k === ad.background);
+    s.bg = spec.backgrounds.findIndex((b) => b.key === ad.background);
     s.lang = ad.language;
     document.documentElement.lang = s.lang === "bn" ? "bn" : "en";
     s.phase = "done";
     s.approved = !!ad.approved;
     s.report = null;
     s.sel = null;
-    s.els = startPieces(s.size);
+    s.els = startPieces(spec, s.size);
     s.panelOn = true;
     s.bgColor = null;
     const l = loadLayout(ad.layout, s.els, s.txt);
@@ -456,7 +484,7 @@ export function makeEditor(paint: () => void) {
       if (s.photoFile) await api.uploadPhoto(product.id, await prepareForUpload(s.photoFile));
       const ad = await api.createAd(product.id, {
         size: s.size,
-        template: TPL[s.tpl].n.toLowerCase(),
+        template: spec.templates[s.tpl].key,
         background: bgKey(),
         language: s.lang,
       });
@@ -466,7 +494,7 @@ export function makeEditor(paint: () => void) {
       void runChecks();
       toast(
         s.cutKept
-          ? "Draft saved. The saved picture uses your original photo; the cut-out only shows in the preview for now."
+          ? "Draft saved. The ad uses your original photo; the cut-out is not part of it yet."
           : "Draft saved to your account.",
       );
     } catch (e) {
@@ -597,6 +625,7 @@ export function makeEditor(paint: () => void) {
         await api.uploadLogo(brand.id, f);
         s.logoFile = null;
         await saveNow();
+        dropPreview();
         setSave("Logo saved.");
       } catch (err) {
         setSave("Could not save the logo: " + errorText(err), true);
@@ -689,8 +718,8 @@ export function makeEditor(paint: () => void) {
       toast("Create your ad first.");
       return;
     }
-    if (Object.keys(s.els).filter(isExtra).length >= MAX_EXTRAS) {
-      toast("You can add up to 6 extra texts.");
+    if (Object.keys(s.els).filter(isExtra).length >= spec.limits.max_extras) {
+      toast(`You can add up to ${spec.limits.max_extras} extra texts.`);
       return;
     }
     const k = "ex_" + Date.now().toString(36) + extraN++;
@@ -722,7 +751,7 @@ export function makeEditor(paint: () => void) {
   }
   function setSize(k: Size) {
     s.size = k;
-    s.els = startPieces(k);
+    s.els = startPieces(spec, k);
     s.sel = null;
     edited();
     commit();
@@ -745,6 +774,7 @@ export function makeEditor(paint: () => void) {
       s.bgAi = ad.background;
       s.bg = -1;
       edited(true);
+      dropPreview();
       setSavedPic(ad);
       commit();
       toast("New background made by AI.");
@@ -847,7 +877,7 @@ export function makeEditor(paint: () => void) {
     if (!el) {
       const ph = target.closest<HTMLElement>("[data-photo]");
       if (ph && s.sel === "photo") {
-        const im = ph.querySelector("img"),
+        const im = $("thumb")?.querySelector("img"), // the same photo, whose own size the picture does not tell
           r = ph.getBoundingClientRect();
         if (im && im.naturalWidth) {
           const z = s.els.photo.zoom || 1,
@@ -899,6 +929,7 @@ export function makeEditor(paint: () => void) {
       pan.moved = true;
       if (pan.ex > 1) s.els.photo.fx = Math.max(0, Math.min(100, pan.fx - (dx / pan.ex) * 100));
       if (pan.ey > 1) s.els.photo.fy = Math.max(0, Math.min(100, pan.fy - (dy / pan.ey) * 100));
+      previewer.ask();
       paint();
       return;
     }
@@ -907,6 +938,7 @@ export function makeEditor(paint: () => void) {
       dx = ((e.clientX - drag.sx) / drag.r.width) * 100,
       dy = ((e.clientY - drag.sy) / drag.r.height) * 100;
     drag.moved = true;
+    previewer.ask();
     if (drag.pc && drag.o) {
       const o = drag.o,
         c = drag.pc,
@@ -934,8 +966,8 @@ export function makeEditor(paint: () => void) {
         wpx = drag.wpx!,
         nw = Math.max(24, wpx + sgn * (e.clientX - drag.sx)),
         f = nw / wpx;
-      E.fs = Math.max(1, Math.min(12, drag.ofs! * f));
-      if (drag.ow) E.w = Math.max(5, Math.min(100, drag.ow * f));
+      E.fs = clamp(drag.ofs! * f, spec.limits.min_font_size, spec.limits.max_font_size);
+      if (drag.ow) E.w = clamp(drag.ow * f, spec.limits.min_text_width, 100);
       const grow = ((nw - wpx) / drag.r.width) * 100,
         growY = ((drag.hpx! * f - drag.hpx!) / drag.r.height) * 100;
       E.x = drag.c[1] === "l" ? Math.max(0, drag.ox! - grow) : drag.ox!;
@@ -943,8 +975,8 @@ export function makeEditor(paint: () => void) {
       paint();
       return;
     }
-    E.x = Math.max(0, Math.min(95, drag.ox! + dx));
-    E.y = Math.max(0, Math.min(95, drag.oy! + dy));
+    E.x = place(drag.ox! + dx);
+    E.y = place(drag.oy! + dy);
     paint();
   }
   function pointerUp() {
@@ -996,8 +1028,8 @@ export function makeEditor(paint: () => void) {
     if (m) {
       e.preventDefault();
       s.sel = k;
-      s.els[k].x = Math.max(0, Math.min(95, s.els[k].x + m[0]));
-      s.els[k].y = Math.max(0, Math.min(95, s.els[k].y + m[1]));
+      s.els[k].x = place(s.els[k].x + m[0]);
+      s.els[k].y = place(s.els[k].y + m[1]);
       edited();
       commit();
     } else if ((e.key === "Enter" || e.key === " ") && s.sel !== k) {
@@ -1104,8 +1136,8 @@ export function makeEditor(paint: () => void) {
     s,
     api,
     priceStr,
-    hasBg,
-    bgUrl,
+    picture,
+    dropPreview,
     approval,
     localIssues,
     cutShown,

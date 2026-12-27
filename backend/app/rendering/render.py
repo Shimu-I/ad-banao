@@ -24,6 +24,7 @@ from app.rendering.scene import FONT_PCT, LAYOUTS, SIZES, TEMPLATES, AdScene
 
 FONT_FILE = Path(__file__).parent / "fonts" / "DMSans-Variable.ttf"
 SCALE = 2
+PREVIEW_MAX_SIDE = 600  # pixels: sharp enough to edit on, and a tenth of the bytes of the finished picture
 MIN_SHRINK = 0.55
 _PROBE_SIDE = 64  # pixels: large enough to decode the whole file, small enough to be quick
 _FULL_WIDTH = 100  # percent: a photo this wide leaves no room beside it for the panel
@@ -184,8 +185,11 @@ def can_read_photo(photo: bytes) -> bool:
     return True
 
 
-def render(scene: AdScene) -> RenderResult:
+def render(scene: AdScene, max_side: int | None = None) -> RenderResult:
     """Draw the scene; the photo bytes are only cropped, never changed.
+
+    With max_side the picture comes out smaller, for a preview. It is drawn exactly like the finished one and only
+    scaled down further at the end: on a smaller canvas the words would wrap and shrink differently.
 
     Several pictures at once can use up a small server's memory: the caller decides how many run (see AdService).
     """
@@ -197,7 +201,7 @@ def render(scene: AdScene) -> RenderResult:
     page.draw_button(page.draw_price())
     for extra in page.changes.extras:
         page.draw_extra(extra)
-    return RenderResult(page.png(), tuple(page.warnings))
+    return RenderResult(page.png(max_side), tuple(page.warnings))
 
 
 def render_ad(scene: AdScene) -> bytes:
@@ -396,9 +400,12 @@ class _Page:
         for number, line in enumerate(lines):
             self.draw.text((left, top + number * line_height), line, font=font, fill=ink)
 
-    def png(self) -> bytes:
-        """The canvas scaled down to the ad's real size."""
+    def png(self, max_side: int | None = None) -> bytes:
+        """The canvas scaled down to the ad's real size, or further, until its longer side is max_side."""
         width, height, _ = SIZES[self.scene.size]
+        if max_side is not None and max_side < max(width, height):
+            ratio = max_side / max(width, height)
+            width, height = round(width * ratio), round(height * ratio)
         out = io.BytesIO()
         self.image.resize((width, height), Image.Resampling.LANCZOS).save(out, format="PNG")
         return out.getvalue()

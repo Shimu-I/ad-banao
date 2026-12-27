@@ -614,3 +614,13 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - What the sample ad checks (price, claims, typos) is a small copy for show; the real checks are the server's.
 - The example pictures in web/public/img keep their hashed names; P4-06 deletes the backgrounds the render spec replaces.
 - Terms and Privacy are wider than the window at 1920 px (scroll width 2160), as before; they are rebuilt with P4-12.
+
+## P4-06 Render spec and previews
+- Existing tests edited, approved by the user (2026-12-27); no expected result changed: one route added to the limited list in test_api_rate_limits.py, a body
+  for the new route in test_tenancy.py, and the render spec as set-up in Create.test.tsx, create/editor.test.ts and create/model.test.ts.
+- The renderer has no Bangla letters: they are empty boxes in the file, and now also in the editor, with a notice (user decision, 2026-12-27).
+  The notice goes by itself when P5-05 adds a font with "bn" to `build_spec`.
+- The handle of a taka price is a little narrower than the badge: the renderer writes "Tk" for the sign (P5-05).
+- Each pause while editing draws twice, for the preview and for saving; P4-07 can save less often. Not measured on the small online server.
+- The spec has one arrangement ("classic"); P5-06 adds more. The editor uses the first one.
+- The new API and web cases are proposed in P1-25-proposed-cases.md.

@@ -758,6 +758,18 @@ summary small {
   touch-action: none;
   user-select: none;
 }
+/* The words are in the picture underneath; the handles only take the clicks. */
+.cv [data-el] {
+  color: transparent;
+}
+.cv-pic {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
 .cv [data-el]:active {
   cursor: grabbing;
 }
@@ -777,8 +789,9 @@ summary small {
 }
 .cv [data-el] .ed[contenteditable]:not([contenteditable="false"]) {
   cursor: text;
+  color: var(--ink);
   caret-color: currentColor;
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--ground);
 }
 .cv-empty,
 .cv-gen {

@@ -1165,6 +1165,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/render/background": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Render Background
+     * @description One of the backgrounds the spec lists.
+     */
+    get: operations["get_render_background"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/render/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Preview Ad
+     * @description Draw an ad with changes that are not saved. The words, choices and layout are those of PATCH /ads/{id}.
+     */
+    post: operations["preview_ad"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/render/spec": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Render Spec
+     * @description Sizes, arrangements, colour sets, backgrounds, fonts and limits of the renderer.
+     */
+    get: operations["get_render_spec"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/reports": {
     parameters: {
       query?: never;
@@ -1494,6 +1554,29 @@ export interface components {
       next_cursor: string | null;
     };
     /**
+     * AdPreview
+     * @description Draw a saved ad with changes that are not saved. The photo, logo and price are always the ad's own.
+     */
+    AdPreview: {
+      /** Ad Id */
+      ad_id: number;
+      /** Background */
+      background?: string | null;
+      /** Cta */
+      cta?: string | null;
+      /** Description */
+      description?: string | null;
+      /** Headline */
+      headline?: string | null;
+      layout?: components["schemas"]["AdLayout"] | null;
+      /** Size */
+      size?: string | null;
+      /** Tagline */
+      tagline?: string | null;
+      /** Template */
+      template?: string | null;
+    };
+    /**
      * AdRead
      * @description An ad as the API returns it.
      */
@@ -1558,6 +1641,12 @@ export interface components {
        */
       field: "headline" | "tagline" | "cta" | "description";
     };
+    /**
+     * AdSize
+     * @description Where the ad will be posted; each size has its own picture dimensions and layout (app/rendering/scene.py).
+     * @enum {string}
+     */
+    AdSize: "fb" | "ig" | "story" | "banner";
     /**
      * AdUpdate
      * @description Only what is sent is changed. Send "background": null to go back to the plain colour.
@@ -1843,6 +1932,32 @@ export interface components {
       users_without_ads: number;
       /** Wau */
       wau: number;
+    };
+    /**
+     * ArchetypeSpec
+     * @description One way to arrange the pieces, with its slots for every size.
+     */
+    ArchetypeSpec: {
+      /** Key */
+      key: string;
+      /** Label */
+      label: string;
+      /** Layouts */
+      layouts: {
+        [key: string]: components["schemas"]["SlotsSpec"];
+      };
+    };
+    /**
+     * BackgroundSpec
+     * @description One picture that can go behind an ad.
+     */
+    BackgroundSpec: {
+      /** Image Url */
+      image_url: string;
+      /** Key */
+      key: string;
+      /** Label */
+      label: string;
     };
     /** Body_restore_from_backup */
     Body_restore_from_backup: {
@@ -2159,6 +2274,16 @@ export interface components {
       y: number;
     };
     /**
+     * FontSpec
+     * @description One font the renderer has. Letters of a language no font lists come out as empty boxes.
+     */
+    FontSpec: {
+      /** Family */
+      family: string;
+      /** Languages */
+      languages: components["schemas"]["Language"][];
+    };
+    /**
      * ForgotPasswordRequest
      * @description Ask for a password reset link.
      */
@@ -2307,6 +2432,30 @@ export interface components {
      * @enum {string}
      */
     Language: "en" | "bn";
+    /**
+     * LimitsSpec
+     * @description Where the renderer stops a user's numbers, in percent of the picture unless said otherwise.
+     */
+    LimitsSpec: {
+      /** Max Extra Text */
+      max_extra_text: number;
+      /** Max Extras */
+      max_extras: number;
+      /** Max Font Size */
+      max_font_size: number;
+      /** Max Position */
+      max_position: number;
+      /** Max Zoom */
+      max_zoom: number;
+      /** Min Font Size */
+      min_font_size: number;
+      /** Min Photo Size */
+      min_photo_size: number;
+      /** Min Text Width */
+      min_text_width: number;
+      /** Preview Max Side */
+      preview_max_side: number;
+    };
     /**
      * LoginRequest
      * @description The sign-in form.
@@ -2658,6 +2807,27 @@ export interface components {
       severity: string;
     };
     /**
+     * RenderSpec
+     * @description What the renderer can draw and where it puts things. The first of each list is the default.
+     */
+    RenderSpec: {
+      /** Archetypes */
+      archetypes: components["schemas"]["ArchetypeSpec"][];
+      /** Backgrounds */
+      backgrounds: components["schemas"]["BackgroundSpec"][];
+      /** Fonts */
+      fonts: components["schemas"]["FontSpec"][];
+      limits: components["schemas"]["LimitsSpec"];
+      /** Renderer Version */
+      renderer_version: number;
+      /** Sizes */
+      sizes: components["schemas"]["SizeSpec"][];
+      /** Templates */
+      templates: components["schemas"]["TemplateSpec"][];
+      /** Version */
+      version: string;
+    };
+    /**
      * ReportCreate
      * @description What a person writes when something goes wrong.
      */
@@ -2782,6 +2952,47 @@ export interface components {
       signup_token: string;
     };
     /**
+     * SizeSpec
+     * @description One picture size, in pixels.
+     */
+    SizeSpec: {
+      /** Height */
+      height: number;
+      key: components["schemas"]["AdSize"];
+      /** Label */
+      label: string;
+      /** Width */
+      width: number;
+    };
+    /**
+     * SlotSpec
+     * @description Where a piece starts, in percent of the picture; the names are those of a saved layout.
+     */
+    SlotSpec: {
+      /** Fs */
+      fs?: number | null;
+      /** H */
+      h?: number | null;
+      /** W */
+      w?: number | null;
+      /** X */
+      x: number;
+      /** Y */
+      y: number;
+    };
+    /**
+     * SlotsSpec
+     * @description The pieces of an ad and where they start.
+     */
+    SlotsSpec: {
+      button: components["schemas"]["SlotSpec"];
+      headline: components["schemas"]["SlotSpec"];
+      logo: components["schemas"]["SlotSpec"];
+      photo: components["schemas"]["SlotSpec"];
+      price: components["schemas"]["SlotSpec"];
+      tagline: components["schemas"]["SlotSpec"];
+    };
+    /**
      * Stat
      * @description One dashboard number and its change against the previous period.
      */
@@ -2792,6 +3003,22 @@ export interface components {
       previous: number;
       /** Value */
       value: number;
+    };
+    /**
+     * TemplateSpec
+     * @description One colour set, as #rrggbb. The accent is behind the price and the button, whose words use the background.
+     */
+    TemplateSpec: {
+      /** Accent */
+      accent: string;
+      /** Background */
+      background: string;
+      /** Key */
+      key: string;
+      /** Label */
+      label: string;
+      /** Text */
+      text: string;
     };
     /**
      * TopUser
@@ -5724,6 +5951,137 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["ProductRead"];
         };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  get_render_background: {
+    parameters: {
+      query: {
+        key: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A small copy of the background. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/jpeg": string;
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  preview_ad: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AdPreview"];
+      };
+    };
+    responses: {
+      /** @description The ad with the changes, at most 600 pixels on its longer side. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/png": string;
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  get_render_spec: {
+    parameters: {
+      query?: never;
+      header?: {
+        "if-none-match"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RenderSpec"];
+        };
+      };
+      /** @description The version named in If-None-Match is still the current one. */
+      304: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description The request is not valid; `error.details` names the problems. */
       422: {

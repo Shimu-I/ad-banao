@@ -57,6 +57,8 @@ EMAIL_CODE = Limit("auth:code", per_ip=Rate(20, _FIVE_MINUTES), per_account=Rate
 PASSWORD_RESET = Limit("auth:password-reset", per_ip=Rate(10, _FIVE_MINUTES), per_account=Rate(5, _FIVE_MINUTES))
 # Mobile networks put many people behind one address, so the shared limit is wider than one person's.
 AI = Limit("ai", per_ip=Rate(60, _FIVE_MINUTES), per_account=Rate(20, _FIVE_MINUTES))
+# The editor asks at most once per pause in the typing: one every two seconds for five minutes is steady work.
+PREVIEW = Limit("render:preview", per_ip=Rate(600, _FIVE_MINUTES), per_account=Rate(150, _FIVE_MINUTES))
 
 
 def network_of(address: str) -> str:

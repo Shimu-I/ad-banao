@@ -17,6 +17,7 @@ function resourceKeys<Name extends string>(name: Name) {
  */
 export const queryKeys = {
   me: ["me"] as const,
+  renderSpec: ["render-spec"] as const,
   brands: resourceKeys("brands"),
   products: resourceKeys("products"),
   ads: resourceKeys("ads"),
