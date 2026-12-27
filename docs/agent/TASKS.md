@@ -89,7 +89,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P3-18 | done | P3-02 | Refuse the 10,000 most common passwords (local list); Postman case for a verified email; the user decides what happens to the catalogue cases of the cut OAuth tasks | SEC-AUTHN-004, PM-AUTH-004 |
 | P4-01 | done | P2-14 | Frontend architecture: app/features/shared, ESLint boundaries, Prettier | lint boundaries |
 | P4-02 | done | P4-01 | Generated OpenAPI client + Query hooks + error handling | contract test in CI |
-| P4-03 | todo | P4-01 | Design system tokens and base components; Bangla fonts; dark mode | component tests, axe |
+| P4-03 | done | P4-01 | Design system tokens and base components; Bangla fonts; dark mode | component tests, axe |
 | P4-04 | wip | P4-02 | Auth pages and route guards; remove AdBanaoAuth global | e2e auth |
 | P4-05 | wip | P4-03 | Home page in React; delete home.ts/home.html | visual check |
 | P4-06 | todo | P4-02 | Render spec API + server previews; delete duplicated constants/assets | preview == download test |

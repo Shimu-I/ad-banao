@@ -23,6 +23,8 @@
     "test:api:live": "newman run ../tests/postman/AdBanao.postman_collection.json --working-dir ../tests/postman --reporters cli,junit,htmlextra -e ../tests/postman/live.postman_environment.json --folder Smoke --timeout-request 60000 --reporter-junit-export ../reports/newman-live/junit.xml --reporter-htmlextra-export ../reports/newman-live/index.html"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^6.0.0",
+    "@fontsource-variable/noto-sans-bengali": "^6.0.0",
     "@hookform/resolvers": "^7.0.10",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "^1.170.46",

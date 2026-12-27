@@ -52,3 +52,7 @@ web/src/pages/create/model.test.ts  # TODO(P1-25): written in the React migratio
 web/src/app/ErrorBoundary.test.tsx  # TODO(P1-25): written in P4-01; its rows are proposed in docs/agent/P1-25-proposed-cases.md
 web/src/app/routes.test.ts  # TODO(P1-25): written in P4-01; its rows are proposed in docs/agent/P1-25-proposed-cases.md
 web/src/shared/api/queryKeys.test.ts  # TODO(P1-25): written in P4-02; its row is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/shared/ui/tokens.test.ts  # TODO(P1-25): written in P4-03; its row (UT-WEB-011) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/shared/ui/controls.test.tsx  # TODO(P1-25): written in P4-03; its row (UT-WEB-012) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/shared/ui/overlays.test.tsx  # TODO(P1-25): written in P4-03; its row (UT-WEB-013) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/shared/ui/states.test.tsx  # TODO(P1-25): written in P4-03; its row (UT-WEB-014) is proposed in docs/agent/P1-25-proposed-cases.md

@@ -1,0 +1,119 @@
+/* Design tokens (P4-03): the only place colours, type sizes, radius and spacing get their values.
+   The raw values are --ui-* variables, one set per theme; index.html sets data-theme before the page paints. @theme gives
+   them Tailwind names (bg-surface, text-fg-soft, rounded-card, min-h-touch). The --ui- prefix keeps them apart from the
+   variables of the old pages, which use names such as --bg until P4-12.
+   tokens.test.ts checks that both themes name the same tokens and that every text pair has enough contrast. */
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/noto-sans-bengali";
+
+:root {
+  --ui-canvas: #f6f1e3;
+  --ui-surface: #fbf8ee;
+  --ui-sunken: #efe8d3;
+  --ui-field: #ffffff;
+  --ui-fg: #12301f;
+  --ui-fg-soft: #4a5a4e;
+  --ui-line: #e1d8be;
+  --ui-control: #76816f;
+  --ui-outline: #1b4d34;
+  --ui-focus: #b9770e;
+  --ui-brand: #1b4d34;
+  --ui-brand-strong: #153f2a;
+  --ui-on-brand: #ffffff;
+  --ui-danger: #a83218;
+  --ui-danger-strong: #8c2b14;
+  --ui-on-danger: #ffffff;
+  --ui-success-bg: #e2edd4;
+  --ui-success-fg: #1b4d34;
+  --ui-warning-bg: #fbebc6;
+  --ui-warning-fg: #7b4a00;
+  --ui-error-bg: #f9dcd4;
+  --ui-error-fg: #8c2b14;
+  --ui-shadow: 0 20px 30px -20px rgb(23 48 31 / 0.4);
+}
+
+:root[data-theme="dark"] {
+  --ui-canvas: #0b1510;
+  --ui-surface: #12231a;
+  --ui-sunken: #1a3024;
+  --ui-field: #0c1912;
+  --ui-fg: #edf3e7;
+  --ui-fg-soft: #b3c2b6;
+  --ui-line: #243a2d;
+  --ui-control: #6f8a78;
+  --ui-outline: #8fe0a8;
+  --ui-focus: #e8b84a;
+  --ui-brand: #2a7a4c;
+  --ui-brand-strong: #236740;
+  --ui-on-brand: #ffffff;
+  --ui-danger: #b8432a;
+  --ui-danger-strong: #a83218;
+  --ui-on-danger: #ffffff;
+  --ui-success-bg: #16362a;
+  --ui-success-fg: #a4e6b8;
+  --ui-warning-bg: #3b2f0e;
+  --ui-warning-fg: #f6d488;
+  --ui-error-bg: #40201a;
+  --ui-error-fg: #f7aa95;
+  --ui-shadow: 0 20px 30px -20px rgb(0 0 0 / 0.7);
+}
+
+@theme inline {
+  --color-canvas: var(--ui-canvas);
+  --color-surface: var(--ui-surface);
+  --color-sunken: var(--ui-sunken);
+  --color-field: var(--ui-field);
+  --color-fg: var(--ui-fg);
+  --color-fg-soft: var(--ui-fg-soft);
+  --color-line: var(--ui-line);
+  --color-control: var(--ui-control);
+  --color-outline: var(--ui-outline);
+  --color-focus: var(--ui-focus);
+  --color-brand: var(--ui-brand);
+  --color-brand-strong: var(--ui-brand-strong);
+  --color-on-brand: var(--ui-on-brand);
+  --color-danger: var(--ui-danger);
+  --color-danger-strong: var(--ui-danger-strong);
+  --color-on-danger: var(--ui-on-danger);
+  --color-success-bg: var(--ui-success-bg);
+  --color-success-fg: var(--ui-success-fg);
+  --color-warning-bg: var(--ui-warning-bg);
+  --color-warning-fg: var(--ui-warning-fg);
+  --color-error-bg: var(--ui-error-bg);
+  --color-error-fg: var(--ui-error-fg);
+  --shadow-raised: var(--ui-shadow);
+}
+
+@theme {
+  /* DM Sans has no Bangla letters, so the browser takes those, and the taka sign, from Noto Sans Bengali. */
+  --font-sans: "DM Sans Variable", "Noto Sans Bengali Variable", system-ui, sans-serif;
+
+  /* Type scale. Line heights leave room for the marks above and below Bangla letters.
+     A new size also goes into TEXT_SIZES in shared/lib/utils.ts. */
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.5;
+  --text-body: 1rem;
+  --text-body--line-height: 1.6;
+  --text-lead: 1.125rem;
+  --text-lead--line-height: 1.6;
+  --text-heading: 1.375rem;
+  --text-heading--line-height: 1.4;
+  --text-title: 1.875rem;
+  --text-title--line-height: 1.35;
+  --text-display: 2.75rem;
+  --text-display--line-height: 1.25;
+
+  --radius-control: 0.625rem;
+  --radius-card: 1rem;
+
+  /* One step of p-4, gap-2 and so on, and the smallest size of anything a finger has to hit. */
+  --spacing: 0.25rem;
+  --spacing-touch: 2.75rem;
+}
+
+@layer base {
+  /* The page behind an open Dialog or Sheet does not scroll. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}

@@ -597,3 +597,10 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The catalogue lists in the old pages are still copies; the render spec (P4-06) replaces them.
 - The OpenAPI document still names only 422 and `default` for errors (P1-14 note), so error codes are plain strings in the types.
 - openapi-typescript names only TypeScript 5; package.json overrides its peer version. Drop the override when it names 6 or 7.
+
+## P4-03 Design system
+- No page uses the components yet: P4-04 is the first. Check the focus of Dialog and Sheet in a real browser there (E2E); jsdom cannot.
+- There is no theme or language switch component: the old pages have their own. The first new page with a top bar (P4-04) needs both.
+- The API may send .woff2 files as text/plain, because Python 3.12 does not know the type and the image may have no mime.types.
+  Browsers load the fonts anyway; set the type with the caching headers in P7-02.
+- Old pages still load their fonts from Google, and app/navigation.ts still fetches DM Sans there for them (P4-12).

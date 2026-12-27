@@ -33,7 +33,7 @@ Phase P4 rebuilds these as React features on a shared design system and removes 
 | --- | --- | --- |
 | `app/` | Router, providers, error boundary, layout | `shared/`, a feature's `index.ts` |
 | `features/<name>/` | One part of the product: `api.ts` (hooks), `components/`, `routes/`, tests, and `index.ts`, its only public file | itself, `shared/`, another feature's `index.ts`; the old folders until P4-12 |
-| `shared/` | `ui/` (design system), `api/` (client, errors, CSRF), `lib/`, `i18n/` | `shared/` |
+| `shared/` | `ui/` (design system), `api/` (client, errors, CSRF), `lib/`, `i18n/`, `testing/` (helpers for tests) | `shared/` |
 | `components/`, `legacy/`, `lib/`, `pages/` | Old code, replaced page by page (P4-04 to P4-12) | anything |
 
 A feature lists its pages in `routes/index.ts`; `app/router.tsx` puts the lists together. Today those routes load the old
@@ -80,9 +80,43 @@ Result colours, used everywhere:
 
 ## Design system
 
-Cream background, deep green brand colour, Source Serif 4 for headings, Inter for interface text, Noto Sans Bengali for
-Bangla. Colours, spacing, radius and type come from tokens (CSS variables and the Tailwind theme), never hard-coded.
-Components follow the shadcn/ui pattern (class-variance-authority, tailwind-merge, clsx) with lucide-react icons.
+Cream background, deep green brand colour, DM Sans for all text and Noto Sans Bengali for Bangla. New pages use only what is
+below; the old pages keep their own styles and fonts until they are replaced. Decision record:
+[ADR 0039](adr/0039-design-system-on-native-elements.md).
+
+### Tokens
+
+`shared/ui/tokens.css` holds every value once per theme; Tailwind classes use the names. Never write a colour or a size by hand.
+
+| Kind | Classes |
+| --- | --- |
+| Grounds | `bg-canvas` (page), `bg-surface` (cards), `bg-sunken` (hover), `bg-field` (text boxes) |
+| Text and lines | `text-fg`, `text-fg-soft`, `text-outline` (links, open tab), `border-line` (decoration), `border-control` (edges a person must see) |
+| Actions | `bg-brand` with `text-on-brand`, `bg-danger` with `text-on-danger`; `-strong` for hover |
+| Results | `success`, `warning` and `error`, each as `bg-…-bg` with `text-…-fg` |
+| Type | `text-caption`, `text-body`, `text-lead`, `text-heading`, `text-title`, `text-display` |
+| Shape | `rounded-control`, `rounded-card`, `shadow-raised`; spacing in steps of 4 px (`p-4`), `min-h-touch` (44 px) |
+
+- The theme follows `data-theme` on `<html>` (`light` or `dark`), so no `dark:` classes are needed.
+- Both fonts are served by the app (Fontsource packages, SIL Open Font License). A browser fetches a file only when a page
+  uses its letters.
+- `tokens.test.ts` fails when a theme misses a token, a text pair has less than 4.5 to 1 contrast, or a line less than 3 to 1.
+- Join classes with `cn()`; a new type size also goes into `TEXT_SIZES` in `shared/lib/utils.ts`.
+
+### Components
+
+Import from `@/shared/ui`. Icons come from lucide-react.
+
+| Component | Notes |
+| --- | --- |
+| `Button`, `IconButton` | `variant`: primary, secondary, ghost, danger. `loading` ignores clicks and keeps the focus. `buttonStyles()` for a link that looks like a button |
+| `Input`, `Textarea`, `Select`, `Checkbox` | Take `label`, `hint` and `error`; `{...register("name")}` of React Hook Form works on them |
+| `Dialog`, `Sheet` | `open`, `onClose`, `title`, `footer`. A sheet comes from the bottom on phones. What was typed is gone when it closes |
+| `ToastProvider`, `useToast` | `toast(text, "success")`; the provider is in `app/providers.tsx`. An error stays until closed; one inside an open dialog belongs in the dialog |
+| `Tabs`, `Tooltip` | Tabs move with the arrow keys. A tooltip never holds something a person needs |
+| `Skeleton`, `EmptyState`, `ErrorState` | Loading, nothing there, failed: every list has all three |
+
+Component tests end with `expect(await accessibilityProblems()).toEqual([])` from `@/shared/testing/axe`.
 
 ## Code rules
 

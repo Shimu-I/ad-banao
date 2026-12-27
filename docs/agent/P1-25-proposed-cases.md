@@ -75,6 +75,10 @@ deleted); the agent then tags the tests and drops the file from tests/traceabili
 | UT-WEB-008 | Error screen | P4 | a page throws an Error; a page throws an ApiError with a request id; nothing throws | plain message with reload and home link, not the error's text; the request id is shown, not the code; the page itself | web/src/app/ErrorBoundary.test.tsx (3 tests) |
 | UT-WEB-009 | Page addresses | P4 | list the router's addresses; load the page of each | the 10 addresses of docs/06-frontend.md and /hero-preview; every page loads | web/src/app/routes.test.ts (12 tests) |
 | UT-WEB-010 | Query keys | P4 | cache a brand list, a brand and a product; invalidate `queryKeys.brands.all`; lists with other filters | both brand entries are stale, the product is not; the lists have different keys | web/src/shared/api/queryKeys.test.ts (2 tests) |
+| UT-WEB-011 | Design tokens | P4 | read tokens.css; compare the light and dark sets; compute the contrast of every text and line pair | same tokens in both; text 4.5 to 1, lines 3 to 1; fonts served by the app and covering Bangla and ৳ | web/src/shared/ui/tokens.test.ts |
+| UT-WEB-012 | Buttons and form fields | P4 | click while loading and disabled; label, hint and error; axe | no second click or send; the control is named and described by its texts; 0 axe problems | web/src/shared/ui/controls.test.tsx |
+| UT-WEB-013 | Dialog, sheet, toast, tooltip | P4 | open, close, strict mode; wait, hover and focus a message; Escape on a tooltip; axe | the owner is told once; errors stay until closed; 0 axe problems | web/src/shared/ui/overlays.test.tsx |
+| UT-WEB-014 | Tabs and list states | P4 | arrow keys, Home, End; loading, empty, failed; axe | one Tab stop; the request id is shown, the error's own text is not; 0 axe problems | web/src/shared/ui/states.test.tsx |
 
 ## Proposed change to an existing case (needs team approval; the agent never edits a case)
 

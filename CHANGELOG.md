@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P4-03)
+- The design system for the new pages: colours for light and dark, type sizes, and buttons, form fields, dialogs, messages, tabs and loading, empty and error states, checked for accessibility.
+- DM Sans and Noto Sans Bengali are served by the app itself. The present pages look the same as before.
+
 ### Added (P4-02)
 - The web app has a typed API client, generated from the reviewed OpenAPI document; a test fails when it is out of date.
 

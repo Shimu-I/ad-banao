@@ -204,4 +204,9 @@ export const en = {
   "error.reference": "If you ask for help, give this number: {{id}}",
   "error.reload": "Load the page again",
   "notFound.body": "This page does not exist.",
+  "ui.close": "Close",
+  "ui.dismiss": "Close this message",
+  "ui.loading": "Loading",
+  "ui.retry": "Try again",
+  "ui.error.body": "This part could not be loaded. Check your connection and try again.",
 } as const;

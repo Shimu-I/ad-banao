@@ -1,6 +1,7 @@
 @import "tailwindcss";
+@import "./shared/ui/tokens.css";
 
-/* Everything else comes from src/legacy/home.css (the old home page styles, copied unchanged). */
+/* The old pages bring their own styles: src/legacy/home.css holds those of the old home page, copied unchanged. */
 
 /* Page changes. The router starts a view transition for every change (router.tsx) and names its direction:
    "forward" (deeper into the app), "back" (up again) or "level" (a sibling page). The old page eases out and the new one

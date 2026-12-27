@@ -208,4 +208,9 @@ export const bn: Record<keyof typeof en, string> = {
   "error.reference": "সাহায্য চাইলে এই নম্বরটি দিন: {{id}}",
   "error.reload": "পেজটি আবার লোড করুন",
   "notFound.body": "এই পেজটি নেই।",
+  "ui.close": "বন্ধ করুন",
+  "ui.dismiss": "এই বার্তাটি বন্ধ করুন",
+  "ui.loading": "লোড হচ্ছে",
+  "ui.retry": "আবার চেষ্টা করুন",
+  "ui.error.body": "এই অংশটি লোড করা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
 };
