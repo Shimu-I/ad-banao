@@ -63,7 +63,7 @@ deleted); the agent then tags the tests and drops the file from tests/traceabili
 | API-AD-011 | Post text saved with the ad | P1 | create an ad with post text; GET | post text returned unchanged | integration/test_ads_api.py::test_the_post_text_is_saved_with_the_ad |
 | API-AD-012 | AI background | P1 | paint a background with the fake image provider; another user fetches it | stored, used in the ad, private to the owner | integration/test_ads_api.py::test_an_ai_background_is_painted_used_and_private |
 | API-AD-013 | Ads by status | P4 | GET /ads with each status, with a product, in pages, with an unknown status, from another workspace | only the ads in that status of v_ad_state; 422; empty | api/test_api_ad_gallery.py (tagged API-AD-009, IT-DB-007) |
-| API-APPR-004 | Picture of a version | P4 | GET /ads/{id}/versions/{n}/image after an edit; unknown version; lost file; another workspace; with a bucket | the picture of that version; 404; 404; 404; a short-lived address | api/test_api_ad_gallery.py (tagged API-APPR-003) |
+| API-APPR-005 | Picture of a version | P4 | GET /ads/{id}/versions/{n}/image after an edit; unknown version; lost file; another workspace; with a bucket | the picture of that version; 404; 404; 404; a short-lived address | api/test_api_ad_gallery.py (tagged API-APPR-003) |
 | API-VER-004 | Unsupported claim needs a fix | P1 | ad text with a claim not in the facts; verify | issue_found on claims; status needs_fix | integration/test_ads_api.py::test_an_ad_with_an_unsupported_claim_needs_a_fix |
 | API-RND-001 | Render spec | P4 | GET /render/spec; again with its ETag (plain, weak, in a list); each background | 200 with ETag and private cache; 304; JPEG; unknown background 404 | api/test_api_render.py |
 | API-RND-002 | Preview of unsaved changes | P4 | POST /render/preview with changes, without, with invalid ones, with a price or photo key, for another workspace, 151 times | the picture saving would give; no version, file or lost approval; 422; 422; 404; 429 | api/test_api_render.py |
@@ -73,11 +73,11 @@ deleted); the agent then tags the tests and drops the file from tests/traceabili
 | IT-DEMO-001 | Demo seed | P1 | run the seed; again; with an existing account; with an old public demo admin | three users and one suspended, no admin; nothing added; history present; account untouched; old admin switched off | integration/test_demo_seed.py (5 tests) |
 | IT-WEB-001 | Serving the web app and old pages | P1 | GET pages, static scripts, /api routes, repository files; with a build: /next/, page routes, assets, old addresses, query on redirect; without a build | pages served; API wins; other files 404; index.html for routes; missing asset 404; old addresses redirect keeping the query; no /next/ without a build | integration/test_serving_pages.py (4 tests besides the error body), integration/test_serving_web.py (7 tests) |
 | LINT-ALL-027 | Check scripts fail safely | P1 | scripts/ai_smoke.py with a wrong password; scripts/big_photo_check.py with a failing step | exits non-zero without creating anything / stops at the failed step | integration/test_ai_smoke.py::test_wrong_password_fails_without_creating_anything, integration/test_big_photo_check.py::test_a_failed_step_stops_and_fails |
-| LINT-ALL-028 | Order of the task ledger | P5 | read docs/agent/TASKS.md; also a small ledger with each kind of mistake | the numbers from P5 on are in order; no open task needs a later phase, a row below it, its own phase, a skipped or an unknown task; each open task has a section in its phase file | unit/test_task_ledger.py (4 tests) |
+| LINT-ALL-028 | Order of the task ledger | P5 | read docs/agent/TASKS.md; also a small ledger with each kind of mistake | the numbers from P5 on are in order; no open task needs a later phase, a row below it, its own phase, a skipped or an unknown task; each open task has a section in its phase file; each proposed case has a free ID | unit/test_task_ledger.py (5 tests) |
 | UT-GEN-015 (more) | (same row as above) | | | | integration/test_api_foundations.py::test_model_names_come_from_settings |
-| UT-WEB-004 | API client basics | P4 | call a GET; send a JSON body; a 204 answer | URL under /api/v1, JSON body returned; JSON content type sent; undefined for 204 | web/src/shared/api/client.test.ts: first three tests |
-| UT-WEB-005 | Locale text quality | P4 | every en and bn string | none empty; Bangla strings contain Bangla script apart from names and symbols | web/src/shared/i18n/locales/locales.test.ts: "no text is empty", "Bangla text is really Bangla, apart from names and symbols" |
-| UT-WEB-006 | Class name helper | P4 | `cn("a", false, "b")`; two Tailwind classes for the same property | "a b"; the later class wins | web/src/shared/lib/utils.test.ts (2 tests) |
+| UT-WEB-040 | API client basics | P4 | call a GET; send a JSON body; a 204 answer | URL under /api/v1, JSON body returned; JSON content type sent; undefined for 204 | web/src/shared/api/client.test.ts: first three tests |
+| UT-WEB-041 | Locale text quality | P4 | every en and bn string | none empty; Bangla strings contain Bangla script apart from names and symbols | web/src/shared/i18n/locales/locales.test.ts: "no text is empty", "Bangla text is really Bangla, apart from names and symbols" |
+| UT-WEB-042 | Class name helper | P4 | `cn("a", false, "b")`; two Tailwind classes for the same property | "a b"; the later class wins | web/src/shared/lib/utils.test.ts (2 tests) |
 | UT-WEB-007 | Privacy page content | P4 | render the privacy page | names what is kept, the AI and email services, and says photos are not sent to an AI | web/src/features/home/routes/Privacy.test.tsx (1 test) |
 | UT-WEB-008 | Error screen | P4 | a page throws an Error; a page throws an ApiError with a request id; nothing throws | plain message with reload and home link, not the error's text; the request id is shown, not the code; the page itself | web/src/app/ErrorBoundary.test.tsx (3 tests) |
 | UT-WEB-009 | Page addresses | P4 | list the router's addresses; load the page of each | the addresses of docs/06-frontend.md; every page loads | web/src/app/routes.test.ts (12 tests) |
@@ -112,7 +112,7 @@ deleted); the agent then tags the tests and drops the file from tests/traceabili
 | UT-WEB-038 | Web app manifest | P4 | the manifest, its icons and the links in index.html | the files exist in the sizes named; one icon may be cut to shape; no fixed folder | web/src/test/manifest.test.ts |
 | UT-WEB-039 | Profile page | P4 | save details, also with an emptied field; change the password; cut, save and remove a photo; no name; the server refuses each; the profile does not load | the right requests are sent; the reason is shown and what was typed stays; the photo dialog stays open; another try is offered | web/src/features/profile/routes/profile.test.tsx |
 | API-ADMIN-006 | May this session use the console | P4 | GET /admin/session as: anonymous, user, admin via normal login, admin-verified | 401, 403, 403, 204 | api/test_api_auth.py::test_the_admin_session_route_says_who_may_use_the_console |
-| E2E-AD-006 | Approve and share from the gallery | P4 | gallery, open the ad, approve, download, share, filter; edit; go back to version 1 | the file equals /download; the filter survives Back; an edit and going back both need a new approval | tests/e2e/test_ad_page.py |
+| E2E-AD-009 | Approve and share from the gallery | P4 | gallery, open the ad, approve, download, share, filter; edit; go back to version 1 | the file equals /download; the filter survives Back; an edit and going back both need a new approval | tests/e2e/test_ad_page.py |
 | E2E-AUTH-007 | Ended session | P4 | delete the session cookie, open the profile, sign in | sign-in page with a return path; the profile opens again | tests/e2e/test_session.py |
 | E2E-APP-001 | Installable and still | P4 | Chrome reads the manifest and icons; ask for less motion, open home, dashboard, profile, create; the top bar on a phone | no manifest error, right types; no animation or transition runs; the switch does not cover the name | tests/e2e/test_app_shell.py |
 
@@ -141,14 +141,21 @@ tests/traceability-baseline.txt until the team gives them rows.
 | IT-APP-001 | No import-time app or engine | P1 | in a fresh interpreter import every `app.*` module except `app.main` | no engine is created and no app is built; `app.db.session` has no `engine`/`SessionLocal` |
 | IT-APP-002 | Dependencies read the serving app | P1 | build two apps with different settings and storages; call /health and an upload on each | each answer uses its own app's settings and storage |
 | IT-APP-003 | Lifespan owns its engine | P2 | start and stop an app built without resources; then one built with resources | the first disposes its engine at shutdown; the second leaves the given engine usable |
-| UT-CFG-001 | Old and prefixed env names | P1 | set `UPLOAD_DIR=/a`; then also `STORAGE_UPLOAD_DIR=/b` | first `settings.storage.upload_dir == "/a"`; with both, `"/b"` |
+| UT-CFG-003 | Old and prefixed env names | P1 | set `UPLOAD_DIR=/a`; then also `STORAGE_UPLOAD_DIR=/b` | first `settings.storage.upload_dir == "/a"`; with both, `"/b"` |
 | UT-CFG-002 | Every old name still maps | P1 | for each of the 42 names in the pre-P2-02 `Settings`, set its env var | the value appears in exactly one group field |
 | UT-CAT-001 | Catalogue values are the stored strings | P2 | compare each enum member with the values in scene.py, the DB defaults and the schemas | identical sets; `Role.ADMIN == "admin"` |
 | IT-UOW-003 | No email inside a transaction | P1 | sign-up, code and reset emails with a fake sender that looks at the session | no transaction is open when the sender is called |
-| IT-STOR-003 | Copy to the bucket: twice, a damaged row, a wrong object in the bucket | not set | see the title | copied once, verified, reported, nothing deleted |
+| IT-STOR-004 | Copy to the bucket: twice, a damaged row, a wrong object in the bucket | not set | see the title | copied once, verified, reported, nothing deleted |
 | API-IMG-001 | Signed picture links: owner, other user, admin | not set | see the title | 307 with a 5 minute address; 404 for others |
 | IT-BKP-001 | Back up, restore into an empty database | not set | see the title | same rows, indexes, views and bytes; a filled target or a damaged backup is refused |
 | IT-BKP-002 | 90 nightly backups | not set | see the title | 7 days and 4 weeks stay; nothing else in the bucket is touched |
+| IT-DB-011 | Contract | P3 | database at 0050 with one of everything -> head -> 0050 -> head; then with a password, version or words missing | only the listed columns and tables go; the downgrade gives the same schema; refused with nothing dropped |
+| LINT-DOC-024 | Data model document | P1 | `python scripts/erd.py --check` | exit 0 when the diagram and migration list match the models and revisions; exit 1 with the difference otherwise |
+| UT-EMAIL-013 | Refresh of the disposable list | P1 | list naming gmail.com or com.bd, with a malformed line, or without 11% of its entries | refused, files unchanged |
+| UT-GRD-012 | Contact found in the facts is allowed (test comes with P5-02) | not set | brand or contact holds 01711-223344 or shop.example.com; AI text repeats it; AI text with another number | no invented_contact issue; the unknown number is still flagged |
+| UT-WEB-043 | Cutout flag default | P0 | `cutoutEnabled()` with VITE_FEATURE_CUTOUT unset, "", "false", "1"; "true" | false x4; true |
+| UT-WEB-044 | Cutout off skips the model | P0 | flag off; `removeBackground(blob)` | rejects "turned off"; progress callback never called |
+| LINT-ALL-029 | Version numbers of pictures and rules | P1 | compare the golden pictures, layout tables and check decisions with backend/tests/goldens/versions.json; change a picture, a colour, a decision | same fingerprint as recorded for RENDERER_VERSION and RULESET_VERSION; each change asks for a higher version |
 
 Without an ID yet (P2-14; tagged API-AD-009, SEC-AUTHZ-001, SEC-ERR-001 or LINT-API-014 for now):
 
@@ -159,3 +166,57 @@ Without an ID yet (P2-14; tagged API-AD-009, SEC-AUTHZ-001, SEC-ERR-001 or LINT-
 | Bad cursor or parameter | a cursor the API did not make, `offset`, `limit` 0 or 201: 422 | proposed |
 | Foreign cursor | another person's cursor shows only your own rows | proposed |
 | Operation names | every operation has a unique, chosen `operation_id` | proposed |
+
+Without an ID yet, from P2-08 to P3-08 (moved here from the pull request in P5-01; the tests carry the nearest existing ID for now):
+
+| Task | Title | Steps | Expected |
+| --- | --- | --- | --- |
+| P2-08 | Refusal in a job | see the title | failed after one attempt, same status, code and detail as the request |
+| P2-08 | Job without a worker | see the title | finished before the 202 is sent; a crash ends it as failed |
+| P2-08 | Unknown job kind | see the title | does not block other jobs |
+| P2-08 | Page polling | see the title | shows a failed job's reason; survives five lost polls; stops after five minutes |
+| P2-10 | Unreadable picture warnings | draw with a photo or background that cannot be read | the picture is drawn, with a warning for each |
+| P2-10 | Unreadable photo in the check | check an ad whose photo cannot be read | the ad check fails on the photo |
+| P2-10 | Faults of our own | an error in our own drawing code | raised, never turned into a warning |
+| P2-10 | One drawing at a time | several requests draw ads at once | drawn one after the other |
+| P2-10 | Text shaping in the log | start the app | one line says whether Raqm is available |
+| P2-13 | Not ready | see the title | database or storage down: 503 `not_ready` naming the part, no connection details; `/health` stays 200 |
+| P2-13 | Access line | see the title | route, status, duration, request id and user id; no query string or email |
+| P2-13 | Error report | see the title | nothing without a DSN; with one, no exception message, log argument or variable |
+| P2-15 | No outside call in a transaction (integration) | every service on and faked; sign-up, uploads, ads, backup, restore, deletion | no transaction is open at any storage, mail, DNS or AI call |
+| P2-15 | Route shape (static) | read the functions in app/api/v1 | 15 lines or less each; no SQL, no commit |
+| P2-15 | Account data (API) | export, import, delete, with wrong password, only admin and bad files | content restored as drafts; 400, 409 and 400 with nothing changed |
+| P3-01 | Public id format (unit) | make ids 1 ms apart, and 1,000 in the same ms | version 7, starts with the time, later sorts later, all different |
+| P3-01 | Naming convention (static) | read every constraint and index of the models | `pk_`, `fk_`, `uq_`, `ck_`, `ix_` plus the table name |
+| P3-01 | Old and new database agree (integration) | upgrade a database with PostgreSQL's own names, and an empty one | same constraint names as the models |
+| P3-01 | Previous code can still insert (integration) | insert without a public id after the migration | the database fills one in |
+| P3-02 | Identity backfill (integration) | upgrade a database with a seller, an admin and a suspended account; change values; downgrade | every value moves over, and the changed ones move back |
+| P3-02 | One account per mailbox (API) | sign up `rina.k@gmail.com`, then `RinaK+shop@googlemail.com` | 409 "already exists" |
+| P3-02 | Session details (API) | sign up with a user agent | the user agent and a 64-character digest are stored, not the address |
+| P3-03 | Foreign workspace header (API) | send another workspace's id, an unknown one and a malformed one to every workspace route | 404 with the same message |
+| P3-03 | Several workspaces (API) | a member of two sends no header | 400 `workspace_required` |
+| P3-03 | Previous code inserts (integration) | insert brand, product and ad without a workspace | they land in the owner's workspace |
+| P3-03 | Leaving a workspace (API) | an editor deletes their account; an owner with members tries to | the editor's brands stay; the owner gets 409 |
+| P3-04 | Duplicate names in old data (integration) | upgrade a database with "Shonar", "SHONAR" and "Shonar (2)" | the second becomes "SHONAR (3)", the others stay |
+| P3-04 | Equal original price (API) | create a product with both prices 285; raise a price to its original price | 422 "must be higher" |
+| P3-04 | Simultaneous list edits (integration) | two requests change the features of one product | one whole list is stored, never a mixture |
+| P3-04 | Restore twice (API) | restore one backup two times | names in use get a number; archived rows keep theirs |
+| P3-05 | Same photo twice (integration) | upload one photo to two products of a shop, and to another shop | one row per shop, bytes stored once |
+| P3-05 | Two uploads at once (integration) | register one picture in two transactions at the same moment | both get the same row |
+| P3-05 | File in use (integration) | delete a linked file; link a file of another workspace | the database refuses |
+| P3-05 | Bytes first (integration) | fail after the bytes are stored | no row; the bytes are still there |
+| P3-05 | Old drawings (API) | edit an ad, then delete the account | every drawing is gone; a photo another shop uses stays |
+| P3-06 | Dry run (integration) | run without the setting | same numbers, nothing deleted |
+| P3-06 | Deleted files (integration) | rows marked 6 and 8 days ago; marked but still linked | only the unlinked 8-day row goes, with its bytes |
+| P3-06 | Shared bytes (integration) | one of two workspaces' rows expires | the row goes, the bytes stay |
+| P3-06 | Upload during the clean-up (integration) | store the same picture again just before it is deleted | the bytes stay |
+| P3-06 | Once a day (integration) | queue twice; while one waits; after 23 hours; later | one job a day |
+| P3-07 | Going back (API) | approve v1; edit; revert to 1 | v3 with the words and picture of v1, draft, not approved; approve is 409 until it is checked |
+| P3-07 | Going back, refused (API) | revert to an unknown version; to the current one | 404; 409, and the approval stays |
+| P3-07 | Versions never change (integration) | change a stored version | refused |
+| P3-07 | Two edits at once (integration, PostgreSQL) | two requests edit version 1 at the same moment | one version 2; the other request gets 409 |
+| P3-07 | Replaced pictures (integration) | replace a photo that nothing, an ad, or another product shows; upload it again | marked only in the first case; the mark goes when it is used again |
+| P3-08 | Old reports (migration) | upgrade reports with a clean, a failed, an unverifiable and an empty result, and one of content that is gone | runs with the same outcome; none for the last; every ad keeps its status |
+| P3-08 | Downgrade after new runs (migration) | upgrade, check ads again, downgrade | old tables hold the new runs; `ads.status` is right; `updated_at` unchanged |
+| P3-08 | Reader's rights (integration, PostgreSQL) | read the options of `v_ad_state` | `security_invoker` is on |
+| P3-08 | Failed check after approval (API) | approve, change the price, check | `needs_fix`, not approved |

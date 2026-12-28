@@ -39,6 +39,10 @@ plain code in the browser from the same facts (`postText.ts`), not by AI.
 | `OPENROUTER_MODEL` | `google/gemma-4-31b-it:free` | Only ids ending in `:free` are accepted; the free list changes often |
 | `AI_CLOUDFLARE_TEXT_MODEL` | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Must be a model with JSON mode; uses the `CLOUDFLARE_*` keys below |
 | `AI_FAKE` | `false` | Tests and demos: a fake provider, no network |
+| `AI_MODEL_CHECK` | `true` | The check at start-up described below |
+
+At start-up the app asks each service that has a key for its list of models (`app/providers/model_lists.py`), in the background, and logs one line:
+`AI models: groq offers ...`, or a warning when a configured model is not in the list or the list cannot be read. The app starts either way (REG-001).
 
 `GET /health/providers` shows which providers are configured and their model names, without calling them.
 

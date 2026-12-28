@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 
 RULESET_VERSION = 1
-"""Raise it whenever a rule is added, removed or decides differently. 0 marks runs from before it was recorded."""
+"""Raise it whenever a rule is added, removed or decides differently (test_version_numbers.py sees most such changes).
+0 marks runs from before it was recorded."""
 
 
 @dataclass(frozen=True)

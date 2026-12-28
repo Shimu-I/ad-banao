@@ -7,7 +7,7 @@ One block per finished task. Remove a line when it is done; name the task that w
   last P0 task and is the user's.
   Live items owned by P8: P8-07 (live AI smoke), P8-08 (live 16 MP check), P8-09 (PM-SMOKE-002, E2E-SMOKE-001),
   P8-13 (live P0-04 check, live rehearsal, "works on the deployed app" for every task).
-- Needs a human decision in docs/testing (invariant 9): UT-GEN-014 list, UT-WEB-004/005 rows, PM-AUTH-001 wording,
+- Needs a human decision in docs/testing (invariant 9): UT-GEN-014 list, PM-AUTH-001 wording,
   E2E-AD-001 wording, new REG row for the email-verification test order, REG-001 closure.
 - Everything else below is owned by a later task, or is a note.
 
@@ -35,18 +35,16 @@ One block per finished task. Remove a line when it is done; name the task that w
   the keyed model list). Full local AI smoke is P0-02; live call is P8-07.
 - UT-GEN-014 "allowed list" is not defined in the catalogue; the test uses {gemini-3.5-flash-lite,
   gemini-3.1-flash-lite} (both in the keyed list, 2026-12-16). Needs a human to confirm or define it in docs/testing.
-- REG-001 (docs/testing/regression.md) still `open`; its "startup logs model list check" is not built and has no
-  task yet (suggest adding it to P1-19). Humans close REG rows.
+- REG-001 (docs/testing/regression.md) still `open`: the log line at start-up is built (P5-01), the live call is P8-07.
+  Humans close REG rows.
 - docs/progress-report.md and CHANGELOG.md still name llama-3.3 (historical text; left as is).
 
 ## P0-03 Minimal server approval
 - `backend/app/schemas/ads.py` unchanged: the existing `AdRead.approved` is enough; `approved_at` is not in the API.
 
 ## P0-05 Hide background removal
-- No catalogue case existed. Proposed rows for docs/testing/unit.md (status `proposed`, need human approval):
-  UT-WEB-004 Cutout flag default | P0 | `cutoutEnabled()` with VITE_FEATURE_CUTOUT unset/""/"false"/"1"; "true" | false x4; true
-  UT-WEB-005 Cutout off skips the model | P0 | flag off; `removeBackground(blob)` | rejects "turned off"; progress callback never called
-  Tests exist in web/src/legacy/pages/cutout.test.ts but carry no case IDs until the rows are approved.
+- Proposed rows UT-WEB-043 and UT-WEB-044 are in P1-25-proposed-cases.md; their tests (web/src/features/editor/cutout.test.ts)
+  carry no case IDs until the rows are approved.
 - "Button absent when flag off" is enforced in create.ts renderCut(), but no test renders the live create page
   (legacy @ts-nocheck file) and the P0 Selenium suite has no cutout check; belongs in P1-15.
 - To switch it on later: set VITE_FEATURE_CUTOUT=true at web build time (Dockerfile `npm run build` / Render env). Not done.
@@ -64,8 +62,7 @@ One block per finished task. Remove a line when it is done; name the task that w
 - Product finding, not fixed (needs a catalogue case, owned by P5-02): `check_generated_text` flags phone-like
   numbers and links even when they are in the entered facts (its message says "not entered" but it never checks), so a
   seller's own phone number or website in the brand/contact (P5-06) would make every AI reply fall back to basic text.
-  Proposed case for docs/testing/unit.md (humans): "contact found in facts is allowed | brand or contact holds
-  01711-223344 or shop.example.com; AI text repeats it | no invented_contact issue; an unknown number still flagged".
+  Proposed case: UT-GRD-012 in P1-25-proposed-cases.md.
 - Gemini answered 503 (overloaded) on the first run; Groq covered it after the fix. Transient; nothing to change.
 
 ## P0-06 Memory check (done locally 2026-12-16)
@@ -179,8 +176,6 @@ One block per finished task. Remove a line when it is done; name the task that w
   moving them onto db_session/model_factories is part of P1-25 or the P2 refactors, not done here.
 
 ## P1-14 (API suite and Schemathesis)
-- API-AUTH-009 also expects "other sessions revoked (P3-02)"; the test checks only the old password failing. Add the
-  session part with P3-02.
 - The API suite and the fuzz run were proven on SQLite only (no Docker here). Run `make verify` once with Docker.
 - UT-IMG-006 (phase P1, no test yet) rejects product photos under 600 px, but the app only warns and
   `test_low_resolution_warns_but_is_accepted` locks that in. Logos now refuse under 64 px (REG-013). Ask the user which
@@ -296,7 +291,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Test apps (tests.support.plugin.make_app) override `get_app_settings` with the live `get_settings`, so env-changing
   fixtures keep working; drop it when fixtures build Settings explicitly (not done in P2-02; with P1-25's test move).
 - No catalogue case covers the wiring itself (no import-time engine, dependencies read app.state); the existing suite is the
-  oracle. Proposed rows are in the P2-01 pull request description for the team to accept or reject.
+  oracle. Proposed rows IT-APP-001 to 003 are in P1-25-proposed-cases.md.
 
 ## P2-02 Settings and catalogues
 - `Settings` still accepts and returns the old flat names (`Settings(ai_fake=True).groq_model`) for tests and scripts;
@@ -305,7 +300,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   setup only, no assertion changed.
 - The web app keeps its own TypeScript copies of the catalogue lists until the generated client (P4-02).
 - No catalogue case covers settings groups or the enums; the existing suite (UT-GEN-014, IT-MAIL-001, IT-INFRA-005,
-  production-settings cases) is the oracle. Proposed rows are in the pull request description.
+  production-settings cases) is the oracle. Proposed rows UT-CFG-002, UT-CFG-003 and UT-CAT-001 are in P1-25-proposed-cases.md.
 
 ## P2-03 Unit of work and errors
 - Error classes are named with an `Error` suffix (`NotFoundError`, ...) because lint rule N818 requires it; the AC's names
@@ -396,7 +391,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   `/health/ready`: P8-04, P8-11.
 - PostgreSQL's duplicate-key text can still put the clashing value (an email) into our own log; it is never sent to Sentry.
 - The S3 readiness check ran only against an address that does not answer (no Docker here); CI's moto job runs the good case.
-- Proposed catalogue rows are in the pull request; their tests carry API-HEALTH-001 or SEC-LOG-001 for now.
+- Proposed catalogue rows are in P1-25-proposed-cases.md; their tests carry API-HEALTH-001 or SEC-LOG-001 for now.
 
 ## P2-14 API conventions
 - Admin Users and Activity keep numbered pages (user decision, 2026-12-25; ADR 0023). `GET /admin/users/{id}/content` still shows
@@ -404,7 +399,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - An ad's `size` and `template` stay plain strings in the schema: the service refuses unknown ones with its own message.
 - The bell, the Reports page and the list of sent messages show their first page only, as before; a "load more" is P4 work.
 - Test changes approved by the user (2026-12-25), shape only; the files are listed in the pull request.
-- Proposed catalogue rows are in the pull request; their tests carry API-AD-009, SEC-ERR-001 or LINT-API-014 for now.
+- Proposed catalogue rows are in P1-25-proposed-cases.md; their tests carry API-AD-009, SEC-ERR-001 or LINT-API-014 for now.
 - API-FUZZ-001 sent no CSRF token since #165, so its writes all stopped at 403 and tested nothing behind it. It sends the token
   now and passes; earlier "0 failures" results cover the GET routes only.
 - The links of API-FUZZ-002 cover brands and products. Ads are left out: a new ad needs a photo, which generated data has not.
@@ -440,7 +435,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The activity lines of backup, restore and account deletion are now written after the commit (ADR 0018), like all others.
 - As before: if storage fails while a deleted account's pictures are removed, the account is gone, the person sees an error and
   the remaining files stay as orphans. The file clean-up of P3 (IT-STOR-002) collects them.
-- Proposed catalogue rows are in the pull request; their tests carry REG-032..034, IT-UOW-002 or LINT-PY-004 for now.
+- Proposed catalogue rows are in P1-25-proposed-cases.md; their tests carry REG-032..034, IT-UOW-002 or LINT-PY-004 for now.
 
 ## P3-01 Conventions
 - The access line has `user_public_id` beside the numeric `user_id`; the SEC-LOG-001 test expects the number. Dropping it needs the
@@ -449,7 +444,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - API paths and answers still use numeric ids. No P3 task names the switch to public ids (STANDARDS section 5).
 - Revision 0018 stops on stored JSON that holds `\u0000`: look for it in the P8-05 rehearsal.
 - Row-level security is set by migrations only, so a database made by `create_all` has none (as before).
-- Proposed catalogue rows are in the pull request; their tests carry IT-DB-003 or LINT-DB-013 for now.
+- Proposed catalogue rows are in P1-25-proposed-cases.md; their tests carry IT-DB-003 or LINT-DB-013 for now.
 
 ## P3-02 Identity split
 - Four edits of existing tests, approved by the user (2026-12-25): where they find a code's times and `consumed_at`, and a name helper
@@ -457,7 +452,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - `one_time_codes.token_hash` stays for good: links are stored tokens, not signed ones (ADR 0034).
 - The privacy page does not mention the user agent and address digest of a session yet; the wording is the owner's.
 - SEC-AUTHN-004 (common passwords) and PM-AUTH-004 (verify an email in Postman) are done in P3-18.
-- Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
+- Proposed catalogue rows are in P1-25-proposed-cases.md; their tests carry existing IDs for now.
 
 ## P3-03 Workspaces
 - One line added to an existing test, approved by the user (2026-12-25): the 0016-0023 test upgrades to head before it reads rows
@@ -476,7 +471,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - User decisions (2026-12-25): the newer of two rows with one name becomes "Name (2)"; an equal original price is refused.
 - `fonts` stays JSON: P5-06 replaces it with a font pair. P5-06 also confirms the eight brand traits.
 - Brands and products are locked while they are changed; uploads, archiving and restoring change one column and are not.
-- Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
+- Proposed catalogue rows are in P1-25-proposed-cases.md; their tests carry existing IDs for now.
 
 ## P3-05 Files catalogue
 - `storage_key` is unique within a workspace, not in the whole table as the task says (ADR 0028, user decision 2026-12-25).
@@ -484,26 +479,25 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   they read rows with the models. The user allows this exact line in other migration tests when a later P3 task needs it; list
   each one in the pull request. No expected result changed.
 - `width`, `height` and mostly `byte_size` are empty for files from before P3-05. `python -m app.cli copy-files` (P7-01) fills them.
-- Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
+- Proposed catalogue rows are in P1-25-proposed-cases.md; their tests carry existing IDs for now.
 
 ## P3-06 File clean-up
 - It only reports until `STORAGE_GC_DELETE=true` is set online. P8 (go-live): read the numbers first, then the user decides (docs/07-operations.md).
 - With S3 an upload in the milliseconds between the age check and the delete could lose its bytes (ADR 0029).
-- Proposed catalogue rows are in the pull request; their tests carry IT-STOR-002 for now.
+- Proposed catalogue rows are in P1-25-proposed-cases.md; their tests carry IT-STOR-002 for now.
 
 ## P3-07 Ad versions
 - A scene still names its photo, logo and background by key, so the clean-up searches the scenes for a key (`ads_naming`).
 - Every automatic save adds a version and nothing is pruned (ADR 0011 allows it later).
 - A backup holds the current version only.
 - `ad_versions.design_spec_id` has no foreign key until the design specs exist (P5).
-- Raise `RENDERER_VERSION` (`app/rendering/scene.py`) whenever golden pictures change; nothing checks this yet.
 - Existing tests edited, approved by the user (2026-12-26): set-up in test_models.py, test_ads_api.py and test_tenancy.py. No expected result changed.
-- Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
+- Proposed catalogue rows are in P1-25-proposed-cases.md; their tests carry existing IDs for now.
 
 ## P3-08 Verification runs
 - `check_rules` has one rule per module, all blocking; P6-01 reads the registry from it and P6-03 splits the claims rule. Nothing reads `tier` or
   `blocking` yet.
-- Raise `RULESET_VERSION` (`app/domain/check_rules.py`) whenever a rule changes; nothing checks this yet.
+- `test_version_numbers.py` sees a changed rule only through its example ads: P6-01 and P6-03 add examples for each new rule.
 - P8-05: the view needs PostgreSQL 15 or newer (`security_invoker`); check the production version before the rehearsal.
 - Existing tests edited, approved by the user (2026-12-26): set-up in test_ad_service_events.py, test_tenancy.py and test_db_conventions.py. No expected
   result changed.
@@ -527,21 +521,17 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - 0052 does not say how many earlier prices that were not above the price it drops (ADR 0027 left them behind); count them in the rehearsal (P8-05).
 - A restored backup file with an ad that has no design keeps the picture, not the words.
 - Existing tests edited, approved by the user (2026-12-27); the pull request lists every one. No expected result changed.
-- Proposed row for docs/testing/integration.md (needs human approval; its tests carry IT-DB-001, 003 and 004 for now):
-  IT-DB-010 Contract | P3 | database at 0050 with one of everything -> head -> 0050 -> head; then with a password, version or words missing | only the listed
-  columns and tables go; the downgrade gives the same schema; refused with nothing dropped
+- Proposed row IT-DB-011 is in P1-25-proposed-cases.md; its tests carry IT-DB-001, 003 and 004 for now.
 
 ## P3-12 ERD in CI
-- No catalogue case existed. Proposed row for docs/testing/lint-static.md (needs human approval; its tests carry LINT-DB-013 for now):
-  LINT-DOC-024 Data model document | P1 | `python scripts/erd.py --check` | exit 0 when the diagram and migration list match the models and revisions; exit 1 with the difference otherwise
+- Proposed row LINT-DOC-024 is in P1-25-proposed-cases.md; its tests carry LINT-DB-013 for now.
 - The view `v_ad_state`, CHECK rules and indexes are not in it.
 
 ## P3-13 Genuine email policy
 - The workflow blocklist.yml has never run on GitHub: it starts once it is on the default branch, and the owner must first allow Actions to create
   pull requests (docs/07-operations.md).
 - The rules apply at sign-up only. There is no email change and no OAuth sign-up (cut by the owner); either one must call `EmailPolicy` when it is built.
-- Proposed row for docs/testing/unit.md (needs human approval; its tests carry SEC-EMAIL-002 for now):
-  UT-EMAIL-013 Refresh of the disposable list | P3 | list naming gmail.com or com.bd, with a malformed line, or without 11% of its entries | refused, files unchanged
+- Proposed row UT-EMAIL-013 is in P1-25-proposed-cases.md; its tests carry SEC-EMAIL-002 for now.
 
 ## P3-14 Email verification v2 and password reset
 - An account that never confirmed its address (made before email was set up) can still edit, check and download what it already has; the AC
@@ -555,18 +545,14 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   signatures: try a wrong and an expired link against Supabase in P8-04.
 - The copy has run on test data only; a copy of production is P8-05.
 - Signed links change at every view, so browsers load pictures again each time: P7-02.
-- Proposed rows for docs/testing (need human approval; the tests carry IT-STOR-001 and SEC-CFG-001 for now):
-  IT-STOR-003 Copy to the bucket | P3 | copy twice; a damaged row; a wrong object in the bucket | copied once, verified, reported, nothing deleted
-  API-IMG-001 Signed picture links | P3 | owner, other user, admin with a bucket | 307 with a 5 minute address; 404 for others
+- Proposed rows IT-STOR-004 and API-IMG-001 are in P1-25-proposed-cases.md; the tests carry IT-STOR-001 and SEC-CFG-001 for now.
 
 ## P7-04 Backups
 - The drill used the S3 test server moto, not MinIO (ADR 0035), and test data. Production is P8-05; the first nightly backup restored is P8-11.
 - backup.yml has never run on GitHub: it starts once it is on the default branch and BACKUP_ENABLED is true.
 - Pictures in the bucket have no second copy. Decide in P8-04 whether they need one.
 - A dump with the photos in it can pass the 50 MB limit of a free Supabase bucket: P8-05 and P8-06 use BACKUP_DIR.
-- Proposed rows for docs/testing/integration.md (need human approval; the tests carry IT-STOR-001 for now):
-  IT-BKP-001 Restore gives the same database | P3 | back up, restore into an empty database | same rows, indexes, views, bytes; a filled or damaged one refused
-  IT-BKP-002 Retention | P3 | 90 nightly backups | 7 days and 4 weeks stay; nothing else in the bucket is touched
+- Proposed rows IT-BKP-001 and IT-BKP-002 are in P1-25-proposed-cases.md; the tests carry IT-STOR-001 for now.
 
 ## P3-18 Common passwords and PM-AUTH-004
 - PM-AUTH-004 says 200, but the sign-up code answers 201, because it creates the account. The case checks 200 on reading the mail and on
@@ -664,3 +650,8 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   import rules; it now expects that no folder is. Create.test.tsx lists the parts of the page itself instead of reading create.html; the editor's
   accessible.test.tsx sets the language directly and opens the report form, because the old header is gone.
 - pages/accessible.test.tsx is split over app, home, profile and editor with the same checks.
+
+## P5-01 Gaps of P0-P4
+- The model lists of Gemini and Groq were read with real keys (2026-12-28). There are no OpenRouter or Cloudflare keys here: look for their lines
+  `AI models: ... offers ...` in P8-07. Cloudflare's documents do not name the field with the model's id; the code reads `name`.
+- A picture that changes by less than the golden limit, or in a part no golden shows, does not ask for a higher `RENDERER_VERSION`.

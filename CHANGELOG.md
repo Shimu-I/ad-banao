@@ -5,6 +5,9 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P5-01)
+- At start-up the log says whether each AI service still offers the configured models; a missing one is a warning. `AI_MODEL_CHECK=false` turns it off.
+
 ### Changed (P4-12)
 - The app is served at `/` instead of `/next/`. Links to the old addresses, also emailed ones, lead to the new ones. The addresses of the first pages (`/profile.html`, `/admin.html`, ...) are gone.
 

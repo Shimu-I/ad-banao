@@ -266,6 +266,11 @@ changed picture fails and leaves a candidate and a diff in `reports/goldens/`. A
 candidates and adds a row (date, approver, pictures, scores, reason) to `backend/tests/goldens/APPROVALS.md`. Never
 copy a golden by hand.
 
+**Version numbers.** Ad versions and check runs keep `RENDERER_VERSION` and `RULESET_VERSION`.
+`backend/tests/unit/test_version_numbers.py` fails when the golden pictures, the layout tables or the decisions of the
+checks change and the number does not: raise it and add the line the test prints to
+`backend/tests/goldens/versions.json`. Lines of earlier versions stay as they are.
+
 **Mutation testing (LINT-ALL-023).** `make mutation` runs mutmut on `backend/app/domain` (settings in
 `backend/setup.cfg`, run from backend/ so mutants are named `app.domain.*` as the tests import them; tooling tests are left out) and fails when fewer than 80% of mutants are
 killed; results in `reports/mutation/` (`summary.json`, `survivors.txt`; `mutmut show <name>` for one).

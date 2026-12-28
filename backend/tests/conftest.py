@@ -10,6 +10,7 @@ os.environ["DATABASE_URL"] = TEST_DATABASE_URL or "sqlite://"
 os.environ["APP_ENV"] = "test"
 os.environ["APP_JOB_WORKER"] = "false"  # tests run jobs themselves; a worker thread would race with table resets
 os.environ["EMAIL_DNS_CHECK"] = "false"  # no network in tests; cases that need DNS inject a fake resolver
+os.environ["AI_MODEL_CHECK"] = "false"  # no network in tests; test_model_lists.py replaces the call
 os.environ["UPLOAD_DIR"] = tempfile.mkdtemp(prefix="adbanao-test-uploads-")
 # No built web app: whether an unknown address is a page must not depend on what is in web/dist on this machine. The
 # tests of the pages (test_serving_web.py) bring a folder of their own.

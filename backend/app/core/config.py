@@ -134,6 +134,8 @@ class AiSettings(BaseSettings):
         default="@cf/black-forest-labs/flux-1-schnell",
         validation_alias=_env("ai_cloudflare_image_model", "cloudflare_image_model"),
     )
+    # At start-up, ask each service with a key whether it still offers its models, and warn in the log if not (REG-001).
+    model_check: bool = True
     background_daily_limit: int = 5  # per person per day, so the free daily allowance lasts
     # OpenRouter lends free models from several hosts; which ones changes often: https://openrouter.ai/models?q=free
     # (checked 2026-12-25, no free gpt-oss-120b any more). The same key can pay for others, so only ":free" is accepted.

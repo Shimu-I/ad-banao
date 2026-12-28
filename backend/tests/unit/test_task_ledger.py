@@ -74,6 +74,22 @@ def test_the_numbers_from_p5_on_are_the_order_of_the_work():
     assert ids == [f"P{phase}-{n:02}" for phase, count in numbers.items() for n in range(1, count + 1)]
 
 
+def test_a_proposed_case_has_an_id_of_its_own():
+    rows = re.compile(r"^\| ([A-Z0-9]+(?:-[A-Z]+)?-\d{3}) \|", re.M)
+    text = (AGENT / "P1-25-proposed-cases.md").read_text(encoding="utf-8")
+    new, changed = text.split("## Proposed change to an existing case")
+    proposed = rows.findall(new) + rows.findall(changed.split("\n## ", 1)[1])
+    catalogue = {
+        id_
+        for path in (AGENT.parent / "testing").glob("*.md")
+        if path.name != "all-tests.md"
+        for id_ in rows.findall(path.read_text(encoding="utf-8"))
+    }
+
+    assert len(proposed) > 100
+    assert sorted(id_ for id_ in set(proposed) if proposed.count(id_) > 1 or id_ in catalogue) == []
+
+
 def test_every_open_task_is_described_in_its_phase_file():
     tasks = read((AGENT / "TASKS.md").read_text(encoding="utf-8"))
     missing = [

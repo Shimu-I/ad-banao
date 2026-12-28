@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 from pathlib import Path
+from threading import Thread
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
@@ -45,6 +46,7 @@ from app.demo import seed_demo
 from app.domain.images import MAX_BYTES
 from app.domain.jobs import SystemJobKind
 from app.jobs.worker import JobWorker
+from app.providers.model_lists import log_missing_models
 from app.rendering.render import shapes_complex_text
 from app.resources import AppResources, build_resources
 from app.services.ad_jobs import ad_job_handler
@@ -87,6 +89,12 @@ def _log_text_shaping() -> None:
         log.warning("text shaping: Raqm is missing, so Bangla letters would not be joined correctly")
 
 
+def _start_model_check(settings: Settings) -> None:
+    """Compare the AI models with what the services offer, in the background: the start never waits for it."""
+    if settings.ai.model_check:
+        Thread(target=log_missing_models, args=(settings,), name="model-check", daemon=True).start()
+
+
 def _start_job_worker(resources: AppResources) -> JobWorker | None:
     """Start the thread that runs queued jobs; None on SQLite or when switched off, where jobs run in the request."""
     if resources.engine.dialect.name != "postgresql" or not resources.settings.app.job_worker:
@@ -113,6 +121,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     resources: AppResources = app.state.resources
     _prepare_database(resources)
     _log_text_shaping()
+    _start_model_check(resources.settings)
     worker = app.state.job_worker = _start_job_worker(resources)
     try:
         yield

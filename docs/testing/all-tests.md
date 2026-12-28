@@ -825,6 +825,18 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_model_lists.py`
+
+**What it checks:** At start-up the log says whether each AI service still offers the configured models: a retired model or an unreadable list is a warning without secrets, nobody is asked without a key, and the start does not wait.
+
+**Tests:** 7 test functions. **Case IDs:** REG-001.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_model_lists.py -v
+```
+
 #### `backend/tests/unit/test_moderation.py`
 
 **What it checks:** The rude-word list (English, Banglish, Bangla script, simple disguises) and reading the photo check verdict.
@@ -1414,9 +1426,9 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 #### `backend/tests/unit/test_task_ledger.py`
 
-**What it checks:** The numbers from P5 on are the order of the work: no open task needs a later phase, a row below it, its own phase, or a skipped or unknown task, and each open task is described in its phase file.
+**What it checks:** The numbers from P5 on are the order of the work: no open task needs a later phase, a row below it, its own phase, or a skipped or unknown task, and each open task is described in its phase file. Each proposed test case has a free ID.
 
-**Tests:** 4 test functions. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P8-16).
+**Tests:** 5 test functions. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P8-16).
 
 **Run it by hand:**
 
@@ -1543,6 +1555,18 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_version_numbers.py`
+
+**What it checks:** RENDERER_VERSION and RULESET_VERSION rise when the golden pictures, the layout tables or the decisions of the checks change.
+
+**Tests:** 3 test functions. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P8-16).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_version_numbers.py -v
+```
+
 ### 4.2 Backend API tests (`backend/tests/api/`)
 
 Real HTTP calls to the app in-process; every answer is also checked against the OpenAPI document.
@@ -1625,7 +1649,7 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 - `test_a_suspended_user_is_refused`: A suspended user is refused (API-AUTH-006)
 - `test_sign_out_ends_the_session_and_clears_the_cookie`: Sign out ends the session and clears the cookie (API-AUTH-007)
 - `test_an_expired_session_is_refused_and_deleted`: An expired session is refused and deleted (API-AUTH-008)
-- `test_changing_the_password_retires_the_old_one`: Changing the password retires the old one (API-AUTH-009)
+- `test_changing_the_password_retires_the_old_one`: Changing the password retires the old one and signs out the other browsers (API-AUTH-009)
 - `test_profile_update_saves_name_and_language`: Profile update saves name and language (API-AUTH-010)
 - `test_avatar_upload_get_and_delete`: Avatar upload get and delete (API-AUTH-011)
 - `test_admin_sign_in_needs_the_secret_word`: Admin sign in needs the secret word (API-AUTH-012)
@@ -3728,7 +3752,7 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 
 **What it checks:** Approve, download and share from the gallery; an edit and going back need a new approval.
 
-**Tests:** 2 test functions. **Case IDs:** none yet (E2E-AD-006 proposed).
+**Tests:** 2 test functions. **Case IDs:** none yet (E2E-AD-009 proposed).
 
 **Run it by hand:**
 

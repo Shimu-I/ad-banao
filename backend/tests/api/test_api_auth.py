@@ -142,6 +142,9 @@ def test_an_expired_session_is_refused_and_deleted(anonymous, db_session):
 def test_changing_the_password_retires_the_old_one(anonymous, new_client):
     email = unique_email("change")
     sign_up(anonymous, email)
+    other = new_client()
+    other.post(LOGIN, json={"email": email, "password": PASSWORD})
+    assert other.get(ME).status_code == 200
 
     response = anonymous.post(
         "/api/v1/users/me/password", json={"current_password": PASSWORD, "new_password": "green-Field-77"}
@@ -152,6 +155,8 @@ def test_changing_the_password_retires_the_old_one(anonymous, new_client):
     assert response.status_code == 204
     assert old.status_code == 401
     assert new.status_code == 200
+    assert other.get(ME).status_code == 401  # the other browser is signed out
+    assert anonymous.get(ME).status_code == 200  # the one that changed the password stays
 
 
 @pytest.mark.tc("API-AUTH-010")

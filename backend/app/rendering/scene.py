@@ -11,7 +11,8 @@ from typing import Any
 from app.domain.catalog import AdSize, Template
 
 RENDERER_VERSION = 1
-"""Kept with every ad version. Raise it when the same scene would be drawn differently (the golden pictures change)."""
+"""Kept with every ad version. Raise it when the same scene would be drawn differently (the golden pictures change);
+test_version_numbers.py fails until it is raised."""
 
 # key -> (width, height, label)
 SIZES: dict[str, tuple[int, int, str]] = {
