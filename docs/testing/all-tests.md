@@ -3426,7 +3426,7 @@ npx vitest run src/shared/lib/saveFile.test.ts
 
 <details><summary>Every test in this file</summary>
 
-- %s becomes %s
+- names a saved picture after the product, with nothing a file name cannot hold
 
 </details>
 

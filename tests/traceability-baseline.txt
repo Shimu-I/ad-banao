@@ -81,4 +81,5 @@ web/src/app/AppFrame.test.tsx  # TODO(P1-25): written in P4-08; its row (UT-WEB-
 web/src/features/ads/gallery.test.tsx  # TODO(P1-25): written in P4-09; its row (UT-WEB-030) is proposed in docs/agent/P1-25-proposed-cases.md
 web/src/features/ads/adPage.test.tsx  # TODO(P1-25): written in P4-09; its row (UT-WEB-031) is proposed in docs/agent/P1-25-proposed-cases.md
 web/src/features/ads/post.test.ts  # TODO(P1-25): written in P4-09; its row (UT-WEB-032) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/shared/lib/saveFile.test.ts  # TODO(P1-25): written in P4-09; its row (UT-WEB-032) is proposed in docs/agent/P1-25-proposed-cases.md
 tests/e2e/test_ad_page.py  # TODO(P1-25): written in P4-09; its row (E2E-AD-006) is proposed in docs/agent/P1-25-proposed-cases.md
