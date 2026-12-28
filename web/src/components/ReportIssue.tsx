@@ -2,39 +2,15 @@ import { useEffect, useRef, useState } from "react";
 
 import { serverMessage } from "@/shared/api/apiError";
 import { API_BASE } from "@/shared/api/client";
+import i18n from "@/shared/i18n";
 import css from "./reportIssue.css?raw";
-
-const WORDS = {
-  en: {
-    aria: "Report a problem",
-    title: "Report a problem",
-    help: "Something not working in the ad maker? Tell us what happened. It goes straight to the AdBanao team.",
-    place: "What went wrong? What did you press?",
-    send: "Send report",
-    cancel: "Close",
-    thanks: "Thank you. We received your report and will look into it. Our answer will appear under your bell.",
-    short: "Please write a few words about the problem.",
-    fail: "Could not send. Check your connection and try again.",
-  },
-  bn: {
-    aria: "সমস্যা জানান",
-    title: "সমস্যা জানান",
-    help: "বিজ্ঞাপন বানাতে কোনো সমস্যা হচ্ছে? কী হয়েছে লিখুন। এটি সরাসরি AdBanao টিমের কাছে যাবে।",
-    place: "কী ভুল হয়েছে? আপনি কী চেপেছিলেন?",
-    send: "রিপোর্ট পাঠান",
-    cancel: "বন্ধ করুন",
-    thanks: "ধন্যবাদ। আপনার রিপোর্ট পেয়েছি, আমরা দেখব। আমাদের উত্তর ঘণ্টার আইকনের নিচে দেখতে পাবেন।",
-    short: "সমস্যাটি নিয়ে কয়েকটি শব্দ লিখুন।",
-    fail: "পাঠানো যায়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
-  },
-};
 
 /**
  * The round "report a problem" button at the bottom left of the ad maker, and the small form it opens.
  * The report goes to the admins (they see it under their bell and on the Reports page).
  */
 export function ReportIssue({ page = "create", lang = "en" }: { page?: string; lang?: "en" | "bn" }) {
-  const w = WORDS[lang];
+  const t = i18n.getFixedT(lang);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -59,7 +35,7 @@ export function ReportIssue({ page = "create", lang = "en" }: { page?: string; l
   };
 
   const send = async () => {
-    if (text.trim().length < 5) return setError(w.short);
+    if (text.trim().length < 5) return setError(t("report.short"));
     setBusy(true);
     setError("");
     try {
@@ -70,13 +46,13 @@ export function ReportIssue({ page = "create", lang = "en" }: { page?: string; l
         body: JSON.stringify({ message: text.trim(), page }),
       });
       if (!res.ok) {
-        setError(await serverMessage(res, w.fail));
+        setError(await serverMessage(res, t("report.fail")));
         return;
       }
       setText("");
       setDone(true);
     } catch {
-      setError(w.fail);
+      setError(t("report.fail"));
     } finally {
       setBusy(false);
     }
@@ -88,8 +64,8 @@ export function ReportIssue({ page = "create", lang = "en" }: { page?: string; l
         type="button"
         className="rp-fab"
         data-testid="report-open"
-        aria-label={w.aria}
-        title={w.aria}
+        aria-label={t("report.title")}
+        title={t("report.title")}
         onClick={() => setOpen(true)}
       >
         <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -103,24 +79,25 @@ export function ReportIssue({ page = "create", lang = "en" }: { page?: string; l
             className="rp-box"
             role="dialog"
             aria-modal="true"
-            aria-label={w.title}
+            aria-label={t("report.title")}
             onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => e.key === "Escape" && close()}
           >
-            <h2>{w.title}</h2>
+            <h2>{t("report.title")}</h2>
             {done ? (
               <p role="status" data-testid="report-thanks">
-                {w.thanks}
+                {t("report.thanks")}
               </p>
             ) : (
               <>
-                <p>{w.help}</p>
+                <p>{t("report.help")}</p>
                 <textarea
                   ref={box}
                   data-testid="report-text"
+                  aria-label={t("report.place")}
                   maxLength={2000}
                   value={text}
-                  placeholder={w.place}
+                  placeholder={t("report.place")}
                   onChange={(e) => setText(e.target.value)}
                 />
                 <p className="rp-err" role="alert" data-testid="report-error">
@@ -130,11 +107,11 @@ export function ReportIssue({ page = "create", lang = "en" }: { page?: string; l
             )}
             <div className="rp-row">
               <button type="button" onClick={close}>
-                {w.cancel}
+                {t("ui.close")}
               </button>
               {!done && (
                 <button type="button" className="go" disabled={busy} onClick={send} data-testid="report-send">
-                  {w.send}
+                  {t("report.send")}
                 </button>
               )}
             </div>

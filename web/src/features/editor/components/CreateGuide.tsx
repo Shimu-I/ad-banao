@@ -1,10 +1,12 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 
-const STEPS: Array<[string, string, string[]]> = [
-  ["Add your product", "Photo, name, price.", []],
-  ["AI writes the words", "Press Create my ad.", []],
-  ["Edit", "Drag, click text, undo.", ["M4 20h4L19 9l-4-4L4 16z", "M13.5 6.5l4 4"]],
-  ["Approve and download", "Your final picture.", ["M12 4v11", "M7 11l5 5 5-5", "M5 20h14"]],
+/** The steps, called `editor.guide.<number>` in the locales, and the lines of the icons that are only lines. */
+const STEPS = [
+  { number: 1, lines: [] },
+  { number: 2, lines: [] },
+  { number: 3, lines: ["M4 20h4L19 9l-4-4L4 16z", "M13.5 6.5l4 4"] },
+  { number: 4, lines: ["M12 4v11", "M7 11l5 5 5-5", "M5 20h14"] },
 ];
 
 /** The step icons, drawn as the old page drew them. */
@@ -27,7 +29,7 @@ function StepIcon({ i }: { i: number }) {
     );
   return (
     <svg {...props}>
-      {STEPS[i][2].map((d) => (
+      {STEPS[i].lines.map((d) => (
         <path d={d} key={d} />
       ))}
     </svg>
@@ -48,6 +50,7 @@ export function CreateGuide({ open, ...guide }: CreateGuideProps) {
 }
 
 function GuideDialog({ onClose, startHidden }: Omit<CreateGuideProps, "open">) {
+  const { t } = useTranslation();
   const [never, setNever] = useState(startHidden);
   const back = useRef<HTMLDivElement>(null);
   const close = useEffectEvent(() => {
@@ -84,15 +87,15 @@ function GuideDialog({ onClose, startHidden }: Omit<CreateGuideProps, "open">) {
   return (
     <div className="gd-back" id="guide" ref={back}>
       <div className="gd-dlg" role="dialog" aria-modal="true" aria-labelledby="gdT">
-        <h2 id="gdT">How to start</h2>
-        <p className="gd-sub">Your ad is saved as a draft.</p>
+        <h2 id="gdT">{t("editor.guide.title")}</h2>
+        <p className="gd-sub">{t("editor.guide.sub")}</p>
         <ol className="gd-list">
-          {STEPS.map(([title, text], i) => (
-            <li key={title}>
+          {STEPS.map(({ number }, i) => (
+            <li key={number}>
               <StepIcon i={i} />
               <div>
-                <b>{title}</b>
-                <span className="t">{text}</span>
+                <b>{t(`editor.guide.${String(number)}`)}</b>
+                <span className="t">{t(`editor.guide.${String(number)}d`)}</span>
               </div>
             </li>
           ))}
@@ -107,7 +110,7 @@ function GuideDialog({ onClose, startHidden }: Omit<CreateGuideProps, "open">) {
                 setNever(e.target.checked);
               }}
             />
-            <span>Don’t show this again</span>
+            <span>{t("editor.guide.never")}</span>
           </label>
           <div className="gd-btns">
             <button
@@ -118,7 +121,7 @@ function GuideDialog({ onClose, startHidden }: Omit<CreateGuideProps, "open">) {
                 onClose(never);
               }}
             >
-              Skip
+              {t("editor.guide.skip")}
             </button>
             <button
               className="btn"
@@ -128,7 +131,7 @@ function GuideDialog({ onClose, startHidden }: Omit<CreateGuideProps, "open">) {
                 onClose(never);
               }}
             >
-              Start
+              {t("editor.guide.start")}
             </button>
           </div>
         </div>

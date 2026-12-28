@@ -54,6 +54,10 @@
   display: none;
   pointer-events: none;
 }
+/* The words are drawn, so that the picture's button shows no text that its name does not say. */
+.cursor span::before {
+  content: attr(data-label);
+}
 .cursor span {
   display: block;
   padding: 0.5rem 0.95rem;

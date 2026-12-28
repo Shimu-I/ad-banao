@@ -75,7 +75,7 @@ export function Examples({ onTry }: { onTry: (key: ExampleKey) => void }) {
               className={cn(styles.current, changed && styles.enter)}
             />
             <span ref={cursor} className={styles.cursor} aria-hidden="true">
-              <span>{t("ex.cursor")} →</span>
+              <span data-label={`${t("ex.cursor")} →`} />
             </span>
           </button>
           <div key={key} className={cn(styles.plate, changed && styles.rise)} aria-hidden="true">
@@ -119,12 +119,12 @@ export function Examples({ onTry }: { onTry: (key: ExampleKey) => void }) {
                     type="button"
                     tabIndex={index === shown ? 0 : -1}
                     aria-pressed={index === shown}
-                    aria-label={t(`ex.${name}`)}
+                    title={t(`ex.${name}`)}
                     onClick={() => {
                       pick(index);
                     }}
                   >
-                    {twoDigits(index + 1)}
+                    <span aria-hidden="true">{twoDigits(index + 1)}</span>
                   </button>
                 ))}
               </div>

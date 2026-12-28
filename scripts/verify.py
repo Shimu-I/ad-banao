@@ -662,8 +662,9 @@ def stage_steps(stage: str, context: Context) -> list[Step]:
         ]
     if stage == "e2e":
         newman_urls = ["--env-var", f"base_url={context.base_url}", "--env-var", f"mail_url={context.selenium_url}"]
+        axe = context.web / "node_modules" / "axe-core" / "axe.min.js"
         selenium = ["tests/e2e", "--base-url", context.selenium_url, "--alluredir", "reports/allure-results",
-                    "--axe-js", str(context.web / "node_modules" / "axe-core" / "axe.min.js")]  # fmt: skip
+                    "--a11y-gate", "--axe-js", str(axe)]  # fmt: skip
         return [
             Step(
                 "newman",

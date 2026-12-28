@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { serverMessage } from "@/shared/api/apiError";
 import { API_BASE } from "@/shared/api/client";
@@ -11,6 +12,7 @@ import css from "./accountData.css?raw";
  * and delete the account. Deleting asks for the password and says plainly what goes.
  */
 export function AccountData() {
+  const { t } = useTranslation();
   const [note, setNote] = useState("");
   const [restoreNote, setRestoreNote] = useState("");
   const pick = useRef<HTMLInputElement>(null);
@@ -23,24 +25,22 @@ export function AccountData() {
   }, []);
 
   const download = async () => {
-    setNote("Preparing your backup...");
+    setNote(t("account.export.busy"));
     setNote(await downloadBackup());
   };
 
   const restore = async (file: File | undefined) => {
     if (!file) return;
-    setRestoreNote("Restoring...");
+    setRestoreNote(t("account.import.busy"));
     const body = new FormData();
     body.append("file", file);
     try {
       const res = await fetch(API_BASE + "/users/me/import", { method: "POST", credentials: "include", body });
-      if (!res.ok) throw new Error(await serverMessage(res, "Could not restore that file."));
+      if (!res.ok) throw new Error(await serverMessage(res, t("account.import.failed")));
       const data = await res.json().catch(() => ({}));
-      setRestoreNote(
-        `Restored ${data.brands} brands, ${data.products} products and ${data.ads} ads. Restored ads are drafts: open them and check them again.`,
-      );
+      setRestoreNote(t("account.import.done", { brands: data.brands, products: data.products, ads: data.ads }));
     } catch (err) {
-      setRestoreNote(err instanceof Error ? err.message : "Could not restore that file.");
+      setRestoreNote(err instanceof Error ? err.message : t("account.import.failed"));
     }
     if (pick.current) pick.current.value = "";
   };
@@ -52,25 +52,25 @@ export function AccountData() {
           📦
         </span>
         <div>
-          <h2>Your data and account</h2>
-          <p>Keep a copy of your work, or remove your account.</p>
+          <h2>{t("account.title")}</h2>
+          <p>{t("account.lede")}</p>
         </div>
       </div>
       <div className="pf-tiles">
         <div className="pf-tile">
           <p>
-            <b>Export data</b>Download your brands, products and ads, with their pictures, as one file you can keep.
+            <Trans i18nKey="account.export" components={{ b: <b /> }} />
           </p>
           <button type="button" className="btn-line" data-testid="backup-download" onClick={download}>
-            Export my data
+            {t("account.export.go")}
           </button>
         </div>
         <div className="pf-tile">
           <p>
-            <b>Import data</b>Bring in the work from a backup file. Nothing you have now is changed.
+            <Trans i18nKey="account.import" components={{ b: <b /> }} />
           </p>
           <button type="button" className="btn-line" data-testid="restore-open" onClick={() => pick.current?.click()}>
-            Import data
+            {t("account.import.go")}
           </button>
           <input
             ref={pick}
@@ -83,10 +83,10 @@ export function AccountData() {
         </div>
         <div className="pf-tile">
           <p>
-            <b>Delete my account</b>Removes your account and everything you made. This cannot be undone.
+            <Trans i18nKey="account.delete" components={{ b: <b /> }} />
           </p>
           <button type="button" className="btn-line pf-out" data-testid="delete-open" onClick={openDeleteDialog}>
-            Delete my account
+            {t("account.delete.go")}
           </button>
         </div>
       </div>

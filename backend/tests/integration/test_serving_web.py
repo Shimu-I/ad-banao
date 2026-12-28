@@ -99,3 +99,10 @@ def test_every_picture_the_app_points_at_is_in_the_public_folder():
     }
     assert wanted, "the app is expected to use some pictures"
     assert wanted <= {p.name for p in (root / "public" / "img").iterdir()}
+
+
+def test_the_manifest_has_its_own_type_so_browsers_offer_to_install_the_app(client, tmp_path):
+    (tmp_path / "manifest.webmanifest").write_text('{"name": "AdBanao"}')
+    answer = client.get("/next/manifest.webmanifest")
+    assert answer.status_code == 200
+    assert answer.headers["content-type"].startswith("application/manifest+json")

@@ -1,4 +1,5 @@
 import { client } from "@/shared/api/client";
+import i18n from "@/shared/i18n";
 
 /** Downloads the person's backup ZIP; returns the sentence to show afterwards. */
 export async function downloadBackup(): Promise<string> {
@@ -14,8 +15,8 @@ export async function downloadBackup(): Promise<string> {
     window.setTimeout(() => {
       URL.revokeObjectURL(url);
     }, 10_000);
-    return "Your backup is downloaded. Keep the file somewhere safe.";
+    return i18n.t("account.export.done");
   } catch {
-    return "Could not make the backup. Please try again.";
+    return i18n.t("account.export.failed");
   }
 }

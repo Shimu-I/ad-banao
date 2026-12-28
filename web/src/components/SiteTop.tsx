@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { SunMoon } from "@/shared/ui/SunMoon";
 
@@ -12,17 +13,17 @@ function storedTheme(): "light" | "dark" {
 
 export interface SiteTopProps {
   /** the link back to the site, on the right */
-  backLabel?: string;
-  /** when given, a language switch (English and Bangla) is shown next to the theme button */
-  lang?: "en" | "bn";
-  onLang?: (lang: "en" | "bn") => void;
+  backLabel: string;
+  lang: "en" | "bn";
+  onLang: (lang: "en" | "bn") => void;
 }
 
 /**
- * The brand bar at the top of the small pages (Privacy, Terms, forgot and reset password): the logo, the light and
- * dark switch, an optional language switch, and a link back to the site. It needs legal.css, which draws it.
+ * The brand bar at the top of the legal notices: the logo, the light and dark switch, the language switch, and a link back to the site. It needs legal.css, which draws it.
  */
-export function SiteTop({ backLabel = "Back to AdBanao", lang, onLang }: SiteTopProps) {
+export function SiteTop({ backLabel, lang, onLang }: SiteTopProps) {
+  const { t } = useTranslation();
+  const other = lang === "bn" ? "en" : "bn";
   const [theme, setTheme] = useState<"light" | "dark">(storedTheme);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -39,26 +40,22 @@ export function SiteTop({ backLabel = "Back to AdBanao", lang, onLang }: SiteTop
   };
 
   return (
-    <header className={lang && onLang ? "legal-top has-lang" : "legal-top"}>
-      <a className="legal-brand" href="/next/" aria-label="AdBanao home">
-        <span className="legal-logo" aria-hidden="true">
-          a.
-        </span>
+    <header className="legal-top has-lang">
+      <a className="legal-brand" href="/next/" aria-label={t("auth.home")}>
+        <span className="legal-logo" aria-hidden="true" />
         AdBanao
       </a>
       <div className="legal-actions">
-        {lang && onLang && (
-          <button
-            type="button"
-            className="legal-lang"
-            data-testid="lang-switch"
-            onClick={() => onLang(lang === "bn" ? "en" : "bn")}
-            aria-label={lang === "bn" ? "Switch to English" : "বাংলায় দেখুন"}
-          >
-            {lang === "bn" ? "EN" : "বাংলা"}
-          </button>
-        )}
-        <button type="button" className="legal-theme" onClick={flip} aria-label="Switch light or dark">
+        <button
+          type="button"
+          className="legal-lang"
+          data-testid="lang-switch"
+          lang={other}
+          onClick={() => onLang(other)}
+        >
+          {other === "bn" ? "বাংলা" : "English"}
+        </button>
+        <button type="button" className="legal-theme" onClick={flip} aria-label={t("aria.theme")}>
           <SunMoon />
         </button>
         <a href="/next/">{backLabel}</a>

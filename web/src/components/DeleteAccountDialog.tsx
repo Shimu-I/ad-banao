@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { Trans, useTranslation } from "react-i18next";
 
 import { deleteAccount, downloadBackup } from "@/features/profile";
 import { errorSentence } from "@/shared/api/errorSentence";
@@ -12,6 +13,7 @@ import css from "./accountData.css?raw";
  * outside the box or leaving the page close it.
  */
 function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
   const [step, setStep] = useState<"warn" | "final">("warn");
   const [typed, setTyped] = useState("");
   const [password, setPassword] = useState("");
@@ -35,7 +37,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   const download = async () => {
-    setNote("Preparing your backup...");
+    setNote(t("account.export.busy"));
     setNote(await downloadBackup());
   };
 
@@ -46,7 +48,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
       await deleteAccount(password);
       window.location.replace("/next/");
     } catch (err) {
-      const failed = "Could not delete the account. Please try again.";
+      const failed = t("account.delete.failed");
       setError(errorSentence(err, failed, failed));
       setBusy(false);
     }
@@ -58,27 +60,27 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
         className="confirm-box"
         role="dialog"
         aria-modal="true"
-        aria-label="Delete my account"
+        aria-label={t("account.delete.go")}
         data-testid={step === "warn" ? "delete-warn" : "delete-final"}
       >
-        <button type="button" className="confirm-x" aria-label="Close" onClick={onClose}>
+        <button type="button" className="confirm-x" aria-label={t("ui.close")} onClick={onClose}>
           ×
         </button>
         {step === "warn" ? (
           <>
-            <h2>Delete your account?</h2>
-            <p>This removes for good:</p>
+            <h2>{t("account.delete.ask")}</h2>
+            <p>{t("account.delete.what")}</p>
             <ul>
-              <li>your brands, products and ads, and their pictures</li>
-              <li>your profile and sign-in on every device</li>
+              <li>{t("account.delete.work")}</li>
+              <li>{t("account.delete.profile")}</li>
             </ul>
             <p>
-              <b>Safest first:</b> download a backup. You can restore it later in a new account.
+              <Trans i18nKey="account.delete.safest" components={{ b: <b /> }} />
             </p>
             {note && <p role="status">{note}</p>}
             <div className="confirm-actions">
               <button type="button" className="btn-line" onClick={download} data-testid="delete-backup">
-                Download my backup first
+                {t("account.delete.backup")}
               </button>
               <button
                 type="button"
@@ -86,17 +88,17 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
                 data-testid="delete-continue"
                 onClick={() => setStep("final")}
               >
-                Continue
+                {t("account.delete.continue")}
               </button>
             </div>
           </>
         ) : (
           <>
-            <h2>Last warning</h2>
+            <h2>{t("account.delete.last")}</h2>
             <p className="confirm-warn" role="alert">
-              Deleting your account cannot be undone. Nobody, including us, can bring it back.
+              {t("account.delete.warning")}
             </p>
-            <label htmlFor="del-pw">Your password</label>
+            <label htmlFor="del-pw">{t("account.delete.password")}</label>
             <input
               id="del-pw"
               data-testid="delete-password"
@@ -106,7 +108,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
               onChange={(e) => setPassword(e.target.value)}
             />
             <label htmlFor="del-word">
-              Type <b>DELETE</b> to confirm
+              <Trans i18nKey="account.delete.type" components={{ b: <b /> }} />
             </label>
             <input
               id="del-word"
@@ -123,14 +125,14 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
                 checked={sure}
                 onChange={(e) => setSure(e.target.checked)}
               />
-              <span>I understand my account and everything in it will be deleted.</span>
+              <span>{t("account.delete.sure")}</span>
             </label>
             <p className="confirm-err" role="alert" data-testid="delete-error">
               {error}
             </p>
             <div className="confirm-actions">
               <button type="button" className="btn-line" onClick={() => setStep("warn")}>
-                Back
+                {t("account.delete.back")}
               </button>
               <button
                 type="button"
@@ -139,7 +141,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
                 disabled={busy || !sure || password.length === 0 || typed.trim() !== "DELETE"}
                 onClick={remove}
               >
-                Delete everything
+                {t("account.delete.all")}
               </button>
             </div>
           </>

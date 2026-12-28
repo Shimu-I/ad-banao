@@ -15,10 +15,10 @@ export type PostFacts = {
 };
 
 export const PLATFORMS = [
-  { id: "facebook", label: "Facebook", hint: "Detailed product-selling caption" },
-  { id: "whatsapp", label: "WhatsApp", hint: "Short, direct selling message" },
-  { id: "fbreels", label: "Facebook Reels", hint: "Engaging product-image caption" },
-  { id: "igreels", label: "Instagram Reels", hint: "Attractive, lifestyle-style caption" },
+  { id: "facebook", label: "Facebook" },
+  { id: "whatsapp", label: "WhatsApp" },
+  { id: "fbreels", label: "Facebook Reels" },
+  { id: "igreels", label: "Instagram Reels" },
 ] as const;
 export type PlatformId = (typeof PLATFORMS)[number]["id"];
 

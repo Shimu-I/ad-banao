@@ -97,7 +97,7 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P4-08 | done | P4-03 | Brands and products pages (RHF + Zod) | form tests |
 | P4-09 | done | P4-07 | Dashboard, gallery, scorecard and approve flow | e2e approve |
 | P4-10 | done | P4-03 | Admin console rewrite | e2e admin |
-| P4-11 | todo | P4-04..10 | i18n completeness, axe audit, PWA manifest | locale test; axe 0 serious |
+| P4-11 | done | P4-04..10 | i18n completeness, axe audit, PWA manifest | locale test; axe 0 serious |
 | P4-12 | wip | P4-04..11 | Delete web/src/legacy, frontend/, redirects; SPA at / | no legacy refs (rg) |
 | P4-13 | wip | P4-03 | Notifications: bell for every user, admin sends to one user or all (merged #183, #190, #192) | catalogue cases needed (team) |
 | P4-14 | wip | P4-03 | Report a problem from the ad maker; admin Reports page (merged #185) | catalogue cases needed (team) |

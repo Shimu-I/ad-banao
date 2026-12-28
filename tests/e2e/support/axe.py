@@ -1,8 +1,8 @@
 """axe-core in every page a test visits (docs/testing/e2e-selenium.md, gate SEC-A11Y-001).
 
 The script comes from the web app's devDependency (web/node_modules/axe-core/axe.min.js, MPL-2.0, used unmodified).
-Each scan's violations are saved next to the step screenshots and summed up in reports/e2e/axe-summary.json. They
-fail a test only with --a11y-gate: the 0 serious/critical gate is SEC-A11Y-001, due in P4.
+Each scan's violations are saved next to the step screenshots and summed up in reports/e2e/axe-summary.json. With
+--a11y-gate, which make verify-e2e uses, a serious or critical one fails the test (SEC-A11Y-001).
 """
 
 from __future__ import annotations
@@ -14,9 +14,13 @@ from typing import Any
 
 BLOCKING = {"serious", "critical"}
 
+# Cards that are still fading in would fail on their contrast, so the scan waits for the animations that end by
+# themselves; two seconds at most, for the ones that are paused.
 RUN = """
 const done = arguments[arguments.length - 1];
-axe.run(document, {resultTypes: ['violations']})
+const ending = document.getAnimations().filter(a => a.effect && a.effect.getComputedTiming().endTime < Infinity);
+Promise.race([Promise.allSettled(ending.map(a => a.finished)), new Promise(later => setTimeout(later, 2000))])
+  .then(() => axe.run(document, {resultTypes: ['violations']}))
   .then(result => done({violations: result.violations.map(v => ({
     id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.length,
     targets: v.nodes.slice(0, 5).map(n => n.target.join(' '))}))}))

@@ -54,9 +54,7 @@ export function SiteHeader() {
     <header ref={bar} className={styles.bar}>
       <div className={styles.row}>
         <a href="/next/" className={styles.brand} aria-label="AdBanao">
-          <span className={styles.logo} aria-hidden="true">
-            a.
-          </span>
+          <span className={styles.logo} aria-hidden="true" />
           <span className={cn(user && styles.wide)}>AdBanao</span>
         </a>
         <nav className={styles.sections} aria-label={t("home.sections")}>

@@ -107,9 +107,12 @@ deleted); the agent then tags the tests and drops the file from tests/traceabili
 | UT-WEB-034 | Admin users | P4 | search, filter, order, pages, CSV; suspend with a reason, reactivate, roles, sign out, a refused change, a missing user; axe | filters are in the address and sent to the API; each change asks first; a refusal is shown; 0 axe problems | web/src/features/admin/users.test.tsx |
 | UT-WEB-035 | Admin log, messages and reports | P4 | log by period and kind, CSV; message to everyone, to one person, to an unknown email, without a title; close a report with an answer; axe | what people wrote is shown as text; the form is cleared after sending; 0 axe problems | web/src/features/admin/log.test.tsx |
 | UT-WEB-036 | Who opens the admin pages | P4 | open /admin signed out, as a seller, as an admin without and with the secret word | the admin sign-in page for all but the last | web/src/app/guards.test.tsx |
+| UT-WEB-037 | No text outside the locales | P4 | read every component; look for text in the code and for keys that no language has | none, except the listed names and the sample ad | web/src/test/i18n.test.ts (tagged UT-WEB-003 until then) |
+| UT-WEB-038 | Web app manifest | P4 | the manifest, its icons and the links in index.html | the files exist in the sizes named; one icon may be cut to shape; no fixed folder | web/src/test/manifest.test.ts |
 | API-ADMIN-006 | May this session use the console | P4 | GET /admin/session as: anonymous, user, admin via normal login, admin-verified | 401, 403, 403, 204 | api/test_api_auth.py::test_the_admin_session_route_says_who_may_use_the_console |
 | E2E-AD-006 | Approve and share from the gallery | P4 | gallery, open the ad, approve, download, share, filter; edit; go back to version 1 | the file equals /download; the filter survives Back; an edit and going back both need a new approval | tests/e2e/test_ad_page.py |
 | E2E-AUTH-007 | Ended session | P4 | delete the session cookie, open the profile, sign in | sign-in page with a return path; the profile opens again | tests/e2e/test_session.py |
+| E2E-APP-001 | Installable and still | P4 | Chrome reads the manifest and icons; ask for less motion, open home, dashboard, profile, create; the top bar on a phone | no manifest error, right types; no animation or transition runs; the switch does not cover the name | tests/e2e/test_app_shell.py |
 
 ## Proposed change to an existing case (needs team approval; the agent never edits a case)
 

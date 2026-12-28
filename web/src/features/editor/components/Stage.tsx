@@ -1,5 +1,7 @@
+import { useTranslation } from "react-i18next";
+
 import type { RenderSpec } from "../api";
-import { isText, SHORT } from "../model";
+import { isText } from "../model";
 import { canRedo, canUndo, MAX_UNDO } from "../reducer";
 import type { Session } from "../session";
 import { AdCanvas } from "./AdCanvas";
@@ -7,17 +9,18 @@ import { MissingLettersNotice } from "./MissingLettersNotice";
 
 /** The ad itself with its colours, sizes, undo, saving state, Approve and Download. */
 export function Stage({ ed, spec }: { ed: Session; spec: RenderSpec }) {
+  const { t: text } = useTranslation();
   const { s } = ed;
   const { design } = s.doc;
   const a = ed.approval();
   return (
     <section className="cr-stage" aria-labelledby="hCanvas">
       <h2 id="hCanvas" className="sr-only">
-        Your ad
+        {text("editor.stage")}
       </h2>
       <div className="cr-card cr-canvas-card">
         <div className="cr-bar">
-          <div id="tpls" className="tpls" role="group" aria-label="Colours">
+          <div id="tpls" className="tpls" role="group" aria-label={text("editor.colours")}>
             {spec.templates.map((t, i) => (
               <button
                 type="button"
@@ -25,8 +28,8 @@ export function Stage({ ed, spec }: { ed: Session; spec: RenderSpec }) {
                 data-t={i}
                 data-testid={`template-${String(i)}`}
                 aria-pressed={t.key === design.template}
-                aria-label={`${t.label} colors`}
-                title={t.label}
+                aria-label={text("editor.coloursOne", { name: text(`editor.template.${t.key}`, t.label) })}
+                title={text(`editor.template.${t.key}`, t.label)}
                 style={{ background: t.background }}
                 onClick={() => {
                   ed.dispatch({ type: "template", template: t.key });
@@ -36,7 +39,7 @@ export function Stage({ ed, spec }: { ed: Session; spec: RenderSpec }) {
               </button>
             ))}
           </div>
-          <div id="sizes" className="sizes" role="group" aria-label="Size">
+          <div id="sizes" className="sizes" role="group" aria-label={text("editor.size")}>
             {spec.sizes.map(({ key: k, width, height }) => (
               <button
                 type="button"
@@ -49,7 +52,7 @@ export function Stage({ ed, spec }: { ed: Session; spec: RenderSpec }) {
                   ed.dispatch({ type: "size", size: k });
                 }}
               >
-                {SHORT[k]}
+                {text(`editor.format.${k}`)}
               </button>
             ))}
           </div>
@@ -59,7 +62,7 @@ export function Stage({ ed, spec }: { ed: Session; spec: RenderSpec }) {
               className="tb"
               id="undo"
               data-testid="undo"
-              aria-label={`Undo (up to ${String(MAX_UNDO)})`}
+              aria-label={text("editor.undo", { n: MAX_UNDO })}
               aria-keyshortcuts="Control+Z Meta+Z"
               disabled={!canUndo(s.doc)}
               onClick={ed.undo}
@@ -71,7 +74,7 @@ export function Stage({ ed, spec }: { ed: Session; spec: RenderSpec }) {
               className="tb"
               id="redo"
               data-testid="redo"
-              aria-label={`Redo (up to ${String(MAX_UNDO)})`}
+              aria-label={text("editor.redo", { n: MAX_UNDO })}
               aria-keyshortcuts="Control+Y Meta+Y"
               disabled={!canRedo(s.doc)}
               onClick={ed.redo}
@@ -112,7 +115,7 @@ export function Stage({ ed, spec }: { ed: Session; spec: RenderSpec }) {
             rel="noopener"
             hidden={!s.savedPic}
           >
-            See the saved picture
+            {text("editor.savedPicture")}
           </a>
         </div>
         <div className="st-actions">
@@ -124,7 +127,7 @@ export function Stage({ ed, spec }: { ed: Session; spec: RenderSpec }) {
             disabled={!a.canApprove}
             onClick={() => void ed.approve()}
           >
-            {s.approved ? "Approved" : s.approving ? "Approving…" : "Approve"}
+            {text(s.approved ? "editor.approved" : s.approving ? "editor.approving" : "editor.approve")}
           </button>
           <button
             id="export"
@@ -134,16 +137,13 @@ export function Stage({ ed, spec }: { ed: Session; spec: RenderSpec }) {
             disabled={!a.canDownload}
             onClick={() => void ed.download()}
           >
-            {s.exporting ? "Preparing…" : "Download PNG"}
+            {text(s.exporting ? "editor.downloading" : "editor.download")}
           </button>
         </div>
         <p id="appHint" data-testid="approval-hint" className="sec-t">
           {a.hint}
         </p>
-        <p className="hint">
-          Drag to move, or use the arrow keys (Shift for bigger steps). Double-click text to edit it. Delete hides a
-          piece; Ctrl+Z takes a change back.
-        </p>
+        <p className="hint">{text("editor.stage.hint")}</p>
       </div>
     </section>
   );

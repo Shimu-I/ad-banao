@@ -1,19 +1,21 @@
+import { useTranslation } from "react-i18next";
+
 import { isExtra, PIECES } from "../model";
 import type { Session } from "../session";
 
 function LayerList({ ed }: { ed: Session }) {
+  const { t } = useTranslation();
   const { s } = ed;
   const { pieces, words } = s.doc.design;
-  const keys = [
-    ...Object.keys(PIECES).filter((k) => k !== "logo" || s.logoUrl),
-    ...Object.keys(pieces).filter(isExtra),
-  ];
+  const keys = [...PIECES.filter((k) => k !== "logo" || s.logoUrl), ...Object.keys(pieces).filter(isExtra)];
   return (
     <>
       {keys.map((k) => {
         const e = pieces[k],
-          label = PIECES[k] || "Text: " + (words[k] || "").slice(0, 22),
-          act = e.hidden ? "Show" : "Hide";
+          label = isExtra(k)
+            ? t("editor.piece.extra", { text: (words[k] || "").slice(0, 22) })
+            : t(`editor.piece.${k}`),
+          act = e.hidden ? "show" : "hide";
         return (
           <li key={k} className={`${s.doc.selected === k ? "on" : ""}${e.hidden ? " off" : ""}`}>
             <button
@@ -30,21 +32,21 @@ function LayerList({ ed }: { ed: Session }) {
               type="button"
               className="ly-btn"
               data-vis={k}
-              aria-label={`${act} ${label}`}
-              title={act}
+              aria-label={t(`editor.${act}One`, { what: label })}
+              title={t(`editor.${act}`)}
               onClick={() => {
-                ed.dispatch({ type: e.hidden ? "show" : "hide", piece: k });
+                ed.dispatch({ type: act, piece: k });
               }}
             >
-              {act}
+              {t(`editor.${act}`)}
             </button>
             {isExtra(k) && (
               <button
                 type="button"
                 className="ly-btn"
                 data-del={k}
-                aria-label={`Delete ${label}`}
-                title="Delete"
+                aria-label={t("editor.deleteOne", { what: label })}
+                title={t("editor.delete")}
                 onClick={() => {
                   ed.dispatch({ type: "remove", piece: k });
                 }}
@@ -61,15 +63,16 @@ function LayerList({ ed }: { ed: Session }) {
 
 /** The pieces on the ad: pick, hide, show or remove one, or add a text. */
 export function PieceList({ ed }: { ed: Session }) {
+  const { t } = useTranslation();
   return (
     <details className="cr-card fold" id="secPieces" open>
-      <summary>Pieces on the ad</summary>
-      <p className="sec-t pc-hint">Click a piece to edit it. Hide or delete any piece. Add your own text.</p>
+      <summary>{t("editor.pieces")}</summary>
+      <p className="sec-t pc-hint">{t("editor.pieces.hint")}</p>
       <ul id="layers" className="layers">
         {ed.s.adId !== null && <LayerList ed={ed} />}
       </ul>
       <button type="button" id="addText" className="btn-line sm" onClick={ed.addText}>
-        + Add text
+        {t("editor.addText")}
       </button>
     </details>
   );

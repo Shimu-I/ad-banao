@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 
 import { CURRENCIES } from "@/shared/lib/money";
 
@@ -7,6 +8,7 @@ import type { FormField, Session } from "../session";
 
 /** The product photo in the form, or a drawn stand-in before there is one. */
 function PhotoArt({ ed }: { ed: Session }) {
+  const { t } = useTranslation();
   const { s } = ed;
   if (!s.photoUrl)
     return (
@@ -15,7 +17,7 @@ function PhotoArt({ ed }: { ed: Session }) {
         preserveAspectRatio="xMidYMid slice"
         style={{ width: "100%", height: "100%" }}
         role="img"
-        aria-label="Product photo placeholder"
+        aria-label={t("editor.photo.none")}
       >
         <rect width="100" height="100" fill="#e9dfc4" />
         <rect y="68" width="100" height="32" fill="#cdb98a" />
@@ -28,7 +30,7 @@ function PhotoArt({ ed }: { ed: Session }) {
   return (
     <img
       src={s.cutKept || s.photoUrl}
-      alt="Your product"
+      alt={t("editor.photo.yours")}
       draggable={false}
       style={{ width: "100%", height: "100%", objectFit: "cover" }}
     />
@@ -66,6 +68,7 @@ const acceptsDrop = (takeFile: Session["takeFile"]) => (area: HTMLElement | null
 
 /** The facts of the product, its photo and the button that makes the ad. */
 export function ProductForm({ ed }: { ed: Session }) {
+  const { t } = useTranslation();
   const { s } = ed;
   const dropArea = useMemo(() => acceptsDrop(ed.takeFile), [ed]);
   const field = (f: FormField) => ({
@@ -76,7 +79,7 @@ export function ProductForm({ ed }: { ed: Session }) {
   });
   return (
     <details className="cr-card fold" id="secProduct" open>
-      <summary>Product info</summary>
+      <summary>{t("editor.product")}</summary>
       <form
         id="form"
         onSubmit={(e) => {
@@ -86,15 +89,15 @@ export function ProductForm({ ed }: { ed: Session }) {
       >
         <div className="field">
           <span className="lbl" id="lPhoto">
-            Photo
+            {t("products.photo")}
           </span>
           <label id="drop" className="drop" ref={dropArea}>
             <span id="thumb" className="thumb">
               {s.hasPhoto ? <PhotoArt ed={ed} /> : <UploadIcon />}
             </span>
             <span className="drop-t">
-              <b>Add a photo</b>
-              <small>JPG or PNG</small>
+              <b>{t("editor.photo.add")}</b>
+              <small>{t("editor.photo.types")}</small>
             </span>
             <input
               id="photo"
@@ -117,21 +120,21 @@ export function ProductForm({ ed }: { ed: Session }) {
               disabled={s.cutBusy}
               onClick={() => void ed.removeBg()}
             >
-              Remove background
+              {t("editor.cut.remove")}
             </button>
             <div id="cutPrev" className="cut-prev" hidden={!s.cutPend}>
-              <img id="cutImg" alt="Your product without its background" src={s.cutPend?.url} />
+              <img id="cutImg" alt={t("editor.cut.alt")} src={s.cutPend?.url} />
               <div className="cut-actions">
                 <button type="button" id="cutKeep" className="btn sm" onClick={ed.cutKeep}>
-                  Keep
+                  {t("editor.cut.keep")}
                 </button>
                 <button type="button" id="cutUndo" className="btn-line sm" onClick={ed.cutUndo}>
-                  Undo
+                  {t("editor.cut.undo")}
                 </button>
               </div>
             </div>
             <button type="button" id="cutRevert" className="btn-line sm" hidden={!s.cutKept} onClick={ed.cutRevert}>
-              Undo remove background
+              {t("editor.cut.revert")}
             </button>
             <p id="cutMsg" className="sec-t" aria-live="polite">
               {s.cutMsg}
@@ -140,33 +143,33 @@ export function ProductForm({ ed }: { ed: Session }) {
         </div>
         <div className="field">
           <label className="lbl" htmlFor="pname">
-            Product name
+            {t("products.name")}
           </label>
           <input
             id="pname"
             data-testid="product-name"
             className="inp"
-            placeholder="e.g. Pure mustard oil"
+            placeholder={t("editor.name.example")}
             {...field("pname")}
           />
         </div>
         <div className="row2">
           <div className="field">
             <label className="lbl" htmlFor="price">
-              Price
+              {t("products.price")}
             </label>
             <input
               id="price"
               data-testid="product-price"
               inputMode="decimal"
               className="inp"
-              placeholder="e.g. 285"
+              placeholder={t("editor.price.example")}
               {...field("price")}
             />
           </div>
           <div className="field">
             <label className="lbl" htmlFor="cur">
-              Currency
+              {t("products.currency")}
             </label>
             <select id="cur" className="inp" {...field("cur")}>
               {CURRENCIES.map((c) => (
@@ -176,18 +179,18 @@ export function ProductForm({ ed }: { ed: Session }) {
           </div>
         </div>
         <details className="more">
-          <summary data-testid="more-options">More options</summary>
+          <summary data-testid="more-options">{t("editor.more")}</summary>
           <div className="more-body">
             <div className="field">
               <label className="lbl" htmlFor="brand">
-                Brand
+                {t("products.brand")}
               </label>
               <input
                 id="brand"
                 data-testid="brand-name"
                 className="inp"
                 list="brandList"
-                placeholder="Your shop or brand name"
+                placeholder={t("editor.brand.example")}
                 autoComplete="off"
                 {...field("brand")}
               />
@@ -199,15 +202,15 @@ export function ProductForm({ ed }: { ed: Session }) {
             </div>
             <div className="field">
               <span className="lbl" id="lLogo">
-                Brand logo <small>(shown on the ad)</small>
+                {t("editor.logo")} <small>{t("editor.logo.where")}</small>
               </span>
               <label className="logo-pick">
                 <span id="logoThumb" className="logo-thumb">
                   {s.logoUrl ? <img src={s.logoUrl} alt="" /> : "+"}
                 </span>
                 <span className="drop-t">
-                  <b id="logoName">{s.logoUrl ? "Change your logo" : "Add your logo"}</b>
-                  <small>PNG with a clear background looks best</small>
+                  <b id="logoName">{s.logoUrl ? t("editor.logo.change") : t("editor.logo.add")}</b>
+                  <small>{t("editor.logo.best")}</small>
                 </span>
                 <input
                   id="logoIn"
@@ -226,20 +229,20 @@ export function ProductForm({ ed }: { ed: Session }) {
             <div className="row2">
               <div className="field">
                 <label className="lbl" htmlFor="orig">
-                  Old price <small>(optional)</small>
+                  {t("products.original")} <small>{t("editor.optional")}</small>
                 </label>
                 <input id="orig" inputMode="decimal" className="inp" {...field("orig")} />
               </div>
               <div className="field">
                 <label className="lbl" htmlFor="unit">
-                  Unit
+                  {t("products.unit")}
                 </label>
-                <input id="unit" className="inp" placeholder="e.g. 500 g" {...field("unit")} />
+                <input id="unit" className="inp" placeholder={t("editor.unit.example")} {...field("unit")} />
               </div>
             </div>
             <div className="field">
               <span className="lbl" id="lLang">
-                Ad language
+                {t("editor.adLanguage")}
               </span>
               <div className="seg-row" role="group" aria-labelledby="lLang">
                 <button
@@ -270,19 +273,19 @@ export function ProductForm({ ed }: { ed: Session }) {
             <div className="field">
               <div className="lbl-row">
                 <label className="lbl" htmlFor="featIn">
-                  Key features
+                  {t("products.features")}
                 </label>
                 <span id="featCnt" className="sec-t">
                   {`${String(s.feat.length)}/20`}
                 </span>
               </div>
-              <Chips ed={ed} list="feat" id="feat" inputId="featIn" label="Add a feature, then press Enter" />
+              <Chips ed={ed} list="feat" id="feat" inputId="featIn" label={t("editor.features.add")} />
             </div>
             <div className="field">
               <label className="lbl" htmlFor="clIn">
-                Claims you allow <small>(the ad may only say these)</small>
+                {t("products.claims")} <small>{t("editor.claims.only")}</small>
               </label>
-              <Chips ed={ed} list="claims" id="claims" inputId="clIn" label="Add an allowed claim, then press Enter" />
+              <Chips ed={ed} list="claims" id="claims" inputId="clIn" label={t("editor.claims.add")} />
             </div>
           </div>
         </details>
@@ -293,9 +296,9 @@ export function ProductForm({ ed }: { ed: Session }) {
           className="btn big"
           onClick={() => void ed.createDraft()}
         >
-          Create my ad
+          {t("editor.create")}
         </button>
-        <p className="note">The AI never changes your photo or price.</p>
+        <p className="note">{t("editor.promise")}</p>
       </form>
     </details>
   );

@@ -28,6 +28,9 @@ Every page change is animated by one central view transition, and lists show pla
 is in the top bar of every signed-in page, and the Create page has a problem-report button
 ([features/report-a-problem.md](features/report-a-problem.md)).
 
+The app can be installed: `web/public/manifest.webmanifest` and `web/public/icons/`. Its addresses are relative, so it works
+at `/next/` and at `/`. There is no service worker yet (P7-11).
+
 Phase P4 rebuilds these as React features on a shared design system and removes `legacy/` (P4-12).
 
 ## Structure
@@ -118,8 +121,9 @@ oxlint checks all files. Outside `shared/api`, new code does not call `fetch`.
 | Never lose work | Drafts save as the user types; edits can be undone |
 | Colour is never alone | Each result has a colour, an icon and a word |
 | Phone first | Touch targets at least 44 px, one column on small screens, tested at 360 px wide |
-| Bangla and English | Language switch on every page, remembered between visits; all text through i18n (`web/src/shared/i18n/locales/`) |
-| Reduced motion | Animation turns off when the system asks |
+| Bangla and English | Language switch on every page, remembered between visits; all text through i18n (`web/src/shared/i18n/locales/`); `web/src/test/i18n.test.ts` fails on text in a component and on a key that does not exist. The language of an ad is separate: its canvas and texts carry their own `lang` |
+| Reduced motion | Every animation and transition turns off when the system asks (one rule in `web/src/styles.css`) |
+| Accessible names | A control's name contains the words it shows; decorative marks such as the "a." of the logo are drawn with CSS. axe fails the build on a serious finding |
 | Honest wording | "No issues detected", never "guaranteed" or "100% accurate" |
 | Loading and empty states | Skeletons while waiting; every empty list says what to do next |
 | Errors | What happened and what to try, with the request id; never a raw error code |

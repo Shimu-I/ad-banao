@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { API_BASE } from "@/shared/api/client";
+import i18n from "@/shared/i18n";
 import css from "./notificationBell.css?raw";
 
 export interface Note {
@@ -13,40 +14,13 @@ export interface Note {
   read: boolean;
 }
 
-const WORDS = {
-  en: {
-    title: "Notifications",
-    all: "Mark all read",
-    none: "No notifications yet.",
-    aria: "Notifications",
-    close: "Close",
-    ago: ago,
-  },
-  bn: {
-    title: "নোটিফিকেশন",
-    all: "সব পড়া হয়েছে",
-    none: "এখনও কোনো নোটিফিকেশন নেই।",
-    aria: "নোটিফিকেশন",
-    close: "বন্ধ করুন",
-    ago: agoBn,
-  },
-};
-
-function ago(iso: string): string {
-  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  return `${Math.floor(s / 86400)} d ago`;
-}
-
-function agoBn(iso: string): string {
-  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  const n = (v: number) => v.toLocaleString("bn-BD");
-  if (s < 60) return "এইমাত্র";
-  if (s < 3600) return `${n(Math.floor(s / 60))} মিনিট আগে`;
-  if (s < 86400) return `${n(Math.floor(s / 3600))} ঘণ্টা আগে`;
-  return `${n(Math.floor(s / 86400))} দিন আগে`;
+/** How long ago a notice came, as the key of its words and the number in them. */
+function ago(iso: string): [key: string, values: { n: number }] {
+  const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (seconds < 60) return ["bell.now", { n: 0 }];
+  if (seconds < 3600) return ["bell.minutes", { n: Math.floor(seconds / 60) }];
+  if (seconds < 86400) return ["bell.hours", { n: Math.floor(seconds / 3600) }];
+  return ["bell.days", { n: Math.floor(seconds / 86400) }];
 }
 
 /** A round icon for each kind of notice: an announcement, a new sign-up, a reported problem. */
@@ -87,11 +61,12 @@ async function call<T>(method: string, path: string): Promise<T | null> {
  * It looks again every minute and when it is opened. A failed request just leaves the last list in place.
  */
 export function NotificationBell({ lang = "en", poll = 60000 }: { lang?: "en" | "bn"; poll?: number }) {
-  const w = WORDS[lang];
+  const t = i18n.getFixedT(lang);
   const [items, setItems] = useState<Note[]>([]);
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<Note | null>(null);
+  const count = unread > 99 ? "99+" : String(unread);
   const wrap = useRef<HTMLDivElement>(null);
 
   const load = useCallback(() => {
@@ -159,7 +134,7 @@ export function NotificationBell({ lang = "en", poll = 60000 }: { lang?: "en" | 
         type="button"
         className="nb-btn"
         data-testid="bell"
-        aria-label={w.aria}
+        aria-label={unread > 0 ? t("bell.unread", { n: count }) : t("bell.title")}
         aria-haspopup="true"
         aria-expanded={open}
         onClick={(e) => {
@@ -174,19 +149,19 @@ export function NotificationBell({ lang = "en", poll = 60000 }: { lang?: "en" | 
         </svg>
         {unread > 0 && (
           <span className="nb-count" data-testid="bell-count">
-            {unread > 99 ? "99+" : unread}
+            {count}
           </span>
         )}
       </button>
-      <div className="nb-pop" hidden={!open} role="dialog" aria-label={w.title} data-testid="bell-list">
+      <div className="nb-pop" hidden={!open} role="dialog" aria-label={t("bell.title")} data-testid="bell-list">
         <div className="nb-head">
-          <b>{w.title}</b>
+          <b>{t("bell.title")}</b>
           <button type="button" className="nb-all" disabled={unread === 0} onClick={readAll}>
-            {w.all}
+            {t("bell.readAll")}
           </button>
         </div>
         {items.length === 0 ? (
-          <div className="nb-empty">{w.none}</div>
+          <div className="nb-empty">{t("bell.none")}</div>
         ) : (
           <ul className="nb-list">
             {items.map((n) => (
@@ -196,7 +171,7 @@ export function NotificationBell({ lang = "en", poll = 60000 }: { lang?: "en" | 
                   <span className="nb-text">
                     <b>{n.title}</b>
                     {n.body && <span className="nb-prev">{n.body}</span>}
-                    <small>{w.ago(n.created_at)}</small>
+                    <small>{t(...ago(n.created_at))}</small>
                   </span>
                   {!n.read && <i className="nb-dot" aria-hidden="true" />}
                 </button>
@@ -220,13 +195,13 @@ export function NotificationBell({ lang = "en", poll = 60000 }: { lang?: "en" | 
                 <KindIcon kind={shown.kind} />
                 <div>
                   <h2>{shown.title}</h2>
-                  <small>{w.ago(shown.created_at)}</small>
+                  <small>{t(...ago(shown.created_at))}</small>
                 </div>
               </div>
               {shown.body && <p className="nb-full-body">{shown.body}</p>}
               <div className="nb-full-actions">
                 <button type="button" className="nb-close" data-testid="note-close" onClick={() => setShown(null)}>
-                  {w.close}
+                  {t("ui.close")}
                 </button>
               </div>
             </div>

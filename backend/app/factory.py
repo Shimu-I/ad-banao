@@ -8,6 +8,7 @@ every app in a test run shares one engine (an in-memory SQLite database lives on
 """
 
 import logging
+import mimetypes
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from http import HTTPStatus
@@ -121,6 +122,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await run_in_threadpool(worker.stop)
         if owned:
             resources.engine.dispose()
+
+
+mimetypes.add_type("application/manifest+json", ".webmanifest")  # Python does not know the type
 
 
 class SPAStaticFiles(StaticFiles):

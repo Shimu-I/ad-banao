@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { Session } from "../session";
 
@@ -16,6 +17,7 @@ export function Chips({
   inputId: string;
   label: string;
 }) {
+  const { t } = useTranslation();
   const [value, setValue] = useState("");
   const items = ed.s[list];
   const key = (e: ReactKeyboardEvent<HTMLInputElement>) => {
@@ -28,13 +30,13 @@ export function Chips({
   };
   return (
     <div id={id} className="inp chips">
-      {items.map((t, i) => (
-        <span className="chip" key={`${String(i)}:${t}`}>
-          {t}
+      {items.map((text, i) => (
+        <span className="chip" key={`${String(i)}:${text}`}>
+          {text}
           <button
             type="button"
             data-i={i}
-            aria-label={`Remove ${t}`}
+            aria-label={t("editor.chip.remove", { text })}
             onClick={() => {
               ed.removeChip(list, i);
               document.getElementById(inputId)?.focus();
@@ -47,7 +49,7 @@ export function Chips({
       <input
         id={inputId}
         aria-label={label}
-        placeholder="Type, then press Enter"
+        placeholder={t("editor.chip.type")}
         value={value}
         onChange={(e) => {
           setValue(e.target.value);

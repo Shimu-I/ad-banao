@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
 import { ReportIssue } from "@/components/ReportIssue";
@@ -25,13 +26,14 @@ const FONTS = [
   "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap",
 ];
 const GUIDE_KEY = "adbanao-guide-hidden";
-const JUMPS: Array<[string, string]> = [
-  ["secProduct", "Basic info"],
-  ["secPieces", "Pieces"],
-  ["secEdit", "Edit"],
-  ["secLook", "Colours & background"],
-  ["foldText", "Words"],
-  ["secPost", "Post description"],
+/** The cards to jump to, with their names in the locales. */
+const JUMPS = [
+  ["secProduct", "editor.jump.product"],
+  ["secPieces", "editor.jump.pieces"],
+  ["secEdit", "editor.jump.edit"],
+  ["secLook", "editor.jump.look"],
+  ["foldText", "editor.jump.words"],
+  ["secPost", "editor.jump.post"],
 ];
 
 function stored(key: string): string | null {
@@ -55,7 +57,8 @@ export function Create() {
 }
 
 function CreatePage({ spec }: { spec: RenderSpec }) {
-  usePageChrome({ title: "Create an ad – AdBanao", css, fonts: FONTS });
+  const { t, i18n } = useTranslation();
+  usePageChrome({ title: t("editor.pageTitle"), css, fonts: FONTS });
   const [, repaint] = useReducer((n: number) => n + 1, 0);
   const [ed] = useState(() =>
     makeSession(() => {
@@ -71,9 +74,6 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
   const [guideOpen, setGuideOpen] = useState(false);
   const guideAsked = useRef(false);
 
-  useLayoutEffect(() => {
-    document.documentElement.lang = "en";
-  }, []);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
@@ -134,10 +134,10 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
     : null;
 
   const step = s.approved
-    ? ["3 of 3", "Approve and download"]
+    ? { n: 3, what: t("editor.step.download") }
     : s.phase === "done"
-      ? ["2 of 3", "Check your ad and approve it"]
-      : ["1 of 3", "Add your product"];
+      ? { n: 2, what: t("editor.step.check") }
+      : { n: 1, what: t("editor.step.product") };
   const jump = (id: string) => {
     const d = document.getElementById(id);
     if (!(d instanceof HTMLDetailsElement)) return;
@@ -162,12 +162,11 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
       <main className="wrap cr" id="cr" data-phase={s.phase}>
         <div className="cr-top">
           <div>
-            <h1>Create an ad</h1>
+            <h1>{t("editor.title")}</h1>
             <p id="stepLine" className="cr-step" aria-live="polite">
-              Step <b>{step[0]}</b>
-              {` · ${step[1]}`}
+              <Trans i18nKey="editor.step" values={step} components={{ b: <b /> }} />
             </p>
-            <nav id="jump" className="jump" aria-label="Jump to a part of the editor">
+            <nav id="jump" className="jump" aria-label={t("editor.jump")}>
               {JUMPS.map(([id, label]) => (
                 <button
                   type="button"
@@ -177,7 +176,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
                     jump(id);
                   }}
                 >
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </nav>
@@ -191,11 +190,11 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
               setGuideOpen(true);
             }}
           >
-            How it works
+            {t("nav.how")}
           </button>
         </div>
         <div id="banners" role="status">
-          {s.aiLimit && <div className="banner warn">Free AI limit reached, using basic text.</div>}
+          {s.aiLimit && <div className="banner warn">{t("editor.aiLimit")}</div>}
         </div>
 
         <div className="cr-grid">
@@ -230,7 +229,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
         }}
         startHidden={stored(GUIDE_KEY) === "1"}
       />
-      <ReportIssue />
+      <ReportIssue lang={i18n.language === "bn" ? "bn" : "en"} />
     </div>
   );
 }

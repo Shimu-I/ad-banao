@@ -1,6 +1,8 @@
 /* The ad editor's data: the pieces, and the rules that turn them into the layout the server keeps (and back). Sizes,
 starting places, colour sets and backgrounds come from the server's render spec. Plain functions with no page in them, so they can be tested. */
 
+import i18n from "@/shared/i18n";
+
 import type { AdSize, RenderSpec } from "./api";
 
 export type Size = AdSize;
@@ -25,23 +27,11 @@ export type Pieces = Record<string, Piece>;
 export type Texts = Record<string, string>;
 
 export const UNSUP = ["best in bangladesh", "বাংলাদেশের সেরা", "number 1", "#1", "cheapest"];
-export const SHORT: Record<Size, string> = { fb: "Facebook", ig: "Square", story: "Story", banner: "Banner" };
 export const SYM: Record<string, string> = { BDT: "৳", USD: "$", EUR: "€", GBP: "£", INR: "₹" };
-/** The text boxes under "Edit the words": key, label, and whether it is a multi-line box. */
-export const FIELDS: Array<[string, string, boolean?]> = [
-  ["desc", "Description", true],
-  ["headline", "Headline"],
-  ["tagline", "Tagline"],
-  ["button", "Button text"],
-];
-export const PIECES: Record<string, string> = {
-  photo: "Photo",
-  logo: "Logo",
-  headline: "Headline",
-  tagline: "Tagline",
-  price: "Price",
-  button: "Button",
-};
+/** The text boxes under "Edit the words"; each is called `editor.word.<key>` in the locales. */
+export const FIELDS = ["desc", "headline", "tagline", "button"];
+/** The pieces every ad has; each is called `editor.piece.<key>` in the locales. */
+export const PIECES = ["photo", "logo", "headline", "tagline", "price", "button"];
 
 export const isText = (k: string) => ["headline", "tagline", "button"].includes(k) || k.startsWith("ex_");
 export const isExtra = (k: string) => k.startsWith("ex_");
@@ -80,36 +70,20 @@ export function stripClaims(txt: Texts): Texts {
   return out;
 }
 
+/** A problem the page sees by itself, before the server checks the ad. */
 export interface LocalCheck {
   id: string;
-  s: "attn" | "pass" | "unk";
+  s: "attn";
   t: string;
   r: string;
   fix?: boolean;
 }
 export function computeChecks(txt: Texts, claims: string[]): LocalCheck[] {
-  const bad = findClaim(txt, claims),
-    later = "Not checked yet. This check is built in a later step.";
+  const bad = findClaim(txt, claims);
+  if (!bad) return [];
+  const claim = bad.replace(/^./, (c) => c.toUpperCase());
   return [
-    bad
-      ? {
-          id: "claim",
-          s: "attn",
-          t: "Risky claim found",
-          r: `“${bad.replace(/^./, (c) => c.toUpperCase())}” is not in your allowed claims. Remove it or add it as an allowed claim.`,
-          fix: true,
-        }
-      : {
-          id: "claim",
-          s: "pass",
-          t: "Risky phrases",
-          r: "No phrases like “best in Bangladesh”, “number 1” or “cheapest” were found.",
-        },
-    { id: "price", s: "unk", t: "Price matches", r: later },
-    { id: "spell", s: "unk", t: "Text spelling", r: later },
-    { id: "brand", s: "unk", t: "Brand colors and logo", r: later },
-    { id: "photo", s: "unk", t: "Photo unchanged", r: later },
-    { id: "ocr", s: "unk", t: "Text in the picture", r: later },
+    { id: "claim", s: "attn", t: i18n.t("editor.claim.found"), r: i18n.t("editor.claim.text", { claim }), fix: true },
   ];
 }
 
@@ -169,7 +143,7 @@ export function loadLayout(
     bg_color?: string;
     extras?: Array<Record<string, unknown>>;
   };
-  Object.keys(PIECES).forEach((k) => {
+  PIECES.forEach((k) => {
     const o = Lo[k];
     if (!o || !(k in els)) return;
     const el = els[k];

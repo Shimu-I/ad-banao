@@ -55,7 +55,6 @@ One block per finished task. Remove a line when it is done; name the task that w
 - Proven in unit tests (adsApi.test.ts) and, end to end, by E2E-AD-003/004 (headed and headless); live try is P8-13.
 - The create page runs the server check after every autosave (cheap, no AI), so each edit adds an `ad_verified` event.
 - The old local "Risky claim" Fix-it shortcut is kept next to the server's list (it can duplicate the claims check).
-- The create page's texts are English only (P4-11); the ad page (P4-09) shows the checks in en and bn.
 
 ## P0-02 AI smoke (done locally 2026-12-16)
 - Local API (SQLite, real keys, AI_FAKE off): `source: gemini`; with GEMINI_API_KEY blanked: `source: groq`. Live run: P8-07.
@@ -197,9 +196,6 @@ One block per finished task. Remove a line when it is done; name the task that w
   with Docker. There is no web container: the API serves web/dist.
 - DNS_FAKE and OAUTH_FAKE_IDP are not in the stack yet (P3, with the sign-up domain checks and Google sign-in).
 - The Newman stack (:8000) keeps email off for good: PM-AUTH-001 expects 201 at once. PM-AUTH-004 runs at :8001 (P3-18).
-- axe reports 16 serious findings (label-content-name-mismatch x14, color-contrast, aria-dialog-name) on 14 scans; the
-  SEC-A11Y-001 gate (`--a11y-gate`) is due in P4. Details: reports/e2e/axe-summary.json.
-- create and profile have no language switch; E2E-I18N-001 checks them only for raw keys (P4-11).
 - E2E-AD-005 changes the price through the API, since there is no product edit page yet (P4-08).
 - page_shots.py and visual_match.py stay developer tools (Selenium), not catalogue tests. page_shots needs the
   SHOTS_ADMIN_* variables for the admin pages. Their old typing gaps (mypy) are left for P1-20.
@@ -622,7 +618,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The new API and web cases are proposed in P1-25-proposed-cases.md.
 
 ## P4-07 Editor
-- The create page keeps legacy/pages/create.css and the old header (P4-12), and its words are English only (P4-11). It still uses adsApi and cutout
+- The create page keeps legacy/pages/create.css and the old header (P4-12). It still uses adsApi and cutout
   from legacy/pages.
 - Existing tests edited, approved by the user (2026-12-28); no expected result changed: the wait in REG-036 (editor.test.ts) is 1.6 s instead of 1.0 s, and
   the tests of the page and its model moved to features/editor with the code
@@ -634,7 +630,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 ## P4-08 Brands and products
 - The forms do not show a brand's fonts (P5-01) or a product's specs; a change leaves both as they are.
 - The server's remarks about a picture, and refusals such as rude words, are English on the Bangla pages too.
-- The bell's label still fails axe's label-content-name-mismatch on every page (P4-11).
 - Existing tests edited, approved by the user (2026-12-28): two addresses added in app/routes.test.ts, two pages added in tests/e2e/test_i18n.py, and the new path of
   photoPrep in its own test (moved) and in adFlow.test.tsx. No expected result of a case changed.
 
@@ -655,3 +650,11 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Existing tests edited, approved by the user (2026-12-28), set-up only, no expected result of a case changed: pages/Admin{Analytics,Content,Notify,Reports}.test.tsx
   became features/admin/*.test.tsx with the same checks; app/routes.test.ts (6 addresses); test/import-rules.test.ts (pages/Profile for pages/Admin);
   shared/api/client.test.ts (typed client, the untyped api() is gone); tests/e2e/pages/admin.py; tests/e2e/test_i18n.py (5 more pages).
+
+## P4-11 Quality sweep
+- What the server writes (check results, refusals, notifications) is still English on the Bangla pages.
+- Saving another language in the profile does not switch the page; the switch in the top bar does. A toast on screen keeps the language it was made in.
+- The numbers of the home page's examples carry the name of the example as a tooltip, not in the number: home.test.tsx expects the bare name.
+- The manifest has no service worker, so there is no offline page and some browsers show no install button (P7-11). Installing was not tried on a real phone (P8-13).
+- pages/hero-new still has English in its code; the i18n guard leaves it out, because no page links to it and it waits for the user (P4-05).
+- Existing test edited: tests/e2e/test_i18n.py now switches the language on create and profile too, where it only looked for raw keys; no expected result changed.

@@ -37,10 +37,8 @@ export function AuthLayout({ title, tabTitle, lede, badge, children }: AuthLayou
           >
             <span
               aria-hidden="true"
-              className="flex size-8 items-center justify-center rounded-control bg-brand text-on-brand"
-            >
-              a.
-            </span>
+              className="flex size-8 items-center justify-center rounded-control bg-brand text-on-brand before:content-['a.']"
+            />
             AdBanao
           </a>
           <LanguageSwitch />

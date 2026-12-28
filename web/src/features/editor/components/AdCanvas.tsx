@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { RenderSpec } from "../api";
 import { digits, isExtra, isText, SYM, percent, templateOf } from "../model";
@@ -16,6 +17,7 @@ interface CanvasProps {
 function Canvas({ ed, spec }: CanvasProps) {
   const canvas = useRef<HTMLDivElement>(null);
   useEffect(() => ed.listen(canvas.current), [ed]);
+  const { t: text } = useTranslation();
   const { s } = ed;
   const { design, selected } = s.doc;
   const z = spec.sizes.find((size) => size.key === design.size) ?? spec.sizes[0],
@@ -33,15 +35,15 @@ function Canvas({ ed, spec }: CanvasProps) {
     inner = (
       <div className="cv-empty">
         <div>
-          <b>Add a photo to start</b>
-          <span>Then press “Create my ad”.</span>
+          <b>{text("editor.stage.empty")}</b>
+          <span>{text("editor.stage.emptyText")}</span>
         </div>
       </div>
     );
   } else if (s.phase === "generating") {
     inner = (
       <div className="cv-gen">
-        <span>Making your ad…</span>
+        <span>{text("editor.status.making")}</span>
       </div>
     );
   } else {
@@ -50,13 +52,21 @@ function Canvas({ ed, spec }: CanvasProps) {
       showPhoto = !p.hidden,
       paper = design.adColour || t.background,
       picture = ed.picture(),
-      selPhoto = selected === "photo";
+      selPhoto = selected === "photo",
+      orig = s.form.orig.trim(),
+      oldPrice = orig && SYM[s.form.cur] + digits(orig, s.lang);
+    /** What a screen reader says for a piece: its kind, the words on it, and the keys. */
+    const named = (k: string) => {
+      const kind = text(`editor.piece.${isExtra(k) ? "text" : k}`);
+      const words = k === "price" ? [oldPrice, ed.priceStr(), s.form.unit] : isText(k) ? [design.words[k]] : [];
+      return text("editor.piece.keys", { what: [kind, words.filter(Boolean).join(" ")].filter(Boolean).join(", ") });
+    };
     /** The colours of the words while someone types over the picture. */
     const typing = (k: string, ink: string, ground: string) =>
       ({ "--ink": els[k].color || ink, "--ground": els[k].fill || ground }) as CSSProperties;
-    const ed_ = (k: string, text: ReactNode) => (
+    const ed_ = (k: string, words: ReactNode) => (
       <span className="ed" data-ed={k} key={`${k}-${String(s.editGen)}`}>
-        {text}
+        {words}
       </span>
     );
     const box = (k: string, children: ReactNode, st: CSSProperties = {}) => {
@@ -70,7 +80,7 @@ function Canvas({ ed, spec }: CanvasProps) {
           data-testid={`piece-${k}`}
           tabIndex={0}
           role="button"
-          aria-label={`${k}${isText(k) ? ", " + design.words[k] : ""}. Arrow keys move it, Delete hides it.`}
+          aria-label={named(k)}
           style={{
             left: percent(e.x),
             top: percent(e.y),
@@ -97,11 +107,10 @@ function Canvas({ ed, spec }: CanvasProps) {
         </div>
       );
     };
-    const orig = s.form.orig.trim();
     inner = (
       <>
         {picture ? (
-          <img className="cv-pic" data-testid="ad-picture" src={picture} alt="Your ad" draggable={false} />
+          <img className="cv-pic" data-testid="ad-picture" src={picture} alt={text("editor.stage")} draggable={false} />
         ) : (
           <div className="cv-gen" />
         )}
@@ -111,7 +120,7 @@ function Canvas({ ed, spec }: CanvasProps) {
             data-testid="piece-photo"
             tabIndex={0}
             role="button"
-            aria-label="photo. Arrow keys move it, Delete hides it."
+            aria-label={named("photo")}
             style={{
               position: "absolute",
               left: percent(p.x),
@@ -147,7 +156,7 @@ function Canvas({ ed, spec }: CanvasProps) {
             "logo",
             <img
               src={s.logoUrl}
-              alt="Logo"
+              alt={text("editor.piece.logo")}
               style={{ opacity: 0, display: "block", height: "2.6em", maxWidth: "30cqw", objectFit: "contain" }}
             />,
           )}
@@ -160,7 +169,7 @@ function Canvas({ ed, spec }: CanvasProps) {
         {box(
           "price",
           <>
-            {orig && <s style={{ fontSize: ".6em", marginRight: ".4em" }}>{SYM[s.form.cur] + digits(orig, s.lang)}</s>}
+            {orig && <s style={{ fontSize: ".6em", marginRight: ".4em" }}>{oldPrice}</s>}
             {ed_("price", ed.priceStr())}
             <small style={{ fontSize: ".5em", marginLeft: ".4em", fontWeight: 500 }}>{s.form.unit}</small>
           </>,
@@ -181,7 +190,7 @@ function Canvas({ ed, spec }: CanvasProps) {
   }
 
   return (
-    <div id="canvas" ref={canvas} data-testid="ad-canvas" className="cv" style={style}>
+    <div id="canvas" lang={s.lang} ref={canvas} data-testid="ad-canvas" className="cv" style={style}>
       {inner}
     </div>
   );

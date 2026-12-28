@@ -92,6 +92,10 @@ body.legal {
   color: #fff;
   font: 700 1.25rem/1 var(--ser);
 }
+/* Drawn, not written: as text it would be part of what the link shows, and the link is called "AdBanao home". */
+.legal-logo::before {
+  content: "a.";
+}
 .legal-actions {
   display: flex;
   align-items: center;

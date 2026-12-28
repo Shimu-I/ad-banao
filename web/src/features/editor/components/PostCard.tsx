@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 
 import { PLATFORMS } from "@/features/ads";
 import type { Session } from "../session";
@@ -11,9 +12,9 @@ function fitBox(t: HTMLTextAreaElement | null) {
 }
 /** The text to post beside the picture, for each platform. */
 export function PostCard({ ed }: { ed: Session }) {
+  const { t } = useTranslation();
   const { s } = ed;
   const postRef = useRef<HTMLTextAreaElement>(null);
-  const hint = PLATFORMS.find((p) => p.id === s.postPlat)?.hint ?? "";
 
   /* the post box grows with its text */
   const fitPost = useCallback(() => {
@@ -51,20 +52,17 @@ export function PostCard({ ed }: { ed: Session }) {
 
   return (
     <details className="cr-card fold" id="secPost" open onToggle={fitPost}>
-      <summary>Product description for your post</summary>
-      <p className="sec-t">
-        Written for you from everything you entered. Fill in the details below, then pick where you will post. You can
-        change the text.
-      </p>
+      <summary>{t("editor.post")}</summary>
+      <p className="sec-t">{t("editor.post.lede")}</p>
       <div className="post-info">
         <div className="field">
           <label className="lbl" htmlFor="pVar">
-            Colours / sizes
+            {t("editor.post.variations")}
           </label>
           <input
             id="pVar"
             className="inp"
-            placeholder="e.g. Red, Blue / S, M, L"
+            placeholder={t("editor.post.variationsExample")}
             value={s.postInfo.variations}
             onChange={(e) => {
               ed.setPostInfo("variations", e.target.value);
@@ -73,12 +71,12 @@ export function PostCard({ ed }: { ed: Session }) {
         </div>
         <div className="field">
           <label className="lbl" htmlFor="pDel">
-            Delivery
+            {t("editor.post.delivery")}
           </label>
           <input
             id="pDel"
             className="inp"
-            placeholder="Available all over Bangladesh."
+            placeholder={t("editor.post.deliveryExample")}
             value={s.postInfo.delivery}
             onChange={(e) => {
               ed.setPostInfo("delivery", e.target.value);
@@ -87,12 +85,12 @@ export function PostCard({ ed }: { ed: Session }) {
         </div>
         <div className="field post-wide">
           <label className="lbl" htmlFor="pOrd">
-            How to order
+            {t("editor.post.order")}
           </label>
           <input
             id="pOrd"
             className="inp"
-            placeholder="Inbox us to place your order!"
+            placeholder={t("editor.post.orderExample")}
             value={s.postInfo.order}
             onChange={(e) => {
               ed.setPostInfo("order", e.target.value);
@@ -100,7 +98,7 @@ export function PostCard({ ed }: { ed: Session }) {
           />
         </div>
       </div>
-      <div id="postPlats" className="post-plats" role="group" aria-label="Where you will post">
+      <div id="postPlats" className="post-plats" role="group" aria-label={t("editor.post.where")}>
         {PLATFORMS.map((p) => (
           <button
             type="button"
@@ -117,14 +115,15 @@ export function PostCard({ ed }: { ed: Session }) {
         ))}
       </div>
       <p id="postHint" className="post-hint">
-        {hint}
+        {t(`editor.post.${s.postPlat}`)}
       </p>
       <textarea
         id="postText"
         ref={postBox}
         className="inp post-box"
         rows={10}
-        aria-label="Post text"
+        aria-label={t("editor.post.text")}
+        lang={s.lang}
         data-testid="post-text"
         value={s.postTexts[s.postPlat] || ""}
         onChange={(e) => {
@@ -133,10 +132,10 @@ export function PostCard({ ed }: { ed: Session }) {
       />
       <div className="post-actions">
         <button type="button" id="postCopy" className="btn sm" onClick={() => void ed.copyPost(postRef.current)}>
-          Copy text
+          {t("editor.post.copy")}
         </button>
         <button type="button" id="postReset" className="btn-line sm" onClick={ed.resetPost}>
-          Write it again from my details
+          {t("editor.post.again")}
         </button>
       </div>
     </details>

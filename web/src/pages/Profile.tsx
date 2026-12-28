@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import { useTranslation } from "react-i18next";
 
 import { AccountData } from "@/components/AccountData";
 import { AppHeader, type HeaderUser } from "@/components/AppHeader";
@@ -7,7 +8,7 @@ import { go } from "@/shared/lib/nav";
 import { forgetMe, knownUser, logout, me, type User } from "@/features/auth";
 import { changePassword, updateProfile } from "@/features/profile";
 import { API_BASE } from "@/shared/api/client";
-import { errorSentence } from "@/shared/api/errorSentence";
+import { useErrorText } from "@/shared/lib/useErrorText";
 import { usePageChrome } from "@/legacy/usePageChrome";
 import css from "@/legacy/pages/profile.css?raw";
 import { cutSquare, dragFocus, frameStyle, type Crop } from "@/legacy/pages/avatarCrop";
@@ -23,12 +24,6 @@ interface Msg {
 }
 const EMPTY: Msg = { text: "", cls: "msg" };
 const say = (text: string, ok: boolean): Msg => ({ text, cls: "msg " + (ok ? "ok" : "err") });
-const reason = (err: unknown) =>
-  errorSentence(
-    err,
-    "Cannot reach the server. Check your connection and try again.",
-    "Something went wrong on our side. Try again.",
-  );
 /** Clearing a message keeps its colour class, as the old page did. */
 const cleared = (m: Msg): Msg => ({ text: "", cls: m.cls });
 
@@ -55,10 +50,12 @@ function initialOf(u: User): string {
 }
 
 export function Profile() {
-  usePageChrome({ title: "Your profile – AdBanao", css, fonts: FONTS });
+  const { t } = useTranslation();
+  const reason = useErrorText();
+  usePageChrome({ title: t("profile.pageTitle"), css, fonts: FONTS });
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [user, setUser] = useState<User | null>(() => knownUser());
-  const [who, setWho] = useState("Loading…");
+  const [failed, setFailed] = useState(false);
   const [avatarStamp, setAvatarStamp] = useState<number | null>(null);
 
   const [email, setEmail] = useState("");
@@ -86,7 +83,6 @@ export function Profile() {
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
 
   useLayoutEffect(() => {
-    document.documentElement.lang = "en";
     setTheme(startingTheme());
   }, []);
   useLayoutEffect(() => {
@@ -95,7 +91,6 @@ export function Profile() {
 
   const fill = (u: User) => {
     setUser(u);
-    setWho("Signed in as " + u.email);
     setAvatarStamp(u.has_avatar ? Date.now() : null);
     setEmail(u.email || "");
     setName(u.display_name || "");
@@ -107,7 +102,7 @@ export function Profile() {
   useEffect(() => {
     me()
       .then(fill)
-      .catch(() => setWho("Could not load your profile."));
+      .catch(() => setFailed(true));
   }, []);
 
   const API = API_BASE;
@@ -141,7 +136,7 @@ export function Profile() {
   const saveProfile = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setProfileMsg(say("Name is required.", false));
+      setProfileMsg(say(t("profile.needName"), false));
       return;
     }
     setSaving(true);
@@ -153,7 +148,7 @@ export function Profile() {
     })
       .then((u) => {
         fill(u);
-        setProfileMsg(say("Saved.", true));
+        setProfileMsg(say(t("profile.saved"), true));
       })
       .catch((err: unknown) => setProfileMsg(say(reason(err), false)))
       .finally(() => setSaving(false));
@@ -162,7 +157,7 @@ export function Profile() {
   const savePassword = (e: FormEvent) => {
     e.preventDefault();
     if (next.length < 8) {
-      setPasswordMsg(say("New password must be 8 or more characters.", false));
+      setPasswordMsg(say(t("profile.password.short"), false));
       return;
     }
     setChanging(true);
@@ -170,7 +165,7 @@ export function Profile() {
       .then(() => {
         setCur("");
         setNext("");
-        setPasswordMsg(say("Password changed. Other devices were signed out.", true));
+        setPasswordMsg(say(t("profile.password.saved"), true));
       })
       .catch((err: unknown) => setPasswordMsg(say(reason(err), false)))
       .finally(() => setChanging(false));
@@ -192,7 +187,7 @@ export function Profile() {
     e.target.value = "";
     if (!f) return;
     if (!f.type.startsWith("image/")) {
-      setPhotoMsg(say("Please choose an image.", false));
+      setPhotoMsg(say(t("profile.photo.notImage"), false));
       return;
     }
     const url = URL.createObjectURL(f);
@@ -207,7 +202,7 @@ export function Profile() {
       setPhotoMsg((m) => cleared(m));
     };
     im.onerror = () => {
-      setPhotoMsg(say("That file could not be read as an image.", false));
+      setPhotoMsg(say(t("profile.photo.unreadable"), false));
       closeCrop();
     };
     im.src = url;
@@ -256,12 +251,12 @@ export function Profile() {
       form.append("file", blob, "profile.jpg");
       const res = await fetch(API + "/users/me/avatar", { method: "POST", body: form, credentials: "include" });
       forgetMe();
-      if (!res.ok) throw new Error(await serverMessage(res, "Could not save the photo."));
+      if (!res.ok) throw new Error(await serverMessage(res, t("profile.photo.saveFailed")));
       closeCrop();
       setAvatarStamp(Date.now());
-      setPhotoMsg(say("Photo saved.", true));
+      setPhotoMsg(say(t("profile.photo.saved"), true));
     } catch (err) {
-      setCropMsg(say((err as Error).message || "Could not save the photo.", false));
+      setCropMsg(say((err as Error).message || t("profile.photo.saveFailed"), false));
     } finally {
       setCropSaving(false);
     }
@@ -271,9 +266,9 @@ export function Profile() {
     try {
       const res = await fetch(API + "/users/me/avatar", { method: "DELETE", credentials: "include" });
       forgetMe();
-      if (!res.ok) throw new Error("Could not remove the photo.");
+      if (!res.ok) throw new Error(t("profile.photo.removeFailed"));
       setAvatarStamp(null);
-      setPhotoMsg(say("Photo removed.", true));
+      setPhotoMsg(say(t("profile.photo.removed"), true));
     } catch (err) {
       setPhotoMsg(say((err as Error).message, false));
     }
@@ -300,14 +295,15 @@ export function Profile() {
               <img
                 id="bigAvatar"
                 className={hasAvatar ? undefined : "hidden"}
-                alt="Profile photo"
+                alt={t("profile.photo")}
                 src={avatarUrl ?? undefined}
               />
               <span id="bigInitial" className={hasAvatar ? "hidden" : undefined}>
                 {initial}
               </span>
             </div>
-            <label htmlFor="photo" className="pf-cam" title="Change photo" aria-label="Change photo">
+            <label htmlFor="photo" className="pf-cam" title={t("profile.photo.change")}>
+              <span className="sr-only">{t("profile.photo.change")}</span>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
                 <circle cx="12" cy="13" r="3.5" />
@@ -322,20 +318,26 @@ export function Profile() {
             />
           </div>
           <div className="pf-title">
-            <h1>Your profile</h1>
-            <p id="who">{who}</p>
+            <h1>{t("profile.title")}</h1>
+            <p id="who">
+              {failed
+                ? t("profile.failed")
+                : user
+                  ? t("profile.signedInAs", { email: user.email })
+                  : `${t("ui.loading")}…`}
+            </p>
             <p>
               <button type="button" id="rmPhoto" className="btn-line sm" hidden={!hasAvatar} onClick={removePhoto}>
-                Remove photo
+                {t("profile.photo.remove")}
               </button>{" "}
               <span id="photo-msg" role="status" className={photoMsg.cls}>
                 {photoMsg.text}
               </span>
             </p>
             <div className="pf-chips">
-              <span className="pf-chip">Free account</span>
+              <span className="pf-chip">{t("profile.free")}</span>
               <span className="pf-chip alt" id="roleChip" hidden={user?.role !== "admin"}>
-                Admin
+                {t("home.admin")}
               </span>
             </div>
           </div>
@@ -348,17 +350,17 @@ export function Profile() {
                 ◉
               </span>
               <div>
-                <h2>Details</h2>
-                <p>This is how you appear in AdBanao.</p>
+                <h2>{t("profile.details")}</h2>
+                <p>{t("profile.details.lede")}</p>
               </div>
             </div>
             <form id="profileForm" noValidate className="pf-grid" onSubmit={saveProfile}>
               <div className="span2">
-                <label htmlFor="email">Email</label>
+                <label htmlFor="email">{t("auth.em")}</label>
                 <input id="email" type="email" disabled value={email} readOnly />
               </div>
               <div>
-                <label htmlFor="name">Name</label>
+                <label htmlFor="name">{t("admin.name")}</label>
                 <input
                   id="name"
                   required
@@ -370,7 +372,7 @@ export function Profile() {
               </div>
               <div>
                 <label htmlFor="biz">
-                  Business name <small>(optional)</small>
+                  {t("profile.business")} <small>{t("editor.optional")}</small>
                 </label>
                 <input
                   id="biz"
@@ -382,7 +384,7 @@ export function Profile() {
               </div>
               <div>
                 <label htmlFor="phone">
-                  Phone <small>(optional)</small>
+                  {t("admin.user.phone")} <small>{t("editor.optional")}</small>
                 </label>
                 <input
                   id="phone"
@@ -394,7 +396,7 @@ export function Profile() {
                 />
               </div>
               <div>
-                <label htmlFor="lang">Language</label>
+                <label htmlFor="lang">{t("admin.language")}</label>
                 <select id="lang" value={language} onChange={(e) => setLanguage(e.target.value)}>
                   <option value="en">English</option>
                   <option value="bn">বাংলা</option>
@@ -402,7 +404,7 @@ export function Profile() {
               </div>
               <div className="span2 pf-actions">
                 <button id="saveBtn" className="btn" disabled={saving}>
-                  Save changes
+                  {t("profile.save")}
                 </button>
                 <p id="profile-msg" role="status" className={profileMsg.cls}>
                   {profileMsg.text}
@@ -417,13 +419,13 @@ export function Profile() {
                 🔒
               </span>
               <div>
-                <h2>Change password</h2>
-                <p>Other devices are signed out when you change it.</p>
+                <h2>{t("profile.password")}</h2>
+                <p>{t("profile.password.lede")}</p>
               </div>
             </div>
             <form id="pwForm" noValidate className="pf-grid one" onSubmit={savePassword}>
               <div>
-                <label htmlFor="cur">Current password</label>
+                <label htmlFor="cur">{t("profile.password.current")}</label>
                 <input
                   id="cur"
                   type="password"
@@ -434,7 +436,7 @@ export function Profile() {
               </div>
               <div>
                 <label htmlFor="new">
-                  New password <small>(8 or more characters)</small>
+                  {t("pw.new")} <small>{t("profile.password.rule")}</small>
                 </label>
                 <input
                   id="new"
@@ -447,7 +449,7 @@ export function Profile() {
               </div>
               <div className="pf-actions">
                 <button id="pwBtn" className="btn-line" disabled={changing}>
-                  Update password
+                  {t("profile.password.save")}
                 </button>
                 <p id="password-msg" role="status" className={passwordMsg.cls}>
                   {passwordMsg.text}
@@ -455,10 +457,10 @@ export function Profile() {
               </div>
             </form>
             <div className="pf-tips">
-              <b>Keep your account safe</b>
+              <b>{t("profile.safe")}</b>
               <ul>
-                <li>Use a password you do not use anywhere else.</li>
-                <li>Sign out on shared computers.</li>
+                <li>{t("profile.safe.1")}</li>
+                <li>{t("profile.safe.2")}</li>
               </ul>
             </div>
           </section>
@@ -469,8 +471,8 @@ export function Profile() {
 
       <div id="cropBack" className="crop-back" hidden={!cropOpen}>
         <div className="crop" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
-          <h2 id="cropTitle">Position your photo</h2>
-          <p>Drag to move it. Use the slider to zoom in or out.</p>
+          <h2 id="cropTitle">{t("profile.crop")}</h2>
+          <p>{t("profile.crop.hint")}</p>
           <div
             id="cropFrame"
             className="crop-frame"
@@ -482,7 +484,7 @@ export function Profile() {
             <img id="cropImg" alt="" draggable={false} src={cropSrc ?? undefined} style={imgStyle} />
           </div>
           <label className="crop-zoom">
-            Zoom{" "}
+            {t("editor.photo.zoom")}{" "}
             <input
               id="cropZoom"
               type="range"
@@ -495,10 +497,10 @@ export function Profile() {
           </label>
           <div className="crop-actions">
             <button type="button" id="cropCancel" className="btn-line" onClick={closeCrop}>
-              Cancel
+              {t("ui.cancel")}
             </button>
             <button type="button" id="cropSave" className="btn" disabled={cropSaving} onClick={() => void saveCrop()}>
-              Save photo
+              {t("profile.photo.save")}
             </button>
           </div>
           <p id="crop-msg" role="status" className={cropMsg.cls}>

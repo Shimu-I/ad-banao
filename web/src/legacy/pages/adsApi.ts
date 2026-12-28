@@ -3,8 +3,11 @@
 Everything here is a plain request with the sign-in cookie. Nothing is invented on the way: the server writes the ad text,
 draws the picture and saves the draft. */
 
+import i18n from "@/shared/i18n";
 import { readServerError, type ServerError } from "@/shared/api/apiError";
 import { allPages, type Page } from "@/shared/api/pages";
+
+const { t } = i18n;
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -131,7 +134,7 @@ export function showNavAvatar(btn: HTMLElement | null, user: { has_avatar?: bool
 
 /** A sentence a person can read, from whatever shape the server's error took. */
 export function errorText(error: unknown): string {
-  if (!(error instanceof ApiError)) return "Something went wrong. Check your connection and try again.";
+  if (!(error instanceof ApiError)) return t("editor.error.offline");
   const d = error.detail;
   if (typeof d === "string" && d) return d;
   if (Array.isArray(d)) {
@@ -146,14 +149,14 @@ export function errorText(error: unknown): string {
     const issues = (o.issues ?? []).map((i) => i.message).filter(Boolean);
     if (o.message) return issues.length ? `${o.message} ${issues.join(" ")}` : o.message;
   }
-  if (error.status === 401) return "You are signed out. Sign in again.";
-  return `The server could not do that (error ${error.status}).`;
+  if (error.status === 401) return t("editor.error.signedOut");
+  return t("editor.error.server", { status: error.status });
 }
 
 /** errorText plus the request id, so a person who reports the problem can quote it. */
 export function errorWithRequestId(error: unknown): string {
   const text = errorText(error);
-  return error instanceof ApiError && error.requestId ? `${text} (request id ${error.requestId})` : text;
+  return error instanceof ApiError && error.requestId ? t("editor.error.request", { text, id: error.requestId }) : text;
 }
 
 export type ApprovalInput = {
@@ -172,13 +175,13 @@ export function approvalState(s: ApprovalInput): { canApprove: boolean; canDownl
   const canApprove = ready && !s.approved && passed;
   const canDownload = ready && s.approved;
   let hint: string;
-  if (s.phase !== "done" || s.adId == null) hint = "Create your ad first.";
-  else if (s.approved) hint = "Approved. You can download it now.";
-  else if (!s.report) hint = "Checking your ad…";
-  else if (!s.report.current) hint = "You changed the ad. It is checked again once it is saved.";
-  else if (s.report.result === "verified") hint = "All checks passed. Approve the ad to download it.";
-  else if (s.report.result === "issue_found") hint = "Fix the problems above, then check again.";
-  else hint = "Some checks could not be done, so the ad cannot be approved yet.";
+  if (s.phase !== "done" || s.adId == null) hint = t("editor.hint.none");
+  else if (s.approved) hint = t("editor.hint.approved");
+  else if (!s.report) hint = t("editor.status.checking");
+  else if (!s.report.current) hint = t("editor.hint.changed");
+  else if (s.report.result === "verified") hint = t("editor.hint.verified");
+  else if (s.report.result === "issue_found") hint = t("editor.hint.issue_found");
+  else hint = t("editor.hint.cannot_verify");
   return { canApprove, canDownload, hint };
 }
 
@@ -229,7 +232,7 @@ export function createAdsApi(
       if (job.status === "succeeded" && job.result) return job.result.ad_id;
       if (job.error) throw new ApiError(job.error.status, detailOf(job.error), job.error.code);
     }
-    throw new ApiError(504, "This is taking longer than usual. Look at your dashboard in a few minutes.");
+    throw new ApiError(504, t("editor.error.slow"));
   }
 
   /** Ask for long work as a job (202) and return the ad it made; a server that did it at once sends the ad itself. */

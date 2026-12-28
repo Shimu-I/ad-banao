@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import type { Session } from "../session";
 
@@ -7,18 +8,6 @@ const AI_NAMES: Record<string, string> = {
   gemini: "Gemini",
   openrouter: "OpenRouter",
   cloudflare: "Cloudflare",
-  fake: "test stand-in, AI_FAKE",
-};
-const CHECK_NAMES: Record<string, string> = {
-  price: "Price",
-  claims: "Claims",
-  brand: "Brand",
-  integrity: "Photo unchanged",
-};
-const RESULT_NAMES: Record<string, string> = {
-  verified: "passed",
-  issue_found: "problem found",
-  cannot_verify: "could not be checked",
 };
 const OkIcon = () => (
   <svg viewBox="0 0 24 24">
@@ -38,19 +27,18 @@ const IdleIcon = () => (
 
 /** The card under the form: who wrote the words, and what the server's check found. Shows nothing when all is well. */
 export function StatusCard({ ed }: { ed: Session }) {
+  const { t, i18n } = useTranslation();
   const { s } = ed;
+  /** The words for a check or a result; the server's own word when it sends one this page does not know. */
+  const named = (group: string, word: string) => t(`editor.${group}.${word}`, word);
   let note = "",
     noteCls = "ai-note";
   if (s.phase === "done") {
-    const ai = AI_NAMES[s.copySource];
+    const ai = s.copySource === "fake" ? t("editor.source.fake") : AI_NAMES[s.copySource];
     noteCls = "ai-note " + (ai ? "on" : "off");
     note = ai
-      ? `✨ The words were written by AI (${ai}).`
-      : s.copySource === "mixed"
-        ? "✨ Partly written by AI, partly by you."
-        : s.copySource === "you"
-          ? "The words were edited by you."
-          : "AI did not answer, so this is plain text. Press Rewrite to try again.";
+      ? t("editor.source.ai", { name: ai })
+      : t(`editor.source.${s.copySource === "mixed" || s.copySource === "you" ? s.copySource : "basic"}`);
   }
   let main: ReactNode;
   if (s.phase !== "done") {
@@ -59,7 +47,7 @@ export function StatusCard({ ed }: { ed: Session }) {
         <span className="st-dot idle">
           <IdleIcon />
         </span>
-        {s.phase === "generating" ? "Making your ad…" : "Your ad will appear here"}
+        {t(s.phase === "generating" ? "editor.status.making" : "editor.status.empty")}
       </div>
     );
   } else {
@@ -67,12 +55,12 @@ export function StatusCard({ ed }: { ed: Session }) {
     const fixes = ed.localIssues().map((c) => (
       <div className="st-issue" key={c.id}>
         <span>
-          <b>{c.t + "."}</b>
+          <b>{c.t}</b>
           {" " + c.r}
         </span>
         {c.fix && (
           <button type="button" className="btn-line" data-fix="" onClick={ed.fixClaims}>
-            Fix it
+            {t("editor.claim.fix")}
           </button>
         )}
       </div>
@@ -85,26 +73,19 @@ export function StatusCard({ ed }: { ed: Session }) {
             <span className="st-dot idle">
               <IdleIcon />
             </span>
-            {s.checking ? "Checking your ad…" : "Draft saved."}
+            {t(s.checking ? "editor.status.checking" : "editor.status.draft")}
           </div>
           {fixes}
         </>
       );
     } else {
       const ok = rep.result === "verified",
-        title =
-          (
-            {
-              verified: "All checks passed",
-              issue_found: "Problems found",
-              cannot_verify: "Some checks could not be done",
-            } as Record<string, string>
-          )[rep.result] || "Checked";
+        title = named("status", rep.result);
       main = (
         <>
           <div className="st-head" data-testid="check-result" data-result={rep.result}>
             <span className={`st-dot ${ok ? "ok" : "warn"}`}>{ok ? <OkIcon /> : <WarnIcon />}</span>
-            {title + (rep.current ? "" : " (before your last change)")}
+            {rep.current ? title : t("editor.status.old", { result: title })}
           </div>
           {fixes}
           <ul className="st-checks" data-testid="checks">
@@ -115,9 +96,21 @@ export function StatusCard({ ed }: { ed: Session }) {
                 data-check={c.module}
                 data-result={c.result}
               >
-                <b>{`${CHECK_NAMES[c.module] || c.module}: ${RESULT_NAMES[c.result] || c.result}.`}</b>
-                {" " + c.message + (c.suggestion ? " " : "")}
-                {c.suggestion && <span className="st-sug">{c.suggestion}</span>}
+                <b>{`${named("check", c.module)}: ${named("result", c.result)}${t("editor.stop")}`}</b>{" "}
+                {/* the server explains in English; a passed check has words of our own in both languages */}
+                {i18n.language === "bn" && c.result === "verified" && i18n.exists(`ads.passed.${c.module}`) ? (
+                  t(`ads.passed.${c.module}`)
+                ) : (
+                  <span lang="en">{c.message}</span>
+                )}
+                {c.suggestion && (
+                  <>
+                    {" "}
+                    <span className="st-sug" lang="en">
+                      {c.suggestion}
+                    </span>
+                  </>
+                )}
               </li>
             ))}
           </ul>

@@ -14,6 +14,7 @@ import {
   type Ad,
   type Verification,
 } from "@/legacy/pages/adsApi";
+import i18n from "@/shared/i18n";
 import { prepareForUpload } from "@/shared/lib/photoPrep";
 import { pictureName, saveFile } from "@/shared/lib/saveFile";
 import { drawPreview, type PreviewChange, type RenderSpec } from "./api";
@@ -45,6 +46,7 @@ export interface AiInfo {
 /** The pause after the last change before the draft is saved; every save is a new version of the ad. */
 export const AUTOSAVE_DELAY = 1500;
 
+const { t } = i18n;
 const $ = (id: string) => document.getElementById(id);
 
 /** What the page shows. */
@@ -85,7 +87,10 @@ const newState = (spec: RenderSpec) => ({
   claims: [] as string[],
   form: { pname: "", price: "", cur: "BDT", orig: "", unit: "", brand: "" } as Record<FormField, string>,
   brands: [] as string[],
-  saveMsg: "",
+  saveNote: (): string => "", // asked for its words each time the page is drawn, so they follow the language
+  get saveMsg() {
+    return this.saveNote();
+  },
   saveBad: false,
   savedPic: null as string | null,
   savedSize: "fb" as Size,
@@ -175,7 +180,7 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
   function postFacts() {
     return {
       headline: s.doc.design.words.headline || "",
-      name: s.form.pname.trim() || "Your product",
+      name: s.form.pname.trim() || t("editor.default.product", { lng: s.lang }),
       price: priceStr(),
       unit: s.form.unit.trim(),
       features: s.feat.slice(),
@@ -229,14 +234,14 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
     if (s.report) s.report = { ...s.report, current: false };
     if (s.approved) {
       s.approved = false;
-      if (!silent) toast("Approval cancelled because you edited the ad.");
+      if (!silent) toast(t("editor.say.unapproved"));
     }
     paint();
   }
 
   /* ---------- saving: every edit is saved to the draft after a short pause ---------- */
-  function setSave(msg: string, bad = false) {
-    s.saveMsg = msg || "";
+  function setSave(note: () => string, bad = false) {
+    s.saveNote = note;
     s.saveBad = bad;
     paint();
   }
@@ -270,7 +275,7 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
   function scheduleSave() {
     if (!s.adId || s.phase !== "done" || s.creating) return;
     if (saveTimer) clearTimeout(saveTimer);
-    setSave("Saving…");
+    setSave(() => t("editor.save.saving"));
     saveTimer = setTimeout(() => void saveNow(), AUTOSAVE_DELAY);
   }
   /** Whether an edit waits for its save; asked anew after every answer of the server. */
@@ -297,11 +302,11 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
       s.approved = ad.approved;
       setSavedPic(ad);
       if (waiting()) return; // a newer edit is not stored yet: the page keeps saying "Saving…"
-      setSave("Saved to your account.");
+      setSave(() => t("editor.save.saved"));
       void runChecks();
     } catch (e) {
       if (mine !== saveSeq) return;
-      setSave("Not saved: " + errorText(e), true);
+      setSave(() => t("editor.save.failed", { reason: errorText(e) }), true);
     }
   }
   function saveIfPending() {
@@ -319,7 +324,7 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
       if (id !== s.adId) return;
       s.report = saveTimer ? { ...r, current: false } : r;
     } catch (e) {
-      if (id === s.adId) toast("Could not check the ad: " + errorWithRequestId(e));
+      if (id === s.adId) toast(t("editor.say.checkFailed", { reason: errorWithRequestId(e) }));
     } finally {
       s.checking = false;
       paint();
@@ -327,9 +332,9 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
   }
   function fixClaims() {
     dispatch({ type: "words", words: stripClaims(s.doc.design.words) });
-    toast("Claim removed.");
+    toast(t("editor.claim.removed"));
   }
-  const localIssues = () => computeChecks(s.doc.design.words, s.claims).filter((c) => c.s === "attn");
+  const localIssues = () => computeChecks(s.doc.design.words, s.claims);
 
   /* ---------- the draft on the server ---------- */
   /** Put a saved ad in the editor, with a history of its own. */
@@ -364,14 +369,13 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
     s.productId = ad.product_id;
     s.copySource = ad.copy_source;
     s.lang = ad.language;
-    document.documentElement.lang = s.lang === "bn" ? "bn" : "en";
     s.phase = "done";
     s.approved = ad.approved;
     s.report = null;
     openDesign(ad);
     loadPost(ad.post);
     setSavedPic(ad);
-    setSave("Saved to your account.");
+    setSave(() => t("editor.save.saved"));
     paint();
     try {
       history.replaceState(history.state, "", `${location.pathname}?ad=${String(ad.id)}`);
@@ -380,13 +384,13 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
     }
   }
   function startProgress() {
-    const m = ["Reading your details…", "Writing your headline…", "Writing the description…", "Running checks…"];
-    let step = 0;
+    let step = 1;
+    const words = () => t("editor.progress", { what: t(`editor.progress.${String(step)}`), n: step });
     clearInterval(prog);
-    s.progress = m[0] + " (1 of 4)";
+    s.progress = words();
     prog = setInterval(() => {
-      step = (step + 1) % 4;
-      s.progress = m[step] + ` (${String(step + 1)} of 4)`;
+      step = (step % 4) + 1;
+      s.progress = words();
       paint();
     }, 650);
   }
@@ -399,23 +403,23 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
     const name = s.form.pname.trim(),
       price = s.form.price.trim();
     if (!s.hasPhoto) {
-      toast("Add a product photo first.");
+      toast(t("editor.say.needPhoto"));
       $("photo")?.focus();
       return;
     }
     if (!name) {
-      toast("Enter the product name.");
+      toast(t("editor.say.needName"));
       $("pname")?.focus();
       return;
     }
     if (!price) {
-      toast("Enter the price.");
+      toast(t("editor.say.needPrice"));
       $("price")?.focus();
       return;
     }
     s.creating = true;
     if (saveTimer) clearTimeout(saveTimer);
-    setSave("");
+    setSave(() => "");
     const before = s.phase;
     s.phase = "generating";
     s.approved = false;
@@ -424,7 +428,7 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
     refreshPost();
     paint();
     try {
-      const brand = await api.ensureBrand(s.form.brand.trim() || "My brand");
+      const brand = await api.ensureBrand(s.form.brand.trim() || t("editor.default.brand", { lng: s.lang }));
       const product = await api.saveProduct(brand.id, {
         name,
         price,
@@ -451,16 +455,12 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
       s.productNote = false;
       applyAd(ad);
       void runChecks();
-      toast(
-        s.cutKept
-          ? "Draft saved. The ad uses your original photo; the cut-out is not part of it yet."
-          : "Draft saved to your account.",
-      );
+      toast(s.cutKept ? t("editor.say.draftOriginal") : t("editor.say.draft"));
     } catch (e) {
       console.warn(e);
       s.phase = s.adId ? "done" : before === "done" ? "done" : "empty";
-      setSave("Could not create the ad: " + errorText(e), true);
-      toast("Could not create the ad.");
+      setSave(() => t("editor.save.createFailed", { reason: errorText(e) }), true);
+      toast(t("editor.say.createFailed"));
     } finally {
       s.creating = false;
       stopProgress();
@@ -496,7 +496,7 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
       void runChecks(); // the product may have changed since the last check (REG-016); the saved report shows until this answers
     } catch (e) {
       s.phase = "empty";
-      setSave("Could not open this ad: " + errorText(e), true);
+      setSave(() => t("editor.save.openFailed", { reason: errorText(e) }), true);
     }
   }
 
@@ -524,13 +524,13 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
     s.form[field] = value;
     if (s.adId && !s.productNote) {
       s.productNote = true;
-      toast("Product details are saved when you press “Create my ad” again.");
+      toast(t("editor.say.productLater"));
     }
     edited();
   }
   function takeFile(f: File | undefined) {
     if (!f || !f.type.startsWith("image/")) return;
-    if (s.adId) toast("The new photo is used when you press “Create my ad” again.");
+    if (s.adId) toast(t("editor.say.photoLater"));
     dropCut();
     s.photoFile = f;
     s.photoUrl = URL.createObjectURL(f);
@@ -540,12 +540,10 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
   }
   function chooseLang(l: Lang) {
     if (s.adId) {
-      if (l !== s.lang)
-        toast("The language is chosen before the ad is written. Change it, then press “Create my ad” again.");
+      if (l !== s.lang) toast(t("editor.say.language"));
       return;
     }
     s.lang = l;
-    document.documentElement.lang = l === "bn" ? "bn" : "en";
     refreshPost();
     paint();
   }
@@ -553,7 +551,7 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
   function addChip(list: "feat" | "claims", text: string): boolean {
     const arr = s[list];
     if (arr.length >= 20) {
-      toast("You can add up to 20.");
+      toast(t("editor.say.fullList"));
       return false;
     }
     arr.push(text);
@@ -579,15 +577,15 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
     if (s.adId && s.phase === "done") {
       // the ad already exists: store the logo now and draw the saved picture again
       try {
-        const brand = await api.ensureBrand(s.form.brand.trim() || "My brand");
+        const brand = await api.ensureBrand(s.form.brand.trim() || t("editor.default.brand", { lng: s.lang }));
         s.brandId = brand.id;
         await api.uploadLogo(brand.id, f);
         s.logoFile = null;
         await saveNow();
         dropPreview();
-        setSave("Logo saved.");
+        setSave(() => t("editor.save.logo"));
       } catch (err) {
-        setSave("Could not save the logo: " + errorText(err), true);
+        setSave(() => t("editor.save.logoFailed", { reason: errorText(err) }), true);
       }
     }
   }
@@ -608,20 +606,17 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
   async function removeBg() {
     if (!s.photoFile || s.cutBusy) return;
     s.cutBusy = true;
-    cutMsg("Getting ready… the first time can take a while.");
+    cutMsg(t("editor.cut.ready"));
     const file = s.photoFile;
     try {
       const blob = await removeBackground(file, cutMsg);
       if (file !== s.photoFile) return; // the user picked another photo meanwhile
       s.cutPend = { blob, url: URL.createObjectURL(blob) };
-      cutMsg("Is this the product you want to keep?");
+      cutMsg(t("editor.cut.ask"));
     } catch (e) {
       console.warn(e);
-      cutMsg(
-        "Could not remove the background on this device (" +
-          (e instanceof Error ? e.message : String(e)).slice(0, 140) +
-          "). Your photo is unchanged.",
-      );
+      const reason = (e instanceof Error ? e.message : String(e)).slice(0, 140);
+      cutMsg(t("editor.cut.failed", { reason }));
     }
     s.cutBusy = false;
     paint();
@@ -631,7 +626,7 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
     if (s.cutKept) URL.revokeObjectURL(s.cutKept);
     s.cutKept = s.cutPend.url;
     s.cutPend = null;
-    s.cutMsg = "Background removed. You can undo this.";
+    s.cutMsg = t("editor.cut.done");
     if (s.phase === "done") edited();
     paint();
   }
@@ -639,13 +634,13 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
     if (!s.cutPend) return;
     URL.revokeObjectURL(s.cutPend.url);
     s.cutPend = null;
-    cutMsg("Nothing changed.");
+    cutMsg(t("editor.cut.nothing"));
   }
   function cutRevert() {
     if (!s.cutKept) return;
     URL.revokeObjectURL(s.cutKept);
     s.cutKept = null;
-    s.cutMsg = "Back to your original photo.";
+    s.cutMsg = t("editor.cut.back");
     if (s.phase === "done") edited();
     paint();
   }
@@ -656,16 +651,16 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
   };
   function addText() {
     if (s.phase !== "done") {
-      toast("Create your ad first.");
+      toast(t("editor.hint.none"));
       return;
     }
     if (Object.keys(s.doc.design.pieces).filter(isExtra).length >= spec.limits.max_extras) {
-      toast(`You can add up to ${String(spec.limits.max_extras)} extra texts.`);
+      toast(t("editor.say.fullTexts", { n: spec.limits.max_extras }));
       return;
     }
     const piece = `ex_${Date.now().toString(36)}${String(extraN++)}`;
     flushSync(() => {
-      dispatch({ type: "addText", piece, words: "Your text" });
+      dispatch({ type: "addText", piece, words: t("editor.yourText", { lng: s.lang }) });
     });
     const box = $("tpText");
     if (box instanceof HTMLInputElement) {
@@ -690,7 +685,7 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
       dispatch({ type: "background", background: ad.background }, true);
       dropPreview();
       setSavedPic(ad);
-      toast("New background made by AI.");
+      toast(t("editor.say.background"));
     } catch (err) {
       toast(errorText(err));
     } finally {
@@ -704,14 +699,14 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
       field as "headline"
     ];
     s.regenBusy = field;
-    setSave("Asking the AI for new wording…");
+    setSave(() => t("editor.save.asking"));
     try {
       if (saveTimer) await saveNow();
       const ad = await api.rewriteText(s.adId, k);
       applyAd(ad);
-      setSave("New text saved. Check it before you approve.");
+      setSave(() => t("editor.save.rewritten"));
     } catch (err) {
-      setSave("");
+      setSave(() => "");
       toast(errorText(err));
     } finally {
       s.regenBusy = null;
@@ -727,9 +722,9 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
     try {
       const ad = await api.approveAd(s.adId);
       s.approved = ad.approved;
-      toast("Ad approved. You can download it now.");
+      toast(t("editor.say.approved"));
     } catch (e) {
-      toast("Could not approve: " + errorWithRequestId(e));
+      toast(t("editor.say.approveFailed", { reason: errorWithRequestId(e) }));
     } finally {
       s.approving = false;
       paint();
@@ -744,9 +739,9 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
       else if (saving) await saving; // the file must be the ad as it looks now
       // the server sends it only while the approval is valid
       saveFile(await api.downloadAd(s.adId), pictureName(s.form.pname, s.doc.design.size));
-      toast("Downloaded to your device.");
+      toast(t("editor.say.downloaded"));
     } catch (err) {
-      toast("Could not download: " + errorWithRequestId(err));
+      toast(t("editor.say.downloadFailed", { reason: errorWithRequestId(err) }));
     } finally {
       s.exporting = false;
       paint();
@@ -777,15 +772,15 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
     s.postDirty[s.postPlat] = false;
     refreshPost();
     scheduleSave();
-    toast("Written again from your details.");
+    toast(t("editor.post.rewritten"));
   }
   async function copyPost(box: HTMLTextAreaElement | null) {
     try {
       await navigator.clipboard.writeText(box?.value ?? "");
-      toast("Copied. Paste it into your post.");
+      toast(t("editor.post.copied"));
     } catch {
       box?.select();
-      toast("Press Ctrl+C to copy.");
+      toast(t("editor.post.copyKeys"));
     }
   }
 

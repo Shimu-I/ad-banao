@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { setLang } from "@/shared/i18n";
 
 import { NotificationBell } from "./NotificationBell";
 
@@ -8,41 +11,10 @@ export interface HeaderUser {
   email: string;
   isAdmin: boolean;
   avatarUrl: string | null;
-  /** Spoken name of the round button, when it should say more than "Account menu". */
-  accountLabel?: string;
-  /** Hover text of the round button. */
-  title?: string;
 }
 
-export interface HeaderLabels {
-  features: string;
-  how: string;
-  examples: string;
-  faq: string;
-  dash: string;
-  create: string;
-  profile: string;
-  admin: string;
-  out: string;
-  langAria: string;
-  themeAria: string;
-  menuAria: string;
-}
-
-export const ENGLISH_LABELS: HeaderLabels = {
-  features: "Features",
-  how: "How it works",
-  examples: "Examples",
-  faq: "FAQ",
-  dash: "Dashboard",
-  create: "Create ad",
-  profile: "Profile",
-  admin: "Admin",
-  out: "Sign out",
-  langAria: "Switch language",
-  themeAria: "Switch between light and dark",
-  menuAria: "Open menu",
-};
+/** The languages, each in its own words. */
+const LANGUAGES = { en: "English", bn: "বাংলা" };
 
 export interface AppHeaderProps {
   current: "dashboard" | "create" | "profile";
@@ -51,9 +23,6 @@ export interface AppHeaderProps {
   onTheme: () => void;
   /** Set to put data-mode on the theme button (the profile page's styles read it). */
   themeMode?: "light" | "dark";
-  labels?: HeaderLabels;
-  /** The language switch (shown on the dashboard). */
-  lang?: { current: "en" | "bn"; onSwitch: () => void };
   /** Whether the small-screen menu repeats the website links (the Create page's does not). */
   siteLinksInMenu?: boolean;
   /** Whether the small-screen menu marks the current page (the old profile page's did not). */
@@ -79,12 +48,13 @@ export function AppHeader({
   onSignOut,
   onTheme,
   themeMode,
-  labels = ENGLISH_LABELS,
-  lang,
   siteLinksInMenu = true,
   mobileCurrent = true,
   placeholder = "U",
 }: AppHeaderProps) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === "bn" ? "bn" : "en";
+  const otherLang = lang === "bn" ? "en" : "bn";
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -113,43 +83,36 @@ export function AppHeader({
     <header style={{ viewTransitionName: "app-header" }}>
       <div className="wrap">
         <div className="hdr">
-          <a href="/next/" className="brand-link" aria-label="AdBanao">
+          <a href="/next/" className="brand-link">
             <span className="logo" aria-hidden="true">
               a.
             </span>
-            <span className="wordmark">AdBanao</span>
+            <span className="wordmark max-sm:sr-only">AdBanao</span>
           </a>
-          <nav className="nav" aria-label="Main">
-            <a href="/next/#features">{labels.features}</a>
-            <a href="/next/#how">{labels.how}</a>
-            <a href="/next/#examples">{labels.examples}</a>
-            <a href="/next/#faq">{labels.faq}</a>
+          <nav className="nav" aria-label={t("app.nav")}>
+            <a href="/next/#features">{t("nav.features")}</a>
+            <a href="/next/#how">{t("nav.how")}</a>
+            <a href="/next/#examples">{t("nav.examples")}</a>
+            <a href="/next/#faq">{t("nav.faq")}</a>
           </nav>
           <div className="hdr-right">
-            {lang && (
-              <button
-                type="button"
-                id="langBtn"
-                data-testid="lang-toggle"
-                className="pill"
-                aria-label={labels.langAria}
-                onClick={lang.onSwitch}
-              >
-                <span data-l="en" className={lang.current === "en" ? "on" : undefined}>
-                  EN
-                </span>{" "}
-                /{" "}
-                <span data-l="bn" className={lang.current === "bn" ? "on" : undefined}>
-                  বাংলা
-                </span>
-              </button>
-            )}
-            {known && <NotificationBell lang={lang?.current ?? "en"} />}
+            <button
+              type="button"
+              data-testid="lang-toggle"
+              className="pill"
+              aria-label={t("aria.language", { name: LANGUAGES[otherLang] })}
+              onClick={() => setLang(otherLang)}
+            >
+              <span lang={otherLang} className="on">
+                {LANGUAGES[otherLang]}
+              </span>
+            </button>
+            {known && <NotificationBell lang={lang} />}
             <button
               type="button"
               id="themeBtn"
               className="ic-btn theme-btn"
-              aria-label={labels.themeAria}
+              aria-label={t("aria.theme")}
               data-mode={themeMode}
               onClick={onTheme}
             >
@@ -164,7 +127,7 @@ export function AppHeader({
               className={`btn-line sm dash-btn${current === "dashboard" ? " cur" : ""}${known ? " on" : ""}`}
               aria-current={cur("dashboard")}
             >
-              {labels.dash}
+              {t("dash")}
             </a>
             <div className={known ? "avatar-wrap on" : "avatar-wrap"} id="avatarWrap" ref={wrap}>
               <button
@@ -172,10 +135,9 @@ export function AppHeader({
                 className={user?.avatarUrl ? "avatar has-photo" : "avatar"}
                 id="avatarBtn"
                 data-testid="avatar"
-                aria-haspopup="true"
+                aria-controls="avatarMenu"
                 aria-expanded={menuOpen}
-                aria-label={user?.accountLabel ?? "Account menu"}
-                title={user?.title}
+                aria-label={t("home.account", { email: user?.email ?? "" })}
                 style={avatarStyle}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -184,27 +146,27 @@ export function AppHeader({
               >
                 {user ? user.initial : placeholder}
               </button>
-              <div className="avatar-menu" id="avatarMenu" hidden={!menuOpen} role="menu">
+              <div className="avatar-menu" id="avatarMenu" hidden={!menuOpen}>
                 <div className="who">
                   <b id="avName" data-testid="account-name">
                     {user?.name}
                   </b>
                   <span id="avEmail">{user?.email}</span>
                 </div>
-                <a href="/next/dashboard" id="avDash" role="menuitem" aria-current={cur("dashboard")}>
-                  {labels.dash}
+                <a href="/next/dashboard" id="avDash" aria-current={cur("dashboard")}>
+                  {t("dash")}
                 </a>
-                <a href="/next/create" role="menuitem" aria-current={cur("create")}>
-                  {labels.create}
+                <a href="/next/create" aria-current={cur("create")}>
+                  {t("home.create")}
                 </a>
-                <a href="/next/profile" role="menuitem" aria-current={cur("profile")}>
-                  {labels.profile}
+                <a href="/next/profile" aria-current={cur("profile")}>
+                  {t("home.profile")}
                 </a>
-                <a href="/next/admin" id="avAdmin" role="menuitem" hidden={!user?.isAdmin}>
-                  {labels.admin}
+                <a href="/next/admin" id="avAdmin" hidden={!user?.isAdmin}>
+                  {t("home.admin")}
                 </a>
-                <button type="button" id="avOut" data-testid="sign-out" role="menuitem" onClick={onSignOut}>
-                  {labels.out}
+                <button type="button" id="avOut" data-testid="sign-out" onClick={onSignOut}>
+                  {t("home.signOut")}
                 </button>
               </div>
             </div>
@@ -214,7 +176,7 @@ export function AppHeader({
               className="ic-btn menu-btn"
               aria-expanded={mobileOpen}
               aria-controls="mobileNav"
-              aria-label={labels.menuAria}
+              aria-label={t("aria.menu")}
               onClick={() => setMobileOpen(!mobileOpen)}
             >
               <svg id="menuIcon" aria-hidden="true" viewBox="0 0 24 24">
@@ -233,26 +195,26 @@ export function AppHeader({
         >
           {siteLinksInMenu && (
             <>
-              <a href="/next/#features">{labels.features}</a>
-              <a href="/next/#how">{labels.how}</a>
-              <a href="/next/#examples">{labels.examples}</a>
-              <a href="/next/#faq">{labels.faq}</a>
+              <a href="/next/#features">{t("nav.features")}</a>
+              <a href="/next/#how">{t("nav.how")}</a>
+              <a href="/next/#examples">{t("nav.examples")}</a>
+              <a href="/next/#faq">{t("nav.faq")}</a>
             </>
           )}
           <a href="/next/dashboard" className="no-sm" aria-current={mcur("dashboard")}>
-            {labels.dash}
+            {t("dash")}
           </a>
           <a href="/next/create" aria-current={mcur("create")}>
-            {labels.create}
+            {t("home.create")}
           </a>
           <a href="/next/profile" aria-current={mcur("profile")}>
-            {labels.profile}
+            {t("home.profile")}
           </a>
           <a href="/next/admin" id="mobAdmin" hidden={!user?.isAdmin}>
-            {labels.admin}
+            {t("home.admin")}
           </a>
           <button type="button" id="mobOut" onClick={onSignOut}>
-            {labels.out}
+            {t("home.signOut")}
           </button>
         </div>
       </div>

@@ -158,8 +158,9 @@ commit both files with the change. `npm test` fails when `web/src/shared/api/sch
 - **Evidence:** every step saves `reports/e2e/<case>[-mobile]/NN-step.png`, a failure adds `failure.png`; both are
   attached to Allure (`--alluredir reports/allure-results`).
 - **Accessibility:** axe-core (`web/node_modules/axe-core`, or `--axe-js`) runs once per page and writes `axe-NN-*.json`
-  next to the screenshots and a summary in `reports/e2e/axe-summary.json`. It reports only; `--a11y-gate` fails a test on
-  a serious or critical finding (SEC-A11Y-001, due in P4).
+  next to the screenshots and a summary in `reports/e2e/axe-summary.json`. `--a11y-gate`, which `make verify-e2e`
+  uses, fails a test on a serious or critical finding (SEC-A11Y-001). `test_accessibility.py` visits every page in
+  English and light and in Bangla and dark. A scan first waits for entrance animations to end.
 - **Stacks:** `compose.test.yml` brings up PostgreSQL, the Newman API on :8000 (email off) and the Selenium API on :8001
   (which also answers PM-AUTH-004; `APP_ENV=test`, email written to a mail sink served by `GET /test/mail/latest`, the e2e admin from `ADMIN_EMAILS`).
   The API serves the built web app, so there is no separate web container. All AI is fake.

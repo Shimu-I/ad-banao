@@ -48,8 +48,8 @@
   cursor: default;
 }
 .pf-data .pf-out {
-  border-color: #b42318;
-  color: #b42318;
+  border-color: currentColor;
+  color: var(--ui-error-fg);
   background: transparent;
 }
 .confirm-back {
@@ -135,7 +135,7 @@
 .confirm-box .confirm-err {
   min-height: 18px;
   margin: 8px 0 0;
-  color: #b42318;
+  color: var(--ui-error-fg);
 }
 .confirm-actions {
   display: flex;

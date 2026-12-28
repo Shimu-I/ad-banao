@@ -6,6 +6,8 @@ user presses "Remove background", and the original photo is never changed (we re
 The library (Transformers.js, Apache-2.0) is loaded the first time it is needed, so people who never press the button
 download nothing. The model comes from the Hugging Face hub and is cached by the browser after the first use. */
 
+import i18n from "@/shared/i18n";
+
 // Pinned on purpose. Moving to a newer major version needs a re-test on the live site.
 export const TRANSFORMERS_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 export const MODEL_ID = "onnx-community/BiRefNet_lite";
@@ -81,7 +83,7 @@ let skipGpu = false; // set when the graphics path failed once; the plain CPU pa
 async function loadModel(lib: Lib, say: Progress): Promise<Loaded> {
   const onFile = (p: { status?: string; file?: string; progress?: number }) => {
     if (p.status === "progress" && typeof p.progress === "number")
-      say(`Downloading the cut-out model… ${Math.round(p.progress)}% (one time, about 220 MB)`);
+      say(i18n.t("editor.cut.model", { n: Math.round(p.progress) }));
   };
   const hasGpu = !skipGpu && typeof navigator !== "undefined" && "gpu" in navigator;
   const attempts = hasGpu
@@ -106,7 +108,7 @@ async function loadModel(lib: Lib, say: Progress): Promise<Loaded> {
 /** The photo with its background removed, as a transparent PNG. The input blob is not changed. */
 export async function removeBackground(photo: Blob, say: Progress = () => {}): Promise<Blob> {
   if (!cutoutEnabled()) throw new Error("background removal is turned off");
-  say("Getting ready…");
+  say(i18n.t("editor.cut.preparing"));
   const lib = await loadLib();
   try {
     return await run(lib, photo, say);
@@ -116,7 +118,7 @@ export async function removeBackground(photo: Blob, say: Progress = () => {}): P
       // The graphics path loaded but failed while working (common with fp16). Start again on the CPU path.
       skipGpu = true;
       modelPromise = null;
-      say("The fast path failed on this device. Trying the slower one…");
+      say(i18n.t("editor.cut.slower"));
       return run(lib, photo, say);
     }
     throw e;
@@ -128,7 +130,7 @@ async function run(lib: Lib, photo: Blob, say: Progress): Promise<Blob> {
   modelPromise.catch(() => (modelPromise = null));
   const { model, processor } = await modelPromise;
 
-  say("Finding the product…");
+  say(i18n.t("editor.cut.finding"));
   const { canvas, width, height } = await loadPixels(photo);
   const small = await lib.RawImage.fromBlob(await canvasToBlob(canvas));
   const { pixel_values } = await (processor as (img: RawImg) => Promise<{ pixel_values: unknown }>)(small);

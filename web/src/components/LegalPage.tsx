@@ -28,11 +28,6 @@ export function parseNotice(raw: string): Array<[string, string]> {
     });
 }
 
-const COMMON = {
-  en: { footer: "AdBanao is a student project at United International University.", back: "Back to AdBanao" },
-  bn: { footer: "AdBanao ইউনাইটেড ইন্টারন্যাশনাল ইউনিভার্সিটির একটি শিক্ষার্থী প্রকল্প।", back: "AdBanao-তে ফিরুন" },
-};
-
 export interface LegalPageProps {
   text: Record<"en" | "bn", LegalText>;
   /** where the link to the other notice goes */
@@ -41,15 +36,14 @@ export interface LegalPageProps {
 
 /** The page shell for the Privacy and Terms notices: the site's brand bar, light and dark, and a readable card. */
 export function LegalPage({ text, otherHref }: LegalPageProps) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const lang = i18n.language === "bn" ? "bn" : "en";
   const { title, lead, items, otherLabel } = text[lang];
-  const { footer, back } = COMMON[lang];
   usePageChrome({ title: `AdBanao – ${title}`, css, fonts: FONTS, bodyClass: "legal" });
 
   return (
     <>
-      <SiteTop lang={lang} onLang={setLang} backLabel={back} />
+      <SiteTop lang={lang} onLang={setLang} backLabel={t("legal.back")} />
       <main className="legal-card">
         <h1>{title}</h1>
         <p className="legal-lead">{lead}</p>
@@ -62,7 +56,7 @@ export function LegalPage({ text, otherHref }: LegalPageProps) {
       </main>
       <nav className="legal-more" aria-label={otherLabel}>
         <a href={otherHref}>{otherLabel}</a>
-        <span>{footer}</span>
+        <span>{t("legal.footer")}</span>
       </nav>
     </>
   );
