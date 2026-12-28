@@ -22,7 +22,7 @@ for (let node = walker.nextNode(); node; node = walker.nextNode()) {
 return found;
 """
 BANGLA = r"[ঀ-৿]"
-PAGES_WITH_SWITCH = ["/next/", "/next/dashboard", "/next/admin"]
+PAGES_WITH_SWITCH = ["/next/", "/next/dashboard", "/next/brands", "/next/products", "/next/admin"]
 PAGES_WITHOUT_SWITCH = ["/next/create", "/next/profile"]  # no language switch of their own yet (P4-11)
 
 

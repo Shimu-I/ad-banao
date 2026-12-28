@@ -27,7 +27,6 @@ export type Texts = Record<string, string>;
 export const UNSUP = ["best in bangladesh", "বাংলাদেশের সেরা", "number 1", "#1", "cheapest"];
 export const SHORT: Record<Size, string> = { fb: "Facebook", ig: "Square", story: "Story", banner: "Banner" };
 export const SYM: Record<string, string> = { BDT: "৳", USD: "$", EUR: "€", GBP: "£", INR: "₹" };
-export const CURRENCIES = ["BDT", "USD", "EUR", "GBP", "INR"];
 /** The text boxes under "Edit the words": key, label, and whether it is a multi-line box. */
 export const FIELDS: Array<[string, string, boolean?]> = [
   ["desc", "Description", true],

@@ -14,7 +14,7 @@ import {
   type Ad,
   type Verification,
 } from "@/legacy/pages/adsApi";
-import { prepareForUpload } from "@/legacy/pages/photoPrep";
+import { prepareForUpload } from "@/shared/lib/photoPrep";
 import { drawPreview, type PreviewChange, type RenderSpec } from "./api";
 import {
   buildLayout,

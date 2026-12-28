@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P4-08)
+- Pages for brands and products (`/next/brands`, `/next/products`), in English and Bangla: add, change, archive and restore, with logo, colours and photo. The dashboard links to them.
+
+### Fixed (P4-08)
+- Side panels showed a second scrollbar.
+
 ### Changed (P4-07)
 - The editor can take back 50 steps (before: 10), also with Ctrl or Cmd and Z, and forward with Y. Holding an arrow key is one step.
 - Shift with an arrow key moves a piece by 10% of the ad (before: 5%). The photo can be moved with the arrow keys too.

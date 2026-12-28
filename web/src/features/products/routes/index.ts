@@ -1,4 +1,13 @@
+import { lazyRouteComponent } from "@tanstack/react-router";
+
 import type { FeatureRoute } from "@/shared/lib/featureRoute";
 
-/** No page of its own yet: products are managed on the old dashboard. TODO(P4-08): add the pages. */
-export const productsRoutes: FeatureRoute[] = [];
+/** The products of the signed-in person. */
+export const productsRoutes: FeatureRoute[] = [
+  {
+    path: "/products",
+    component: lazyRouteComponent(() => import("./Products"), "Products"),
+    access: "confirmed",
+    framed: true,
+  },
+];

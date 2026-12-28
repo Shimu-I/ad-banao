@@ -38,7 +38,7 @@ web/src/shared/api/client.test.ts  # TODO(P1-25): legacy tests written before th
 web/src/legacy/pages/adsApi.test.ts  # TODO(P1-25): legacy tests written before the catalogue
 web/src/legacy/pages/avatarCrop.test.ts  # TODO(P1-25): legacy tests written before the catalogue
 web/src/legacy/pages/cutout.test.ts  # TODO(P1-25): legacy tests written before the catalogue
-web/src/legacy/pages/photoPrep.test.ts  # TODO(P1-25): legacy tests written before the catalogue
+web/src/shared/lib/photoPrep.test.ts  # TODO(P1-25): legacy tests written before the catalogue
 web/src/legacy/pages/postText.test.ts  # TODO(P1-25): legacy tests written before the catalogue
 web/src/shared/lib/utils.test.ts  # TODO(P1-25): legacy tests written before the catalogue
 web/src/shared/i18n/locales/locales.test.ts  # TODO(P1-25): legacy tests written before the catalogue
@@ -74,3 +74,7 @@ web/src/features/editor/renderSpec.test.tsx  # TODO(P1-25): written in P4-06; it
 web/src/features/editor/routes/editing.test.tsx  # TODO(P1-25): written in P4-07; its row (UT-WEB-023) is proposed in docs/agent/P1-25-proposed-cases.md
 web/src/features/editor/reducer.test.ts  # TODO(P1-25): written in P4-07; UT-WEB-001 is tagged, the row of the others (UT-WEB-024) is proposed in docs/agent/P1-25-proposed-cases.md
 web/src/features/editor/routes/adFlow.test.tsx  # TODO(P1-25): written in P4-07; its row (UT-WEB-025) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/features/brands/brands.test.tsx  # TODO(P1-25): written in P4-08; its row (UT-WEB-026) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/features/products/products.test.tsx  # TODO(P1-25): written in P4-08; its row (UT-WEB-027) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/features/products/schemas.test.ts  # TODO(P1-25): written in P4-08; its row (UT-WEB-028) is proposed in docs/agent/P1-25-proposed-cases.md
+web/src/app/AppFrame.test.tsx  # TODO(P1-25): written in P4-08; its row (UT-WEB-029) is proposed in docs/agent/P1-25-proposed-cases.md

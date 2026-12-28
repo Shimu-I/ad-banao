@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 
+import { CURRENCIES } from "@/shared/lib/money";
+
 import { Chips } from "./Chips";
-import { CURRENCIES } from "../model";
 import type { FormField, Session } from "../session";
 
 /** The product photo in the form, or a drawn stand-in before there is one. */

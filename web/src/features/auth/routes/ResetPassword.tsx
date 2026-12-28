@@ -2,14 +2,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
-import { Button, buttonStyles, PasswordInput } from "@/shared/ui";
+import { useErrorText } from "@/shared/lib/useErrorText";
+import { Button, buttonStyles, Notice, PasswordInput } from "@/shared/ui";
 
 import { useResetPassword } from "../api";
 import { AuthLayout } from "../components/AuthLayout";
-import { Notice } from "../components/Notice";
 import { TextLink } from "../components/TextLink";
 import { resetSchema } from "../schemas";
-import { useErrorText } from "../useErrorText";
 
 /** Set a new password with the token of the emailed link (/next/reset?token=...). */
 export function ResetPassword() {

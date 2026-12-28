@@ -12,6 +12,8 @@ export interface ModalProps {
   open: boolean;
   /** Called when the person closes it: the close button, Escape or a click outside. Set `open` to false here. */
   onClose: () => void;
+  /** It holds something typed, so a click outside does not close it. */
+  holdsInput?: boolean;
   /** The heading, which is also its name for screen readers. */
   title: ReactNode;
   /** One or two sentences under the heading. */
@@ -31,6 +33,7 @@ export function Modal({ open, ...rest }: ModalProps & { className: string }) {
 
 function OpenModal({
   onClose,
+  holdsInput = false,
   title,
   description,
   children,
@@ -52,7 +55,7 @@ function OpenModal({
   return (
     <dialog
       ref={ref}
-      closedby="any"
+      closedby={holdsInput ? "closerequest" : "any"}
       aria-labelledby={`${id}-title`}
       aria-describedby={description ? `${id}-description` : undefined}
       onClose={(event) => {
@@ -61,11 +64,11 @@ function OpenModal({
         if (event.target === event.currentTarget && !event.currentTarget.open) onClose();
       }}
       className={cn(
-        "border border-line bg-surface p-0 font-sans text-fg shadow-raised backdrop:bg-black/50",
+        "flex flex-col overflow-hidden border border-line bg-surface p-0 font-sans text-fg shadow-raised backdrop:bg-black/50",
         className,
       )}
     >
-      <div className="flex max-h-[inherit] flex-col">
+      <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex flex-col gap-2 p-5 pr-16">
           <h2 id={`${id}-title`} className="text-heading font-semibold">
             {title}

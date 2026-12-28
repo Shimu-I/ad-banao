@@ -1,4 +1,4 @@
-import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { type AnyRoute, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 
 import { adminRoutes } from "@/features/admin";
 import { adsRoutes } from "@/features/ads";
@@ -8,37 +8,55 @@ import { editorRoutes } from "@/features/editor";
 import { homeRoutes } from "@/features/home";
 import { productsRoutes } from "@/features/products";
 import { profileRoutes } from "@/features/profile";
+import type { FeatureRoute } from "@/shared/lib/featureRoute";
 
+import { AppFrame } from "./AppFrame";
 import { ErrorScreen } from "./ErrorScreen";
 import { NotFound, PendingPage, RootLayout } from "./Layout";
 
 const rootRoute = createRootRoute({ component: RootLayout, notFoundComponent: NotFound });
 
-// Each feature lists its own pages; the router only puts them together.
-const routeTree = rootRoute.addChildren(
-  [
-    ...homeRoutes,
-    ...authRoutes,
-    ...brandsRoutes,
-    ...productsRoutes,
-    ...adsRoutes,
-    ...editorRoutes,
-    ...profileRoutes,
-    ...adminRoutes,
-  ].map(({ path, component, access }) =>
+// The top bar stays in place while the pages inside it change.
+const frameRoute = createRoute({ getParentRoute: () => rootRoute, id: "framed", component: AppFrame });
+
+const under =
+  (getParentRoute: () => AnyRoute) =>
+  ({ path, component, access }: FeatureRoute) =>
     createRoute({
-      getParentRoute: () => rootRoute,
+      getParentRoute,
       path,
       component,
       beforeLoad: access ? guards[access] : path === "/" ? redirectOldLinks : undefined,
       // A guard waits for the server, which may be waking up: say so rather than leave the window empty.
       ...(access ? { pendingComponent: PendingPage, pendingMs: 1000 } : {}),
-    }),
-  ),
-);
+    });
+
+// Each feature lists its own pages; the router only puts them together.
+const pages = [
+  ...homeRoutes,
+  ...authRoutes,
+  ...brandsRoutes,
+  ...productsRoutes,
+  ...adsRoutes,
+  ...editorRoutes,
+  ...profileRoutes,
+  ...adminRoutes,
+];
+const routeTree = rootRoute.addChildren([
+  ...pages.filter(({ framed }) => !framed).map(under(() => rootRoute)),
+  frameRoute.addChildren(pages.filter(({ framed }) => framed).map(under(() => frameRoute))),
+]);
 
 /** How "deep" a page is in the app: the home page is the top, the dashboard is one step in, the working pages two. */
-const DEPTH: Record<string, number> = { "/": 0, "/dashboard": 1, "/create": 2, "/profile": 2, "/admin": 2 };
+const DEPTH: Record<string, number> = {
+  "/": 0,
+  "/dashboard": 1,
+  "/brands": 2,
+  "/products": 2,
+  "/create": 2,
+  "/profile": 2,
+  "/admin": 2,
+};
 const depthOf = (pathname: string) => DEPTH[pathname.replace(/^\/next/, "").replace(/(.)\/$/, "$1") || "/"] ?? 1;
 
 /**

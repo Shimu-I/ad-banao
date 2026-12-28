@@ -3,12 +3,11 @@ import { useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { go } from "@/shared/lib/nav";
-import { useToast } from "@/shared/ui";
+import { Notice, useToast } from "@/shared/ui";
 
 import { useConfirmEmail, useResendEmailCode } from "../api";
 import { AuthLayout } from "../components/AuthLayout";
 import { CodeForm } from "../components/CodeForm";
-import { Notice } from "../components/Notice";
 import { linkStyles } from "../components/TextLink";
 import { logout, meQuery } from "../session";
 import { useAuthSearch } from "../useAuthSearch";

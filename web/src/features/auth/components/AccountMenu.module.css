@@ -1,0 +1,73 @@
+.account {
+  position: relative;
+}
+.avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--spacing-touch);
+  height: var(--spacing-touch);
+  border: 2px solid var(--ui-line);
+  border-radius: 50%;
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  font-weight: 700;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.avatar::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--ui-canvas);
+  border-radius: 50%;
+  background: #2fbf6b;
+}
+.accountMenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 50;
+  width: 15rem;
+  padding: 0.4rem;
+  border: 1px solid var(--ui-line);
+  border-radius: 0.75rem;
+  background: var(--ui-surface);
+  box-shadow: var(--ui-shadow);
+}
+.accountMenu a,
+.accountMenu button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--spacing-touch);
+  padding-inline: 0.7rem;
+  border-radius: 0.5rem;
+  text-align: start;
+}
+.accountMenu a:hover,
+.accountMenu button:hover {
+  background: var(--ui-sunken);
+}
+.who {
+  display: grid;
+  margin-bottom: 0.3rem;
+  padding: 0.4rem 0.7rem 0.6rem;
+  border-bottom: 1px solid var(--ui-line);
+}
+.who > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.who span {
+  color: var(--ui-fg-soft);
+  font-size: 0.8125rem;
+}

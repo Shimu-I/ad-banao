@@ -2,15 +2,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
-import { Button, Input, PasswordInput } from "@/shared/ui";
+import { useErrorText } from "@/shared/lib/useErrorText";
+import { Button, Input, Notice, PasswordInput } from "@/shared/ui";
 
 import { useAdminSignIn } from "../api";
 import { AuthLayout } from "../components/AuthLayout";
-import { Notice } from "../components/Notice";
 import { TextLink } from "../components/TextLink";
 import { adminSignInSchema } from "../schemas";
 import { useAuthSearch } from "../useAuthSearch";
-import { useErrorText } from "../useErrorText";
 
 /** The admins' own sign-in, with the secret word. The admin pages open only after it. */
 export function AdminSignIn() {

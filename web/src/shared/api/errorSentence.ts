@@ -18,3 +18,11 @@ export function errorSentence(error: unknown, offline: string, fallback: string)
   }
   return error.status >= 500 || error.message.startsWith("Request failed (") ? fallback : error.message;
 }
+
+/** The names of the form fields that the server refused, such as "unit"; none when it refused for another reason. */
+export function refusedFields(error: unknown): string[] {
+  if (!(error instanceof ApiError) || !Array.isArray(error.details)) return [];
+  return (error.details as { loc?: unknown }[]).flatMap(({ loc }) =>
+    Array.isArray(loc) && loc.length > 1 ? [String(loc.at(-1))] : [],
+  );
+}

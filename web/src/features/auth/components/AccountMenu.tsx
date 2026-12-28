@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { User } from "@/features/auth";
 import { API_BASE } from "@/shared/api/client";
 
-import styles from "./SiteHeader.module.css";
+import type { User } from "../session";
+import styles from "./AccountMenu.module.css";
 
 /** Props of {@link AccountMenu}. */
 export interface AccountMenuProps {
@@ -49,7 +49,7 @@ export function AccountMenu({ user, photoVersion, onSignOut }: AccountMenuProps)
         data-testid="avatar"
         aria-label={t("home.account", { email: user.email })}
         aria-expanded={open}
-        aria-controls="home-account"
+        aria-controls="account-menu"
         onClick={() => {
           setOpen(!open);
         }}
@@ -60,7 +60,7 @@ export function AccountMenu({ user, photoVersion, onSignOut }: AccountMenuProps)
           initial.toUpperCase()
         )}
       </button>
-      <div id="home-account" className={styles.accountMenu} hidden={!open}>
+      <div id="account-menu" className={styles.accountMenu} hidden={!open}>
         <p className={styles.who}>
           <strong data-testid="account-name">{user.display_name}</strong>
           <span>{user.email}</span>

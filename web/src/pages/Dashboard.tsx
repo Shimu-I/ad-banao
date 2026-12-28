@@ -453,6 +453,15 @@ export function Dashboard() {
                   onChange={(e) => setQ(e.target.value)}
                 />
               </label>
+              {tab !== "ads" && (
+                <a
+                  className="btn-line"
+                  href={tab === "prods" ? "/next/products" : "/next/brands"}
+                  data-testid={"manage-" + tab}
+                >
+                  {t("manage." + tab)}
+                </a>
+              )}
               <button className="btn" id="new" data-testid="new-ad" type="button" onClick={() => go("/next/create")}>
                 {"＋ " + t("new")}
               </button>

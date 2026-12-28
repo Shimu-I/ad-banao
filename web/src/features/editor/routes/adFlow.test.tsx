@@ -12,7 +12,7 @@ vi.mock("@/legacy/pages/cutout", () => ({
   cutoutSupported: () => true,
   removeBackground: vi.fn(),
 }));
-vi.mock("@/legacy/pages/photoPrep", () => ({ prepareForUpload: (file: File) => Promise.resolve(file) }));
+vi.mock("@/shared/lib/photoPrep", () => ({ prepareForUpload: (file: File) => Promise.resolve(file) }));
 
 const ad = {
   id: 7,

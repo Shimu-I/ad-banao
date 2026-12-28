@@ -15,6 +15,7 @@ The React app is the whole front end. The old page addresses (`/`, `/index.html`
 | `/` | Home |
 | `/signin`, `/signup`, `/verify-email` | Sign in, sign up with the emailed code, confirm the address of an older account |
 | `/dashboard` | Brands, products and ads |
+| `/brands`, `/products` | List, add, change, archive and restore brands and products, with logo and photo |
 | `/create` | Create and edit an ad: words, layout, template, size, background, checks, approve, download |
 | `/profile` | Name, business, language, photo, password, **Your data and account**: export, import, delete ([features/account-data.md](features/account-data.md)) |
 | `/forgot`, `/reset` | Forgot and reset password ([features/password-reset.md](features/password-reset.md)) |
@@ -38,7 +39,7 @@ Phase P4 rebuilds these as React features on a shared design system and removes 
 | `components/`, `legacy/`, `pages/` | Old code, replaced page by page (P4-07 to P4-12); `legacy/shell.css` holds what the old pages share | anything |
 
 A feature lists its pages in `routes/index.ts`; `app/router.tsx` puts the lists together. The home,
-sign-in and create pages are new (the create page keeps its old styles until P4-12); the other routes still load the old pages. `api.ts` and `components/` appear in a feature with its first hook or component. Decision record:
+sign-in, brands, products and create pages are new (the create page keeps its old styles until P4-12); the other routes still load the old pages. `api.ts` and `components/` appear in a feature with its first hook or component. Decision record:
 [ADR 0038](adr/0038-frontend-structure-and-eslint.md).
 
 ### Calling the API
@@ -79,6 +80,16 @@ Decision record: [ADR 0041](adr/0041-render-spec-and-server-previews.md).
 - The draft is saved 1.5 s after the last change, and when the tab is hidden or the page is left.
 
 Decision record: [ADR 0042](adr/0042-editor-reducer.md).
+
+### Brands and products
+
+- `CollectionPage` in `shared/ui` lists records and handles archive and restore; `features/brands` and `features/products` give it
+  their data, card and form. `framed: true` in a route shows the page inside the top bar (`app/AppFrame.tsx`).
+- The hooks in `shared/api/collection.ts` keep the list right. Archiving shows at once and is taken back when the server refuses.
+  Restoring and saving wait for the server, which can refuse a name.
+- `useSave` sends the fields, then the picture. When only the picture is refused, the next try changes the same record.
+- Zod schemas repeat the API's limits, and tests compare the text lengths with `openapi.json`. The price is sent as it was typed.
+- `prepareForUpload` in `shared/lib/photoPrep.ts` makes a picture smaller only when it is over the upload limit.
 
 ### Import rules
 
@@ -149,7 +160,8 @@ Import from `@/shared/ui`. Icons come from lucide-react.
 | `Input`, `Textarea`, `Select`, `Checkbox` | Take `label`, `hint` and `error`; `{...register("name")}` of React Hook Form works on them |
 | `PasswordInput` | An `Input` with a button that shows the password |
 | `LanguageSwitch`, `ThemeSwitch` | For the top bar of a new page; both are remembered |
-| `Dialog`, `Sheet` | `open`, `onClose`, `title`, `footer`. A sheet comes from the bottom on phones. What was typed is gone when it closes |
+| `CollectionPage`, `FormSheet`, `PictureInput`, `Notice` | A page of records, a form at the side, a picture with its preview, a message about a form |
+| `Dialog`, `Sheet` | `open`, `onClose`, `title`, `footer`. A sheet comes from the bottom on phones. What was typed is gone when it closes; `holdsInput` keeps a click outside from closing it |
 | `ToastProvider`, `useToast` | `toast(text, "success")`; the provider is in `app/providers.tsx`. An error stays until closed; one inside an open dialog belongs in the dialog |
 | `Tabs`, `Tooltip` | Tabs move with the arrow keys. A tooltip never holds something a person needs |
 | `Skeleton`, `EmptyState`, `ErrorState` | Loading, nothing there, failed: every list has all three |

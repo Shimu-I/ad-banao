@@ -3,16 +3,15 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
-import { Button, Input, PasswordInput } from "@/shared/ui";
+import { useErrorText } from "@/shared/lib/useErrorText";
+import { Button, Input, Notice, PasswordInput } from "@/shared/ui";
 
 import { useSignIn } from "../api";
 import { AuthLayout } from "../components/AuthLayout";
-import { Notice } from "../components/Notice";
 import { TextLink } from "../components/TextLink";
 import type { SignInReason } from "../returnPath";
 import { signInSchema } from "../schemas";
 import { useAuthSearch } from "../useAuthSearch";
-import { useErrorText } from "../useErrorText";
 
 const REASONS: Record<SignInReason, string> = {
   expired: "auth.notice.expired",

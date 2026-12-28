@@ -5,11 +5,10 @@ import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
 import { ApiError } from "@/shared/api/client";
-import { Button, Input } from "@/shared/ui";
+import { useErrorText } from "@/shared/lib/useErrorText";
+import { Button, Input, Notice } from "@/shared/ui";
 
 import { codeSchema } from "../schemas";
-import { useErrorText } from "../useErrorText";
-import { Notice } from "./Notice";
 import { linkStyles } from "./TextLink";
 import { useCountdown } from "./useCountdown";
 

@@ -4,11 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { NotificationBell } from "@/components/NotificationBell";
-import { logout, meQuery } from "@/features/auth";
+import { AccountMenu, logout, meQuery } from "@/features/auth";
 import { cn } from "@/shared/lib/utils";
 import { buttonStyles, IconButton, LanguageSwitch, ThemeSwitch } from "@/shared/ui";
 
-import { AccountMenu } from "./AccountMenu";
 import styles from "./SiteHeader.module.css";
 
 const SECTIONS = ["features", "how", "examples", "faq"];

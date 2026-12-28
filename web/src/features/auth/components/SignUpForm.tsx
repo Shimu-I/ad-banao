@@ -4,14 +4,13 @@ import { useForm } from "react-hook-form";
 import { Trans, useTranslation } from "react-i18next";
 
 import { ApiError } from "@/shared/api/client";
-import { Button, Checkbox, Input, PasswordInput } from "@/shared/ui";
+import { useErrorText } from "@/shared/lib/useErrorText";
+import { Button, Checkbox, Input, Notice, PasswordInput } from "@/shared/ui";
 
 import { type PendingSignup, useSignUp } from "../api";
 import { signUpSchema } from "../schemas";
-import { useErrorText } from "../useErrorText";
 import { AuthLayout } from "./AuthLayout";
 import { EmailProblem, isEmailProblem } from "./EmailProblem";
-import { Notice } from "./Notice";
 import { TextLink } from "./TextLink";
 
 /** Props of {@link SignUpForm}. */

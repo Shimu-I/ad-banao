@@ -2,14 +2,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
-import { Button, Input } from "@/shared/ui";
+import { useErrorText } from "@/shared/lib/useErrorText";
+import { Button, Input, Notice } from "@/shared/ui";
 
 import { useForgotPassword } from "../api";
 import { AuthLayout } from "../components/AuthLayout";
-import { Notice } from "../components/Notice";
 import { TextLink } from "../components/TextLink";
 import { forgotSchema } from "../schemas";
-import { useErrorText } from "../useErrorText";
 
 /** Ask for a link to set a new password. The answer never says whether the address has an account. */
 export function ForgotPassword() {

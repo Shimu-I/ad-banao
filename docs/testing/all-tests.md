@@ -2594,7 +2594,7 @@ npx vitest run src/legacy/pages/cutout.test.ts -t "writes the mask into the alph
 
 </details>
 
-#### `web/src/legacy/pages/photoPrep.test.ts`
+#### `web/src/shared/lib/photoPrep.test.ts`
 
 **What it checks:** Photos are shrunk before upload only when they are too big, keep their shape, and fall back to the original if unreadable.
 
@@ -2604,8 +2604,8 @@ npx vitest run src/legacy/pages/cutout.test.ts -t "writes the mask into the alph
 
 ```bash
 cd web
-npx vitest run src/legacy/pages/photoPrep.test.ts
-npx vitest run src/legacy/pages/photoPrep.test.ts -t "sends a photo that already fits exactly "   # tests whose name contains this text
+npx vitest run src/shared/lib/photoPrep.test.ts
+npx vitest run src/shared/lib/photoPrep.test.ts -t "sends a photo that already fits exactly "   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -3204,6 +3204,101 @@ npx vitest run src/features/home/home.test.tsx -t "has its words in both languag
 
 </details>
 
+#### `web/src/features/brands/brands.test.tsx`
+
+**What it checks:** The brands page: list, add, change, archive and restore, and what happens when the server refuses.
+
+**Tests:** 9 test functions. **Case IDs:** none yet (UT-WEB-026 proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/brands/brands.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- lists the brands, and archived ones only when asked
+- says what to do first, and offers a new try when the list does not load
+- makes a brand with colours and a logo
+- asks for a name before anything is sent
+- changes a brand without touching its fonts, which the form does not show
+- does not make the brand twice when only its logo was refused
+- hides an archived brand at once, and brings it back when the server refuses
+- restores a brand, unless another one took its name
+- %s is as long as the API allows
+
+</details>
+
+#### `web/src/features/products/products.test.tsx`
+
+**What it checks:** The products page, its form and photo, in both languages.
+
+**Tests:** 6 test functions. **Case IDs:** none yet (UT-WEB-027 proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/products/products.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- shows each product with its photo, brand, price and unit
+- writes the price in Bangla digits on the Bangla page
+- sends a person without a brand to the brands page first
+- makes a product under an active brand, with its photo
+- opens a product as it was saved, and names the box the server refused
+- says that the brand has to come back before its product can
+
+</details>
+
+#### `web/src/features/products/schemas.test.ts`
+
+**What it checks:** The rules of the product form, and that its limits are the API's.
+
+**Tests:** 7 test functions. **Case IDs:** none yet (UT-WEB-028 proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/products/schemas.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- reads %s
+- does not guess what %j means
+- sends the price as it was typed, one entry per line, and null for what is empty
+- needs a brand and a name; the price can wait
+- refuses prices that cannot be right
+- refuses lists that are too long
+- %s.%s is as long as the API allows
+
+</details>
+
+#### `web/src/app/AppFrame.test.tsx`
+
+**What it checks:** The top bar of the signed-in pages: links, language, sign out.
+
+**Tests:** 1 test functions. **Case IDs:** none yet (UT-WEB-029 proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/app/AppFrame.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- links the pages, follows the language and signs out to the home page
+
+</details>
+
 #### `web/src/features/auth/signIn.test.tsx`
 
 **What it checks:** Sign-in and admin sign-in: missing input, one answer for a wrong password, why the page opened, Bangla, the theme, and the page opened afterwards.
@@ -3406,6 +3501,18 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 - `test_password_reset`: Password reset (E2E-AUTH-006)
 
 </details>
+
+#### `tests/e2e/test_catalogue.py`
+
+**What it checks:** A brand and a product are made with a picture, renamed, archived and restored on their own pages, on a computer and a phone.
+
+**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** E2E-CAT-001.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_catalogue.py -v                    # stack must answer at http://localhost:8001
+```
 
 #### `tests/e2e/test_i18n.py`
 

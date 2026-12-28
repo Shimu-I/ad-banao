@@ -583,7 +583,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 
 ## P4-01 Web structure
 - No feature has api.ts or components/ yet: the hooks need the generated client (P4-02), and each page task (P4-04 to P4-10) adds its own.
-- brands and products have no pages, so their route lists are empty until P4-08.
 - No task names the rewrite of the profile page; features/profile says P4-12. The user may want a row for it.
 - The old folders (src/components, legacy, pages) have about 860 findings under the strict rules; each page task clears its share.
 - shared/lib/nav.ts, shared/i18n and app/navigation.ts moved unchanged in behaviour; window.fetch is still wrapped for CSRF until P4-02.
@@ -626,11 +625,18 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The new API and web cases are proposed in P1-25-proposed-cases.md.
 
 ## P4-07 Editor
-- The create page keeps legacy/pages/create.css and the old header (P4-12), and its words are English only (P4-11). It still uses adsApi, cutout,
-  photoPrep and postText from legacy/pages; P4-08 and P4-09 move the first ones.
+- The create page keeps legacy/pages/create.css and the old header (P4-12), and its words are English only (P4-11). It still uses adsApi, cutout
+  and postText from legacy/pages.
 - Existing tests edited, approved by the user (2026-12-28); no expected result changed: the wait in REG-036 (editor.test.ts) is 1.6 s instead of 1.0 s, and
   the tests of the page and its model moved to features/editor with the code
   (imports, types and names such as makeSession only; editor.test.ts is session.test.ts now).
 - A hidden added text is not saved (the API has no field for it, and model.test.ts expects it), so it is gone after a reload.
 - An AI rewrite of a text starts a new undo history, as before.
 - The test plan's row for UT-WEB-001 is done; the page tests are proposed as UT-WEB-023, the other reducer tests as UT-WEB-024.
+
+## P4-08 Brands and products
+- The forms do not show a brand's fonts (P5-01) or a product's specs; a change leaves both as they are.
+- The server's remarks about a picture, and refusals such as rude words, are English on the Bangla pages too.
+- The bell's label still fails axe's label-content-name-mismatch on every page (P4-11).
+- Existing tests edited, approved by the user (2026-12-28): two addresses added in app/routes.test.ts, two pages added in tests/e2e/test_i18n.py, and the new path of
+  photoPrep in its own test (moved) and in adFlow.test.tsx. No expected result of a case changed.
