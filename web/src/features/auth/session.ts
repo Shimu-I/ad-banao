@@ -33,6 +33,21 @@ export const meQuery = queryOptions({
 /** Who is signed in, asked at most twice a minute; null for a visitor. */
 export const currentUser = (): Promise<User | null> => queryClient.query(meQuery);
 
+/** Whether this browser signed in on the admin page, with the secret word; asked at most twice a minute. */
+export const isAdminHere = (): Promise<boolean> =>
+  queryClient.query({
+    queryKey: [...queryKeys.admin.all, "session"],
+    queryFn: async () => {
+      try {
+        await client.GET("/api/v1/admin/session");
+        return true;
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return false;
+        throw error;
+      }
+    },
+  });
+
 /** The person last seen on this tab, without asking the server. */
 export const knownUser = (): User | null => queryClient.getQueryData(meQuery.queryKey) ?? null;
 

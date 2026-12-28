@@ -216,6 +216,17 @@ def test_admin_routes_need_an_admin_verified_session(anonymous, user_a, new_clie
 
 
 @pytest.mark.tc("API-AUTH-013")
+def test_the_admin_session_route_says_who_may_use_the_console(anonymous, user_a, new_client, admin):
+    plain_admin = new_client()
+    assert plain_admin.post(LOGIN, json={"email": ADMIN_EMAIL, "password": PASSWORD}).status_code == 200
+
+    answers = [client.get("/api/v1/admin/session") for client in (anonymous, user_a.client, plain_admin, admin)]
+
+    assert [answer.status_code for answer in answers] == [401, 403, 403, 204]
+    assert answers[3].content == b""
+
+
+@pytest.mark.tc("API-AUTH-013")
 @pytest.mark.readonly
 def test_admin_routes_refuse_an_anonymous_caller(anonymous):
     assert anonymous.get("/api/v1/admin/overview").status_code == 401

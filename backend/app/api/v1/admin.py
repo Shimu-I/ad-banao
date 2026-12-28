@@ -36,6 +36,11 @@ from app.schemas.reports import AdminReport, AdminReportList, ReportListQuery, R
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
 
+@router.get("/session", operation_id="check_admin_session", status_code=204)
+def check_session() -> None:
+    """Answer 204 when this browser signed in on the admin page; `require_admin` refuses everybody else."""
+
+
 @router.get("/overview", operation_id="get_admin_overview", response_model=Overview)
 def overview(query: Annotated[PeriodQuery, Query()], stats: AdminStats) -> Overview:
     """Return the admin dashboard numbers: users, sign-ups, activity and content counts."""

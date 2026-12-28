@@ -45,7 +45,7 @@ every ad looks. Libraries such as scikit-image and imageio read images but do no
 | TanStack Query | Server data helpers | Caching and retries without hand-written code |
 | React Hook Form + Zod | Forms and their checks | Same rules shown to the person and checked in code |
 | openapi-fetch | Typed API calls, checked against the OpenAPI document | ApiError and the CSRF token are added in one place (`web/src/shared/api/client.ts`) |
-| i18next, react-i18next | English and Bangla text (`web/src/shared/i18n/locales/`, `pages/adminCopy.ts`) | A test keeps the English and Bangla keys equal |
+| i18next, react-i18next | English and Bangla text (`web/src/shared/i18n/locales/`) | A test keeps the English and Bangla keys equal |
 | lucide-react, clsx, class-variance-authority, tailwind-merge | Icons and class handling | Small, tree-shaken |
 | Browser View Transition API | Slide and fade between pages | No library, no delay; skipped when "reduce motion" is set |
 | Hugging Face Transformers.js (from a CDN, in the browser) | Optional background removal on the Create page | Runs on the person's own device, so photos are not sent to an AI service |

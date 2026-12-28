@@ -46,6 +46,21 @@ describe("the guard in front of a page", () => {
     expect(await open(from)).toBe(to);
   });
 
+  it("opens the admin pages only to an admin who signed in with the secret word", async () => {
+    const answers = { me: { ...PERSON, role: "admin" }, session: 403 };
+    vi.stubGlobal("fetch", (request: Request) =>
+      Promise.resolve(
+        request.url.endsWith("/admin/session")
+          ? new Response(answers.session === 204 ? null : "{}", { status: answers.session })
+          : new Response(JSON.stringify(answers.me), { status: 200 }),
+      ),
+    );
+    expect(await open("/admin/users?q=rina")).toBe("/admin-login?next=%2Fadmin%2Fusers%3Fq%3Drina");
+    answers.session = 204;
+    queryClient.clear(); // as signing in does
+    expect(await open("/admin/users?q=rina")).toBe("/admin/users?q=rina");
+  });
+
   it("tells a suspended person why", async () => {
     signedInAs(403);
     expect(await open("/dashboard")).toBe("/signin?next=%2Fdashboard&reason=suspended");

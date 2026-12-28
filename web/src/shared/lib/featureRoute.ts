@@ -5,7 +5,7 @@ import type { RouteComponent } from "@tanstack/react-router";
  * - `signed-in`: anyone with an account;
  * - `confirmed`: an account whose email address is confirmed;
  * - `unconfirmed`: only for confirming the address; others are sent on;
- * - `admin`: someone signed in, else the admin sign-in page opens (the console itself refuses people who are no admin);
+ * - `admin`: an admin who signed in with the secret word; for everybody else the admin sign-in page opens;
  * - `signed-out`: for signing in; others are sent on.
  */
 export type Access = "signed-in" | "confirmed" | "unconfirmed" | "admin" | "signed-out";

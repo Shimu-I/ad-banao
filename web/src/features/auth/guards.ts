@@ -3,7 +3,7 @@ import { redirect } from "@tanstack/react-router";
 import type { Access } from "@/shared/lib/featureRoute";
 
 import { type AuthSearch, readAuthSearch, returnPath } from "./returnPath";
-import { currentUser, takeEndedReason } from "./session";
+import { currentUser, isAdminHere, takeEndedReason } from "./session";
 
 /** What the router tells a guard about the page that is about to open. */
 export interface GuardContext {
@@ -43,7 +43,7 @@ export const guards: Record<Access, Guard> = {
     else if (!user.needs_email_verification) sendToPath(returnPath(next));
   },
   admin: async ({ location }) => {
-    if (!(await currentUser())) signIn("/admin-login", location.href);
+    if (!(await currentUser()) || !(await isAdminHere())) signIn("/admin-login", location.href);
   },
   "signed-out": async ({ location }) => {
     if (await currentUser()) sendToPath(returnPath(readAuthSearch(location.search).next));

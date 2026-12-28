@@ -21,7 +21,7 @@ The React app is the whole front end. The old page addresses (`/`, `/index.html`
 | `/profile` | Name, business, language, photo, password, **Your data and account**: export, import, delete ([features/account-data.md](features/account-data.md)) |
 | `/forgot`, `/reset` | Forgot and reset password ([features/password-reset.md](features/password-reset.md)) |
 | `/terms`, `/privacy` | Terms of use and Privacy notice, in English and Bangla with a language switch |
-| `/admin-login`, `/admin` | Admin sign-in and console, one page per menu item ([features/admin-pages.md](features/admin-pages.md)) |
+| `/admin-login`, `/admin`, `/admin/users`, `/admin/users/<id>`, `/admin/activity`, `/admin/analytics`, `/admin/notifications`, `/admin/reports` | Admin sign-in and console ([features/admin-pages.md](features/admin-pages.md)) |
 
 Every page change is animated by one central view transition, and lists show placeholder cards while loading
 ([features/page-transitions.md](features/page-transitions.md)). The bell ([features/notifications.md](features/notifications.md))
@@ -40,7 +40,7 @@ Phase P4 rebuilds these as React features on a shared design system and removes 
 | `components/`, `legacy/`, `pages/` | Old code, replaced page by page (P4-07 to P4-12); `legacy/shell.css` holds what the old pages share | anything |
 
 A feature lists its pages in `routes/index.ts`; `app/router.tsx` puts the lists together. The home,
-sign-in, brands, products and create pages are new (the create page keeps its old styles until P4-12); the other routes still load the old pages. `api.ts` and `components/` appear in a feature with its first hook or component. Decision record:
+sign-in, brands, products, ads, admin and create pages are new (the create page keeps its old styles until P4-12); the other routes still load the old pages. `api.ts` and `components/` appear in a feature with its first hook or component. Decision record:
 [ADR 0038](adr/0038-frontend-structure-and-eslint.md).
 
 ### Calling the API
@@ -58,6 +58,8 @@ sign-in, brands, products and create pages are new (the create page keeps its ol
 - Others go to the sign-in page and come back afterwards: the page they wanted is in `next`, and `returnPath` follows only
   paths inside this app.
 - `meQuery` holds the signed-in person. An API answer 401 ends the session for the whole app; a page does not handle it.
+- `admin` asks `GET /admin/session`, because only a session made with the secret word opens the console; anyone else gets the admin
+  sign-in page.
 - The API checks every request itself; a guard only spares the person a page that would fail.
 
 Decision record: [ADR 0040](adr/0040-sign-in-pages-and-route-guards.md).

@@ -15,7 +15,7 @@ import tseslint from "typescript-eslint";
 const OLD_CODE = [
   "src/components", // TODO(P4-12): split over features/ and shared/ui
   "src/legacy", // TODO(P4-12): delete
-  "src/pages", // TODO(P4-12): each page is replaced by its feature (P4-04 to P4-10)
+  "src/pages", // TODO(P4-12): the profile and the legal pages become features
 ];
 
 const HTML_STRINGS = "HTML strings are not allowed: render React elements.";

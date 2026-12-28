@@ -21,7 +21,7 @@ in an overlay. Admins can send an announcement to one user or to everyone. Added
 | Service | `notify`, `notify_admins`, `active_user_ids` | `backend/app/services/notifications.py` |
 | Routes | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` (own notices only); admin: `POST /admin/notifications` (one user or all), `GET /admin/notifications/sent` | `backend/app/api/v1/notifications.py`, `admin.py` |
 | Bell | React component, polls every 60 seconds, overlay drawn with a portal | `web/src/components/NotificationBell.tsx` |
-| Admin page | Write and send, and the list of what was sent | `web/src/pages/AdminNotify.tsx` |
+| Admin page | Write and send, and the list of what was sent | `web/src/features/admin/routes/MessagesPage.tsx` |
 | Activity log | Event `admin_notified` | `backend/app/domain/events.py` |
 
 ## Decisions
@@ -38,5 +38,5 @@ in an overlay. Admins can send an announcement to one user or to everyone. Added
 ## Tests
 
 Bell: counts, mark read, mark all read, Bangla, the full overlay (`NotificationBell.test.tsx`). Admin page:
-`AdminNotify.test.tsx`. API: sending to one and to all, reading only your own, admin only
+`features/admin/log.test.tsx`. API: sending to one and to all, reading only your own, admin only
 (`backend/tests/integration/test_admin_api.py`). The home-page bell is checked in `Home.test.tsx`.

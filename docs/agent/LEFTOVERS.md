@@ -287,7 +287,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - P2-12 done: SEC-HDR-001 and SEC-CSRF-001 tagged and passing (backend/tests/api/test_api_headers_csrf.py, 22 tests).
   Checked again on 2026-12-25 after P2-01..11; the 500 answer now carries the headers too. PR #165 merged with its `parity` check failing; that check was
   removed in #195, and the follow-up #186 passed every check.
-- P4-10 wip: admin pages in React (analytics, users, notify, reports, content: #160, #161, #174, #182).
 - P4-12 wip: frontend/ removed (#196), old page copies and pixel checks removed (#195). Left: web/src/legacy/
   (pages/, shell.css, compat.css), LEGACY_PAGE_REDIRECTS in backend/app/main.py, SPA still mounted at /next, not /.
 - P4-13 / P4-14 new rows: notifications and problem reports were built without their own catalogue cases; the team
@@ -588,7 +587,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - After pulling, Windows needs `npm ci` in web/ (new packages). Update the two aliases in package.json when typescript-eslint supports TypeScript 7.
 
 ## P4-02 Typed client
-- The old `api()` stays for the old admin pages until P4-10.
 - window.fetch is still wrapped for CSRF, because the old pages call fetch themselves; the wrapper goes with them (P4-12).
 - The catalogue lists in the old pages are still copies; the render spec (P4-06) replaces them.
 - The OpenAPI document still names only 422 and `default` for errors (P1-14 note), so error codes are plain strings in the types.
@@ -648,3 +646,12 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Sharing was tried without a share window (headless Chrome) and with a stand-in; a real phone is P8-13.
 - Existing tests edited, approved by the user (2026-12-28), set-up only: the new address in app/routes.test.ts, pages/Admin in test/import-rules.test.ts, the dashboard
   page object, and how test_security.py and test_catalogue.py reach products and brands. postText.test.ts moved unchanged.
+
+## P4-10 Admin console
+- Dropped from the old console: the choice of rows per page, numbered page buttons, and sorting by email and by brands.
+- The details of an activity line come from the server as they are ("business_name, phone"), in English on the Bangla pages too.
+- The user list asks for one page at a time by number (ADR 0023), so a sign-up between two pages can move a row.
+- Hours of the day are moved by whole hours; a time zone with a half hour is off by up to 30 minutes.
+- Existing tests edited, approved by the user (2026-12-28), set-up only, no expected result of a case changed: pages/Admin{Analytics,Content,Notify,Reports}.test.tsx
+  became features/admin/*.test.tsx with the same checks; app/routes.test.ts (6 addresses); test/import-rules.test.ts (pages/Profile for pages/Admin);
+  shared/api/client.test.ts (typed client, the untyped api() is gone); tests/e2e/pages/admin.py; tests/e2e/test_i18n.py (5 more pages).

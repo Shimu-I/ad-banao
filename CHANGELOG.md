@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P4-10)
+- Every page of the admin console has its own address (`/next/admin/users`, `/next/admin/users/<id>`, `/next/admin/activity`, ...), and its filters are part of it. Each chart can be shown as a table.
+- `GET /admin/session` says whether this session may use the admin console.
+
+### Changed (P4-10)
+- The admin console is rebuilt in the look of the new pages. Someone who is not signed in as an admin with the secret word gets the admin sign-in page; before, a signed-in seller saw an "Admins only" page.
+- Lists of the console show a fixed number of rows per page, with buttons for the page before and after.
+
 ### Added (P4-09)
 - A page for each ad (`/next/ads/<id>`): check results, Approve, Download, Share with the post text, and the history with a way back to an earlier version.
 - `GET /ads` takes `status`; `GET /ads/{id}/versions/{version_no}/image` gives the picture of a version.

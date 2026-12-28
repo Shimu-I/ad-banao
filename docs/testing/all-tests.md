@@ -1593,7 +1593,7 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 
 **What it checks:** Sign-up, sign-in, sign-out, session cookies (flags, expiry), password change, profile and avatar, suspended users, and the admin sign-in with the secret word.
 
-**Tests:** 16 test functions, 18 runs with parameters. **Case IDs:** API-AUTH-001, API-AUTH-002, API-AUTH-003, API-AUTH-004, API-AUTH-005, API-AUTH-006, API-AUTH-007, API-AUTH-008, API-AUTH-009, API-AUTH-010, API-AUTH-011, API-AUTH-012, API-AUTH-013, API-FUZZ-001.
+**Tests:** 17 test functions, 19 runs with parameters. **Case IDs:** API-AUTH-001, API-AUTH-002, API-AUTH-003, API-AUTH-004, API-AUTH-005, API-AUTH-006, API-AUTH-007, API-AUTH-008, API-AUTH-009, API-AUTH-010, API-AUTH-011, API-AUTH-012, API-AUTH-013, API-FUZZ-001.
 
 **Run it by hand:**
 
@@ -1618,6 +1618,7 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 - `test_avatar_upload_get_and_delete`: Avatar upload get and delete (API-AUTH-011)
 - `test_admin_sign_in_needs_the_secret_word`: Admin sign in needs the secret word (API-AUTH-012)
 - `test_admin_routes_need_an_admin_verified_session`: Admin routes need an admin verified session (API-AUTH-013)
+- `test_the_admin_session_route_says_who_may_use_the_console`: The admin session route says who may use the console (API-AUTH-013)
 - `test_admin_routes_refuse_an_anonymous_caller`: Admin routes refuse an anonymous caller (API-AUTH-013)
 - `test_an_email_with_a_nul_character_is_refused_not_a_server_error`: An email with a nul character is refused not a server error (3 cases; API-FUZZ-001)
 
@@ -2766,92 +2767,6 @@ npx vitest run src/shared/i18n/locales/locales.test.ts -t "English and Bangla ha
 
 </details>
 
-#### `web/src/pages/AdminAnalytics.test.tsx`
-
-**What it checks:** The admin analytics page: hours shown in the admin's time zone, the numbers it is given, and empty states.
-
-**Tests:** 3. **Case IDs:** UT-WEB-003.
-
-**Run it by hand:**
-
-```bash
-cd web
-npx vitest run src/pages/AdminAnalytics.test.tsx
-npx vitest run src/pages/AdminAnalytics.test.tsx -t "moves UTC hours into the admin's time zo"   # tests whose name contains this text
-```
-
-<details><summary>Every test in this file</summary>
-
-- AdminAnalytics: [UT-WEB-003] moves UTC hours into the admin's time zone
-- AdminAnalytics: [UT-WEB-003] shows the database numbers it is given
-- AdminAnalytics: [UT-WEB-003] says so when no ads were made and nobody was active
-
-</details>
-
-#### `web/src/pages/AdminContent.test.tsx`
-
-**What it checks:** The admin's view of what a user made: ads, products and brands, and an error message when it cannot load.
-
-**Tests:** 2. **Case IDs:** UT-WEB-003.
-
-**Run it by hand:**
-
-```bash
-cd web
-npx vitest run src/pages/AdminContent.test.tsx
-npx vitest run src/pages/AdminContent.test.tsx -t "lists ads, products and brands, links th"   # tests whose name contains this text
-```
-
-<details><summary>Every test in this file</summary>
-
-- admin: what a user made: [UT-WEB-003] lists ads, products and brands, links the ad picture and says when more exist
-- admin: what a user made: [UT-WEB-003] says so when the list cannot be loaded
-
-</details>
-
-#### `web/src/pages/AdminNotify.test.tsx`
-
-**What it checks:** Admin notifications: send to everyone, find one person by email, and a title is required.
-
-**Tests:** 3. **Case IDs:** UT-WEB-003.
-
-**Run it by hand:**
-
-```bash
-cd web
-npx vitest run src/pages/AdminNotify.test.tsx
-npx vitest run src/pages/AdminNotify.test.tsx -t "sends to everyone and clears the form"   # tests whose name contains this text
-```
-
-<details><summary>Every test in this file</summary>
-
-- admin: send a notification: [UT-WEB-003] sends to everyone and clears the form
-- admin: send a notification: [UT-WEB-003] finds one person by email and says so when nobody has it
-- admin: send a notification: [UT-WEB-003] asks for a title before sending
-
-</details>
-
-#### `web/src/pages/AdminReports.test.tsx`
-
-**What it checks:** Admin problem reports: listed as plain text, closed with an answer, and an empty state.
-
-**Tests:** 2. **Case IDs:** UT-WEB-003.
-
-**Run it by hand:**
-
-```bash
-cd web
-npx vitest run src/pages/AdminReports.test.tsx
-npx vitest run src/pages/AdminReports.test.tsx -t "lists the reports as text and closes one"   # tests whose name contains this text
-```
-
-<details><summary>Every test in this file</summary>
-
-- admin: problem reports: [UT-WEB-003] lists the reports as text and closes one with an answer
-- admin: problem reports: [UT-WEB-003] says so when there is nothing to show
-
-</details>
-
 #### `web/src/features/editor/routes/Create.test.tsx`
 
 **What it checks:** The React Create page keeps every data-testid of the old page and starts at step 1 with Approve and Download off.
@@ -3427,6 +3342,124 @@ npx vitest run src/shared/lib/saveFile.test.ts
 <details><summary>Every test in this file</summary>
 
 - names a saved picture after the product, with nothing a file name cannot hold
+
+</details>
+
+#### `web/src/features/admin/address.test.ts`
+
+**What it checks:** Filters in the address of the admin pages, how long ago something was, and hours in the admin's time zone.
+
+**Tests:** 7. **Case IDs:** UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/admin/address.test.ts
+npx vitest run src/features/admin/address.test.ts -t "come back as they were written"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the filters in an address: come back as they were written
+- the filters in an address: are left out when they change nothing
+- the filters in an address: are ignored when they make no sense
+- the filters in an address: take a first and a last day at most 366 days apart
+- numbers and times: [UT-WEB-003] moves UTC hours into the admin's time zone
+- numbers and times: says how long ago something was, and after a week when
+- numbers and times: ends the scale of a chart at a round number
+
+</details>
+
+#### `web/src/features/admin/numbers.test.tsx`
+
+**What it checks:** The overview and the analytics: the numbers they are given, periods, charts and their tables, Bangla digits, empty and failed loads, accessibility.
+
+**Tests:** 9. **Case IDs:** UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/admin/numbers.test.tsx
+npx vitest run src/features/admin/numbers.test.tsx -t "shows each number with its change, the s"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the overview: shows each number with its change, the suspended accounts and the top users
+- the overview: draws the counts per day, and lists them in a table when asked
+- the overview: asks for the period in the address and offers the others
+- the overview: takes a first and a last day, and says what is wrong with them
+- the overview: speaks Bangla, numbers and days included
+- the overview: offers another try when the numbers cannot be loaded
+- the analytics: names the hours in Bangla digits on the Bangla page
+- the analytics: [UT-WEB-003] shows the database numbers it is given
+- the analytics: [UT-WEB-003] says so when no ads were made and nobody was active
+
+</details>
+
+#### `web/src/features/admin/users.test.tsx`
+
+**What it checks:** The user list and the page of one user: search, filters, order, pages, CSV, suspend, reactivate, roles, signing out, what the user made, accessibility.
+
+**Tests:** 14. **Case IDs:** UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/admin/users.test.tsx
+npx vitest run src/features/admin/users.test.tsx -t "shows each user and leads to their page,"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the user list: shows each user and leads to their page, which can come back to the same list
+- the user list: searches while the person types, and filters and sorts on the server
+- the user list: empties the search box when the address loses the search
+- the user list: downloads the users that match, and says why when it cannot
+- the page of one user: shows who they are and how they use the app
+- the page of one user: [UT-WEB-003] lists ads, products and brands, links the ad picture and says when more exist
+- the page of one user: [UT-WEB-003] says so when what they made cannot be loaded
+- the page of one user: suspends after asking, with the reason, and shows it
+- the page of one user: does nothing when the admin changes their mind
+- the page of one user: gives and takes admin access, reactivates and signs out everywhere
+- the page of one user: tells the server's reason in the dialog when it refuses
+- the page of one user: does not let admins suspend or demote themselves
+- the page of one user: says when nobody has this number
+- the page of one user: does not ask the server about an address without a number
+
+</details>
+
+#### `web/src/features/admin/log.test.tsx`
+
+**What it checks:** The activity log, messages to one person or everyone, and problem reports, with their empty states, refusals and accessibility.
+
+**Tests:** 12. **Case IDs:** UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/admin/log.test.tsx
+npx vitest run src/features/admin/log.test.tsx -t "says who did what, and which admin did i"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the activity log: says who did what, and which admin did it to them
+- the activity log: filters by period, kind and person, and downloads the same lines
+- the activity log: says so when nothing matches
+- messages to users: [UT-WEB-003] sends to everyone, clears the form and lists the message
+- messages to users: [UT-WEB-003] finds one person by email and says so when nobody has it
+- messages to users: [UT-WEB-003] asks for a title before sending
+- messages to users: keeps the message when the server refuses it
+- messages to users: has the limits of the API
+- problem reports: [UT-WEB-003] lists the reports as text and closes one with an answer
+- problem reports: shows the answered ones when asked, also of a deleted account
+- problem reports: [UT-WEB-003] says so when there is nothing to show
+- problem reports: keeps the answer when the server refuses it
 
 </details>
 
