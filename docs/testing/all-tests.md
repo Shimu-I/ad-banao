@@ -1412,6 +1412,18 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_task_ledger.py`
+
+**What it checks:** The task ledger can be done from top to bottom: no open task needs a later phase, a row below it, its own phase, or a skipped or unknown task, and each open task is described in its phase file.
+
+**Tests:** 3 test functions. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P8-20).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_task_ledger.py -v
+```
+
 #### `backend/tests/unit/test_traceability.py`
 
 **What it checks:** scripts/traceability.py: due cases need tests, tests need known case ids, the baseline only shrinks, and --tc picks tests by case id.

@@ -61,7 +61,7 @@ One block per finished task. Remove a line when it is done; name the task that w
 - First run failed for the wrong reason: the smoke brand name `AI smoke <YYYYMMDD-HHMMSS>` was quoted by the models and
   the grounding check calls a 14-digit run a phone number. Fixed in the script (letters-only tag) with a test
   (test_ai_text_that_names_the_brand_passes).
-- Product finding, not fixed (needs a catalogue case, owned by new row P6-10): `check_generated_text` flags phone-like
+- Product finding, not fixed (needs a catalogue case, owned by P5-14): `check_generated_text` flags phone-like
   numbers and links even when they are in the entered facts (its message says "not entered" but it never checks), so a
   seller's own phone number or website in the brand/contact (P5-01) would make every AI reply fall back to basic text.
   Proposed case for docs/testing/unit.md (humans): "contact found in facts is allowed | brand or contact holds
@@ -286,7 +286,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - P4-12 wip: frontend/ removed (#196), old page copies and pixel checks removed (#195). Left: web/src/legacy/
   (pages/, shell.css, compat.css), LEGACY_PAGE_REDIRECTS in backend/app/main.py, SPA still mounted at /next, not /.
 - P4-13 / P4-14 new rows: notifications and problem reports were built without their own catalogue cases; the team
-  must add cases (invariant 9). Moved to P8-18 by the user (2026-12-28).
+  must add cases (invariant 9). Moved to P8 by the user (2026-12-28; the list of P8-19).
 - P7-03 wip: route splitting, caching and compression (#167), keep-warm ping (#191); no Lighthouse check yet.
 - P7-09 wip: privacy and terms pages in en and bn (#155, #188), backup download, restore and self-delete on Profile
   (#187, #189, #199). No workspaces yet, so no workspace erasure (P3-03).
@@ -387,7 +387,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Test changes approved by the user (2026-12-25): `openrouter.ai` in the SEC-SSRF-001 host list; four background tests patch
   `app.providers.backgrounds`; Privacy.test.tsx expects the corrected sentence about photos.
 - Owner: accept Meta's licence for the Cloudflare vision model once (docs/05-ai-engine.md); until then Gemini checks photos.
-- Budgets and health are per process until P7-13. The Gemini budget (500) is a guess; set it from AI Studio.
+- Budgets are per process until P5-15. The Gemini budget (500) is a guess; set it from AI Studio.
 - Backgrounds have their own limit per person and are not counted in the router's Cloudflare budget.
 
 ## P2-13 Health and observability
@@ -509,7 +509,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   result changed.
 
 ## P3-09 Quotas
-- The AI router's calls per provider stay in memory: moved to P7-13 by the user (2026-12-26).
+- The AI router's calls per provider stay in memory: P5-15.
 - `AI_BACKGROUND_DAILY_LIMIT` is the only daily limit; ad words have just the limit per five minutes (ADR 0020).
 - No page shows how many backgrounds are left today.
 - Existing tests edited, approved by the user (2026-12-26): test_ads_api.py (no reset of the old counter; the failed try is checked in `ai_usage`),

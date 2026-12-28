@@ -90,3 +90,4 @@ web/src/features/admin/users.test.tsx  # TODO(P1-25): written in P4-10; its row 
 web/src/features/admin/log.test.tsx  # TODO(P1-25): written in P4-10; its row (UT-WEB-035) is proposed in docs/agent/P1-25-proposed-cases.md
 web/src/test/manifest.test.ts  # TODO(P1-25): written in P4-11; its row (UT-WEB-038) is proposed in docs/agent/P1-25-proposed-cases.md
 tests/e2e/test_app_shell.py  # TODO(P1-25): written in P4-11; its row (E2E-APP-001) is proposed in docs/agent/P1-25-proposed-cases.md
+backend/tests/unit/test_task_ledger.py  # TODO(P8-20): its row (LINT-ALL-028) is proposed in docs/agent/P1-25-proposed-cases.md

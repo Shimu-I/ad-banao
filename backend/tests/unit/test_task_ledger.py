@@ -1,0 +1,97 @@
+"""The order of docs/agent/TASKS.md: no open task waits for a later phase or for a row below it."""
+
+import re
+from pathlib import Path
+from typing import NamedTuple
+
+AGENT = Path(__file__).resolve().parents[3] / "docs" / "agent"
+ROW = re.compile(r"^\| (P(\d+)-\d{2}) \| (\w+) \| ([^|]*) \|", re.M)
+
+
+class Task(NamedTuple):
+    """One row of the ledger."""
+
+    id: str
+    phase: int
+    status: str
+    needs: list[str]
+
+
+def expand(cell: str) -> list[str]:
+    """The task or phase ids of a Deps cell: `P5-08`, a range such as `P8-07..12`, or a whole phase such as `P7`."""
+    ids: list[str] = []
+    for part in filter(None, (piece.strip() for piece in cell.split(","))):
+        if part == "-":
+            continue
+        if spread := re.fullmatch(r"(P\d+)-(\d{2})\.\.(\d{2})", part):
+            ids += [f"{spread[1]}-{n:02}" for n in range(int(spread[2]), int(spread[3]) + 1)]
+        else:
+            assert re.fullmatch(r"P\d+(-\d{2})?", part), f"cannot read the dependency {part!r}"
+            ids.append(part)
+    return ids
+
+
+def read(ledger: str) -> list[Task]:
+    """Every row of the ledger, in order."""
+    return [Task(id_, int(phase), status, expand(needs)) for id_, phase, status, needs in ROW.findall(ledger)]
+
+
+def problems(tasks: list[Task]) -> list[str]:
+    """What would keep an open task from starting when the rows are done from top to bottom."""
+    status = {task.id: task.status for task in tasks}
+    found = [f"{task.id} is there twice" for task in tasks if sum(other.id == task.id for other in tasks) > 1]
+    above: set[str] = set()
+    for task in tasks:
+        for need in task.needs if task.status not in {"done", "skip"} else []:
+            if "-" not in need:
+                if int(need[1:]) >= task.phase:
+                    found.append(f"{task.id} needs the whole phase {need}, which is not an earlier one")
+            elif need not in status:
+                found.append(f"{task.id} needs {need}, which does not exist")
+            elif status[need] == "skip":
+                found.append(f"{task.id} needs {need}, which is skipped")
+            elif status[need] != "done" and int(need[1:].split("-")[0]) > task.phase:
+                found.append(f"{task.id} needs {need} of a later phase")
+            elif status[need] != "done" and need not in above:
+                found.append(f"{task.id} needs {need}, which stands below it")
+        above.add(task.id)
+    return found
+
+
+def test_open_tasks_can_be_done_from_top_to_bottom():
+    tasks = read((AGENT / "TASKS.md").read_text(encoding="utf-8"))
+
+    assert len(tasks) > 100
+    assert problems(tasks) == []
+
+
+def test_every_open_task_is_described_in_its_phase_file():
+    tasks = read((AGENT / "TASKS.md").read_text(encoding="utf-8"))
+    missing = [
+        task.id
+        for task in tasks
+        if task.status not in {"done", "skip"}
+        and f"\n## {task.id} " not in (AGENT / "phases" / f"P{task.phase}.md").read_text(encoding="utf-8")
+    ]
+
+    assert missing == []
+
+
+def test_each_kind_of_blocked_task_is_found():
+    rows = [
+        "| P1-01 | todo | P2-01 | a | b |",  # a later phase
+        "| P1-02 | todo | P1-03 | a | b |",  # a row below
+        "| P1-03 | todo | P1 | a | b |",  # its own phase
+        "| P1-04 | todo | P1-09 | a | b |",  # no such task
+        "| P1-05 | skip | - | a | b |",
+        "| P1-06 | todo | P1-03..05 | a | b |",  # one of the range is skipped
+        "| P2-01 | todo | P1,P1-06 | a | b |",  # fine
+    ]
+
+    assert problems(read("\n".join(rows))) == [
+        "P1-01 needs P2-01 of a later phase",
+        "P1-02 needs P1-03, which stands below it",
+        "P1-03 needs the whole phase P1, which is not an earlier one",
+        "P1-04 needs P1-09, which does not exist",
+        "P1-06 needs P1-05, which is skipped",
+    ]
