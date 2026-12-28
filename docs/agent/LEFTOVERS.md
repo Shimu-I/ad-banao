@@ -660,7 +660,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Old browser scripts deleted: scripts/e2e_ad.py, selenium_auth.py, hero_state.js; tests/e2e covers them.
 - Two rows (zap:90003, Google Fonts without an integrity hash) are gone from the accepted exceptions: the gate fails on a row that matches nothing. ZAP itself has not run since; it runs on schedule or by hand, not on this pull request.
 - Kept because tests pin them, though little or nothing uses them: showNavAvatar, dashStatus, the dev port in apiBase, allPages.
-- Existing tests edited beyond addresses and moves, needs the user's OK: test/import-rules.test.ts expected the old folders to be left out of the
+- Existing tests edited beyond addresses and moves, approved by the user (2026-12-28): test/import-rules.test.ts expected the old folders to be left out of the
   import rules; it now expects that no folder is. Create.test.tsx lists the parts of the page itself instead of reading create.html; the editor's
   accessible.test.tsx sets the language directly and opens the report form, because the old header is gone.
 - pages/accessible.test.tsx is split over app, home, profile and editor with the same checks.
