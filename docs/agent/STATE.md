@@ -5,7 +5,7 @@ active: none; P2-01..15, P3-01..14, P3-18, P4-01, P4-02, P4-03, P4-04, P4-05, P4
 branch: agent/work -> draft PR into step-01-repo-setup (CLAUDE.md HARD RULE); the user merges
 last_green: 2026-12-28 backend suites (PostgreSQL 18 and SQLite), full gate, verify-e2e on local APIs and verify-security PASS; Trivy and ZAP only in CI (no Docker here)
 plan: local first (ADR 0013): P0-P7 on the local stack, go live once in P8; only agent/work is pushed; the user merges its draft PR (Render deploys after CI passes)
-next: P5-01, or P4-13 (needs catalogue cases from the team) (every P3 task is done or skipped; the P3 exit gate still needs the deploy branch check). Do not merge PR #203 before P8-05 is rehearsed: a merge deploys and runs 0014+ on production; after the user merges: check the deploy branch is green; P1 exit gate (verify-security, evidence site) still owed
+next: P5-01; what P4 still needs is P8-18 (every P3 task is done or skipped; the P3 exit gate still needs the deploy branch check). Do not merge PR #203 before P8-05 is rehearsed: a merge deploys and runs 0014+ on production; after the user merges: check the deploy branch is green; P1 exit gate (verify-security, evidence site) still owed
 
 ## notes (current task only)
 - Unfinished parts of done tasks: docs/agent/LEFTOVERS.md.

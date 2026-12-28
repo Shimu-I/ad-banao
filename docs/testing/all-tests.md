@@ -3580,6 +3580,26 @@ cd web
 npx vitest run src/shared/api/errorSentence.test.ts
 ```
 
+#### `web/src/test/unsafe-dom.test.ts`
+
+**What it checks:** No page writes HTML strings into the document: the lint rules refuse every way to do it, and no source file does.
+
+**Tests:** 2. **Case IDs:** LINT-WEB-011.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/test/unsafe-dom.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- HTML strings: [LINT-WEB-011] the lint rules refuse every way to write one
+- HTML strings: [LINT-WEB-011] no source file uses one
+
+</details>
+
 #### `web/src/test/static-checks.test.ts`
 
 **What it checks:** The web static gates run inside npm test: TypeScript, Oxlint, ESLint and Prettier.

@@ -99,8 +99,8 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P4-10 | done | P4-03 | Admin console rewrite | e2e admin |
 | P4-11 | done | P4-04..10 | i18n completeness, axe audit, PWA manifest | locale test; axe 0 serious |
 | P4-12 | done | P4-04..11 | Delete web/src/legacy, frontend/, redirects; SPA at / | no legacy refs (rg) |
-| P4-13 | wip | P4-03 | Notifications: bell for every user, admin sends to one user or all (merged #183, #190, #192) | catalogue cases needed (team) |
-| P4-14 | wip | P4-03 | Report a problem from the ad maker; admin Reports page (merged #185) | catalogue cases needed (team) |
+| P4-13 | skip | P4-03 | Notifications: bell for every user, admin sends to one user or all (merged #183, #190, #192) | catalogue cases needed (team) |
+| P4-14 | skip | P4-03 | Report a problem from the ad maker; admin Reports page (merged #185) | catalogue cases needed (team) |
 | P5-01 | todo | P3-04,P4-08 | Brand profile: vision, traits, palette, fonts, word rules, contact | API + UI tests |
 | P5-02 | todo | P5-01 | Audiences and briefs; free-text extraction; inferred chips | brief tests |
 | P5-03 | todo | - | Playbook v1 JSON + schema + loader + tests | schema validation in CI |
@@ -149,7 +149,8 @@ its one draft PR to `step-01-repo-setup` must show every CI check green before t
 | P8-11 | todo | P8-06 | Uptime monitor, Sentry alerts, nightly pg_dump Action; restore drill on production backup | first nightly backup restored |
 | P8-12 | todo | P8-06 | Live security: ZAP baseline (passive) on live, headers and TLS check | 0 known high/critical |
 | P8-13 | todo | P8-07..12 | Live sweep: every done task works on the deployed app; live demo rehearsal checklist | checklist ticked |
-| P8-14 | todo | P8-13 | Release v1.0.0: tag pushed, changelog final | tag pushed |
+| P8-14 | todo | P8-13,P8-18 | Release v1.0.0: tag pushed, changelog final | tag pushed |
 | P8-15 | todo | P8-06,P8-11 | Remove the photo bytes from the database (split from P3-11 by the user, 2026-12-27) | second copy finds nothing left; app shows every picture |
 | P8-16 | todo | P8-14 | Google sign-in, moved from P3-15 by the user (2026-12-27); after the release | UT-OAUTH-001..005, API-OAUTH-001..005/009, SEC-OAUTH-001/002, IT-OAUTH-001, E2E-AUTH-005 |
 | P8-17 | todo | P8-16 | Account linking, moved from P3-16 by the user (2026-12-27); Facebook (P3-17) stays cut | UT-OAUTH-006/007, API-OAUTH-006..008, SEC-OAUTH-003 |
+| P8-18 | todo | P8-06 | Close P4, moved from P4 by the user (2026-12-28): catalogue cases for notifications (P4-13) and problem reports (P4-14); P4 exit gate on the deploy branch; before the release | cases approved by the team and passing; every check green on the deploy branch |
