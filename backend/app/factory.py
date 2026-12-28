@@ -83,7 +83,7 @@ def _log_text_shaping() -> None:
     if shapes_complex_text():
         log.info("text shaping: Raqm is available")
     else:
-        # TODO(P5-05): refuse to start, once Bangla ads are drawn
+        # TODO(P5-03): refuse to start, once Bangla ads are drawn
         log.warning("text shaping: Raqm is missing, so Bangla letters would not be joined correctly")
 
 

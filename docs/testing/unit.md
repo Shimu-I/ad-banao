@@ -92,7 +92,7 @@ Fake providers: `Ok(json)`, `Fail(ProviderError)`, `Invents(json with 199)`.
 | UT-EMAIL-011 | Code generation | P3 | 10,000 codes | 6 digits, uniform first digit (chi-square p > 0.0001), stored only as hash | P1 |
 | UT-EMAIL-012 | Code expiry and attempts | P3 | consume after 10 min; 6th wrong attempt | expired; locked, code invalidated | P1 |
 
-## OAUTH (new, P8-16 and P8-17)
+## OAUTH (new, P8-19 and P8-20)
 | ID | Title | Phase | Steps | Expected | Pri |
 |---|---|---|---|---|---|
 | UT-OAUTH-001 | PKCE pair | P8 | make_pkce() | verifier 43-128 chars; challenge = base64url(sha256(verifier)) no padding | P1 |

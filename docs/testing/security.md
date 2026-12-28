@@ -2,7 +2,7 @@
 
 Target: OWASP ASVS 4.0.3 Level 2 for authentication, session and access control; Level 1 elsewhere. OWASP Top 10 (2021) and
 API Security Top 10 (2023) mapped in the last column. No tool can prove that no vulnerability exists; the release rule is
-**zero known high or critical findings, every case below passing, and a manual review (P7-10) signed off.**
+**zero known high or critical findings, every case below passing, and a manual review (P7-11) signed off.**
 
 ## Scanners (run by `make verify-security`; CI on every PR, DAST nightly and before release)
 | ID | Tool | Scope | Gate |

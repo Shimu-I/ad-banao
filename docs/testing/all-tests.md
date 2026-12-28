@@ -1414,9 +1414,9 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 #### `backend/tests/unit/test_task_ledger.py`
 
-**What it checks:** The task ledger can be done from top to bottom: no open task needs a later phase, a row below it, its own phase, or a skipped or unknown task, and each open task is described in its phase file.
+**What it checks:** The numbers from P5 on are the order of the work: no open task needs a later phase, a row below it, its own phase, or a skipped or unknown task, and each open task is described in its phase file.
 
-**Tests:** 3 test functions. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P8-20).
+**Tests:** 4 test functions. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P8-16).
 
 **Run it by hand:**
 

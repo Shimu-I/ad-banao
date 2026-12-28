@@ -168,7 +168,7 @@ deploy that runs them. They stop with a message, and the database stays as it wa
 delete. Going back to older code takes two steps: `alembic downgrade` to the last revision that code knows, with the newer code, then the older code. What
 the ADR lists as gone is only in the backup.
 
-**Before the photos have left the database** (P8-15) use `BACKUP_DIR`: a free Supabase bucket takes files up to 50 MB, and a dump with the photos can be larger.
+**Before the photos have left the database** (P8-18) use `BACKUP_DIR`: a free Supabase bucket takes files up to 50 MB, and a dump with the photos can be larger.
 
 **Switching the nightly run on (P8-11):** add the five `BACKUP_S3_*` values and `BACKUP_DATABASE_URL` as repository secrets, then the repository
 variable `BACKUP_ENABLED` = `true`, and start it once by hand. The address must be Supabase's *session pooler* (port 5432), because GitHub's machines
@@ -235,7 +235,7 @@ When a real address was refused, add its domain to `backend/app/data/disposable_
 | Address | Says |
 | --- | --- |
 | `/health` | The process is up. Asks nothing else; Render's health check and the container use it |
-| `/health/ready` | 200 when the database and the file storage answer, else 503 with the state of each part. For an uptime monitor. `text_shaping: missing` (no Raqm) is only reported until Bangla ads are drawn (P5-05) |
+| `/health/ready` | 200 when the database and the file storage answer, else 503 with the state of each part. For an uptime monitor. `text_shaping: missing` (no Raqm) is only reported until Bangla ads are drawn (P5-03) |
 | `/health/db` | Only the database |
 
 Do not point Render's health check at `/health/ready`: a short database outage would then restart a healthy server.

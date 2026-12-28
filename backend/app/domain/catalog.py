@@ -79,7 +79,7 @@ class ColorRole(StrEnum):
 
 
 class BrandTrait(StrEnum):
-    """A word for a brand's character; the ad's words and look follow it (P5-01)."""
+    """A word for a brand's character; the ad's words and look follow it (P5-06)."""
 
     FRIENDLY = "friendly"
     PREMIUM = "premium"
@@ -92,7 +92,7 @@ class BrandTrait(StrEnum):
 
 
 class WordRule(StrEnum):
-    """Whether a phrase must be in a brand's ads or must stay out of them (P5-01)."""
+    """Whether a phrase must be in a brand's ads or must stay out of them (P5-06)."""
 
     ALWAYS = "always"
     NEVER = "never"

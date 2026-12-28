@@ -99,7 +99,7 @@ The evaluation plan (30 to 50 test ads with injected errors, reporting catches, 
 | --- | --- |
 | Free AI services change limits, models or terms | Provider interface, model names as settings, fallback chain, basic text |
 | Bangla quality in free AI writing | Label results honestly, bundle Bangla fonts, review sample ads by hand |
-| Pillow shapes Bangla wrongly without the Raqm layout engine | Raqm check and golden images (task P5-05) |
+| Pillow shapes Bangla wrongly without the Raqm layout engine | Raqm check and golden images (task P5-03) |
 | Free hosting sleeps, first request is slow | Waking-up message, health ping |
 | People read "verified" as a guarantee | Wording "no issues detected", approval always by a person |
 | Uploaded images the user does not own | Planned: ownership confirmation, terms, restricted-product warning |

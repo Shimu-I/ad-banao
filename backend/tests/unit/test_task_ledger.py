@@ -1,10 +1,11 @@
-"""The order of docs/agent/TASKS.md: no open task waits for a later phase or for a row below it."""
+"""The order of docs/agent/TASKS.md: the numbers are the order of the work, and no open task waits for a later one."""
 
 import re
 from pathlib import Path
 from typing import NamedTuple
 
 AGENT = Path(__file__).resolve().parents[3] / "docs" / "agent"
+FIRST_IN_ORDER = 5  # the phases before were done in another order than their numbers
 ROW = re.compile(r"^\| (P(\d+)-\d{2}) \| (\w+) \| ([^|]*) \|", re.M)
 
 
@@ -63,6 +64,14 @@ def test_open_tasks_can_be_done_from_top_to_bottom():
 
     assert len(tasks) > 100
     assert problems(tasks) == []
+
+
+def test_the_numbers_from_p5_on_are_the_order_of_the_work():
+    ids = [task.id for task in read((AGENT / "TASKS.md").read_text(encoding="utf-8")) if task.phase >= FIRST_IN_ORDER]
+    last = max(int(id_[1]) for id_ in ids)
+    numbers = {phase: sum(id_.startswith(f"P{phase}-") for id_ in ids) for phase in range(FIRST_IN_ORDER, last + 1)}
+
+    assert ids == [f"P{phase}-{n:02}" for phase, count in numbers.items() for n in range(1, count + 1)]
 
 
 def test_every_open_task_is_described_in_its_phase_file():

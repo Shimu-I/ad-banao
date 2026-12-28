@@ -560,7 +560,7 @@ class BrandColor(Base):
 
 
 class BrandTraitRow(Base):
-    """One word for the brand's character. Written by P5-01."""
+    """One word for the brand's character. Written by P5-06."""
 
     __tablename__ = "brand_traits"
     __table_args__ = (_one_of("trait", BrandTrait),)
@@ -570,7 +570,7 @@ class BrandTraitRow(Base):
 
 
 class BrandWordRule(Base):
-    """A phrase the brand's ads always or never use. Written by P5-01."""
+    """A phrase the brand's ads always or never use. Written by P5-06."""
 
     __tablename__ = "brand_word_rules"
     __table_args__ = (_one_of("kind", WordRule),)

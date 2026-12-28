@@ -30,7 +30,7 @@ is in the top bar of every signed-in page, and the Create page has a problem-rep
 ([features/report-a-problem.md](features/report-a-problem.md)).
 
 The app can be installed: `web/public/manifest.webmanifest` and `web/public/icons/`. Its addresses are relative, so it works
-wherever the app is served. There is no service worker yet (P7-11).
+wherever the app is served. There is no service worker yet (P7-10).
 
 ## Structure
 

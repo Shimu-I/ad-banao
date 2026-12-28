@@ -61,9 +61,9 @@ One block per finished task. Remove a line when it is done; name the task that w
 - First run failed for the wrong reason: the smoke brand name `AI smoke <YYYYMMDD-HHMMSS>` was quoted by the models and
   the grounding check calls a 14-digit run a phone number. Fixed in the script (letters-only tag) with a test
   (test_ai_text_that_names_the_brand_passes).
-- Product finding, not fixed (needs a catalogue case, owned by P5-14): `check_generated_text` flags phone-like
+- Product finding, not fixed (needs a catalogue case, owned by P5-02): `check_generated_text` flags phone-like
   numbers and links even when they are in the entered facts (its message says "not entered" but it never checks), so a
-  seller's own phone number or website in the brand/contact (P5-01) would make every AI reply fall back to basic text.
+  seller's own phone number or website in the brand/contact (P5-06) would make every AI reply fall back to basic text.
   Proposed case for docs/testing/unit.md (humans): "contact found in facts is allowed | brand or contact holds
   01711-223344 or shop.example.com; AI text repeats it | no invented_contact issue; an unknown number still flagged".
 - Gemini answered 503 (overloaded) on the first run; Groq covered it after the fix. Transient; nothing to change.
@@ -286,7 +286,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - P4-12 wip: frontend/ removed (#196), old page copies and pixel checks removed (#195). Left: web/src/legacy/
   (pages/, shell.css, compat.css), LEGACY_PAGE_REDIRECTS in backend/app/main.py, SPA still mounted at /next, not /.
 - P4-13 / P4-14 new rows: notifications and problem reports were built without their own catalogue cases; the team
-  must add cases (invariant 9). Moved to P8 by the user (2026-12-28; the list of P8-19).
+  must add cases (invariant 9). Moved to P8 by the user (2026-12-28; the list of P8-15).
 - P7-03 wip: route splitting, caching and compression (#167), keep-warm ping (#191); no Lighthouse check yet.
 - P7-09 wip: privacy and terms pages in en and bn (#155, #188), backup download, restore and self-delete on Profile
   (#187, #189, #199). No workspaces yet, so no workspace erasure (P3-03).
@@ -378,7 +378,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - `render_ad` and `render_scene` still return only the PNG bytes, because existing tests state that.
 - `_fit` keeps six arguments (narrow Ruff exception in pyproject.toml): the UT-RND-001 test calls it that way.
 - A request and the job worker can each draw one ad at the same time, so two at most (before: one).
-- Raqm missing is only logged at start-up; it must stop the start from P5-05 on.
+- Raqm missing is only logged at start-up; it must stop the start from P5-03 on.
 - `domain/images.py` still treats damaged EXIF data as upright without a log line (allow-listed, not part of rendering).
 
 ## P2-11 AI router
@@ -387,11 +387,11 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Test changes approved by the user (2026-12-25): `openrouter.ai` in the SEC-SSRF-001 host list; four background tests patch
   `app.providers.backgrounds`; Privacy.test.tsx expects the corrected sentence about photos.
 - Owner: accept Meta's licence for the Cloudflare vision model once (docs/05-ai-engine.md); until then Gemini checks photos.
-- Budgets are per process until P5-15. The Gemini budget (500) is a guess; set it from AI Studio.
+- Budgets are per process until P5-08. The Gemini budget (500) is a guess; set it from AI Studio.
 - Backgrounds have their own limit per person and are not counted in the router's Cloudflare budget.
 
 ## P2-13 Health and observability
-- Raqm missing does not make `/health/ready` fail until P5-05 (TODO in services/readiness.py).
+- Raqm missing does not make `/health/ready` fail until P5-03 (TODO in services/readiness.py).
 - No Sentry project exists yet: checked against a local receiver only. Account, DSN, alerts and the uptime monitor on
   `/health/ready`: P8-04, P8-11.
 - PostgreSQL's duplicate-key text can still put the clashing value (an email) into our own log; it is never sent to Sentry.
@@ -474,7 +474,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Two edits of existing tests, approved by the user (2026-12-25): the link to `currencies.code` is exempt from the 64-bit rule, and
   the REG-006 test lost its expected-failure mark. No expected result changed.
 - User decisions (2026-12-25): the newer of two rows with one name becomes "Name (2)"; an equal original price is refused.
-- `fonts` stays JSON: P5-01 replaces it with a font pair. P5-01 also confirms the eight brand traits.
+- `fonts` stays JSON: P5-06 replaces it with a font pair. P5-06 also confirms the eight brand traits.
 - Brands and products are locked while they are changed; uploads, archiving and restoring change one column and are not.
 - Proposed catalogue rows are in the pull request; their tests carry existing IDs for now.
 
@@ -509,7 +509,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   result changed.
 
 ## P3-09 Quotas
-- The AI router's calls per provider stay in memory: P5-15.
+- The AI router's calls per provider stay in memory: P5-08.
 - `AI_BACKGROUND_DAILY_LIMIT` is the only daily limit; ad words have just the limit per five minutes (ADR 0020).
 - No page shows how many backgrounds are left today.
 - Existing tests edited, approved by the user (2026-12-26): test_ads_api.py (no reset of the old counter; the failed try is checked in `ai_usage`),
@@ -522,7 +522,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   test_rate_limits.py, test_account_data.py, test_ads_api.py, test_demo_seed.py and test_ad_service_events.py. No expected result changed.
 
 ## P3-11 Contract
-- The photo bytes in `stored_files` stay: user decision (2026-12-27), now P8-15. Run on local test databases only; production is P8-05 and P8-06.
+- The photo bytes in `stored_files` stay: user decision (2026-12-27), now P8-18. Run on local test databases only; production is P8-05 and P8-06.
 - A merge runs the whole chain up to 0053 at once. The old server answers with errors from then until the new one takes over: plan the window in P8-06.
 - 0052 does not say how many earlier prices that were not above the price it drops (ADR 0027 left them behind); count them in the rehearsal (P8-05).
 - A restored backup file with an ad that has no design keeps the picture, not the words.
@@ -573,7 +573,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   `GET /users/me`, which shows the address confirmed. The catalogue row is unchanged.
 - People who already have a common password keep it; sign-in does not ask them to change it.
 - ADMIN_BOOTSTRAP_PASSWORD is not checked against the list: a refusal there could lock the owner out.
-- The 21 catalogue cases of the cut OAuth tasks moved to P8 (P8-16, P8-17) by the user, 2026-12-27; no expected result changed.
+- The 21 catalogue cases of the cut OAuth tasks moved to P8 (P8-19, P8-20) by the user, 2026-12-27; no expected result changed.
 
 ## P4-01 Web structure
 - No feature has api.ts or components/ yet: the hooks need the generated client (P4-02), and each page task (P4-04 to P4-10) adds its own.
@@ -595,7 +595,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 ## P4-04 Sign-in pages and guards
 - What is typed in the ad editor and not yet saved is lost when the session ends. Since P4-07 that is at most the last 1.5 s of changes and any save the server refused.
 - The server's own sentences (wrong code, too many tries) are English on the Bangla pages too; the page translates only the codes it knows.
-- There is no Google button: the OAuth routes are P8-16 and P8-17.
+- There is no Google button: the OAuth routes are P8-19 and P8-20.
 - P4-11 can add the new e2e test (ended session, return to the same page) to the catalogue; its row is proposed in P1-25-proposed-cases.md.
 
 ## P4-05 Home
@@ -607,10 +607,10 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Existing tests edited, approved by the user (2026-12-27); no expected result changed: one route added to the limited list in test_api_rate_limits.py, a body
   for the new route in test_tenancy.py, and the render spec as set-up in Create.test.tsx, create/editor.test.ts and create/model.test.ts.
 - The renderer has no Bangla letters: they are empty boxes in the file, and now also in the editor, with a notice (user decision, 2026-12-27).
-  The notice goes by itself when P5-05 adds a font with "bn" to `build_spec`.
-- The handle of a taka price is a little narrower than the badge: the renderer writes "Tk" for the sign (P5-05).
+  The notice goes by itself when P5-03 adds a font with "bn" to `build_spec`.
+- The handle of a taka price is a little narrower than the badge: the renderer writes "Tk" for the sign (P5-03).
 - Each pause while editing draws twice, for the preview and for saving; since P4-07 it saves 1.5 s after the last change instead of 0.9 s. Not measured on the small online server.
-- The spec has one arrangement ("classic"); P5-06 adds more. The editor uses the first one.
+- The spec has one arrangement ("classic"); P5-11 adds more. The editor uses the first one.
 - The new API and web cases are proposed in P1-25-proposed-cases.md.
 
 ## P4-07 Editor
@@ -623,7 +623,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The test plan's row for UT-WEB-001 is done; the page tests are proposed as UT-WEB-023, the other reducer tests as UT-WEB-024.
 
 ## P4-08 Brands and products
-- The forms do not show a brand's fonts (P5-01) or a product's specs; a change leaves both as they are.
+- The forms do not show a brand's fonts (P5-06) or a product's specs; a change leaves both as they are.
 - The server's remarks about a picture, and refusals such as rude words, are English on the Bangla pages too.
 - Existing tests edited, approved by the user (2026-12-28): two addresses added in app/routes.test.ts, two pages added in tests/e2e/test_i18n.py, and the new path of
   photoPrep in its own test (moved) and in adFlow.test.tsx. No expected result of a case changed.
@@ -650,7 +650,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - What the server writes (check results, refusals, notifications) is still English on the Bangla pages.
 - Saving another language in the profile does not switch the page; the switch in the top bar does. A toast on screen keeps the language it was made in.
 - The numbers of the home page's examples carry the name of the example as a tooltip, not in the number: home.test.tsx expects the bare name.
-- The manifest has no service worker, so there is no offline page and some browsers show no install button (P7-11). Installing was not tried on a real phone (P8-13).
+- The manifest has no service worker, so there is no offline page and some browsers show no install button (P7-10). Installing was not tried on a real phone (P8-13).
 - Existing test edited, approved by the user (2026-12-28): tests/e2e/test_i18n.py now switches the language on create and profile too, where it only looked for raw keys; no expected result changed.
 
 ## P4-12 Delete legacy

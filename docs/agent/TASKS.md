@@ -11,9 +11,9 @@ phase file).
 Work branch (2026-12-24, CLAUDE.md HARD RULE): after every meaningful change the agent commits and pushes to `agent/work`;
 its one draft PR to `step-01-repo-setup` must show every CI check green before the next change or a `done` status. The user merges.
 
-Dependencies (2026-12-28): from P5 on, a task depends only on earlier rows, never on a later phase, and the rows stand in the order in
-which they can be done; `backend/tests/unit/test_task_ledger.py` holds this. A task that needs something of a later phase is split or the needed part is
-moved forward. `skip` with "was ..." in another row means moved, not dropped.
+Order (2026-12-28, the user's rule): from P5 on, the numbers are the order of the work, and a task depends only on lower numbers. A new task goes to the end
+of its phase; one that others need goes to its place, and the open ones behind it move up. `backend/tests/unit/test_task_ledger.py` holds this. Old and
+new numbers: end of P5.md.
 
 | ID | St | Deps | Title | Verify |
 |---|---|---|---|---|
@@ -83,7 +83,7 @@ moved forward. `skip` with "was ..." in another row means moved, not dropped.
 | P3-08 | done | P3-07 | Verification runs/findings, check_rules, v_ad_state view; backfill | state view tests |
 | P3-09 | done | P3-03 | ai_usage table + QuotaService (replaces in-memory dict) | quota survives restart test |
 | P3-10 | done | P3-03 | audit_events (from activity_events) and ad_events | admin activity tests |
-| P3-11 | done | P3-02..10,P7-01,P7-04 | Contract: drop duplicated columns, booleans, old tables (stored_files bytes: P8-15) | migration + backup done |
+| P3-11 | done | P3-02..10,P7-01,P7-04 | Contract: drop duplicated columns, booleans, old tables (stored_files bytes: P8-18) | migration + backup done |
 | P3-12 | done | P3-08 | Data-model doc and ERD generated from metadata in CI | ERD diff check |
 | P3-13 | done | P3-02 | Genuine email policy: syntax, MX/null-MX DNS check, disposable blocklist (CC0) + refresh job, typo hints | UT-EMAIL, API-EMAIL-001/002 |
 | P3-14 | done | P3-13 | Email verification v2 (code + link), resend cooldown, attempts, password reset, Gmail sender setup (Apps Script / SMTP; Mailjet, Brevo fallback) | API-EMAIL-003..011 |
@@ -105,47 +105,44 @@ moved forward. `skip` with "was ..." in another row means moved, not dropped.
 | P4-12 | done | P4-04..11 | Delete web/src/legacy, frontend/, redirects; SPA at / | no legacy refs (rg) |
 | P4-13 | skip | P4-03 | Notifications: bell for every user, admin sends to one user or all (merged #183, #190, #192) | catalogue cases needed (team) |
 | P4-14 | skip | P4-03 | Report a problem from the ad maker; admin Reports page (merged #185) | catalogue cases needed (team) |
-| P5-13 | todo | - | Close the small gaps the audit of P0-P4 found (list in P5.md) | each gap has a test or is gone |
-| P5-14 | todo | - | AI text may repeat phone numbers and links that are in the entered facts (was P6-10) | proposed UT case passes |
-| P5-05 | todo | - | Bangla rendering: fribidi, Raqm check, OFL Bengali fonts, taka glyph | golden images |
-| P5-03 | todo | P5-05 | Playbook v1 JSON + schema + loader + tests | schema validation in CI |
-| P5-07 | todo | P5-03 | Palette engine with WCAG contrast enforcement | unit tests |
-| P5-01 | todo | P3-04,P4-08,P5-03,P5-14 | Brand profile: vision, traits, palette, fonts, word rules, contact | API + UI tests |
-| P5-02 | todo | P5-01,P5-03 | Audiences and briefs; free-text extraction; inferred chips | brief tests |
-| P5-15 | todo | P3-09 | AI router: calls per provider and day in the database (was P7-13) | budget survives restart test |
-| P5-16 | todo | P5-02 | Evaluation harness, first part: 50 briefs and the script that measures validity and latency (split from P6-09) | harness runs with fakes in the gate |
-| P5-04 | todo | P2-11,P5-02,P5-07,P5-14,P5-16 | Planner: one structured call -> DesignSpec; repair; rules fallback | 50-brief harness valid >= 95% |
-| P5-06 | todo | P4-06,P5-03,P5-05,P5-07 | Layout archetypes (8 per size), auto-fit, scrim, shadow, feather | golden images |
-| P5-12 | todo | P5-04,P5-05 | Post text per platform from spec; one price formatter | tests |
-| P5-08 | todo | P2-08,P5-04,P5-06,P5-07 | Background service: library-first, FLUX job, procedural fallback | service tests |
-| P5-09 | todo | P5-08,P5-15 | Nightly background-library fill job with tags | job test |
-| P5-10 | todo | P3-07,P5-04,P5-06,P5-08,P5-12 | Three variants with rationale; pick -> version | e2e generate |
-| P5-11 | todo | P4-07 | In-browser cutout with u2netp (Apache-2.0) | cutout test; memory ok |
+| P5-01 | todo | - | Close the small gaps the audit of P0-P4 found (list in P5.md) | each gap has a test or is gone |
+| P5-02 | todo | - | AI text may repeat phone numbers and links that are in the entered facts | proposed UT case passes |
+| P5-03 | todo | - | Bangla rendering: fribidi, Raqm check, OFL Bengali fonts, taka glyph | golden images |
+| P5-04 | todo | P5-03 | Playbook v1 JSON + schema + loader + tests | schema validation in CI |
+| P5-05 | todo | P5-04 | Palette engine with WCAG contrast enforcement | unit tests |
+| P5-06 | todo | P3-04,P4-08,P5-02,P5-04 | Brand profile: vision, traits, palette, fonts, word rules, contact | API + UI tests |
+| P5-07 | todo | P5-04,P5-06 | Audiences and briefs; free-text extraction; inferred chips | brief tests |
+| P5-08 | todo | P3-09 | AI router: calls per provider and day in the database | budget survives restart test |
+| P5-09 | todo | P5-07 | Evaluation harness, first part: 50 briefs and the script that measures validity and latency | harness runs with fakes in the gate |
+| P5-10 | todo | P2-11,P5-02,P5-05,P5-07,P5-09 | Planner: one structured call -> DesignSpec; repair; rules fallback | 50-brief harness valid >= 95% |
+| P5-11 | todo | P4-06,P5-03,P5-04,P5-05 | Layout archetypes (8 per size), auto-fit, scrim, shadow, feather | golden images |
+| P5-12 | todo | P5-03,P5-10 | Post text per platform from spec; one price formatter | tests |
+| P5-13 | todo | P2-08,P5-05,P5-10,P5-11 | Background service: library-first, FLUX job, procedural fallback | service tests |
+| P5-14 | todo | P5-08,P5-13 | Nightly background-library fill job with tags | job test |
+| P5-15 | todo | P3-07,P5-10,P5-11,P5-12,P5-13 | Three variants with rationale; pick -> version | e2e generate |
+| P5-16 | todo | P4-07 | In-browser cutout with u2netp (Apache-2.0) | cutout test; memory ok |
 | P6-01 | todo | P3-08 | Rule engine: pluggable checks, catalogue, severities, blocking | engine tests |
-| P6-02 | todo | P5-06,P5-07,P6-01 | Readability checks: contrast, size, busy bg, overlap, safe zones, density | rule tests |
-| P6-03 | todo | P5-02,P5-12,P6-01 | Fact checks: offer maths, claims vs product_claims, price consistency | rule tests |
-| P6-04 | todo | P5-04,P6-02,P6-03 | Auto-fix engine (max 2 rounds) | fix tests |
-| P6-05 | todo | P4-07,P5-05,P6-01 | Tier 2 OCR read-back in browser (tesseract.js, ben) | OCR test fixtures |
-| P6-06 | todo | P2-11,P5-02,P6-01 | Tier 3 vision critic, advisory | router fake tests |
-| P6-07 | todo | P6-04,P4-09 | Scorecard UI, Fix buttons, approve gate | e2e |
-| P6-08 | todo | P5-06,P6-01 | Product region pixel-hash integrity check | rule test |
-| P6-11 | todo | P6-01 | Everything the server says (findings, refusals, notifications) in Bangla too | API codes all have an en and bn text |
-| P6-09 | todo | P5-10,P5-16,P6-07 | Evaluation, second part: blocking and auto-fix rates on the 50 briefs; rating sheet (the rating by people: P8-19) | report in docs |
-| P6-10 | skip | P6-03 | Contact checks accept phone numbers and links that appear in the entered facts (brand, contact) | proposed UT case passes |
+| P6-02 | todo | P5-05,P5-11,P6-01 | Readability checks: contrast, size, busy bg, overlap, safe zones, density | rule tests |
+| P6-03 | todo | P5-07,P5-12,P6-01 | Fact checks: offer maths, claims vs product_claims, price consistency | rule tests |
+| P6-04 | todo | P5-10,P6-02,P6-03 | Auto-fix engine (max 2 rounds) | fix tests |
+| P6-05 | todo | P4-07,P5-03,P6-01 | Tier 2 OCR read-back in browser (tesseract.js, ben) | OCR test fixtures |
+| P6-06 | todo | P2-11,P5-07,P6-01 | Tier 3 vision critic, advisory | router fake tests |
+| P6-07 | todo | P4-09,P6-04 | Scorecard UI, Fix buttons, approve gate | e2e |
+| P6-08 | todo | P5-11,P6-01 | Product region pixel-hash integrity check | rule test |
+| P6-09 | todo | P6-01 | Everything the server says (findings, refusals, notifications) in Bangla too | API codes all have an en and bn text |
+| P6-10 | todo | P5-09,P5-15,P6-07 | Evaluation, second part: blocking and auto-fix rates on the 50 briefs; rating sheet (the rating by people: P8-15) | report in docs |
 | P7-01 | done | P3-05 | S3 storage (MinIO locally, Supabase Storage S3 API at go-live, ADR 0014); blob copy script; presigned GET | storage tests on local MinIO |
-| P7-02 | todo | P7-01,P6-08 | Shrink on upload, WebP renders, cache headers and ETags | image tests |
-| P7-03 | done | P4-12 | Static asset caching and compression; optional static host | caching and compression tests (Lighthouse: P7-11) |
+| P7-02 | todo | P6-08,P7-01 | Shrink on upload, WebP renders, cache headers and ETags | image tests |
+| P7-03 | done | P4-12 | Static asset caching and compression; optional static host | caching and compression tests (Lighthouse: P7-10) |
 | P7-04 | done | P7-01 | Backup and restore scripts; timed restore drill on local Postgres (nightly Action: P8-11) | drill log |
 | P7-05 | todo | P2-13 | Provider failure alerts, daily admin summary; Sentry/uptime wiring behind settings (accounts: P8-11) | alert test |
 | P7-06 | todo | P5,P6,P7-02 | Load test in a local 512 MB container (Locust/k6); fix hotspots | p95 and memory report |
 | P7-07 | todo | P4-12,P6-07 | Selenium suite complete to catalogue (all E2E cases of P0-P7), desktop + mobile; post-deploy smoke: P8-09 | 100% of those cases pass |
 | P7-08 | todo | P7-07 | Postman collection complete to catalogue (all PM cases of P0-P7); live read-only run: P8-09 | 100% of those cases pass |
-| P7-09 | wip | P3-03,P5-10 | Privacy, terms, data export and workspace erasure | erasure test |
-| P7-11 | todo | P7-02 | Web performance budgets and PWA | budget check in CI |
-| P7-10 | todo | P7-02,P7-05..09,P7-11 | Security review: ASVS L2 auth/session/access, ZAP full scan on the local stack, manual pentest checklist; fix all | 0 known high/critical |
-| P7-12 | todo | P7-10 | Release candidate: changelog, docs, demo script, go-live checklist (tag: P8-14) | RC checklist complete locally |
-| P7-13 | skip | P3-09 | AI router: calls per provider and day in the database, so a restart does not forget the budgets | budget survives restart test |
-| P8-19 | todo | - | Decisions and approvals only people can give (list in P8.md); any time, the earlier the better | every point answered |
+| P7-09 | todo | P3-03,P5-15 | Workspace export and erasure (privacy and terms pages, own backup and self-delete exist) | erasure test |
+| P7-10 | todo | P7-02 | Web performance budgets and PWA | budget check in CI |
+| P7-11 | todo | P7-02,P7-05..09,P7-10 | Security review: ASVS L2 auth/session/access, ZAP full scan on the local stack, manual pentest checklist; fix all | 0 known high/critical |
+| P7-12 | todo | P7-11 | Release candidate: changelog, docs, demo script, go-live checklist (tag: P8-17) | RC checklist complete locally |
 | P8-01 | todo | P7 | Go-live readiness: full verify, e2e and security green locally; production settings and data plan written | readiness checklist ticked |
 | P8-02 | todo | P8-01 | Push; CI green on GitHub; rename default branch to main (render.yaml, CI triggers); branch protection; SARIF upload | PR blocked without checks |
 | P8-03 | todo | P8-02 | Renovate on GitHub; revoke or rotate every key used during development | Renovate PR opens; keys rotated |
@@ -159,9 +156,10 @@ moved forward. `skip` with "was ..." in another row means moved, not dropped.
 | P8-11 | todo | P8-06 | Uptime monitor, Sentry alerts, nightly pg_dump Action; restore drill on production backup | first nightly backup restored |
 | P8-12 | todo | P8-06 | Live security: ZAP baseline (passive) on live, headers and TLS check | 0 known high/critical |
 | P8-13 | todo | P8-07..12 | Live sweep: every done task works on the deployed app; live demo rehearsal checklist | checklist ticked |
-| P8-18 | todo | P8-06 | Every check green on the deploy branch after the go-live merge: closes that last point of the exit gates of P2 to P7 | gh run list on the deploy branch |
-| P8-20 | todo | P8-19 | Tag the tests that wait for approved rows and empty the baseline (was P1-25) | traceability.py green with an empty baseline |
-| P8-14 | todo | P8-13,P8-18,P8-20 | Release v1.0.0: tag pushed, changelog final | tag pushed |
-| P8-15 | todo | P8-06,P8-11 | Remove the photo bytes from the database (split from P3-11 by the user, 2026-12-27) | second copy finds nothing left; app shows every picture |
-| P8-16 | todo | P8-14 | Google sign-in, moved from P3-15 by the user (2026-12-27); after the release | UT-OAUTH-001..005, API-OAUTH-001..005/009, SEC-OAUTH-001/002, IT-OAUTH-001, E2E-AUTH-005 |
-| P8-17 | todo | P8-16 | Account linking, moved from P3-16 by the user (2026-12-27); Facebook (P3-17) stays cut | UT-OAUTH-006/007, API-OAUTH-006..008, SEC-OAUTH-003 |
+| P8-14 | todo | P8-06 | Every check green on the deploy branch after the go-live merge: closes that last point of the exit gates of P2 to P7 | gh run list on the deploy branch |
+| P8-15 | todo | - | Decisions and approvals only people can give (list in P8.md); any time, the earlier the better | every point answered |
+| P8-16 | todo | P8-15 | Tag the tests that wait for approved rows and empty the baseline (was P1-25) | traceability.py green with an empty baseline |
+| P8-17 | todo | P8-13,P8-14,P8-16 | Release v1.0.0: tag pushed, changelog final | tag pushed |
+| P8-18 | todo | P8-06,P8-11 | Remove the photo bytes from the database (split from P3-11 by the user, 2026-12-27) | second copy finds nothing left; app shows every picture |
+| P8-19 | todo | P8-17 | Google sign-in, moved from P3-15 by the user (2026-12-27); after the release | UT-OAUTH-001..005, API-OAUTH-001..005/009, SEC-OAUTH-001/002, IT-OAUTH-001, E2E-AUTH-005 |
+| P8-20 | todo | P8-19 | Account linking, moved from P3-16 by the user (2026-12-27); Facebook (P3-17) stays cut | UT-OAUTH-006/007, API-OAUTH-006..008, SEC-OAUTH-003 |

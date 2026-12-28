@@ -28,4 +28,4 @@ security fixes. The live site keeps its photos in the database until go-live (P8
 - A picture is loaded again each time it is shown, because its address changes; caching is P7-02.
 - When a file is missing in the bucket, the browser gets the bucket's error instead of our 404.
 - moto does not check signatures. That a wrong or expired one is refused is checked against Supabase in P8-04.
-- P8-15 may drop the bytes from the database only after a copy that ended without a complaint, and a backup (P7-04).
+- P8-18 may drop the bytes from the database only after a copy that ended without a complaint, and a backup (P7-04).

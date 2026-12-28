@@ -27,4 +27,4 @@ the taka sign, so a person approved something other than the file they downloade
 - A change shows after the pause plus the time to draw (0.1 to 0.7 s on a developer's computer; longer on the small free
   server). While a piece is dragged, its outline moves and the picture follows.
 - Each pause in the editing now draws the ad twice: once for the preview, once for saving. P4-07 can save less often.
-- Bangla words show as empty boxes, as they always did in the file. The page says so until the renderer has a font for them (P5-05).
+- Bangla words show as empty boxes, as they always did in the file. The page says so until the renderer has a font for them (P5-03).

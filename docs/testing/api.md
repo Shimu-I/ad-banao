@@ -37,7 +37,7 @@ Fixture `user_a` / `user_b`: verified users with one brand, one product (with ph
 | API-EMAIL-010 | Password reset request does not leak | P3 | POST /auth/password/forgot for known and unknown address | both 202 identical; mail only for known | P1 |
 | API-EMAIL-011 | Password reset complete | P3 | POST /auth/password/reset {token,new} | 204; all sessions revoked; token single-use | P1 |
 
-## OAUTH (P8-16 and P8-17), against the fake identity provider
+## OAUTH (P8-19 and P8-20), against the fake identity provider
 | ID | Title | Phase | Steps | Expected | Pri |
 |---|---|---|---|---|---|
 | API-OAUTH-001 | Start | P8 | GET /auth/oauth/google/start | 302 to IdP with response_type=code, scope "openid email profile", state, nonce, code_challenge S256, exact redirect_uri | P1 |

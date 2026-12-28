@@ -38,7 +38,7 @@ class ReadinessService:
         checks = ReadinessChecks(
             database="ok" if self._database_answers() else "down",
             storage="ok" if self._storage_answers() else "down",
-            # TODO(P5-05): count as down in production, once Bangla ads are drawn
+            # TODO(P5-03): count as down in production, once Bangla ads are drawn
             text_shaping="ok" if shapes_complex_text() else "missing",
         )
         states = checks.model_dump()

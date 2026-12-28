@@ -386,8 +386,8 @@ erDiagram
 | `workspace_members` | Who may work in a workspace | `workspace_id`, `user_id` (together the key), `role` (`owner`, `editor`, `viewer`, CHECK), `joined_at`; row-level security on PostgreSQL |
 | `brands` | A seller's brand | `workspace_id`, `name` (unique among the active ones of a workspace, in any case), `fonts` (JSON), `logo_file_id`, `tone_notes`, `archived_at` |
 | `brand_colors` | A brand's colours | `brand_id`, `role` (`primary`, `secondary`, CHECK), `position` (together the key), `hex` (lower case, CHECK) |
-| `brand_traits` | Words for a brand's character (written from P5-01) | `brand_id`, `trait` (CHECK; together the key) |
-| `brand_word_rules` | Phrases its ads always or never use (written from P5-01) | `brand_id`, `kind` (`always`, `never`, CHECK), `phrase` (together the key) |
+| `brand_traits` | Words for a brand's character (written from P5-06) | `brand_id`, `trait` (CHECK; together the key) |
+| `brand_word_rules` | Phrases its ads always or never use (written from P5-06) | `brand_id`, `kind` (`always`, `never`, CHECK), `phrase` (together the key) |
 | `currencies` | The currencies a price may be in; the rows come with the schema | `code` (key), `symbol`, `minor_units` |
 | `products` | One product's facts | `workspace_id`, `brand_id`, `name` (unique among the active ones of a brand, in any case), `description`, `price` (not negative, CHECK), `compare_at_price` (above the price, CHECK; `original_price` in the API), `currency` (BDT), `unit`, `archived_at` |
 | `product_images` | A product's pictures | `product_id`, `position` (together the key), `file_id`, `is_primary` (at most one: the original photo) |

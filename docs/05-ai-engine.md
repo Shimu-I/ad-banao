@@ -52,7 +52,7 @@ settings. Decision record: [ADR 0021](adr/0021-ai-router-with-daily-budgets-and-
 - **Health:** a provider is skipped for the rest of the day, for that task, after a quota error (HTTP 429) or two failures
   in a row.
 - **Shape:** each reply must fit the task's Pydantic schema (`app/ai/schemas.py`). One that does not gets one repair call.
-- The counts are in the memory of the process: a restart forgets them until P5-15.
+- The counts are in the memory of the process: a restart forgets them until P5-08.
 
 | Setting | Default | Note |
 | --- | --- | --- |
@@ -109,4 +109,4 @@ The full tool survey (licences checked, traps found) and the original options st
 ## Planned
 
 A structured planner that proposes a design spec
-with a rules fallback (P5-04); Bangla rendering with Raqm and golden images (P5-05); an advisory vision critic (P6-06).
+with a rules fallback (P5-10); Bangla rendering with Raqm and golden images (P5-03); an advisory vision critic (P6-06).

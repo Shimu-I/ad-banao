@@ -18,7 +18,7 @@ on the free tier) gave everyone a new allowance, and two copies of the app count
 ## Alternatives
 - The buckets of the rate limits (ADR 0020): they never give a hit back and are deleted after a day.
 - The AI router's calls per provider in the same table: they belong to the whole site, and `user_id` is part of the key.
-  They stay in memory until P5-15 (planned as P7-13).
+  They stay in memory until P5-08.
 
 ## Consequences
 - A server that stops in the middle of a painting does not give the turn back.

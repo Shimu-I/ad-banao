@@ -15,7 +15,7 @@ each step could be taken back. Two sources for one fact drift apart, and an old 
   database checks the link at the commit and refuses an ad that is left without one.
 - **The words of an ad** are read from its version. The owner of a workspace, not a column of the brand, says whose brand it is in the admin console;
   of several owners it is the oldest account.
-- **The photo bytes stay** in `stored_files` (the owner's decision, 2026-12-27): online the bucket is not in use yet, and they are the only copy. P8-15
+- **The photo bytes stay** in `stored_files` (the owner's decision, 2026-12-27): online the bucket is not in use yet, and they are the only copy. P8-18
   removes them.
 - **Downgrade:** makes the same columns, indexes and triggers again, and fills the brand's person and the ad's words, which the code of 0050 reads. The
   downgrades of 0050 to 0029 fill the rest from the new tables.
@@ -29,4 +29,4 @@ each step could be taken back. Two sources for one fact drift apart, and an old 
   colours, check reports of content that was edited away before P3-07, and old passwords that were changed since.
 - Code from before P3 cannot run on this schema. While a deploy migrates, the old server answers with errors until the new one takes over (P8-06).
 - An ad in a backup file without a design keeps its picture but not its words. The app never wrote such a file.
-- The nightly dump can stay above 50 MB until P8-15 (ADR 0036).
+- The nightly dump can stay above 50 MB until P8-18 (ADR 0036).

@@ -49,7 +49,7 @@ idempotent and batched. Rehearse every migration on local Postgres with producti
 the rehearsal on a restored copy of production happens once, in P8-05. Never run destructive steps (P3-11) without my explicit approval and a verified
 backup. Write the cross-tenant test suite (P3-03) before switching repositories. Report each migration's up/down timings.
 Then authentication (P3-13, P3-14): genuine email policy, verification v2 and password reset (Google sign-in with PKCE, state
-and nonce, and safe account linking are P8-16 and P8-17). Every EMAIL and SEC-AUTHN/SESS/EMAIL case must pass (OAUTH moved to P8),
+and nonce, and safe account linking are P8-19 and P8-20). Every EMAIL and SEC-AUTHN/SESS/EMAIL case must pass (OAUTH moved to P8),
 and `make verify-security` must be clean before each auth PR. Tell me exactly which Google Cloud and Brevo settings to create;
 never ask me to paste secrets into chat.
 ```
@@ -68,8 +68,8 @@ no @ts-nocheck, no innerHTML. Every new string in en and bn. Show me a screensho
 Start phase P5. Read CLAUDE.md, docs/agent/phases/P5.md and the team doc "AdBanao: creative intelligence plan" summary
 (docs/05-ai-engine.md). The LLM decides, code draws, the image model paints only the background; one LLM call per ad; every AI
 step has a rules-only fallback that produces a good ad. Work in the order of the P5 rows in TASKS.md
-(P5-13 first); P5.md says why that order.
-Use the AI router only; tests use fakes. Run the 50-brief harness after P5-04 and P5-06 and report validity and latency.
+(P5-01 first); P5.md says why that order.
+Use the AI router only; tests use fakes. Run the 50-brief harness after P5-10 and P5-11 and report validity and latency.
 ```
 
 ## P6 — Critic and trust
@@ -77,7 +77,7 @@ Use the AI router only; tests use fakes. Run the 50-brief harness after P5-04 an
 Start phase P6. Read CLAUDE.md and docs/agent/phases/P6.md. Implement the rule engine first (P6-01), then readability and fact
 rules with fixtures for pass and fail cases, then auto-fix (max 2 rounds), then the scorecard UI and approval gate; the order is that of the rows in TASKS.md. Tier 2
 (OCR) runs in the browser; tier 3 (vision) is advisory and quota-bound. A blocking finding must make approval impossible on the
-server, not only in the UI. Finish with the evaluation harness (P6-09) and report blocking and auto-fix rates.
+server, not only in the UI. Finish with the evaluation harness (P6-10) and report blocking and auto-fix rates.
 ```
 
 ## P7 — Production hardening and release
@@ -96,5 +96,5 @@ rows in TASKS.md. Before each step that pushes, deploys, changes Render/Supabase
 exactly what will happen and wait for my explicit go; I do the settings myself unless I say otherwise. Never print or commit
 keys. Rehearse the whole migration chain on a restored copy of production (P8-05) and wait for my confirmation before P8-06.
 After the deploy, run the live checks (P8-07..P8-12) and the live sweep of every done task (P8-13), then prepare the v1.0.0
-tag for me (P8-14).
+tag for me (P8-17).
 ```

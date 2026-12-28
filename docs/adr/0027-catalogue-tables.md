@@ -34,5 +34,5 @@ open how the API keeps its shape, what happens to rows the new rules refuse, and
   above the original price that the migration copied.
 - A renamed brand no longer matches the name on its older ads: checking such an ad again reports it.
 - Renames are not undone by a downgrade. The migration logs the row ids.
-- `brand_traits` and `brand_word_rules` are empty until P5-01. The eight traits are a first proposal; other words need a migration.
+- `brand_traits` and `brand_word_rules` are empty until P5-06. The eight traits are a first proposal; other words need a migration.
 - SQLite loses an index on an expression when its table is rebuilt: later revisions there drop and recreate the two name indexes.

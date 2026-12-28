@@ -54,7 +54,7 @@ def build_spec() -> RenderSpec:
             BackgroundSpec(key=key, label=label, image_url=f"/api/v1/render/background?key={key}")
             for key, label in BACKGROUNDS.items()
         ],
-        # TODO(P5-05): add the Bangla fonts here when the renderer has them; the editor's notice then goes by itself
+        # TODO(P5-03): add the Bangla fonts here when the renderer has them; the editor's notice then goes by itself
         fonts=[FontSpec(family="DM Sans", languages=[Language.EN])],
         limits=LimitsSpec(
             max_position=layout.MAX_POSITION,
