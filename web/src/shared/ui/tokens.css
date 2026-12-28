@@ -1,7 +1,6 @@
 /* Design tokens (P4-03): the only place colours, type sizes, radius and spacing get their values.
    The raw values are --ui-* variables, one set per theme; index.html sets data-theme before the page paints. @theme gives
-   them Tailwind names (bg-surface, text-fg-soft, rounded-card, min-h-touch). The --ui- prefix keeps them apart from the
-   variables of the old pages, which use names such as --bg until P4-12.
+   them Tailwind names (bg-surface, text-fg-soft, rounded-card, min-h-touch).
    tokens.test.ts checks that both themes name the same tokens and that every text pair has enough contrast. */
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource-variable/noto-sans-bengali";

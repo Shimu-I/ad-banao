@@ -70,11 +70,6 @@ export function updateUser(user: User): void {
   queryClient.setQueryData(meQuery.queryKey, user);
 }
 
-/** Ask the server again who is signed in, the next time somebody needs to know. */
-export function forgetMe(): void {
-  void queryClient.invalidateQueries({ queryKey: meQuery.queryKey, refetchType: "none" });
-}
-
 /**
  * The server ended the session: it ran out, or an admin suspended the account.
  *
@@ -101,11 +96,4 @@ export async function logout(): Promise<void> {
   } finally {
     startSession(null);
   }
-}
-
-/** The signed-in person, for the old pages: a visitor is an error there. TODO(P4-12): remove with the old pages. */
-export async function me(): Promise<User> {
-  const user = await currentUser();
-  if (!user) throw new ApiError("Not signed in", 401, "not_signed_in", null);
-  return user;
 }

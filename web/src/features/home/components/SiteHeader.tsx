@@ -3,8 +3,8 @@ import { ArrowRight, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { NotificationBell } from "@/components/NotificationBell";
 import { AccountMenu, logout, meQuery } from "@/features/auth";
+import { NotificationBell } from "@/features/profile";
 import { cn } from "@/shared/lib/utils";
 import { buttonStyles, IconButton, LanguageSwitch, ThemeSwitch } from "@/shared/ui";
 

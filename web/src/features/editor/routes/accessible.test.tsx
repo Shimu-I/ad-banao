@@ -87,11 +87,12 @@ describe("the create page for everyone", () => {
     expect(await accessibilityProblems()).toEqual([]); // with the guide open
     fireEvent.click(screen.getByTestId("guide-skip"));
     await screen.findByTestId("checks");
-    fireEvent.click(screen.getByTestId("avatar"));
-    expect(await accessibilityProblems()).toEqual([]);
-    fireEvent.click(screen.getByTestId("lang-toggle"));
+    act(() => {
+      setLang("bn");
+    });
     await screen.findByRole("heading", { level: 1, name: "বিজ্ঞাপন তৈরি করুন" });
-    expect(await accessibilityProblems()).toEqual([]);
+    fireEvent.click(screen.getByTestId("report-open"));
+    expect(await accessibilityProblems()).toEqual([]); // with the problem report open
   });
 
   it("[UT-WEB-003] follows the language of the page, also in what it said before, and keeps the language of the ad", async () => {

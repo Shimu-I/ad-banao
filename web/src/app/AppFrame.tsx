@@ -1,11 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Outlet, useLocation } from "@tanstack/react-router";
-import { useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AccountMenu, logout, meQuery } from "@/features/auth";
 import { NotificationBell } from "@/features/profile";
-import { readStoredLang, setLang } from "@/shared/i18n";
 import { go } from "@/shared/lib/nav";
 import { cn } from "@/shared/lib/utils";
 import { LanguageSwitch, ThemeSwitch } from "@/shared/ui";
@@ -27,10 +25,6 @@ export function AppFrame() {
   const { t, i18n } = useTranslation();
   const { data: user, dataUpdatedAt } = useQuery(meQuery);
   const { pathname } = useLocation();
-  // The old pages keep the language to themselves and only store it, so it is read again when a page opens.
-  useLayoutEffect(() => {
-    setLang(readStoredLang());
-  }, []);
 
   return (
     <div className="min-h-[calc(100dvh/var(--z,1))] bg-canvas font-sans text-body text-fg">

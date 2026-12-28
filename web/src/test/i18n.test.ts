@@ -19,8 +19,8 @@ const NOT_INTERFACE = [
   "features/home/adDemo.ts", // the words of the sample ads, in the language of the sample
   "shared/api/client.ts", // the message of an ApiError is for the log; errorSentence chooses what a person reads
   "shared/api/errorSentence.ts",
-  "pages/Privacy.tsx", // the notices are whole documents, kept side by side in both languages
-  "pages/Terms.tsx",
+  "features/home/routes/Privacy.tsx", // the notices are whole documents, kept side by side in both languages
+  "features/home/routes/Terms.tsx",
 ];
 /** Names and signs that are the same in both languages. */
 const SAME_EVERYWHERE = [

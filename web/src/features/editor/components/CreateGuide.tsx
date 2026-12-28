@@ -9,7 +9,7 @@ const STEPS = [
   { number: 4, lines: ["M12 4v11", "M7 11l5 5 5-5", "M5 20h14"] },
 ];
 
-/** The step icons, drawn as the old page drew them. */
+/** The pictures of the steps. */
 function StepIcon({ i }: { i: number }) {
   const props = { viewBox: "0 0 24 24", className: "gd-ic", "aria-hidden": true as const };
   if (i === 0)

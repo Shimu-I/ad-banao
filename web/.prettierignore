@@ -1,3 +1,0 @@
-# The two old HTML pages kept as the list of data-testid hooks and markup the React pages must keep (Home.test and
-# Create.test read them). They stay byte-for-byte as copied.
-src/legacy/**/*.html

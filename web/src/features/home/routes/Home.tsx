@@ -25,7 +25,7 @@ export function Home() {
   const workflow = useRef<HTMLElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // The old pages keep the language to themselves and only store it, so it is read again when the page opens.
+  // The choice may have been changed in another tab since the app started.
   useLayoutEffect(() => {
     setLang(readStoredLang());
     return () => {

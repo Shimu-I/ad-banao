@@ -38,9 +38,9 @@ every ad looks. Libraries such as scikit-image and imageio read images but do no
 
 | Library | Purpose | Decision |
 | --- | --- | --- |
-| React 19, TypeScript 7 | All pages | Typed components; the old HTML pages are being replaced one by one |
+| React 19, TypeScript 7 | All pages | Typed components |
 | Vite 8 | Build and dev server | Fast, and a single-page app is enough here ([ADR 0005](adr/0005-vite-spa-frontend.md)) |
-| Tailwind CSS 4 (+ `@tailwindcss/vite`) | Utility styles for new components | Page CSS copied from the old pages keeps the exact look |
+| Tailwind CSS 4 (+ `@tailwindcss/vite`) | Styles from the design tokens | One set of colours and sizes for both themes; only the create page has a style sheet of its own |
 | TanStack Router | Routes, lazy page files, prefetch on hover, the page-change animation ([features/page-transitions.md](features/page-transitions.md)) | Type-safe routes; built-in view-transition hook |
 | TanStack Query | Server data helpers | Caching and retries without hand-written code |
 | React Hook Form + Zod | Forms and their checks | Same rules shown to the person and checked in code |
@@ -49,7 +49,7 @@ every ad looks. Libraries such as scikit-image and imageio read images but do no
 | lucide-react, clsx, class-variance-authority, tailwind-merge | Icons and class handling | Small, tree-shaken |
 | Browser View Transition API | Slide and fade between pages | No library, no delay; skipped when "reduce motion" is set |
 | Hugging Face Transformers.js (from a CDN, in the browser) | Optional background removal on the Create page | Runs on the person's own device, so photos are not sent to an AI service |
-| Google Fonts | Page fonts | Allowed in the Content-Security-Policy |
+| DM Sans, Noto Sans Bengali (Fontsource packages) | Page fonts | Served by the app, so no other company sees the visitors |
 
 ## AI and image services (all free tiers)
 

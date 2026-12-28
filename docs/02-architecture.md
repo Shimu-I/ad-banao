@@ -96,7 +96,7 @@ check run ([ADR 0031](adr/0031-check-runs-and-ad-state.md)). Going back to an ea
 | `backend/app/core/` | Settings, logging, errors, request-id middleware |
 | `backend/app/schemas/` | Request and response models |
 | `backend/alembic/` | Migrations |
-| `web/src/` | React app: `app/`, `features/` and `shared/` are the new structure, the other folders are old pages (`legacy/` keeps helper styles and scripts the pages still use); `web/public/img` holds its photos |
+| `web/src/` | React app: `app/` (router, layout), `features/` (one folder per part of the product) and `shared/` (design system, API client, texts); `web/public/img` holds its photos |
 | `scripts/` | Start, seed, check and test helpers (see `scripts/README.md`) |
 
 ## Target layout

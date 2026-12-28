@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "./shared/ui/tokens.css";
 
-/* Every page starts from this. The old pages add their own styles on top while they are open (usePageChrome).
+/* Every page starts from this.
    --z is the zoom of big screens: rules that use the window height divide by it, as in calc(100svh / var(--z)). */
 html {
   --z: 1;

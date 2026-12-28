@@ -20,7 +20,7 @@ in an overlay. Admins can send an announcement to one user or to everyone. Added
 | Table | `notifications` (`user_id` cascade, `title` up to 160, `body` text up to 5000, `kind` message/signup/report, `created_at`, `read_at`), migration `0012`, row-level security on PostgreSQL | `backend/app/db/models.py`, `backend/alembic/versions/0012_notifications.py` |
 | Service | `notify`, `notify_admins`, `active_user_ids` | `backend/app/services/notifications.py` |
 | Routes | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` (own notices only); admin: `POST /admin/notifications` (one user or all), `GET /admin/notifications/sent` | `backend/app/api/v1/notifications.py`, `admin.py` |
-| Bell | React component, polls every 60 seconds, overlay drawn with a portal | `web/src/components/NotificationBell.tsx` |
+| Bell | React component, polls every 60 seconds, overlay drawn with a portal | `web/src/features/profile/components/NotificationBell.tsx` |
 | Admin page | Write and send, and the list of what was sent | `web/src/features/admin/routes/MessagesPage.tsx` |
 | Activity log | Event `admin_notified` | `backend/app/domain/events.py` |
 

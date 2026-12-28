@@ -1,6 +1,6 @@
 /**
- * ESLint for the new structure (P4-01): the strict type-aware rules, React hooks, accessibility and the import
- * boundaries of CLAUDE.md. oxlint still checks every file, the old ones included (`npm run lint` runs both).
+ * ESLint (P4-01): the strict type-aware rules, React hooks, accessibility and the import
+ * boundaries of CLAUDE.md. `npm run lint` runs oxlint too.
  */
 import { defineConfig, globalIgnores } from "eslint/config";
 import boundaries from "eslint-plugin-boundaries";
@@ -8,23 +8,13 @@ import jsxA11y from "eslint-plugin-jsx-a11y";
 import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
-/**
- * The old folders, left to oxlint until the task named here rewrites them. The list may only get
- * shorter: src/test/import-rules.test.ts fails when a folder is added.
- */
-const OLD_CODE = [
-  "src/components", // TODO(P4-12): split over features/ and shared/ui
-  "src/legacy", // TODO(P4-12): delete
-  "src/pages", // TODO(P4-12): the profile and the legal pages become features
-];
-
 const HTML_STRINGS = "HTML strings are not allowed: render React elements.";
 
 /** An import policy: files of `from` may import any file of `to`. */
 const allow = (from, ...to) => ({ from: { element: { type: from } }, allow: { to: { element: { type: to } } } });
 
 export default defineConfig([
-  globalIgnores([...OLD_CODE.map((folder) => `${folder}/**`), "dist/**", "coverage/**"]),
+  globalIgnores(["dist/**", "coverage/**"]),
   {
     files: ["src/**/*.{ts,tsx}"],
     extends: [tseslint.configs.strictTypeChecked, jsxA11y.flatConfigs.strict, reactHooks.configs.flat.recommended],
@@ -38,7 +28,7 @@ export default defineConfig([
         { type: "app", pattern: "src/app" },
         { type: "feature", pattern: "src/features/*", capture: ["feature"] },
         { type: "shared", pattern: "src/shared" },
-        { type: "old", pattern: OLD_CODE },
+        { type: "root", pattern: "src" }, // main.tsx, which starts the app, and any folder not named above
       ],
     },
     rules: {
@@ -49,9 +39,9 @@ export default defineConfig([
           message: "{{from.element.type}} may not import {{to.element.type}} here (docs/06-frontend.md, Import rules).",
           policies: [
             allow("test", "shared"),
+            allow("root", "app", "shared"), // and nothing may import the root
             allow("app", "app", "shared"),
             allow("feature", "shared"),
-            allow("feature", "old"), // TODO(P4-12): remove with the old pages
             allow("shared", "shared"),
             // A feature is open to itself; to everyone else only its index.ts is.
             {
@@ -59,7 +49,7 @@ export default defineConfig([
               allow: { to: { element: { type: "feature", captured: { feature: "{{from.element.captured.feature}}" } } } },
             },
             {
-              from: { element: { type: ["app", "feature"] } },
+              from: { element: { type: ["root", "app", "feature"] } },
               allow: { to: { element: { type: "feature", internalPath: "index.ts" } } },
             },
           ],

@@ -26,5 +26,6 @@ list or a failed save.
 - Good: every new page is guarded by one word in its route list, and there are no globals on `window` for signing in.
 - The first guarded page waits for `/users/me`; after one second a placeholder shows.
 - Work not yet saved in the editor is lost when the session ends (P4-07 saves drafts).
-- The wrapper around `window.fetch` goes away with the old pages (P4-12); then the check moves to the typed client.
+- The wrapper around `window.fetch` stayed when the old pages went (P4-12): pictures, imports and reports are sent without the
+  typed client, and the tests of ended sessions check it there.
 - Links to `/next/#signin`, `/next/#signup` and `/next/?email_link=invalid` still work through redirects.

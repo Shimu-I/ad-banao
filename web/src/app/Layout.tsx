@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { VerifiedNotice } from "@/features/auth";
 import { Skeleton, SkeletonGroup } from "@/shared/ui";
 
-/** The frame around every page. The old pages bring their own top bar, so it holds only the page for now. */
+/** The frame around every page. The top bar is part of the pages: see AppFrame. */
 export function RootLayout() {
   return (
     <>

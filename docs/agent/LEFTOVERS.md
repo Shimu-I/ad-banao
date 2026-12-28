@@ -577,13 +577,12 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 
 ## P4-01 Web structure
 - No feature has api.ts or components/ yet: the hooks need the generated client (P4-02), and each page task (P4-04 to P4-10) adds its own.
-- No task names the rewrite of the profile page; features/profile says P4-12. The user may want a row for it.
-- The old folders (src/components, legacy, pages) have about 860 findings under the strict rules; each page task clears its share.
-- shared/lib/nav.ts, shared/i18n and app/navigation.ts moved unchanged in behaviour; window.fetch is still wrapped for CSRF until P4-02.
+- The profile page was rewritten with P4-12.
+- shared/lib/nav.ts, shared/i18n and app/navigation.ts moved unchanged in behaviour.
 - After pulling, Windows needs `npm ci` in web/ (new packages). Update the two aliases in package.json when typescript-eslint supports TypeScript 7.
 
 ## P4-02 Typed client
-- window.fetch is still wrapped for CSRF, because the old pages call fetch themselves; the wrapper goes with them (P4-12).
+- window.fetch is still wrapped, for CSRF and for ended sessions: uploads, imports and reports do not use the typed client, and tests check both there.
 - The catalogue lists in the old pages are still copies; the render spec (P4-06) replaces them.
 - The OpenAPI document still names only 422 and `default` for errors (P1-14 note), so error codes are plain strings in the types.
 - openapi-typescript names only TypeScript 5; package.json overrides its peer version. Drop the override when it names 6 or 7.
@@ -592,19 +591,17 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - No page uses Dialog or Sheet yet (the sign-in pages need none). The first that does checks their focus in a real browser (E2E); jsdom cannot.
 - The API may send .woff2 files as text/plain, because Python 3.12 does not know the type and the image may have no mime.types.
   Browsers load the fonts anyway; set the type with the caching headers in P7-02.
-- Old pages still load their fonts from Google, and app/navigation.ts still fetches DM Sans there for them (P4-12).
 
 ## P4-04 Sign-in pages and guards
 - What is typed in the ad editor and not yet saved is lost when the session ends. Since P4-07 that is at most the last 1.5 s of changes and any save the server refused.
 - The server's own sentences (wrong code, too many tries) are English on the Bangla pages too; the page translates only the codes it knows.
 - There is no Google button: the OAuth routes are P8-16 and P8-17.
-- The old pages keep their own language and theme state; a new page reads the stored choice when it opens (until P4-12).
 - P4-11 can add the new e2e test (ended session, return to the same page) to the catalogue; its row is proposed in P1-25-proposed-cases.md.
 
 ## P4-05 Home
 - What the sample ad checks (price, claims, typos) is a small copy for show; the real checks are the server's.
 - The example pictures in web/public/img keep their hashed names; P4-06 deletes the backgrounds the render spec replaces.
-- Terms and Privacy are wider than the window at 1920 px (scroll width 2160), as before; they are rebuilt with P4-12.
+- Terms and Privacy are wider than the window at 1920 px (scroll width 2160) before P4-12; not measured again since.
 
 ## P4-06 Render spec and previews
 - Existing tests edited, approved by the user (2026-12-27); no expected result changed: one route added to the limited list in test_api_rate_limits.py, a body
@@ -617,8 +614,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The new API and web cases are proposed in P1-25-proposed-cases.md.
 
 ## P4-07 Editor
-- The create page keeps legacy/pages/create.css and the old header (P4-12). It still uses adsApi and cutout
-  from legacy/pages.
+- The create page has the only big style sheet of its own (features/editor/editor.css), everything inside .cr-page.
 - Existing tests edited, approved by the user (2026-12-28); no expected result changed: the wait in REG-036 (editor.test.ts) is 1.6 s instead of 1.0 s, and
   the tests of the page and its model moved to features/editor with the code
   (imports, types and names such as makeSession only; editor.test.ts is session.test.ts now).
@@ -661,3 +657,10 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Deleted on the user's word (2026-12-28): pages/hero-new with /hero-preview, and pages/home-archive. Both are in the git history, last at commit 73f06fc.
 - The user approved (2026-12-28): the address in the row of UT-WEB-004, and /next/ to / in the existing tests.
 - /next/<page> leads to /<page> for bookmarks, emailed links and installed apps. It can go once nobody uses it; the user decides.
+- Old browser scripts deleted: scripts/e2e_ad.py, selenium_auth.py, hero_state.js; tests/e2e covers them.
+- Two rows (zap:90003, Google Fonts without an integrity hash) are gone from the accepted exceptions: the gate fails on a row that matches nothing. ZAP itself has not run since; it runs on schedule or by hand, not on this pull request.
+- Kept because tests pin them, though little or nothing uses them: showNavAvatar, dashStatus, the dev port in apiBase, allPages.
+- Existing tests edited beyond addresses and moves, needs the user's OK: test/import-rules.test.ts expected the old folders to be left out of the
+  import rules; it now expects that no folder is. Create.test.tsx lists the parts of the page itself instead of reading create.html; the editor's
+  accessible.test.tsx sets the language directly and opens the report form, because the old header is gone.
+- pages/accessible.test.tsx is split over app, home, profile and editor with the same checks.

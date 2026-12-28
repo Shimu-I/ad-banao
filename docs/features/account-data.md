@@ -17,7 +17,7 @@ account. Added in #187 (export, delete), #189 (import) and #190 (tile layout). T
 | --- | --- | --- |
 | Routes | `GET /users/me/export`, `POST /users/me/import` (multipart ZIP), `POST /users/me/delete` | `backend/app/api/v1/account.py` |
 | Logic | `build_backup`, `restore_backup`, `delete_account` | `backend/app/services/account_data.py` |
-| Web | `AccountData.tsx` (three tiles and the delete dialog) | `web/src/components/AccountData.tsx` |
+| Web | `AccountData.tsx` (three tiles and the delete dialog) | `web/src/features/profile/components/AccountData.tsx` |
 | Activity log | `backup_downloaded`, `backup_restored`, `account_deleted` (the log keeps no name or address of a deleted person) | `backend/app/domain/events.py` |
 
 ## Decisions

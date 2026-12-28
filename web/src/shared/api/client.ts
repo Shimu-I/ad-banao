@@ -11,6 +11,15 @@ export const API_BASE = "/api/v1";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
+/**
+ * Calls the API at an address of its own, for the few calls whose answer the caller reads itself. Everything else uses the
+ * typed {@link client}.
+ *
+ * @param address - The whole address, beginning with {@link API_BASE}.
+ */
+export const apiFetch = (address: string, init: RequestInit = {}): Promise<Response> =>
+  globalThis.fetch(address, { ...init, credentials: "include" });
+
 /** A refused request: the server's sentence, its stable code and the id to quote when asking for help. */
 export class ApiError extends Error {
   status: number;

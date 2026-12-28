@@ -2361,29 +2361,31 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 #### `backend/tests/integration/test_serving_web.py`
 
-**What it checks:** The built React app is served under /next/, page routes get index.html, old page addresses redirect to it, assets are cached for a year, big answers are compressed, and every picture the app points at exists.
+**What it checks:** The built React app is served at /, page routes get index.html, addresses under /next/ from before the app moved lead to the same page of this site and never to another one, assets are cached for a year, big answers are compressed, and every picture the app points at exists.
 
-**Tests:** 10 test functions, 16 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 12 test functions. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
 
 **Run it by hand:**
 
 ```bash
 .venv/bin/python -m pytest backend/tests/integration/test_serving_web.py -v
-.venv/bin/python -m pytest "backend/tests/integration/test_serving_web.py::test_the_app_is_served_at_next" -v   # one test
+.venv/bin/python -m pytest "backend/tests/integration/test_serving_web.py::test_the_app_is_served_at_the_root" -v   # one test
 ```
 
 <details><summary>Every test in this file</summary>
 
-- `test_the_app_is_served_at_next`: The app is served at next
+- `test_the_app_is_served_at_the_root`: The app is served at the root
 - `test_a_page_route_gets_index_html_so_the_router_can_handle_it`: A page route gets index html so the router can handle it
 - `test_assets_are_served_and_missing_assets_are_404`: Assets are served and missing assets are 404
-- `test_the_old_page_addresses_lead_to_the_react_app`: The old page addresses lead to the react app (7 cases)
-- `test_a_redirect_keeps_the_query`: A redirect keeps the query
+- `test_an_address_from_before_the_app_moved_leads_to_the_same_page_of_this_site`: An address from before the app moved leads to the same page of this site
+- `test_an_address_from_before_the_app_moved_never_leads_to_another_site`: An address from before the app moved never leads to another site
+- `test_an_address_the_server_does_not_have_is_an_error_not_a_page`: An address the server does not have is an error not a page
 - `test_the_api_still_works_beside_the_app`: The api still works beside the app
-- `test_without_a_build_there_is_no_next_route_and_no_redirects`: Without a build there is no next route and no redirects
+- `test_without_a_build_there_are_no_pages_and_no_redirects`: Without a build there are no pages and no redirects
 - `test_hashed_assets_are_cached_for_a_year_and_the_page_is_always_checked`: Hashed assets are cached for a year and the page is always checked
 - `test_big_text_answers_are_compressed`: Big text answers are compressed
 - `test_every_picture_the_app_points_at_is_in_the_public_folder`: Every picture the app points at is in the public folder
+- `test_the_manifest_has_its_own_type_so_browsers_offer_to_install_the_app`: The manifest has its own type so browsers offer to install the app
 
 </details>
 
@@ -2462,7 +2464,7 @@ npx vitest run src/shared/api/client.test.ts -t "calls the API under /api/v1 and
 
 </details>
 
-#### `web/src/components/AccountData.test.tsx`
+#### `web/src/features/profile/components/AccountData.test.tsx`
 
 **What it checks:** Your data on the Profile page: deleting the account needs the password and a tick, the backup downloads, and a chosen backup file is restored or its refusal explained.
 
@@ -2472,8 +2474,8 @@ npx vitest run src/shared/api/client.test.ts -t "calls the API under /api/v1 and
 
 ```bash
 cd web
-npx vitest run src/components/AccountData.test.tsx
-npx vitest run src/components/AccountData.test.tsx -t "asks for the password and a tick before "   # tests whose name contains this text
+npx vitest run src/features/profile/components/AccountData.test.tsx
+npx vitest run src/features/profile/components/AccountData.test.tsx -t "asks for the password and a tick before "   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2485,7 +2487,7 @@ npx vitest run src/components/AccountData.test.tsx -t "asks for the password and
 
 </details>
 
-#### `web/src/components/NotificationBell.test.tsx`
+#### `web/src/features/profile/components/NotificationBell.test.tsx`
 
 **What it checks:** The notification bell: unread count, messages shown as plain text with icons, the full announcement in an overlay, mark one or all read, and quiet when the server is down.
 
@@ -2495,8 +2497,8 @@ npx vitest run src/components/AccountData.test.tsx -t "asks for the password and
 
 ```bash
 cd web
-npx vitest run src/components/NotificationBell.test.tsx
-npx vitest run src/components/NotificationBell.test.tsx -t "shows the unread count, lists the messag"   # tests whose name contains this text
+npx vitest run src/features/profile/components/NotificationBell.test.tsx
+npx vitest run src/features/profile/components/NotificationBell.test.tsx -t "shows the unread count, lists the messag"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2508,7 +2510,7 @@ npx vitest run src/components/NotificationBell.test.tsx -t "shows the unread cou
 
 </details>
 
-#### `web/src/components/ReportIssue.test.tsx`
+#### `web/src/features/editor/components/ReportIssue.test.tsx`
 
 **What it checks:** Report a problem: the form asks for a few words, sends the report, says thank you, and shows the server's message on a refusal.
 
@@ -2518,8 +2520,8 @@ npx vitest run src/components/NotificationBell.test.tsx -t "shows the unread cou
 
 ```bash
 cd web
-npx vitest run src/components/ReportIssue.test.tsx
-npx vitest run src/components/ReportIssue.test.tsx -t "opens a form, asks for a few words, send"   # tests whose name contains this text
+npx vitest run src/features/editor/components/ReportIssue.test.tsx
+npx vitest run src/features/editor/components/ReportIssue.test.tsx -t "opens a form, asks for a few words, send"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2529,7 +2531,7 @@ npx vitest run src/components/ReportIssue.test.tsx -t "opens a form, asks for a 
 
 </details>
 
-#### `web/src/legacy/pages/adsApi.test.ts`
+#### `web/src/features/editor/adsApi.test.ts`
 
 **What it checks:** Brand, product and ad calls from the Create page: reuse a brand by name, update a product instead of duplicating, send only changed fields, and friendly error messages.
 
@@ -2539,8 +2541,8 @@ npx vitest run src/components/ReportIssue.test.tsx -t "opens a form, asks for a 
 
 ```bash
 cd web
-npx vitest run src/legacy/pages/adsApi.test.ts
-npx vitest run src/legacy/pages/adsApi.test.ts -t "reuses a brand with the same name in any"   # tests whose name contains this text
+npx vitest run src/features/editor/adsApi.test.ts
+npx vitest run src/features/editor/adsApi.test.ts -t "reuses a brand with the same name in any"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2569,7 +2571,7 @@ npx vitest run src/legacy/pages/adsApi.test.ts -t "reuses a brand with the same 
 
 </details>
 
-#### `web/src/legacy/pages/avatarCrop.test.ts`
+#### `web/src/features/profile/avatarCrop.test.ts`
 
 **What it checks:** Profile photo crop: zoom, dragging the focus, and the frame style.
 
@@ -2579,8 +2581,8 @@ npx vitest run src/legacy/pages/adsApi.test.ts -t "reuses a brand with the same 
 
 ```bash
 cd web
-npx vitest run src/legacy/pages/avatarCrop.test.ts
-npx vitest run src/legacy/pages/avatarCrop.test.ts -t "shows the whole short side at zoom 1"   # tests whose name contains this text
+npx vitest run src/features/profile/avatarCrop.test.ts
+npx vitest run src/features/profile/avatarCrop.test.ts -t "shows the whole short side at zoom 1"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2594,7 +2596,7 @@ npx vitest run src/legacy/pages/avatarCrop.test.ts -t "shows the whole short sid
 
 </details>
 
-#### `web/src/legacy/pages/cutout.test.ts`
+#### `web/src/features/editor/cutout.test.ts`
 
 **What it checks:** Remove background: applying the mask, scaling, and the VITE_FEATURE_CUTOUT flag that keeps it off by default.
 
@@ -2604,8 +2606,8 @@ npx vitest run src/legacy/pages/avatarCrop.test.ts -t "shows the whole short sid
 
 ```bash
 cd web
-npx vitest run src/legacy/pages/cutout.test.ts
-npx vitest run src/legacy/pages/cutout.test.ts -t "writes the mask into the alpha channel a"   # tests whose name contains this text
+npx vitest run src/features/editor/cutout.test.ts
+npx vitest run src/features/editor/cutout.test.ts -t "writes the mask into the alpha channel a"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2788,7 +2790,7 @@ npx vitest run src/features/editor/routes/Create.test.tsx -t "keeps every data-t
 
 </details>
 
-#### `web/src/pages/Legal.test.tsx`
+#### `web/src/features/home/routes/Legal.test.tsx`
 
 **What it checks:** The Terms and Privacy pages can be read in Bangla and switched back to English.
 
@@ -2798,8 +2800,8 @@ npx vitest run src/features/editor/routes/Create.test.tsx -t "keeps every data-t
 
 ```bash
 cd web
-npx vitest run src/pages/Legal.test.tsx
-npx vitest run src/pages/Legal.test.tsx -t "… can be read in Bangla and switched bac"   # tests whose name contains this text
+npx vitest run src/features/home/routes/Legal.test.tsx
+npx vitest run src/features/home/routes/Legal.test.tsx -t "… can be read in Bangla and switched bac"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2808,7 +2810,7 @@ npx vitest run src/pages/Legal.test.tsx -t "… can be read in Bangla and switch
 
 </details>
 
-#### `web/src/pages/Privacy.test.tsx`
+#### `web/src/features/home/routes/Privacy.test.tsx`
 
 **What it checks:** The privacy notice says what is kept, which AI and email services are used, and that photos are not sent to an AI.
 
@@ -2818,8 +2820,8 @@ npx vitest run src/pages/Legal.test.tsx -t "… can be read in Bangla and switch
 
 ```bash
 cd web
-npx vitest run src/pages/Privacy.test.tsx
-npx vitest run src/pages/Privacy.test.tsx -t "says what is kept, the AI and email serv"   # tests whose name contains this text
+npx vitest run src/features/home/routes/Privacy.test.tsx
+npx vitest run src/features/home/routes/Privacy.test.tsx -t "says what is kept, the AI and email serv"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2828,7 +2830,7 @@ npx vitest run src/pages/Privacy.test.tsx -t "says what is kept, the AI and emai
 
 </details>
 
-#### `web/src/pages/Terms.test.tsx`
+#### `web/src/features/home/routes/Terms.test.tsx`
 
 **What it checks:** The terms say what the site is, who is responsible for ads, and link to the privacy notice.
 
@@ -2838,8 +2840,8 @@ npx vitest run src/pages/Privacy.test.tsx -t "says what is kept, the AI and emai
 
 ```bash
 cd web
-npx vitest run src/pages/Terms.test.tsx
-npx vitest run src/pages/Terms.test.tsx -t "says what the site is, who is responsibl"   # tests whose name contains this text
+npx vitest run src/features/home/routes/Terms.test.tsx
+npx vitest run src/features/home/routes/Terms.test.tsx -t "says what the site is, who is responsibl"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -3528,6 +3530,30 @@ cd web
 npx vitest run src/features/auth/watchSession.test.ts
 ```
 
+#### `web/src/features/profile/routes/profile.test.tsx`
+
+**What it checks:** The profile page: details, password and photo are checked, saved, and a refusal is told.
+
+**Tests:** 6. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/profile/routes/profile.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- shows who is signed in, and saves the details with an emptied field as nothing
+- asks for a name before it sends anything, and shows why the server refused
+- changes the password and empties the boxes, but keeps them after a refusal
+- cuts the photo as it was dragged and zoomed, saves it and can remove it again
+- keeps the photo dialog open when saving fails, and refuses what is not a picture
+- offers another try when the profile cannot be loaded
+
+</details>
+
 #### `web/src/features/profile/account.test.ts`
 
 **What it checks:** Saving the profile, changing the password, and the message when a backup fails.
@@ -3579,7 +3605,7 @@ npx vitest run src/test/static-checks.test.ts -t "the TypeScript type check has 
 
 ### 4.6 Browser end-to-end tests (Selenium, `tests/e2e/`)
 
-Real Chrome against a running stack: the API serving the built web app at `/next/`, with `APP_ENV=test`, a mail sink
+Real Chrome against a running stack: the API serving the built web app at `/`, with `APP_ENV=test`, a mail sink
 (so the emailed code can be read back) and fake AI. Every step saves a screenshot to
 `reports/e2e/<case id>/<nn>-<step>.png`, and axe-core scans each new page for accessibility problems.
 
@@ -3934,8 +3960,6 @@ demo users on a running API.
 | `scripts/e2e_admin.py` | The admin console against a running API: secret-word sign-in, overview, users, suspend one throw-away user | start the API with `ADMIN_EMAILS=admin@demo.adbanao.test=banao-demo-secret`, run `python scripts/seed_demo.py`, then `python scripts/e2e_admin.py http://localhost:8000` | `make verify-e2e` |
 | `scripts/seed_demo.py` | The demo accounts can be created, and a second run changes nothing | `python scripts/seed_demo.py http://localhost:8000` (twice) | `make verify-e2e` |
 | `scripts/page_shots.py` | Opens every React page at several window sizes as the demo users: fits the window, no script errors; saves a picture of each | `make page-shots` (admin pages need `SHOTS_ADMIN_EMAIL`, `SHOTS_ADMIN_PASSWORD`, `SHOTS_ADMIN_SECRET`) | `page-shots` |
-| `scripts/selenium_auth.py` | The real sign-up, sign-in and sign-out screens in Chrome | `python scripts/selenium_auth.py http://localhost:8000 --show` | older check, kept for demos |
-| `scripts/e2e_ad.py` | The core feature in a real browser: make an ad, edit the headline on the page, see it saved, download the PNG | `python scripts/e2e_ad.py http://localhost:8000` (needs Playwright) | older check, kept for demos |
 | `scripts/ai_smoke.py` | The deployed site writes ad text with AI, not the basic template | `python scripts/ai_smoke.py https://adbanao.onrender.com <email>` (asks for the password) | by hand after a deploy |
 | `scripts/big_photo_check.py` | A 16-megapixel phone photo does not crash the server: upload, make an ad, edit it 5 times; watch Render's memory graph (goal under 450 MB) | `python scripts/big_photo_check.py https://adbanao.onrender.com <email>` | by hand after a deploy |
 | `scripts/image_runtime_check.py` | The API Docker image with production settings against a throw-away PostgreSQL: migrations, pages, health, request ids, not root, demo accounts, uploads, unsafe settings refused | `make image-check` (Docker) | `backend-ci` docker-image |

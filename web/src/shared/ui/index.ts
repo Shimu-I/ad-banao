@@ -1,4 +1,5 @@
 /** The design system: import components from `@/shared/ui`. */
+export { BrandLink } from "./BrandLink";
 export { Button, buttonStyles, type ButtonProps } from "./Button";
 export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { CollectionPage, type CollectionPageProps, type CollectionRow } from "./CollectionPage";

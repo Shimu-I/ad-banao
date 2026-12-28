@@ -1,4 +1,4 @@
-// Copy ported from the old home page. Keys keep their old names.
+// Every text of the interface. locales.test.ts keeps the two languages the same.
 export const en = {
   "nav.how": "How it works",
   "nav.features": "Features",
@@ -599,7 +599,6 @@ export const en = {
   "admin.report.deleted": "Deleted account",
   "admin.report.done": "Report closed.",
   "admin.more": "Show more",
-  "aria.language": "{{name}}: change the language of the page",
   "aria.theme": "Switch between light and dark",
 
   // the create page
@@ -862,15 +861,12 @@ export const en = {
   "profile.pageTitle": "Your profile – AdBanao",
   "profile.title": "Your profile",
   "profile.signedInAs": "Signed in as {{email}}",
-  "profile.failed": "Could not load your profile.",
   "profile.photo": "Profile photo",
   "profile.photo.change": "Change photo",
   "profile.photo.remove": "Remove photo",
   "profile.photo.removed": "Photo removed.",
-  "profile.photo.removeFailed": "Could not remove the photo.",
   "profile.photo.save": "Save photo",
   "profile.photo.saved": "Photo saved.",
-  "profile.photo.saveFailed": "Could not save the photo.",
   "profile.photo.notImage": "Please choose an image.",
   "profile.photo.unreadable": "That file could not be read as an image.",
   "profile.crop": "Position your photo",

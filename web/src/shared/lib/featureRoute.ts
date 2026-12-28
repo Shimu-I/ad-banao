@@ -18,6 +18,6 @@ export interface FeatureRoute {
   component: RouteComponent;
   /** Who may open it; everybody when left out. */
   access?: Access;
-  /** Shows the page inside the app's top bar (`src/app/AppFrame.tsx`); the old pages bring their own. */
+  /** Shows the page inside the app's top bar (`src/app/AppFrame.tsx`). */
   framed?: true;
 }

@@ -36,9 +36,9 @@ describe("import rules", () => {
   it.each([
     ["shared code", "a feature", "shared/lib/nav.ts", "@/features/admin"],
     ["shared code", "the app", "shared/lib/nav.ts", "@/app/router"],
-    ["shared code", "an old page", "shared/lib/nav.ts", "@/pages/Profile"],
+    ["shared code", "the entry", "shared/lib/nav.ts", "@/main"],
     ["a feature", "the app", "features/home/index.ts", "@/app/router"],
-    ["the app", "an old page", "app/router.tsx", "@/pages/Profile"],
+    ["the app", "the entry", "app/router.tsx", "@/main"],
   ])(
     "[LINT-WEB-009] %s cannot import %s",
     async (_from, _to, file, target) => {
@@ -69,12 +69,12 @@ describe("import rules", () => {
     LINT_TIMEOUT_MS,
   );
 
-  it("[LINT-WEB-009] only the old folders are left out, and no new one joins them", async () => {
+  it("[LINT-WEB-009] no folder is left out", async () => {
     const folders = readdirSync(join(web, "src"), { withFileTypes: true }).filter((entry) => entry.isDirectory());
     const skipped: string[] = [];
     for (const { name } of folders) {
       if (await eslint.isPathIgnored(join(web, "src", name, "example.ts"))) skipped.push(name);
     }
-    expect(["components", "legacy", "lib", "pages"]).toEqual(expect.arrayContaining(skipped));
+    expect(skipped).toEqual([]);
   });
 });

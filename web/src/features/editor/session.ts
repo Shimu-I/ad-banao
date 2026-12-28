@@ -1,19 +1,12 @@
 /* What the create page does: the draft on the server, the pieces on the ad, undo, checks, approval and download, the
 background remover, the logo and the post text. The page (Create.tsx) draws from `s` and calls these; every change
 ends with `paint()`, which redraws the page. Kept outside React state on purpose: saves, checks and downloads overlap in
-time, and each must see the latest values, as the old page's script did. */
+time, and each must see the latest values, whatever finishes first. */
 
 import { flushSync } from "react-dom";
 
-import { cutoutEnabled, cutoutSupported, removeBackground } from "@/legacy/pages/cutout";
-import {
-  approvalState,
-  createAdsApi,
-  errorText,
-  errorWithRequestId,
-  type Ad,
-  type Verification,
-} from "@/legacy/pages/adsApi";
+import { cutoutEnabled, cutoutSupported, removeBackground } from "./cutout";
+import { approvalState, createAdsApi, errorText, errorWithRequestId, type Ad, type Verification } from "./adsApi";
 import i18n from "@/shared/i18n";
 import { prepareForUpload } from "@/shared/lib/photoPrep";
 import { pictureName, saveFile } from "@/shared/lib/saveFile";

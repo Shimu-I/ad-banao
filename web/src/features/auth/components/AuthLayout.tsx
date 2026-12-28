@@ -1,9 +1,8 @@
-import { useLayoutEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { readStoredLang, setLang } from "@/shared/i18n";
 import { usePageTitle } from "@/shared/lib/usePageTitle";
-import { LanguageSwitch, ThemeSwitch } from "@/shared/ui";
+import { BrandLink, LanguageSwitch, ThemeSwitch } from "@/shared/ui";
 
 /** Props of {@link AuthLayout}. */
 export interface AuthLayoutProps {
@@ -21,26 +20,12 @@ export interface AuthLayoutProps {
 export function AuthLayout({ title, tabTitle, lede, badge, children }: AuthLayoutProps) {
   const { t } = useTranslation();
   usePageTitle(`AdBanao – ${tabTitle}`);
-  // The old pages keep the language to themselves and only store it, so it is read again when a page opens.
-  useLayoutEffect(() => {
-    setLang(readStoredLang());
-  }, []);
 
   return (
     <div className="flex min-h-[calc(100dvh/var(--z,1))] flex-col bg-canvas font-sans text-body text-fg">
       <div>
         <header className="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-1">
-          <a
-            href="/"
-            aria-label={t("auth.home")}
-            className="mr-auto flex min-h-touch items-center gap-2 text-lead font-semibold"
-          >
-            <span
-              aria-hidden="true"
-              className="flex size-8 items-center justify-center rounded-control bg-brand text-on-brand before:content-['a.']"
-            />
-            AdBanao
-          </a>
+          <BrandLink className="mr-auto" />
           <LanguageSwitch />
           <ThemeSwitch />
         </header>

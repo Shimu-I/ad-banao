@@ -25,4 +25,4 @@ beside the new ones until P4-12 and own CSS variables such as `--bg`.
 - `closedby="any"` closes a dialog on a click outside. A browser without it still has Escape and the close button.
 - jsdom has no modal dialogs: tests use stand-ins (`src/test/setup.ts`), so focus is checked in a real browser (P4-04 onwards).
 - An open dialog covers the toasts, so a failure inside a dialog is shown there.
-- The old pages still load Google fonts; that ends with them (P4-12), and then the content policy can drop Google.
+- With the last old page gone (P4-12), no page loads a Google font and the content policy no longer allows Google.

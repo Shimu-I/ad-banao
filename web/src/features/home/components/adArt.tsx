@@ -1,4 +1,4 @@
-/* The drawn products of the home page's sample ad, and the leaves behind it (the same drawings as the old page). */
+/* The drawn products of the home page's sample ad, and the leaves behind it. */
 import type { ReactElement } from "react";
 
 export type Art = "panjabi" | "cake" | "beauty" | "phones";

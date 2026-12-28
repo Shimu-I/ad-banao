@@ -1,13 +1,9 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
-import { AppHeader, type HeaderUser } from "@/components/AppHeader";
-import { ReportIssue } from "@/components/ReportIssue";
-import { knownUser, logout, me, type User } from "@/features/auth";
-import css from "@/legacy/pages/create.css?raw";
-import { usePageChrome } from "@/legacy/usePageChrome";
-import { API_BASE } from "@/shared/api/client";
-import { go } from "@/shared/lib/nav";
+import { currentUser } from "@/features/auth";
+import { usePageTitle } from "@/shared/lib/usePageTitle";
+
 import type { RenderSpec } from "../api";
 import { BackgroundCard } from "../components/BackgroundCard";
 import { CreateGuide } from "../components/CreateGuide";
@@ -15,16 +11,15 @@ import { PieceEditor } from "../components/PieceEditor";
 import { PieceList } from "../components/PieceList";
 import { PostCard } from "../components/PostCard";
 import { ProductForm } from "../components/ProductForm";
+import { ReportIssue } from "../components/ReportIssue";
 import { RenderSpecGate } from "../components/RenderSpecGate";
 import { Stage } from "../components/Stage";
 import { StatusCard } from "../components/StatusCard";
 import { WordsCard } from "../components/WordsCard";
+import "../editor.css";
 import { smoothly } from "../model";
 import { makeSession } from "../session";
 
-const FONTS = [
-  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Source+Serif+4:wght@500;600;700&display=swap",
-];
 const GUIDE_KEY = "adbanao-guide-hidden";
 /** The cards to jump to, with their names in the locales. */
 const JUMPS = [
@@ -57,8 +52,8 @@ export function Create() {
 }
 
 function CreatePage({ spec }: { spec: RenderSpec }) {
-  const { t, i18n } = useTranslation();
-  usePageChrome({ title: t("editor.pageTitle"), css, fonts: FONTS });
+  const { t } = useTranslation();
+  usePageTitle(t("editor.pageTitle"));
   const [, repaint] = useReducer((n: number) => n + 1, 0);
   const [ed] = useState(() =>
     makeSession(() => {
@@ -66,26 +61,15 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
     }, spec),
   );
   const { s } = ed;
-  const [theme, setTheme] = useState<"light" | "dark">(() =>
-    (stored("adbanao-theme") ?? stored("theme")) === "dark" ? "dark" : "light",
-  );
-  const [user, setUser] = useState<User | null>(() => knownUser());
-  const [avatarStamp, setAvatarStamp] = useState<number | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const guideAsked = useRef(false);
-
-  useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
 
   /* the router let the person in; their name and business fill the form */
   useEffect(() => {
     let live = true;
-    me()
+    currentUser()
       .then((u) => {
-        if (!live) return;
-        setUser(u);
-        setAvatarStamp(u.has_avatar ? Date.now() : null);
+        if (!live || !u) return;
         if (!s.form.brand) s.form.brand = u.business_name || u.display_name || "";
         ed.loadExtras(); // the post text is not written again here: it waits for the next change, as before
         const wanted = +(new URLSearchParams(location.search).get("ad") || 0);
@@ -96,7 +80,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
         }
         repaint();
       })
-      .catch(() => {});
+      .catch(() => undefined); // the form starts without a name
     const hide = () => {
       if (document.hidden) ed.saveIfPending();
     };
@@ -110,28 +94,6 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
       window.removeEventListener("keydown", ed.shortcut);
     };
   }, [ed, s]);
-
-  const signOut = () =>
-    logout()
-      .catch(() => {})
-      .finally(() => {
-        go("/signin");
-      });
-  const switchTheme = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    remember("adbanao-theme", next);
-    remember("theme", next);
-  };
-  const headerUser: HeaderUser | null = user
-    ? {
-        initial: (Array.from(user.display_name || user.email)[0] || "U").toUpperCase(),
-        name: user.display_name || user.email,
-        email: user.email,
-        isAdmin: user.role === "admin",
-        avatarUrl: avatarStamp ? `${API_BASE}/users/me/avatar?t=${String(avatarStamp)}` : null,
-      }
-    : null;
 
   const step = s.approved
     ? { n: 3, what: t("editor.step.download") }
@@ -148,18 +110,8 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
     });
   };
   return (
-    // The old pages sat in a wrapper like this one, and the site's own styles (#root > div > header) reach in through it.
-    <div style={{ display: "contents" }}>
-      <AppHeader
-        current="create"
-        user={headerUser}
-        onSignOut={() => void signOut()}
-        onTheme={switchTheme}
-        themeMode={theme}
-        siteLinksInMenu={false}
-      />
-
-      <main className="wrap cr" id="cr" data-phase={s.phase}>
+    <div className="cr-page">
+      <main className="cr" id="cr" data-phase={s.phase}>
         <div className="cr-top">
           <div>
             <h1>{t("editor.title")}</h1>
@@ -229,7 +181,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
         }}
         startHidden={stored(GUIDE_KEY) === "1"}
       />
-      <ReportIssue lang={i18n.language === "bn" ? "bn" : "en"} />
+      <ReportIssue />
     </div>
   );
 }

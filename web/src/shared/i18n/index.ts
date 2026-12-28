@@ -5,8 +5,9 @@ import { bn } from "./locales/bn";
 import { en } from "./locales/en";
 
 export type Lang = "en" | "bn";
-const STORAGE_KEY = "adbanao-lang"; // same key as the old pages, so the choice carries over
+const STORAGE_KEY = "adbanao-lang";
 
+/** The language chosen on this device; another tab may have changed it since this page opened. */
 export function readStoredLang(): Lang {
   try {
     return localStorage.getItem(STORAGE_KEY) === "bn" ? "bn" : "en";

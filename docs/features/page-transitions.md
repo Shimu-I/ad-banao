@@ -13,7 +13,7 @@ for "who am I" first and only then for its lists, and showed a plain "Loading" l
 | Change | Where |
 | --- | --- |
 | Direction-aware transition: going deeper (Home → Dashboard → Create) slides the new page in from the right, going back from the left, sibling pages (Create/Profile) rise gently; the old page fades out first; about 260 ms in all | `web/src/app/router.tsx` (`transitionTypes`), `web/src/styles.css` |
-| The app top bar has its own transition name, so it stays in place while the page under it moves | `web/src/components/AppHeader.tsx` |
+| The app top bar has its own transition name, so it stays in place while the page under it moves | `web/src/app/AppFrame.tsx` |
 | No animation when the person asks for reduced motion; browsers without view transitions just switch | `styles.css` |
 | The dashboard shows the ads it knows at once and asks for fresh ones | `web/src/features/ads/api.ts` |
 | Pulsing placeholder cards instead of "Loading", and cards that ease in | `styles.css` (`.sk-card`, `card-in`) |

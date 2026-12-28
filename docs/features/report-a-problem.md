@@ -19,7 +19,7 @@ moved to the right and recoloured in #190. Task P4-12.
 | Table | `issue_reports` (`user_id` set null on delete, `message`, `page`, `status` open/resolved, `reply`, `created_at`, `resolved_at`), migration `0013` | `backend/app/db/models.py` |
 | Routes | `POST /reports` (limit 10 a day per person); admin: `GET /admin/reports?status=open|resolved|all`, `POST /admin/reports/{id}/resolve` | `backend/app/api/v1/reports.py`, `admin.py` |
 | Activity log | `issue_reported`, `admin_resolved_report` | `backend/app/domain/events.py` |
-| Web | `ReportIssue.tsx` (button and form), `ReportsPage.tsx` (page) | `web/src/components/`, `web/src/features/admin/routes/` |
+| Web | `ReportIssue.tsx` (button and form), `ReportsPage.tsx` (page) | `web/src/features/editor/components/`, `web/src/features/admin/routes/` |
 
 ## Decisions
 

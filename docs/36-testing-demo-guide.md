@@ -9,7 +9,7 @@ Written for Project Update 2 (17 Dec 2026). Every command is run from the reposi
 |---|---|---|
 | Unit and API tests, backend | pytest | `backend/tests/` |
 | Unit tests, frontend | vitest | `web/src/**/*.test.ts(x)` |
-| End-to-end browser tests | Playwright and Selenium | `scripts/e2e_*.py`, `scripts/selenium_auth.py` |
+| End-to-end browser tests | Selenium | `tests/e2e/` |
 | API tests with positive and negative cases | Postman collection, run by Newman | `docs/postman/AdBanao.postman_collection.json` |
 | Code quality | SonarQube Cloud | sonarcloud.io, organisation `shimu-i` |
 
@@ -21,7 +21,7 @@ Every pull request and every merge runs the checks in `.github/workflows/backend
 2. Open a job to see its log:
    - `test (sqlite)` and `test (postgres)`: the backend pytest suite on both databases.
    - `web`: frontend lint, type check, vitest tests and the production build.
-   - `end-to-end`: starts the real API on PostgreSQL, then runs the API smoke test, demo-user seeding, the Playwright tests (sign up, sign in, profile, admin, and the core feature: make an ad, edit it, download it), the **Selenium** test and the **Postman collection through Newman**. Look for lines starting with `PASS`.
+   - `end-to-end`: starts the real API on PostgreSQL, then runs the API smoke test, demo-user seeding, the **Selenium** tests (sign up, sign in, profile, admin, and the core feature: make an ad, edit it, download it) and the **Postman collection through Newman**. Look for lines starting with `PASS`.
    - `start-script`, `docker-image`, `lock`, `page-shots`: start scripts, the Docker build, the dependency lock check, and page screenshots.
 3. Render deploys a merge only after all checks are green.
 
@@ -63,32 +63,23 @@ DATABASE_URL=sqlite:///./e2e.db python -m uvicorn app.main:app --port 8000
 
 Leave it running. If you see "connection refused ... port 5432", the app tried PostgreSQL: set `DATABASE_URL` as above. (`./start-adbanao.sh` also starts everything, with PostgreSQL in Docker.)
 
-Note: this serves the old plain pages. The Create page test needs the built React app (section 2.5).
+Build the web app first (`cd web && npm ci && npm run build`); without a build the API serves no pages.
 
-### 2.4 Browser tests, Playwright and Selenium
+### 2.4 Browser tests, Selenium
 
-In **terminal 2**, run each command on its own line:
+Needs Chrome and the built web app. One command starts its own servers, runs everything and stops them again:
 
 ```
-pip install playwright selenium
-playwright install chromium
-python scripts/e2e_auth.py http://localhost:8000
-python scripts/selenium_auth.py http://localhost:8000 --show
+make verify-e2e
 ```
 
-- `e2e_auth.py` (Playwright): bad email explained, sign up, duplicate email refused, wrong and right password, profile saved, sign out.
-- `selenium_auth.py` (Selenium): bad email explained, sign up, wrong password refused, sign in, the server knows the session, sign out. `--show` opens a visible Chrome window. It needs Chrome installed.
-- Admin console: `python scripts/e2e_admin.py http://localhost:8000` and `python scripts/e2e_admin_page.py` (needs `ADMIN_EMAILS` set as in the CI file).
+It runs the Postman collection, then the tests in `tests/e2e/` in a desktop and a phone window. To watch the browser work,
+start the test stack by hand and add `--headed --slowmo 300`: see
+[testing/all-tests.md](testing/all-tests.md#46-browser-end-to-end-tests-selenium-testse2e).
 
 ### 2.5 Browser test of the core feature (make an ad, edit, download)
 
-```
-cd web && npm ci && npm run build && cd ..
-cd backend
-WEB_DIR=../web/dist DATABASE_URL=sqlite:///./e2e.db python -m uvicorn app.main:app --port 8001
-```
-
-Then, in another terminal: `python scripts/e2e_ad.py http://localhost:8001`. It signs up, makes a brand, product, photo and ad through the API, opens the Create page, double-clicks the headline and types a new one, checks the server saved it, clicks Download PNG and checks the picture is 1200 x 630. If it is awkward on your computer, show the `end-to-end` job on GitHub instead; it runs the same script.
+`tests/e2e/test_ads.py`, part of the run above.
 
 ### 2.6 API tests, Postman
 
@@ -116,5 +107,5 @@ Analysis runs automatically on the repository. Open sonarcloud.io, organisation 
 ## 5. Honest wording
 
 - Say 92% coverage, not "fully tested". Coverage is measured locally, not yet in CI.
-- Postman, Selenium and Playwright are run in CI on every change.
+- Postman and Selenium are run in CI on every change.
 - Not done: a smoke test against the live site after each deploy; coverage in SonarQube; the verification results screen.

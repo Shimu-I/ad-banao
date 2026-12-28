@@ -1,7 +1,7 @@
 /** The two looks of the app; `data-theme` on <html> carries the current one. */
 export type Theme = "light" | "dark";
 
-const STORAGE_KEY = "adbanao-theme"; // same key as the old pages and the script in index.html
+const STORAGE_KEY = "adbanao-theme"; // same key as the script in index.html
 
 /** The look on screen now. */
 export function currentTheme(): Theme {

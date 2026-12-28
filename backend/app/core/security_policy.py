@@ -5,13 +5,12 @@ import hashlib
 import re
 from pathlib import Path
 
-# The pages load their fonts from Google Fonts; everything else comes from this site. Styles allow 'unsafe-inline'
-# because the React pages, the sign-in frame and the old page copies use inline <style> blocks and style attributes;
-# inline scripts stay blocked except the ones hashed below.
+# Everything comes from this site, the fonts too. Styles allow 'unsafe-inline' because the pages use style attributes
+# and index.html has a <style> block; inline scripts stay blocked except the ones hashed below.
 _COMMON = (
     "default-src 'self'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com data:",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
     "connect-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",

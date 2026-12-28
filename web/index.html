@@ -13,11 +13,11 @@
       :root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
     </style>
     <script>
-      // Set the theme before the page paints, so there is no flash. Same storage key as the old pages.
+      // Set the theme before the page paints, so there is no flash. Same storage key as shared/lib/theme.ts.
       (function () {
         try {
           var t = localStorage.getItem("adbanao-theme");
-          if (t !== "dark") t = "light"; // same rule as the old home page: light unless the visitor chose dark
+          if (t !== "dark") t = "light"; // light unless the visitor chose dark
           document.documentElement.dataset.theme = t;
         } catch (e) {
           document.documentElement.dataset.theme = "light";

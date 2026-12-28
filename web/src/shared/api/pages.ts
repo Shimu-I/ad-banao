@@ -22,7 +22,7 @@ export async function everyRow<T>(load: (cursor?: string) => Promise<Page<T>>): 
 }
 
 /**
- * {@link everyRow} for the old pages, which call the API by path. TODO(P4-12): remove with them.
+ * {@link everyRow} for a caller that asks for a list by its path.
  *
  * @param load - Fetches one page from a path.
  * @param path - The list's path; it may have a query of its own.

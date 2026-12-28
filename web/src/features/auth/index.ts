@@ -3,5 +3,5 @@ export { AccountMenu, type AccountMenuProps } from "./components/AccountMenu";
 export { VerifiedNotice } from "./components/VerifiedNotice";
 export { guards, redirectOldLinks } from "./guards";
 export { authRoutes } from "./routes";
-export { forgetMe, knownUser, logout, me, meQuery, updateUser, type User } from "./session";
+export { currentUser, logout, meQuery, updateUser, type User } from "./session";
 export { installSessionWatch } from "./watchSession";

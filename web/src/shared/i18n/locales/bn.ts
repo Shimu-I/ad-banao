@@ -1,4 +1,4 @@
-// Copy ported from the old home page. Keys keep their old names.
+// Every text of the interface. locales.test.ts keeps the two languages the same.
 import type { en } from "./en";
 
 export const bn: Record<keyof typeof en, string> = {
@@ -600,7 +600,6 @@ export const bn: Record<keyof typeof en, string> = {
   "admin.report.deleted": "মুছে ফেলা অ্যাকাউন্ট",
   "admin.report.done": "রিপোর্ট বন্ধ করা হয়েছে।",
   "admin.more": "আরও দেখান",
-  "aria.language": "{{name}}: পেজের ভাষা বদলান",
   "aria.theme": "হালকা ও গাঢ় রূপ বদলান",
 
   // the create page
@@ -862,15 +861,12 @@ export const bn: Record<keyof typeof en, string> = {
   "profile.pageTitle": "আপনার প্রোফাইল – AdBanao",
   "profile.title": "আপনার প্রোফাইল",
   "profile.signedInAs": "{{email}} দিয়ে সাইন ইন করা আছে",
-  "profile.failed": "আপনার প্রোফাইল লোড করা যায়নি।",
   "profile.photo": "প্রোফাইল ছবি",
   "profile.photo.change": "ছবি বদলান",
   "profile.photo.remove": "ছবি সরান",
   "profile.photo.removed": "ছবি সরানো হয়েছে।",
-  "profile.photo.removeFailed": "ছবিটি সরানো যায়নি।",
   "profile.photo.save": "ছবি সংরক্ষণ করুন",
   "profile.photo.saved": "ছবি সংরক্ষিত হয়েছে।",
-  "profile.photo.saveFailed": "ছবিটি সংরক্ষণ করা যায়নি।",
   "profile.photo.notImage": "একটি ছবি বেছে নিন।",
   "profile.photo.unreadable": "ফাইলটি ছবি হিসেবে পড়া যায়নি।",
   "profile.crop": "ছবির জায়গা ঠিক করুন",

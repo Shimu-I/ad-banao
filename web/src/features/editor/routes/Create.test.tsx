@@ -3,9 +3,14 @@ import { render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { testSpec } from "../testing/spec";
-import createHtml from "@/legacy/pages/create.html?raw";
 import { queryClient } from "@/shared/api/queryClient";
 import { Create } from "./Create";
+
+/** The parts that the browser tests look for. */
+const PARTS = (
+  "ad-canvas ai-note approval-hint approve brand-name create-ad download more-options photo-input post-text " +
+  "product-name product-price redo saved-picture save-state toast undo"
+).split(" ");
 
 /** Shows the page as it is once the render spec has arrived and nothing else has. */
 async function openPage() {
@@ -36,9 +41,7 @@ afterEach(() => {
 describe("Create page in React", () => {
   it("keeps every data-testid of the old page, so the browser tests still find each part", async () => {
     const container = await openPage();
-    const old = [...createHtml.matchAll(/data-testid="([^"]+)"/g)].map((m) => m[1]);
-    expect(old.length).toBeGreaterThan(10);
-    for (const id of old) expect(container.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
+    for (const id of PARTS) expect(container.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();
     // made by the old script at start: the colour sets and the word boxes
     for (const id of ["template-0", "template-4", "field-headline", "field-desc"])
       expect(container.querySelector(`[data-testid="${id}"]`), id).not.toBeNull();

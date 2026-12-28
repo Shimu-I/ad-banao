@@ -77,7 +77,7 @@ deleted); the agent then tags the tests and drops the file from tests/traceabili
 | UT-WEB-004 | API client basics | P4 | call a GET; send a JSON body; a 204 answer | URL under /api/v1, JSON body returned; JSON content type sent; undefined for 204 | web/src/shared/api/client.test.ts: first three tests |
 | UT-WEB-005 | Locale text quality | P4 | every en and bn string | none empty; Bangla strings contain Bangla script apart from names and symbols | web/src/shared/i18n/locales/locales.test.ts: "no text is empty", "Bangla text is really Bangla, apart from names and symbols" |
 | UT-WEB-006 | Class name helper | P4 | `cn("a", false, "b")`; two Tailwind classes for the same property | "a b"; the later class wins | web/src/shared/lib/utils.test.ts (2 tests) |
-| UT-WEB-007 | Privacy page content | P4 | render the privacy page | names what is kept, the AI and email services, and says photos are not sent to an AI | web/src/pages/Privacy.test.tsx (1 test) |
+| UT-WEB-007 | Privacy page content | P4 | render the privacy page | names what is kept, the AI and email services, and says photos are not sent to an AI | web/src/features/home/routes/Privacy.test.tsx (1 test) |
 | UT-WEB-008 | Error screen | P4 | a page throws an Error; a page throws an ApiError with a request id; nothing throws | plain message with reload and home link, not the error's text; the request id is shown, not the code; the page itself | web/src/app/ErrorBoundary.test.tsx (3 tests) |
 | UT-WEB-009 | Page addresses | P4 | list the router's addresses; load the page of each | the addresses of docs/06-frontend.md; every page loads | web/src/app/routes.test.ts (12 tests) |
 | UT-WEB-010 | Query keys | P4 | cache a brand list, a brand and a product; invalidate `queryKeys.brands.all`; lists with other filters | both brand entries are stale, the product is not; the lists have different keys | web/src/shared/api/queryKeys.test.ts (2 tests) |
@@ -109,6 +109,7 @@ deleted); the agent then tags the tests and drops the file from tests/traceabili
 | UT-WEB-036 | Who opens the admin pages | P4 | open /admin signed out, as a seller, as an admin without and with the secret word | the admin sign-in page for all but the last | web/src/app/guards.test.tsx |
 | UT-WEB-037 | No text outside the locales | P4 | read every component; look for text in the code and for keys that no language has | none, except the listed names and the sample ad | web/src/test/i18n.test.ts (tagged UT-WEB-003 until then) |
 | UT-WEB-038 | Web app manifest | P4 | the manifest, its icons and the links in index.html | the files exist in the sizes named; one icon may be cut to shape; no fixed folder | web/src/test/manifest.test.ts |
+| UT-WEB-039 | Profile page | P4 | save details, also with an emptied field; change the password; cut, save and remove a photo; no name; the server refuses each; the profile does not load | the right requests are sent; the reason is shown and what was typed stays; the photo dialog stays open; another try is offered | web/src/features/profile/routes/profile.test.tsx |
 | API-ADMIN-006 | May this session use the console | P4 | GET /admin/session as: anonymous, user, admin via normal login, admin-verified | 401, 403, 403, 204 | api/test_api_auth.py::test_the_admin_session_route_says_who_may_use_the_console |
 | E2E-AD-006 | Approve and share from the gallery | P4 | gallery, open the ad, approve, download, share, filter; edit; go back to version 1 | the file equals /download; the filter survives Back; an edit and going back both need a new approval | tests/e2e/test_ad_page.py |
 | E2E-AUTH-007 | Ended session | P4 | delete the session cookie, open the profile, sign in | sign-in page with a return path; the profile opens again | tests/e2e/test_session.py |
@@ -126,12 +127,34 @@ Follow-up when accepted (P1-29): REG row + failing test for the 319 px case, the
 (300 x 300, domain default) stays valid only for logos/avatars, so it is re-tagged UT-IMG-006 with a 400 x 400 product photo
 through the same catalogue PR. UT-IMG-010 (proposed above) then covers the remaining warnings.
 
-## Team decision needed: web/src/legacy/** (65 tests in 9 files)
+## Tests of the old pages (was: team decision needed)
 
-These test the old pages that P4-12 rewrites in React and deletes (LegacyHome, LegacyPages, adsApi, avatarCrop,
-cutout, emailGate, photoPrep, postText). Options: (a) the team adds short-lived rows (e.g. UT-LEG-001..) that are retired
-with P4-12; (b) the files stay in tests/traceability-baseline.txt until P4-12 deletes them, and P1-25's AC is changed to
-"baseline holds only web/src/legacy/** files, each tagged TODO(P4-12)". Three adsApi/emailGate tests that check error
-mapping are already tagged UT-WEB-002. Behaviour worth keeping as cases for the rewrite: approve/download gating in the
-UI (adsApi "allows Approve only for a current, verified report..." and "blocks both while..."), post text per channel
-(postText, relates to UT-FMT-004), photo shrinking before upload (photoPrep), email code gate (emailGate).
+P4-12 deleted `web/src/legacy/`. The code that is still used moved into the features with its tests: adsApi, cutout
+(features/editor), avatarCrop (features/profile), photoPrep (shared/lib), postText (features/ads). They stay in
+tests/traceability-baseline.txt until the team gives them rows.
+
+## Rows proposed in P2 and P7 (moved here from the pull request)
+
+| ID | Title | Prio | Steps | Expected |
+| --- | --- | --- | --- | --- |
+| IT-APP-001 | No import-time app or engine | P1 | in a fresh interpreter import every `app.*` module except `app.main` | no engine is created and no app is built; `app.db.session` has no `engine`/`SessionLocal` |
+| IT-APP-002 | Dependencies read the serving app | P1 | build two apps with different settings and storages; call /health and an upload on each | each answer uses its own app's settings and storage |
+| IT-APP-003 | Lifespan owns its engine | P2 | start and stop an app built without resources; then one built with resources | the first disposes its engine at shutdown; the second leaves the given engine usable |
+| UT-CFG-001 | Old and prefixed env names | P1 | set `UPLOAD_DIR=/a`; then also `STORAGE_UPLOAD_DIR=/b` | first `settings.storage.upload_dir == "/a"`; with both, `"/b"` |
+| UT-CFG-002 | Every old name still maps | P1 | for each of the 42 names in the pre-P2-02 `Settings`, set its env var | the value appears in exactly one group field |
+| UT-CAT-001 | Catalogue values are the stored strings | P2 | compare each enum member with the values in scene.py, the DB defaults and the schemas | identical sets; `Role.ADMIN == "admin"` |
+| IT-UOW-003 | No email inside a transaction | P1 | sign-up, code and reset emails with a fake sender that looks at the session | no transaction is open when the sender is called |
+| IT-STOR-003 | Copy to the bucket: twice, a damaged row, a wrong object in the bucket | not set | see the title | copied once, verified, reported, nothing deleted |
+| API-IMG-001 | Signed picture links: owner, other user, admin | not set | see the title | 307 with a 5 minute address; 404 for others |
+| IT-BKP-001 | Back up, restore into an empty database | not set | see the title | same rows, indexes, views and bytes; a filled target or a damaged backup is refused |
+| IT-BKP-002 | 90 nightly backups | not set | see the title | 7 days and 4 weeks stay; nothing else in the bucket is touched |
+
+Without an ID yet (P2-14; tagged API-AD-009, SEC-AUTHZ-001, SEC-ERR-001 or LINT-API-014 for now):
+
+| Title | Expected | Status |
+| --- | --- | --- |
+| One error envelope | 401, 403, 404, 405, 413, 422 and 500 all have `error` with code, message, details and request id | proposed |
+| Cursor pages | following `next_cursor` gives every row once, in order; null on the last page; a new row in between repeats nothing | proposed |
+| Bad cursor or parameter | a cursor the API did not make, `offset`, `limit` 0 or 201: 422 | proposed |
+| Foreign cursor | another person's cursor shows only your own rows | proposed |
+| Operation names | every operation has a unique, chosen `operation_id` | proposed |

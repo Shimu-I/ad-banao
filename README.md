@@ -56,7 +56,7 @@ flowchart LR
 | Backend | Python, FastAPI, SQLAlchemy, Pydantic, Alembic (database migrations) |
 | Database | PostgreSQL (Docker locally, Supabase online). SQLite for a quick start without Docker |
 | AI / ML | Google Gemini and Groq for ad text. Pillow draws the ad images on the server. Optional: Cloudflare Workers AI (FLUX) for painted backgrounds, and in-browser background removal with BiRefNet through Transformers.js (turned off by default) |
-| Tools & deployment | pytest, Ruff, mypy, Vitest, Playwright, Selenium, Postman and Newman, GitHub Actions, SonarCloud, Docker, Render |
+| Tools & deployment | pytest, Ruff, mypy, Vitest, Selenium, Postman and Newman, GitHub Actions, SonarCloud, Docker, Render |
 
 Reasons for each choice are in [docs/02-architecture.md](docs/02-architecture.md#technology) and the [decision records](docs/adr/README.md).
 

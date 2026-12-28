@@ -32,20 +32,17 @@ is in the top bar of every signed-in page, and the Create page has a problem-rep
 The app can be installed: `web/public/manifest.webmanifest` and `web/public/icons/`. Its addresses are relative, so it works
 wherever the app is served. There is no service worker yet (P7-11).
 
-Phase P4 rebuilds these as React features on a shared design system and removes `legacy/` (P4-12).
-
 ## Structure
 
 | Folder in `web/src` | Holds | May import |
 | --- | --- | --- |
 | `app/` | Router, providers, error boundary, layout | `shared/`, a feature's `index.ts` |
-| `features/<name>/` | One part of the product: `api.ts` (hooks), `components/`, `routes/`, tests, and `index.ts`, its only public file | itself, `shared/`, another feature's `index.ts`; the old folders until P4-12 |
+| `features/<name>/` | One part of the product: `api.ts` (hooks), `components/`, `routes/`, tests, and `index.ts`, its only public file | itself, `shared/`, another feature's `index.ts` |
 | `shared/` | `ui/` (design system), `api/` (client, errors, CSRF), `lib/`, `i18n/`, `testing/` (helpers for tests) | `shared/` |
-| `components/`, `legacy/`, `pages/` | Old code, replaced page by page (P4-07 to P4-12); `legacy/shell.css` holds what the old pages share | anything |
 
-A feature lists its pages in `routes/index.ts`; `app/router.tsx` puts the lists together. The home,
-sign-in, brands, products, ads, admin and create pages are new (the create page keeps its old styles until P4-12); the other routes still load the old pages. `api.ts` and `components/` appear in a feature with its first hook or component. Decision record:
-[ADR 0038](adr/0038-frontend-structure-and-eslint.md).
+A feature lists its pages in `routes/index.ts`; `app/router.tsx` puts the lists together. ESLint reports a file in any other
+folder of `src` that imports from these. `api.ts` and `components/` appear in a feature with its first hook or component.
+Decision record: [ADR 0038](adr/0038-frontend-structure-and-eslint.md).
 
 ### Calling the API
 
@@ -140,8 +137,8 @@ Result colours, used everywhere:
 
 ## Design system
 
-Cream background, deep green brand colour, DM Sans for all text and Noto Sans Bengali for Bangla. New pages use only what is
-below; the old pages keep their own styles and fonts until they are replaced. Decision record:
+Cream background, deep green brand colour, DM Sans for all text and Noto Sans Bengali for Bangla. Pages use only what is
+below. Decision record:
 [ADR 0039](adr/0039-design-system-on-native-elements.md).
 
 ### Tokens

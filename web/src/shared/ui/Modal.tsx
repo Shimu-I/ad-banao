@@ -21,6 +21,7 @@ export interface ModalProps {
   children?: ReactNode;
   /** The buttons at the bottom, the main one last. */
   footer?: ReactNode;
+  "data-testid"?: string;
 }
 
 /**
@@ -39,6 +40,7 @@ function OpenModal({
   children,
   footer,
   className,
+  "data-testid": testId,
 }: Omit<ModalProps, "open"> & { className: string }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
@@ -55,6 +57,7 @@ function OpenModal({
   return (
     <dialog
       ref={ref}
+      data-testid={testId}
       closedby={holdsInput ? "closerequest" : "any"}
       aria-labelledby={`${id}-title`}
       aria-describedby={description ? `${id}-description` : undefined}

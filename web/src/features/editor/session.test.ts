@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Ad } from "@/legacy/pages/adsApi";
+import type { Ad } from "./adsApi";
 import { testSpec } from "./testing/spec";
 import { makeSession } from "./session";
 
