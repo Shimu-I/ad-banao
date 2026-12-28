@@ -85,13 +85,12 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class Client:
-    """One browser-like client with its own cookies; it follows redirects only when asked to."""
+    """One browser-like client with its own cookies; it shows redirects instead of following them."""
 
-    def __init__(self, base: str, *, follow_redirects: bool = False) -> None:
+    def __init__(self, base: str) -> None:
         """Keep the base address and start an empty cookie jar."""
         self.base = base
-        extra: list[urllib.request.BaseHandler] = [] if follow_redirects else [NoRedirect()]
-        self.opener = csrf_opener(http.cookiejar.CookieJar(LocalhostIsSecure()), *extra)
+        self.opener = csrf_opener(http.cookiejar.CookieJar(LocalhostIsSecure()), NoRedirect())
 
     def request(self, method: str, path: str, body: object = None, upload: tuple[bytes, str] | None = None) -> Response:
         """Send a JSON body or an upload (raw body and content type); status 0 when nothing answered."""
@@ -230,11 +229,13 @@ class Stack:
 def check_basics(report: Report, stack: Stack, base: str) -> None:
     """Pages, health, the error format, the user the process runs as, and the migrations."""
     client = Client(base)
-    pages = Client(base, follow_redirects=True)  # like `curl -L`: the old pages may forward to the React app
-    report.check("the home page is served", "<html" in pages.request("GET", "/").text.lower())
-    report.check("the admin sign-in page is served", "<html" in pages.request("GET", "/admin-login.html").text.lower())
-    profile = client.request("GET", "/profile.html").status
-    report.check("a signed-out profile page redirects", profile == HTTPStatus.TEMPORARY_REDIRECT, profile)
+    for name, path in (("home", "/"), ("admin sign-in", "/admin-login"), ("profile", "/profile")):
+        page = client.request("GET", path)
+        served = page.status == HTTPStatus.OK and "<html" in page.text.lower()
+        report.check(f"the {name} page is served", served, page.status)
+    moved = client.request("GET", "/next/profile")
+    leads = moved.status == HTTPStatus.PERMANENT_REDIRECT and moved.headers.get("location") == "/profile"
+    report.check("an address under /next/ leads to the page", leads, moved.status)
     health = client.request("GET", "/health")
     report.check("health says production", health.json().get("environment") == "production", health.text)
     ready = client.request("GET", "/health/ready")
