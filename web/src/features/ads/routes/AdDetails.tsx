@@ -18,7 +18,7 @@ import { StatusChip } from "../components/StatusChip";
 import { postOf } from "../post";
 import type { PlatformId } from "../postText";
 
-/** The page of one ad at /next/ads/7: its picture, checks and history, and the way to approve, download and share it. */
+/** The page of one ad at /ads/7: its picture, checks and history, and the way to approve, download and share it. */
 export function AdDetails() {
   const { t } = useTranslation();
   const id = Number(useParams({ strict: false, select: (params) => (params as { adId?: string }).adId }));
@@ -26,7 +26,7 @@ export function AdDetails() {
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6" data-testid="ad-page">
       <a
-        href="/next/dashboard"
+        href="/dashboard"
         className="flex min-h-touch items-center gap-2 self-start font-medium text-outline hover:underline"
         data-testid="back-to-ads"
       >
@@ -95,7 +95,7 @@ function Details({ ad }: { ad: Ad }) {
           </div>
           <ExportButtons ad={ad} check={check} text={pending ? null : text} heading={heading} />
           <a
-            href={`/next/create?ad=${String(ad.id)}`}
+            href={`/create?ad=${String(ad.id)}`}
             className={buttonStyles({ variant: "ghost", className: "self-start" })}
             data-testid="edit-ad"
           >

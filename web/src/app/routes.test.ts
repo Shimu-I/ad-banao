@@ -17,7 +17,6 @@ const ADDRESSES = [
   "/create",
   "/dashboard",
   "/forgot",
-  "/hero-preview",
   "/privacy",
   "/products",
   "/profile",

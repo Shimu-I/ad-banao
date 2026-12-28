@@ -63,7 +63,7 @@ export function SignIn() {
           data-testid="signin-password"
           {...register("password")}
         />
-        <TextLink href="/next/forgot" className="self-end" data-testid="signin-forgot">
+        <TextLink href="/forgot" className="self-end" data-testid="signin-forgot">
           {t("auth.fg")}
         </TextLink>
         <Notice tone="error" data-testid="signin-error">
@@ -80,7 +80,7 @@ export function SignIn() {
         </TextLink>
       </p>
       <p className="text-center text-caption">
-        <TextLink href="/next/">{t("auth.skip")}</TextLink>
+        <TextLink href="/">{t("auth.skip")}</TextLink>
       </p>
     </AuthLayout>
   );

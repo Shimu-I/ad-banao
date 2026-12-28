@@ -19,7 +19,7 @@ const LINKS = [
 
 const signOut = async () => {
   await logout().catch(() => undefined); // offline: signed out on this device all the same
-  go("/next/");
+  go("/");
 };
 
 /** The top bar of the signed-in pages with the page under it. Pages ask for it with `framed` in their route. */
@@ -36,7 +36,7 @@ export function AppFrame() {
     <div className="min-h-[calc(100dvh/var(--z,1))] bg-canvas font-sans text-body text-fg">
       <header className="sticky top-0 z-40 border-b border-line bg-canvas" style={{ viewTransitionName: "app-header" }}>
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-2 px-4 py-1">
-          <a href="/next/" className="flex min-h-touch items-center gap-2 text-lead font-semibold">
+          <a href="/" className="flex min-h-touch items-center gap-2 text-lead font-semibold">
             <span
               aria-hidden="true"
               className="flex size-8 items-center justify-center rounded-control bg-brand text-on-brand"
@@ -54,7 +54,7 @@ export function AppFrame() {
               return (
                 <a
                   key={path}
-                  href={`/next${path}`}
+                  href={path}
                   data-testid={`nav-${path.slice(1)}`}
                   aria-current={here ? "page" : undefined}
                   className={cn(

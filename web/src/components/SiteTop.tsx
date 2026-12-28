@@ -41,7 +41,7 @@ export function SiteTop({ backLabel, lang, onLang }: SiteTopProps) {
 
   return (
     <header className="legal-top has-lang">
-      <a className="legal-brand" href="/next/" aria-label={t("auth.home")}>
+      <a className="legal-brand" href="/" aria-label={t("auth.home")}>
         <span className="legal-logo" aria-hidden="true" />
         AdBanao
       </a>
@@ -58,7 +58,7 @@ export function SiteTop({ backLabel, lang, onLang }: SiteTopProps) {
         <button type="button" className="legal-theme" onClick={flip} aria-label={t("aria.theme")}>
           <SunMoon />
         </button>
-        <a href="/next/">{backLabel}</a>
+        <a href="/">{backLabel}</a>
       </div>
     </header>
   );

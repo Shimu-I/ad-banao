@@ -4,7 +4,7 @@
 # (default ~/.cache/adbanao-web-linux/web; outside, because oxlint skips git-ignored folders), installs Linux packages
 # there once (again when package-lock.json changes), then runs the command in that copy. A `reports` link next to the
 # copy points at the repository's reports/ (coverage lands in reports/web-coverage) and a `tests` link at tests/ (Newman).
-# `sh scripts/web_linux.sh build` also copies the built dist/ back to web/dist, which the API serves under /next/;
+# `sh scripts/web_linux.sh build` also copies the built dist/ back to web/dist, which the API serves at /;
 # `sh scripts/web_linux.sh format` runs Prettier and copies the formatted src/ back to web/src.
 # `sh scripts/web_linux.sh gen:api` writes the API types from tests/contract/openapi.json to web/src/shared/api/schema.d.ts.
 # web/node_modules is never touched, so the Windows setup keeps working.

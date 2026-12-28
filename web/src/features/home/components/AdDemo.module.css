@@ -189,7 +189,7 @@
 /* The panjabi ad is a finished picture with places for the words. */
 .ad[data-art="panjabi"] {
   aspect-ratio: 1;
-  background: #fcf4e2 url("/next/img/2b83a33c0a.jpg") center / 100% 100% no-repeat;
+  background: #fcf4e2 url("/img/2b83a33c0a.jpg") center / 100% 100% no-repeat;
   color: #0b3b20;
 }
 .ad[data-art="panjabi"] .name {

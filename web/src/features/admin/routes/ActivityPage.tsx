@@ -11,7 +11,7 @@ import { Loaded } from "../components/Loaded";
 import { Pager } from "../components/Pager";
 import { PeriodPicker } from "../components/PeriodPicker";
 
-/** The activity log at /next/admin/activity: who did what, by period, kind and person. */
+/** The activity log at /admin/activity: who did what, by period, kind and person. */
 export function ActivityPage() {
   const { t } = useTranslation();
   const open = useOpen();

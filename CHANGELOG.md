@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed (P4-12)
+- The app is served at `/` instead of `/next/`. Links to the old addresses, also emailed ones, lead to the new ones. The addresses of the first pages (`/profile.html`, `/admin.html`, ...) are gone.
+
+### Removed (P4-12)
+- The second hero at `/next/hero-preview` and the copy of the first home page.
+
 ### Added (P4-10)
 - Every page of the admin console has its own address (`/next/admin/users`, `/next/admin/users/<id>`, `/next/admin/activity`, ...), and its filters are part of it. Each chart can be shown as a table.
 - `GET /admin/session` says whether this session may use the admin console.

@@ -33,7 +33,7 @@ def test_sign_up_waits_for_the_emailed_code(driver, base_url, stack, new_email_a
     dashboard.wait_loaded()
     steps.shot("dashboard, email already confirmed")
 
-    assert "/next/dashboard" in driver.current_url
+    assert "/dashboard" in driver.current_url
     assert not dashboard.shown("email-gate")
     assert dashboard.account_name() == new_email_address.split("@")[0]
 
@@ -52,9 +52,9 @@ def test_sign_in_and_sign_out(driver, base_url, stack, steps):
 
     dashboard.sign_out()
     steps.shot("signed out, home")
-    assert driver.current_url.split("#")[0].endswith("/next/")
+    assert driver.current_url.split("#")[0] == f"{base_url}/"
     dashboard.open()
-    dashboard.wait().until(ec.url_contains("/next/signin"))
+    dashboard.wait().until(ec.url_contains("/signin"))
     steps.shot("dashboard asks to sign in")
 
 

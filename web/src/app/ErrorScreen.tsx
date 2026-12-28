@@ -28,7 +28,7 @@ export function ErrorScreen({ error }: ErrorScreenProps) {
           >
             {t("error.reload")}
           </button>
-          <a href="/next/" className="underline">
+          <a href="/" className="underline">
             AdBanao
           </a>
         </p>

@@ -33,6 +33,6 @@ describe("the frame around the signed-in pages", () => {
     await userEvent.click(screen.getByTestId("avatar"));
     await userEvent.click(screen.getByTestId("sign-out"));
     expect(calls.map(({ call }) => call)).toContain("POST /auth/logout");
-    expect(opened).toEqual(["/next/"]);
+    expect(opened).toEqual(["/"]);
   });
 });

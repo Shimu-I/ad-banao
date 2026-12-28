@@ -1,4 +1,4 @@
-"""Sign in and sign up (/next/signin, /next/signup)."""
+"""Sign in and sign up (/signin, /signup)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ class SignUpPage(Page):
 
     def sign_up(self, email: str, password: str) -> None:
         """Fill and send the sign-up form."""
-        self.driver.get(f"{self.base_url}/next/signup")
+        self.driver.get(f"{self.base_url}/signup")
         self.type("signup-email", email)
         self.type("signup-password", password)
         self.click("signup-terms")
@@ -31,7 +31,7 @@ class SignUpPage(Page):
 
     def sign_in(self, email: str, password: str) -> None:
         """Fill and send the sign-in form."""
-        self.driver.get(f"{self.base_url}/next/signin")
+        self.driver.get(f"{self.base_url}/signin")
         self.submit_sign_in(email, password)
 
     def submit_sign_in(self, email: str, password: str) -> None:
@@ -56,5 +56,5 @@ class SignUpPage(Page):
 
     def wait_until_done(self) -> None:
         """Signed in and on the dashboard: the header's avatar shows a letter instead of "?"."""
-        self.wait().until(ec.url_contains("/next/dashboard"))
+        self.wait().until(ec.url_contains("/dashboard"))
         self.wait().until(lambda d: d.find_element(*tid("avatar")).text.strip() not in ("", "?"))

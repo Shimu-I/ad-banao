@@ -22,12 +22,12 @@ return [...document.querySelectorAll('*')].flatMap(element => [null, '::before',
 
 
 def test_a_browser_accepts_the_manifest_and_its_icons(driver, base_url):
-    driver.get(f"{base_url}/next/")
+    driver.get(f"{base_url}/")
     answer = driver.execute_cdp_cmd("Page.getAppManifest", {})
-    assert answer["url"] == f"{base_url}/next/manifest.webmanifest"
+    assert answer["url"] == f"{base_url}/manifest.webmanifest"
     assert answer["errors"] == []
     manifest = json.loads(answer["data"])
-    assert urljoin(answer["url"], manifest["start_url"]) == f"{base_url}/next/dashboard"
+    assert urljoin(answer["url"], manifest["start_url"]) == f"{base_url}/dashboard"
     assert manifest["display"] == "standalone"
     for icon in manifest["icons"]:
         served = httpx.get(urljoin(answer["url"], icon["src"]))
@@ -37,7 +37,7 @@ def test_a_browser_accepts_the_manifest_and_its_icons(driver, base_url):
 @pytest.mark.mobile
 @pytest.mark.usefixtures("user")
 def test_nothing_moves_for_people_who_ask_for_less_motion(driver, base_url):
-    driver.get(f"{base_url}/next/")
+    driver.get(f"{base_url}/")
     Page(driver, base_url).wait().until(lambda d: d.execute_script("return !!document.querySelector('h1')"))
     assert driver.execute_script(STILL_MOVING) != [], "the page moves by itself, or this test sees nothing"
     driver.execute_cdp_cmd(
@@ -45,7 +45,7 @@ def test_nothing_moves_for_people_who_ask_for_less_motion(driver, base_url):
     )
     assert driver.execute_script(STILL_MOVING) == []
     for path in ("dashboard", "profile"):
-        driver.get(f"{base_url}/next/{path}")
+        driver.get(f"{base_url}/{path}")
         Page(driver, base_url).wait().until(lambda d: d.execute_script("return !!document.querySelector('h1')"))
         assert driver.execute_script(STILL_MOVING) == [], path
     CreatePage(driver, base_url).open()
@@ -56,10 +56,10 @@ def test_nothing_moves_for_people_who_ask_for_less_motion(driver, base_url):
 @pytest.mark.usefixtures("user")
 def test_the_name_of_the_app_and_the_buttons_of_the_top_bar_do_not_overlap(driver, base_url):
     for path in ("dashboard", "create", "profile"):
-        driver.get(f"{base_url}/next/{path}")
+        driver.get(f"{base_url}/{path}")
         Page(driver, base_url).wait().until(lambda d: d.find_elements(*tid("lang-toggle")))
         gap = driver.execute_script("""
-          const brand = document.querySelector('header a[href="/next/"], header a');
+          const brand = document.querySelector('header a[href="/"], header a');
           const right = Math.max(...[brand, ...brand.querySelectorAll('*')].map(e => e.getBoundingClientRect().right));
           return document.querySelector('[data-testid="lang-toggle"]').getBoundingClientRect().left - right;
         """)

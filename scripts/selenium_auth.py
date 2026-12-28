@@ -57,7 +57,7 @@ def type_into(name: str, text: str) -> None:
 
 try:
     # sign up with a bad email first: the form must explain it
-    driver.get(f"{WEB}/next/signup")
+    driver.get(f"{WEB}/signup")
     type_into("signup-email", "not-an-email")
     type_into("signup-password", "short")
     driver.find_element(*tid("signup-submit")).click()
@@ -77,7 +77,7 @@ try:
     # sign out through the server, then sign in with a wrong and the right password
     driver.execute_script("fetch('/api/v1/auth/logout',{method:'POST',credentials:'include'})")
     time.sleep(1)
-    driver.get(f"{WEB}/next/signin")
+    driver.get(f"{WEB}/signin")
     type_into("signin-email", email)
     type_into("signin-password", "wrong-pass-1")
     driver.find_element(*tid("signin-submit")).click()

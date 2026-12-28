@@ -1,4 +1,4 @@
-"""The brands and products pages (/next/brands, /next/products): cards, the form at the side, archive and restore."""
+"""The brands and products pages (/brands, /products): cards, the form at the side, archive and restore."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ class CollectionPage(Page):
 
     def open(self, kind: str) -> CollectionPage:
         """Go to "brands" or "products"."""
-        self.driver.get(f"{self.base_url}/next/{kind}")
+        self.driver.get(f"{self.base_url}/{kind}")
         self.visible("record-add")
         return self
 

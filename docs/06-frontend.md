@@ -6,11 +6,12 @@ The web app: what runs today, the rules every page follows, the design system an
 
 | App | Where | Served at |
 | --- | --- | --- |
-| React app (`web/`) | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Router | `/next/` by the API (built into the Docker image); `npm run dev` on http://localhost:5174 locally, proxying `/api` to :8000 |
+| React app (`web/`) | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Router | `/` by the API (built into the Docker image); `npm run dev` on http://localhost:5174 locally, proxying `/api` to :8000 |
 
-The React app is the whole front end. The old page addresses (`/`, `/index.html`, `/profile.html`, ...) redirect to the pages below:
+The React app is the whole front end, served at `/`. An address that begins with `/next/`, as every page did before P4-12, leads to the
+same page without it. The API answers under `/api/`; an unknown address there is a JSON error, not a page.
 
-| Route under `/next` | Page |
+| Route | Page |
 | --- | --- |
 | `/` | Home |
 | `/signin`, `/signup`, `/verify-email` | Sign in, sign up with the emailed code, confirm the address of an older account |
@@ -29,7 +30,7 @@ is in the top bar of every signed-in page, and the Create page has a problem-rep
 ([features/report-a-problem.md](features/report-a-problem.md)).
 
 The app can be installed: `web/public/manifest.webmanifest` and `web/public/icons/`. Its addresses are relative, so it works
-at `/next/` and at `/`. There is no service worker yet (P7-11).
+wherever the app is served. There is no service worker yet (P7-11).
 
 Phase P4 rebuilds these as React features on a shared design system and removes `legacy/` (P4-12).
 

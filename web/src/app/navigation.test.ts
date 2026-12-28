@@ -24,13 +24,13 @@ describe("links between pages", () => {
 
   it("[UT-WEB-004] a plain click hands the whole address to the router", () => {
     const click = new MouseEvent("click", { bubbles: true, cancelable: true });
-    link("/next/create?ad=3#x").dispatchEvent(click);
-    expect(push).toHaveBeenCalledExactlyOnceWith("/next/create?ad=3#x");
+    link("/create?ad=3#x").dispatchEvent(click);
+    expect(push).toHaveBeenCalledExactlyOnceWith("/create?ad=3#x");
     expect(click.defaultPrevented).toBe(true);
   });
 
   it("[UT-WEB-004] pointing at a link fetches its page once", () => {
-    const a = link("/next/terms");
+    const a = link("/terms");
     a.dispatchEvent(new Event("pointerover", { bubbles: true }));
     a.dispatchEvent(new Event("pointerover", { bubbles: true }));
     expect(preloadRoute).toHaveBeenCalledExactlyOnceWith({ to: "/terms" });

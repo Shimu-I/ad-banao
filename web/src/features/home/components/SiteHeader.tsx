@@ -53,7 +53,7 @@ export function SiteHeader() {
   return (
     <header ref={bar} className={styles.bar}>
       <div className={styles.row}>
-        <a href="/next/" className={styles.brand} aria-label="AdBanao">
+        <a href="/" className={styles.brand} aria-label="AdBanao">
           <span className={styles.logo} aria-hidden="true" />
           <span className={cn(user && styles.wide)}>AdBanao</span>
         </a>
@@ -66,7 +66,7 @@ export function SiteHeader() {
           {user ? (
             <>
               <a
-                href="/next/dashboard"
+                href="/dashboard"
                 className={cn(buttonStyles({ variant: "secondary" }), styles.wide)}
                 data-testid="dashboard-link"
               >
@@ -77,10 +77,10 @@ export function SiteHeader() {
             </>
           ) : (
             <>
-              <a href="/next/signin" className={cn(buttonStyles({ variant: "ghost" }), styles.wide)}>
+              <a href="/signin" className={cn(buttonStyles({ variant: "ghost" }), styles.wide)}>
                 {t("signin")}
               </a>
-              <a href="/next/signup" className={cn(buttonStyles(), styles.wide)}>
+              <a href="/signup" className={cn(buttonStyles(), styles.wide)}>
                 {t("getStarted")}
                 <ArrowRight aria-hidden="true" className="size-4" />
               </a>
@@ -102,8 +102,8 @@ export function SiteHeader() {
         {sections}
         {user ? (
           <>
-            <a href="/next/dashboard">{t("dash")}</a>
-            <a href="/next/profile">{t("home.profile")}</a>
+            <a href="/dashboard">{t("dash")}</a>
+            <a href="/profile">{t("home.profile")}</a>
             <button
               type="button"
               onClick={() => {
@@ -116,8 +116,8 @@ export function SiteHeader() {
           </>
         ) : (
           <>
-            <a href="/next/signin">{t("signin")}</a>
-            <a href="/next/signup">{t("getStarted")}</a>
+            <a href="/signin">{t("signin")}</a>
+            <a href="/signup">{t("getStarted")}</a>
           </>
         )}
       </nav>

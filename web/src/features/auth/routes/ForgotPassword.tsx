@@ -25,7 +25,7 @@ export function ForgotPassword() {
   });
   const back = (
     <p className="text-center">
-      <TextLink href="/next/signin">{t("pw.back")}</TextLink>
+      <TextLink href="/signin">{t("pw.back")}</TextLink>
     </p>
   );
 

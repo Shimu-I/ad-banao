@@ -1,4 +1,4 @@
-"""The dashboard at /next/dashboard: the gallery of saved ads, its filters, the account menu."""
+"""The dashboard at /dashboard: the gallery of saved ads, its filters, the account menu."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ class DashboardPage(Page):
 
     def open(self) -> DashboardPage:
         """Go to the dashboard."""
-        self.driver.get(f"{self.base_url}/next/dashboard")
+        self.driver.get(f"{self.base_url}/dashboard")
         return self
 
     def wait_loaded(self) -> DashboardPage:
@@ -31,13 +31,13 @@ class DashboardPage(Page):
         if not self.driver.find_element(*tid("sign-out")).is_displayed():
             self.click("avatar")
         self.click("sign-out")
-        self.wait().until(lambda d: "/next/dashboard" not in d.current_url)
+        self.wait().until(lambda d: "/dashboard" not in d.current_url)
 
     def open_latest_ad(self) -> None:
         """Open the newest ad in the editor, through its own page."""
         self.click("ad-card")
         self.click("edit-ad")
-        self.wait().until(ec.url_contains("/next/create?ad="))
+        self.wait().until(ec.url_contains("/create?ad="))
 
     def wait_cards(self, count: int) -> None:
         """Wait until this many ads are listed."""

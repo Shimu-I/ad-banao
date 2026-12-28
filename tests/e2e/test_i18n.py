@@ -24,8 +24,8 @@ return found;
 BANGLA = r"[ঀ-৿]"
 ADMIN_PAGES = ["", "/users", "/activity", "/analytics", "/notifications", "/reports"]
 PAGES_WITH_SWITCH = [
-    *["/next/", "/next/dashboard", "/next/brands", "/next/products", "/next/create", "/next/profile"],
-    *[f"/next/admin{page}" for page in ADMIN_PAGES],
+    *["/", "/dashboard", "/brands", "/products", "/create", "/profile"],
+    *[f"/admin{page}" for page in ADMIN_PAGES],
 ]
 
 
@@ -63,5 +63,5 @@ def test_no_untranslated_keys_in_either_language(driver, base_url, stack, steps)
     for path in PAGES_WITH_SWITCH:
         driver.get(f"{base_url}{path}")
         _check_both_languages(page, steps, path)
-    driver.get(f"{base_url}/next/admin-login")
-    _check_both_languages(page, steps, "/next/admin-login")
+    driver.get(f"{base_url}/admin-login")
+    _check_both_languages(page, steps, "/admin-login")

@@ -229,7 +229,7 @@ def verify_code(body: EmailCode, auth: Auth, user: User = SignedIn) -> UserRead:
 )
 def verify_link(auth: Auth, token: str = Query(max_length=200)) -> RedirectResponse:
     """Confirm the address from the emailed link (works once, for 30 minutes, without signing in)."""
-    page = "/next/dashboard?verified=1" if auth.confirm_email_link(token) else "/next/?email_link=invalid"
+    page = "/dashboard?verified=1" if auth.confirm_email_link(token) else "/?email_link=invalid"
     return RedirectResponse(page, status_code=303)
 
 

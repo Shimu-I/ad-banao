@@ -59,7 +59,7 @@ if (-not $up) { Write-Host "API did not start. See .run-logs\api.err"; Stop-Proc
 $email = & $py -c "import sys;sys.path.insert(0,'scripts');import _admin_creds as c;print(c.load()[0])"
 Write-Host "`nAdBanao is running. Use ONLY these links (127.0.0.1):"
 Write-Host "  App:    http://${h}:8000/"
-Write-Host "  Admin:  http://${h}:8000/next/admin-login"
+Write-Host "  Admin:  http://${h}:8000/admin-login"
 Write-Host "  Email:  $email"
 Write-Host "  Password and secret word: in .env (ADBANAO_ADMIN_PASSWORD, ADBANAO_ADMIN_SECRET)"
 Write-Host "Press Ctrl+C or close this window to stop."

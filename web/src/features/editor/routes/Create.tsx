@@ -51,7 +51,7 @@ function remember(key: string, value: string): void {
   }
 }
 
-/** The ad maker at /next/create: product form, the ad and its editor, its checks, Approve and Download. */
+/** The ad maker at /create: product form, the ad and its editor, its checks, Approve and Download. */
 export function Create() {
   return <RenderSpecGate>{(spec) => <CreatePage spec={spec} />}</RenderSpecGate>;
 }
@@ -115,7 +115,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
     logout()
       .catch(() => {})
       .finally(() => {
-        go("/next/signin");
+        go("/signin");
       });
   const switchTheme = () => {
     const next = theme === "dark" ? "light" : "dark";

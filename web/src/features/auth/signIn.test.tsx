@@ -31,7 +31,7 @@ describe("sign in", () => {
     await type("signin-email", " rina@example.com ");
     await type("signin-password", "blue-River-42{Enter}");
     await waitFor(() => {
-      expect(opened).toEqual(["/next/create?ad=3"]);
+      expect(opened).toEqual(["/create?ad=3"]);
     });
     expect(calls).toEqual([
       { call: "POST /auth/login", body: { email: "rina@example.com", password: "blue-River-42" } },
@@ -86,7 +86,7 @@ describe("sign in", () => {
 
   it("speaks Bangla when asked, keeps the page wanted on the way to sign-up, and shows the password", async () => {
     await renderPage(SignIn, "/?next=%2Fcreate");
-    expect(screen.getByTestId("signin-to-signup")).toHaveAttribute("href", "/next/signup?next=%2Fcreate");
+    expect(screen.getByTestId("signin-to-signup")).toHaveAttribute("href", "/signup?next=%2Fcreate");
     await userEvent.click(screen.getByRole("button", { name: "Show password" }));
     expect(screen.getByTestId("signin-password")).toHaveAttribute("type", "text");
     await click("lang-toggle");
@@ -117,7 +117,7 @@ describe("admin sign in", () => {
     await type("admin-secret", "owl");
     await click("admin-signin");
     await waitFor(() => {
-      expect(opened).toEqual(["/next/admin"]);
+      expect(opened).toEqual(["/admin"]);
     });
     expect(calls[0].body).toEqual({ email: "boss@example.com", password: "blue-River-42", secret_word: "owl" });
   });

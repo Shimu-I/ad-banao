@@ -323,7 +323,7 @@ class AuthService:
             token = one_time_links.issue_link(uow.session, user, otc.RESET_LINK, now)
             uow.record(DomainEvent(events.PASSWORD_RESET_REQUESTED, user.id))
             uow.commit()
-        link = f"{base_url.rstrip('/')}/next/reset?token={token}"
+        link = f"{base_url.rstrip('/')}/reset?token={token}"
         self._deliver("reset link", email, *mail_templates.password_reset_email(link, otc.LINK_MINUTES))
 
     def reset_password(self, command: ResetPasswordRequest) -> None:

@@ -87,7 +87,7 @@ Open these links. Always type **`127.0.0.1`**, never `localhost`:
 | --- | --- |
 | The app | http://127.0.0.1:8000/ |
 | API test page | http://127.0.0.1:8000/docs |
-| Admin sign in | http://127.0.0.1:8000/next/admin-login (email, password and secret word are in your `.env`) |
+| Admin sign in | http://127.0.0.1:8000/admin-login (email, password and secret word are in your `.env`) |
 
 To stop everything if it is stuck: `./stop-adbanao.sh` (Windows: `.\stop-adbanao.ps1`).
 
@@ -97,7 +97,7 @@ Linux: `./apply-fix.sh --sqlite` then `./start-adbanao.sh`  ·  Windows: `.\appl
 
 ### See the new React pages
 
-The React app lives in `web/`. The API serves it at `/next/` once it is built.
+The React app lives in `web/`. The API serves it at `/` once it is built.
 
 ```
 cd web
@@ -106,7 +106,7 @@ npm run build
 cd ..
 ```
 
-Start AdBanao again (step above), then open **http://127.0.0.1:8000/next/**.
+Start AdBanao again (step above), then open **http://127.0.0.1:8000/**.
 
 ### Run it exactly like the live site (Docker image)
 

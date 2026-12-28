@@ -1,4 +1,4 @@
-"""The home page at /next/: header with the account menu once signed in."""
+"""The home page at /: header with the account menu once signed in."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ class HomePage(Page):
 
     def open(self, fragment: str = "") -> HomePage:
         """Go to the home page (optionally at one of its sections, such as #faq)."""
-        self.driver.get(f"{self.base_url}/next/{fragment}")
+        self.driver.get(f"{self.base_url}/{fragment}")
         return self
 
     def account_name(self) -> str:
@@ -26,11 +26,11 @@ class HomePage(Page):
 
         Signing in opens the dashboard by itself; then there is nothing to follow.
         """
-        if "/next/dashboard" in self.driver.current_url:
+        if "/dashboard" in self.driver.current_url:
             return
         if self.shown("dashboard-link"):
             self.click("dashboard-link")
         else:
             self.click("avatar")
             self.click("menu-dashboard")
-        self.wait().until(ec.url_contains("/next/dashboard"))
+        self.wait().until(ec.url_contains("/dashboard"))

@@ -14,9 +14,9 @@ import { ReportsPage } from "./routes/ReportsPage";
 import { messageSchema } from "./schemas";
 import { daysAgo, event, numbered, REPORT, RINA, RINA_DETAIL, watchQueries } from "./testing/records";
 
-const ACTIVITY = "/next/admin/activity";
-const MESSAGES = "/next/admin/notifications";
-const REPORTS = "/next/admin/reports";
+const ACTIVITY = "/admin/activity";
+const MESSAGES = "/admin/notifications";
+const REPORTS = "/admin/reports";
 const sentPage = (items: object[], next_cursor: string | null = null): Answer => [200, { items, next_cursor }];
 const reports = (open: number, items: object[], next_cursor: string | null = null): Answer => [
   200,

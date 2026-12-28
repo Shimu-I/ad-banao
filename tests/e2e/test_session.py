@@ -14,11 +14,11 @@ def test_an_ended_session_asks_to_sign_in_and_returns_to_the_same_page(driver, b
     DashboardPage(driver, base_url).wait_loaded()
 
     driver.delete_cookie("adbanao_session")  # what the browser does when the session is over
-    driver.get(f"{base_url}/next/profile")
-    page.wait().until(ec.url_contains("/next/signin?next="))
+    driver.get(f"{base_url}/profile")
+    page.wait().until(ec.url_contains("/signin?next="))
     steps.shot("asked to sign in again")
     page.submit_sign_in(account.email, account.password)
-    page.wait().until(ec.url_contains("/next/profile"))
+    page.wait().until(ec.url_to_be(f"{base_url}/profile"))
     steps.shot("back on the page that was wanted")
 
-    assert driver.current_url == f"{base_url}/next/profile"
+    assert driver.current_url == f"{base_url}/profile"

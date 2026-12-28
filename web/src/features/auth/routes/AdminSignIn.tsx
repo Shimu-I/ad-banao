@@ -75,7 +75,7 @@ export function AdminSignIn() {
         </Button>
       </form>
       <p className="text-center">
-        <TextLink href="/next/signin">{t("auth.admin.normal")}</TextLink>
+        <TextLink href="/signin">{t("auth.admin.normal")}</TextLink>
       </p>
       <p className="text-center text-caption text-fg-soft">{t("auth.admin.note")}</p>
     </AuthLayout>

@@ -112,7 +112,7 @@ afterEach(() => {
 });
 
 async function openPage(search = "") {
-  history.replaceState(null, "", `/next/create${search}`);
+  history.replaceState(null, "", `/create${search}`);
   render(
     <QueryClientProvider client={queryClient}>
       <Create />

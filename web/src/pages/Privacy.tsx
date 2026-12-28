@@ -62,5 +62,5 @@ const text: Record<"en" | "bn", LegalText> = {
 };
 
 export function Privacy() {
-  return <LegalPage text={text} otherHref="/next/terms" />;
+  return <LegalPage text={text} otherHref="/terms" />;
 }

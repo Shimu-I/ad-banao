@@ -59,7 +59,7 @@ describe("sign up", () => {
 
     await click("signup-code-submit");
     await waitFor(() => {
-      expect(opened).toEqual(["/next/dashboard"]);
+      expect(opened).toEqual(["/dashboard"]);
     });
     expect(knownUser()).toEqual(USER);
     expect(screen.getByText("Email confirmed. You can create ads now.")).toBeInTheDocument();
@@ -70,7 +70,7 @@ describe("sign up", () => {
     const opened = await renderPage(SignUp, "/?next=%2Fcreate");
     await fill("mita@gmail.com");
     await waitFor(() => {
-      expect(opened).toEqual(["/next/create"]);
+      expect(opened).toEqual(["/create"]);
     });
   });
 

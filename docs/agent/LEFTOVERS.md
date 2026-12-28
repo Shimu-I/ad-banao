@@ -602,7 +602,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - P4-11 can add the new e2e test (ended session, return to the same page) to the catalogue; its row is proposed in P1-25-proposed-cases.md.
 
 ## P4-05 Home
-- pages/hero-new and /hero-preview (a second hero, not used by the home page) stay until the user decides; so does pages/home-archive.
 - What the sample ad checks (price, claims, typos) is a small copy for show; the real checks are the server's.
 - The example pictures in web/public/img keep their hashed names; P4-06 deletes the backgrounds the render spec replaces.
 - Terms and Privacy are wider than the window at 1920 px (scroll width 2160), as before; they are rebuilt with P4-12.
@@ -656,5 +655,9 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Saving another language in the profile does not switch the page; the switch in the top bar does. A toast on screen keeps the language it was made in.
 - The numbers of the home page's examples carry the name of the example as a tooltip, not in the number: home.test.tsx expects the bare name.
 - The manifest has no service worker, so there is no offline page and some browsers show no install button (P7-11). Installing was not tried on a real phone (P8-13).
-- pages/hero-new still has English in its code; the i18n guard leaves it out, because no page links to it and it waits for the user (P4-05).
-- Existing test edited: tests/e2e/test_i18n.py now switches the language on create and profile too, where it only looked for raw keys; no expected result changed.
+- Existing test edited, approved by the user (2026-12-28): tests/e2e/test_i18n.py now switches the language on create and profile too, where it only looked for raw keys; no expected result changed.
+
+## P4-12 Delete legacy
+- Deleted on the user's word (2026-12-28): pages/hero-new with /hero-preview, and pages/home-archive. Both are in the git history, last at commit 73f06fc.
+- The user approved (2026-12-28): the address in the row of UT-WEB-004, and /next/ to / in the existing tests.
+- /next/<page> leads to /<page> for bookmarks, emailed links and installed apps. It can go once nobody uses it; the user decides.

@@ -35,14 +35,14 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SIZES = [(1920, 935), (1536, 730), (1366, 650), (390, 844)]
 # name, path, who is signed in, must fit one window on a desktop screen
 PAGES = [
-    ("home", "/next/", None, True),
-    ("signin", "/next/signin", None, True),
-    ("signup", "/next/signup", None, True),
-    ("profile", "/next/profile", "rina@demo.adbanao.test", False),
-    ("dashboard", "/next/dashboard", "rina@demo.adbanao.test", False),
-    ("create", "/next/create", "rina@demo.adbanao.test", False),
-    ("admin-login", "/next/admin-login", None, True),
-    ("admin", "/next/admin", "admin", False),
+    ("home", "/", None, True),
+    ("signin", "/signin", None, True),
+    ("signup", "/signup", None, True),
+    ("profile", "/profile", "rina@demo.adbanao.test", False),
+    ("dashboard", "/dashboard", "rina@demo.adbanao.test", False),
+    ("create", "/create", "rina@demo.adbanao.test", False),
+    ("admin-login", "/admin-login", None, True),
+    ("admin", "/admin", "admin", False),
 ]
 # the height of the page and of the window, in screen pixels
 MEASURE = "return {page: document.documentElement.getBoundingClientRect().height, win: innerHeight};"

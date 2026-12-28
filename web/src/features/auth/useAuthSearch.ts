@@ -23,8 +23,8 @@ export function useAuthSearch(fallback?: string): AuthAddress {
   return {
     reason,
     goOn: () => {
-      go(`/next${returnPath(next, fallback)}`);
+      go(returnPath(next, fallback));
     },
-    linkTo: (path) => `/next${path}${next ? `?${new URLSearchParams({ next }).toString()}` : ""}`,
+    linkTo: (path) => `${path}${next ? `?${new URLSearchParams({ next }).toString()}` : ""}`,
   };
 }

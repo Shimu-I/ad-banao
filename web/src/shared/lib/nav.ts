@@ -12,7 +12,7 @@ export function registerNavigator(fn: Go): void {
   goImpl = fn;
 }
 
-/** Open an address of this app (such as "/next/create?ad=3" or "/next/#signin") without reloading the page. */
+/** Open an address of this app (such as "/create?ad=3" or "/#signin") without reloading the page. */
 export function go(to: string): void {
   if (goImpl) goImpl(to);
   else window.location.href = to;
@@ -40,7 +40,9 @@ export function appLinkTarget(a: HTMLAnchorElement | null, e?: MouseEvent): stri
   } catch {
     return null;
   }
-  if (url.origin !== window.location.origin || !url.pathname.startsWith("/next")) return null;
+  // The API and files made in the browser (blob:) share the origin of the app but are not pages of it.
+  if (url.origin !== window.location.origin || !/^https?:$/.test(url.protocol) || url.pathname.startsWith("/api/"))
+    return null;
   // A hash link on the open page: the browser scrolls (or the Home page opens its sign-in screen) by itself.
   if (isSamePage(url)) return url.hash ? null : SAME_PAGE;
   return url.pathname + url.search + url.hash;

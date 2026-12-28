@@ -112,7 +112,7 @@ describe("checking and approving", () => {
     expect(await screen.findByText("Create the ad again.")).toBeInTheDocument();
     expect(screen.getByTestId("checks")).toHaveTextContent("Price: Issue foundThe product now costs 300.");
     expect(screen.getByTestId("approve")).toBeDisabled();
-    expect(screen.getByRole("link", { name: "Change this ad" })).toHaveAttribute("href", "/next/create?ad=5");
+    expect(screen.getByRole("link", { name: "Change this ad" })).toHaveAttribute("href", "/create?ad=5");
   });
 
   it("does not call an empty run or an unknown result passed", async () => {
@@ -352,7 +352,7 @@ describe("the page itself", () => {
   ])("says that %s is not here", async (_what, address) => {
     await openAd({ "GET /ads/5": [[404, refusal("not_found", "Ad not found")]] }, address);
     expect(await screen.findByText("This ad is not here", {}, { timeout: 4000 })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Your ads" })).toHaveAttribute("href", "/next/dashboard");
+    expect(screen.getByRole("link", { name: "Your ads" })).toHaveAttribute("href", "/dashboard");
   });
 
   it("offers another try when the ad cannot be loaded", async () => {

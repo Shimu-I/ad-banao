@@ -21,8 +21,6 @@ const NOT_INTERFACE = [
   "shared/api/errorSentence.ts",
   "pages/Privacy.tsx", // the notices are whole documents, kept side by side in both languages
   "pages/Terms.tsx",
-  "pages/hero-new/", // a second hero that no page links to, kept until the user decides (LEFTOVERS, P4-05)
-  "pages/home-archive/",
 ];
 /** Names and signs that are the same in both languages. */
 const SAME_EVERYWHERE = [

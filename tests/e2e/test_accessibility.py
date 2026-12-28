@@ -33,12 +33,12 @@ def scan(driver, base_url, axe_source, steps):
 
     def look_at(path: str, look: str) -> list[str]:
         found = AxeScanner.blocking(scanner.scan(driver, path))
-        return [f"/next/{path} ({look}): {v['id']}: {v['targets']}" for v in found]
+        return [f"/{path} ({look}): {v['id']}: {v['targets']}" for v in found]
 
     def run(paths: list[str], opened: dict[str, str] | None = None) -> None:
         problems = []
         for language, theme in LOOKS:
-            driver.get(f"{base_url}/next/terms")  # any page of the site, to reach its storage
+            driver.get(f"{base_url}/terms")  # any page of the site, to reach its storage
             driver.execute_script(
                 "localStorage.setItem('adbanao-lang', arguments[0]); localStorage.setItem('adbanao-theme', arguments[1]);"
                 "localStorage.setItem('adbanao-guide-hidden', '1');",
@@ -46,7 +46,7 @@ def scan(driver, base_url, axe_source, steps):
                 theme,
             )
             for path in paths:
-                driver.get(f"{base_url}/next/{path}")
+                driver.get(f"{base_url}/{path}")
                 page.wait().until(lambda d: d.execute_script(SETTLED))
                 assert driver.execute_script("return document.documentElement.lang") == language, path
                 problems += look_at(path, f"{language}, {theme}")

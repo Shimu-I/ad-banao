@@ -12,6 +12,6 @@ describe("Privacy notice", () => {
     }
     expect(document.body.textContent).toContain("we may send a small copy of it to Cloudflare or Google Gemini");
     expect(document.body.textContent).toContain("Gmail");
-    expect(screen.getByRole("link", { name: "Read the Terms" }).getAttribute("href")).toBe("/next/terms");
+    expect(screen.getByRole("link", { name: "Read the Terms" }).getAttribute("href")).toBe("/terms");
   });
 });

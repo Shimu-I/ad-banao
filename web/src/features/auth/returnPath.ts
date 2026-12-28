@@ -7,7 +7,7 @@ const SIGN_IN_PAGES = new Set(["/signin", "/signup", "/verify-email", "/admin-lo
  *
  * @param next - The `next` part of the address, such as "/create?ad=3".
  * @param fallback - The page to open when there is no usable path.
- * @returns A path under `/next`, such as "/create?ad=3".
+ * @returns A path in this app, such as "/create?ad=3".
  */
 export function returnPath(next: unknown, fallback = "/dashboard"): string {
   if (typeof next !== "string" || !next.startsWith("/")) return fallback;

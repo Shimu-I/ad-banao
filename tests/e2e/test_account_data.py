@@ -31,7 +31,7 @@ def test_the_delete_dialog_is_in_view_and_deleting_works(driver, base_url, stack
     def wait(cond):
         return WebDriverWait(driver, 30).until(cond)
 
-    driver.get(f"{base_url}/next/profile")
+    driver.get(f"{base_url}/profile")
     open_button = wait(ec.element_to_be_clickable((By.CSS_SELECTOR, '[data-testid="delete-open"]')))
     cover = (
         "const b=document.querySelector('[data-testid=\"delete-open\"]');"
@@ -65,7 +65,7 @@ def test_the_delete_dialog_is_in_view_and_deleting_works(driver, base_url, stack
     driver.find_element(By.CSS_SELECTOR, '[data-testid="delete-sure"]').click()
     steps.shot("last warning filled in")
     driver.find_element(By.CSS_SELECTOR, '[data-testid="delete-confirm"]').click()
-    wait(lambda d: "/next/profile" not in d.current_url)
+    wait(lambda d: "/profile" not in d.current_url)
     steps.shot("after deleting")
 
     assert (
@@ -82,7 +82,7 @@ def test_export_and_import_really_move_the_work(driver, base_url, seller, steps,
     backup = tmp_path / "backup.zip"
     backup.write_bytes(exported.content)
 
-    driver.get(f"{base_url}/next/profile")
+    driver.get(f"{base_url}/profile")
     file_input = WebDriverWait(driver, 30).until(
         ec.presence_of_element_located((By.CSS_SELECTOR, '[data-testid="restore-file"]'))
     )

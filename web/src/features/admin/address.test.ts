@@ -21,8 +21,8 @@ describe("the filters in an address", () => {
   });
 
   it("are left out when they change nothing", () => {
-    expect(addressOf("users", userFiltersOf(query("")))).toBe("/next/admin/users");
-    expect(addressOf("", { period: "7d" })).toBe("/next/admin?period=7d");
+    expect(addressOf("users", userFiltersOf(query("")))).toBe("/admin/users");
+    expect(addressOf("", { period: "7d" })).toBe("/admin?period=7d");
   });
 
   it("are ignored when they make no sense", () => {

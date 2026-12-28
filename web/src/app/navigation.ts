@@ -2,14 +2,12 @@ import type { RegisteredRouter } from "@tanstack/react-router";
 
 import { appLinkTarget, go, registerNavigator, SAME_PAGE, warmOnce } from "@/shared/lib/nav";
 
-const BASE = "/next";
 // The pages a signed-in person moves between all day: fetched in the background once the first page is quiet.
 const COMMON = ["/dashboard", "/create", "/profile"];
 const FONT_SHEETS = ["https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap"];
 
 function routePath(href: string): string {
-  const path = href.split(/[?#]/)[0].replace(/\/$/, "");
-  return (path.startsWith(BASE) ? path.slice(BASE.length) : path) || "/";
+  return href.split(/[?#]/)[0].replace(/\/$/, "") || "/";
 }
 
 function saveData(): boolean {
@@ -62,7 +60,7 @@ export function installNavigation(router: RegisteredRouter): void {
       : setTimeout(fn, 1500);
   const start = () =>
     idle(() => {
-      for (const path of COMMON) warm(Object.assign(document.createElement("a"), { href: BASE + path }));
+      for (const path of COMMON) warm(Object.assign(document.createElement("a"), { href: path }));
       for (const href of FONT_SHEETS) {
         if (document.querySelector(`link[href="${href}"]`)) continue;
         const link = document.createElement("link");

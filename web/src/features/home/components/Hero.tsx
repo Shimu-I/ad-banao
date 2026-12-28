@@ -53,7 +53,7 @@ export function Hero({ demo, dispatch, onGenerate, onTour, stage }: HeroProps) {
             {t("note")}
           </p>
           <div className={styles.actions}>
-            <a href="/next/create" className={cn(buttonStyles({ size: "lg" }), styles.pill)}>
+            <a href="/create" className={cn(buttonStyles({ size: "lg" }), styles.pill)}>
               <Sparkles aria-hidden="true" className="size-5 shrink-0" />
               {t("trySample")}
               <ArrowRight aria-hidden="true" className="size-5 shrink-0" />

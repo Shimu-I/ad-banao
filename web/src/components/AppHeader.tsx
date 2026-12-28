@@ -83,17 +83,17 @@ export function AppHeader({
     <header style={{ viewTransitionName: "app-header" }}>
       <div className="wrap">
         <div className="hdr">
-          <a href="/next/" className="brand-link">
+          <a href="/" className="brand-link">
             <span className="logo" aria-hidden="true">
               a.
             </span>
             <span className="wordmark max-sm:sr-only">AdBanao</span>
           </a>
           <nav className="nav" aria-label={t("app.nav")}>
-            <a href="/next/#features">{t("nav.features")}</a>
-            <a href="/next/#how">{t("nav.how")}</a>
-            <a href="/next/#examples">{t("nav.examples")}</a>
-            <a href="/next/#faq">{t("nav.faq")}</a>
+            <a href="/#features">{t("nav.features")}</a>
+            <a href="/#how">{t("nav.how")}</a>
+            <a href="/#examples">{t("nav.examples")}</a>
+            <a href="/#faq">{t("nav.faq")}</a>
           </nav>
           <div className="hdr-right">
             <button
@@ -122,7 +122,7 @@ export function AppHeader({
               </svg>
             </button>
             <a
-              href="/next/dashboard"
+              href="/dashboard"
               id="dashBtn"
               className={`btn-line sm dash-btn${current === "dashboard" ? " cur" : ""}${known ? " on" : ""}`}
               aria-current={cur("dashboard")}
@@ -153,16 +153,16 @@ export function AppHeader({
                   </b>
                   <span id="avEmail">{user?.email}</span>
                 </div>
-                <a href="/next/dashboard" id="avDash" aria-current={cur("dashboard")}>
+                <a href="/dashboard" id="avDash" aria-current={cur("dashboard")}>
                   {t("dash")}
                 </a>
-                <a href="/next/create" aria-current={cur("create")}>
+                <a href="/create" aria-current={cur("create")}>
                   {t("home.create")}
                 </a>
-                <a href="/next/profile" aria-current={cur("profile")}>
+                <a href="/profile" aria-current={cur("profile")}>
                   {t("home.profile")}
                 </a>
-                <a href="/next/admin" id="avAdmin" hidden={!user?.isAdmin}>
+                <a href="/admin" id="avAdmin" hidden={!user?.isAdmin}>
                   {t("home.admin")}
                 </a>
                 <button type="button" id="avOut" data-testid="sign-out" onClick={onSignOut}>
@@ -195,22 +195,22 @@ export function AppHeader({
         >
           {siteLinksInMenu && (
             <>
-              <a href="/next/#features">{t("nav.features")}</a>
-              <a href="/next/#how">{t("nav.how")}</a>
-              <a href="/next/#examples">{t("nav.examples")}</a>
-              <a href="/next/#faq">{t("nav.faq")}</a>
+              <a href="/#features">{t("nav.features")}</a>
+              <a href="/#how">{t("nav.how")}</a>
+              <a href="/#examples">{t("nav.examples")}</a>
+              <a href="/#faq">{t("nav.faq")}</a>
             </>
           )}
-          <a href="/next/dashboard" className="no-sm" aria-current={mcur("dashboard")}>
+          <a href="/dashboard" className="no-sm" aria-current={mcur("dashboard")}>
             {t("dash")}
           </a>
-          <a href="/next/create" aria-current={mcur("create")}>
+          <a href="/create" aria-current={mcur("create")}>
             {t("home.create")}
           </a>
-          <a href="/next/profile" aria-current={mcur("profile")}>
+          <a href="/profile" aria-current={mcur("profile")}>
             {t("home.profile")}
           </a>
-          <a href="/next/admin" id="mobAdmin" hidden={!user?.isAdmin}>
+          <a href="/admin" id="mobAdmin" hidden={!user?.isAdmin}>
             {t("home.admin")}
           </a>
           <button type="button" id="mobOut" onClick={onSignOut}>

@@ -1,4 +1,4 @@
-"""The admin sign-in page (/next/admin-login) and the admin console (/next/admin)."""
+"""The admin sign-in page (/admin-login) and the admin console (/admin)."""
 
 from __future__ import annotations
 
@@ -14,12 +14,12 @@ class AdminLoginPage(Page):
 
     def sign_in(self, email: str, password: str, secret_word: str) -> None:
         """Fill and send the admin sign-in form, then wait for the console."""
-        self.driver.get(f"{self.base_url}/next/admin-login")
+        self.driver.get(f"{self.base_url}/admin-login")
         self.type("admin-email", email)
         self.type("admin-password", password)
         self.type("admin-secret", secret_word)
         self.click("admin-signin")
-        self.wait().until(ec.url_matches(r"/next/admin/?($|[?#])"))
+        self.wait().until(ec.url_matches(r"/admin/?($|[?#])"))
 
 
 class AdminPage(Page):

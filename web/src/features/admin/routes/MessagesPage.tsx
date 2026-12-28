@@ -15,7 +15,7 @@ import { type MessageForm, messageSchema } from "../schemas";
 
 const EMPTY: MessageForm = { audience: "everyone", email: "", title: "", body: "" };
 
-/** Messages at /next/admin/notifications: write to one user or everyone, and see what was sent. */
+/** Messages at /admin/notifications: write to one user or everyone, and see what was sent. */
 export function MessagesPage() {
   const { t } = useTranslation();
   const { ago } = useFormat();

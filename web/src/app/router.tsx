@@ -58,7 +58,7 @@ const DEPTH: Record<string, number> = {
   "/profile": 2,
   "/admin": 2,
 };
-const depthOf = (pathname: string) => DEPTH[/^\/[^/]*/.exec(pathname.replace(/^\/next/, ""))?.[0] ?? "/"] ?? 1;
+const depthOf = (pathname: string) => DEPTH[/^\/[^/]*/.exec(pathname)?.[0] ?? "/"] ?? 1;
 
 /**
  * The kind of page change, which styles.css turns into a direction: going deeper slides in from the right, going back
@@ -74,7 +74,6 @@ export function transitionTypes(from: string, to: string): string[] {
 /** The one router of the app: every page, and how the change between two pages looks. */
 export const router = createRouter({
   routeTree,
-  basepath: "/next",
   scrollRestoration: true,
   defaultErrorComponent: ErrorScreen,
   // The old page stays on screen until the next one is ready, so there is no spinner or blank flash in between.

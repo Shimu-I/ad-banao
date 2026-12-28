@@ -1,4 +1,4 @@
-"""Forgot password and set a new password (/next/forgot, /next/reset?token=...)."""
+"""Forgot password and set a new password (/forgot, /reset?token=...)."""
 
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ class PasswordResetPage(Page):
 
     def open_from_sign_in(self) -> None:
         """Open the sign-in form and follow its "Forgot password?" link."""
-        self.driver.get(f"{self.base_url}/next/signin")
+        self.driver.get(f"{self.base_url}/signin")
         self.click("signin-forgot")
-        self.wait().until(ec.url_contains("/next/forgot"))
+        self.wait().until(ec.url_contains("/forgot"))
 
     def ask_for_link(self, email: str) -> str:
         """Send the forgot form and return the confirmation it shows."""

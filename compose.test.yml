@@ -4,7 +4,7 @@
 #   docker compose -f compose.test.yml up -d --wait --build
 #   docker compose -f compose.test.yml down -v
 #
-# The API serves the built web app at /next/ itself (backend/Dockerfile builds it), so the pages and the API share one
+# The API serves the built web app itself (backend/Dockerfile builds it), so the pages and the API share one
 # address and the sign-in cookie works: there is no separate web container.
 #
 # Two API services, each on its own database in one PostgreSQL (REG-023: on a shared database the e2e admin Newman signs

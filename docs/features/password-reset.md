@@ -4,10 +4,10 @@ Redesigned pages and a styled email. Added in #184. Task P4-12.
 
 ## Flow
 
-1. **Forgot password** (`/next/forgot`): the person enters their email. The answer is always the same ("Check your
+1. **Forgot password** (`/forgot`): the person enters their email. The answer is always the same ("Check your
    inbox"), whether or not an account exists, so the page cannot be used to find out who has an account.
 2. If an account exists, an email with a button and the plain link is sent. The link is valid for **30 minutes** and works once.
-3. **Reset** (`/next/reset?token=…`): a new password with show/hide, then "Password changed" and a sign-in button.
+3. **Reset** (`/reset?token=…`): a new password with show/hide, then "Password changed" and a sign-in button.
    Resetting ends the person's other sessions.
 
 ## Stack

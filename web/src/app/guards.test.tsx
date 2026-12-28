@@ -16,11 +16,11 @@ function signedInAs(answer: Record<string, unknown> | 401 | 403): void {
   );
 }
 
-/** Opens an address (without /next) and returns the one the router ends at. */
+/** Opens an address and returns the one the router ends at. */
 async function open(address: string): Promise<string> {
-  router.history.push(`/next${address}`);
+  router.history.push(address);
   await router.load();
-  return router.history.location.href.replace(/^\/next/, "");
+  return router.history.location.href;
 }
 
 const PERSON = { id: 1, email: "rina@example.com", role: "user", needs_email_verification: false };
@@ -117,6 +117,6 @@ it("says that the address is confirmed when the emailed link opened the page, on
   );
   expect(await screen.findByText("Email confirmed. You can create ads now.")).toBeInTheDocument();
   await waitFor(() => {
-    expect(router.history.location.href).toBe("/next/forgot");
+    expect(router.history.location.href).toBe("/forgot");
   });
 });

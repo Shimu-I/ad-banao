@@ -9,7 +9,7 @@ every app in a test run shares one engine (an in-memory SQLite database lives on
 
 import logging
 import mimetypes
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 from pathlib import Path
@@ -21,7 +21,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.types import Scope
+from starlette.types import Receive, Scope, Send
 
 from app.api.registry import API_PREFIX, include_routers
 from app.api.v1.deps import SESSION_COOKIE
@@ -130,7 +130,7 @@ mimetypes.add_type("application/manifest+json", ".webmanifest")  # Python does n
 class SPAStaticFiles(StaticFiles):
     """Serves the built React app.
 
-    A path with no file (a page route such as /next/profile) gets index.html, so the app's router can handle it.
+    A path with no file (a page route such as /profile) gets index.html, so the app's router can handle it.
     A missing asset (a path with a file extension) is still a real 404.
     """
 
@@ -158,24 +158,40 @@ def _page_headers(response: Response, path: str) -> Response:
     return response
 
 
-# When the React app is built, the old page addresses lead to it. The hash (#signin) is kept by the browser.
-LEGACY_PAGE_REDIRECTS = {
-    "/": "/next/",
-    "/index.html": "/next/",
-    "/profile.html": "/next/profile",
-    "/dashboard.html": "/next/dashboard",
-    "/create.html": "/next/create",
-    "/admin.html": "/next/admin",
-    "/admin-login.html": "/next/admin-login",
-}
+def _moved_from_next(request: Request) -> RedirectResponse:
+    """Lead /next/<page> to /<page>: bookmarks and emailed links from when the app was served under /next/ still work.
+
+    The slashes at the start are dropped, because a browser reads "//evil.example" as another site.
+    """
+    path = request.url.path.removeprefix("/next").lstrip("/")
+    query = request.url.query
+    return RedirectResponse(f"/{path}" + (f"?{query}" if query else ""), status_code=HTTPStatus.PERMANENT_REDIRECT)
 
 
-def _redirect_to(target: str) -> Callable[[Request], RedirectResponse]:
-    def go(request: Request) -> RedirectResponse:
-        query = request.url.query
-        return RedirectResponse(target + (f"?{query}" if query else ""), status_code=307)
+# Addresses of the server itself: one that does not exist is an error there, never a page. /test holds the routes that
+# exist only with APP_ENV=test.
+SERVER_PREFIXES = ("/api/", "/health/", "/test/")
 
-    return go
+
+def _serve_pages(app: FastAPI, web: Path) -> None:
+    """Answer every address that no route has with the React app; the server's own addresses keep their errors.
+
+    This is the router's last resort rather than a mount at "/": a mount matches every path, so a wrong method on an
+    API route would get a page instead of 405.
+    """
+    for old in ("/next", "/next/{page:path}"):
+        app.add_api_route(old, _moved_from_next, methods=["GET", "HEAD"], include_in_schema=False)
+    pages = SPAStaticFiles(directory=web, html=True)
+    not_found = app.router.default
+
+    async def page_or_not_found(scope: Scope, receive: Receive, send: Send) -> None:
+        page = scope["type"] == "http" and scope["method"] in ("GET", "HEAD")
+        if page and not scope["path"].startswith(SERVER_PREFIXES):
+            await pages(scope, receive, send)
+        else:
+            await not_found(scope, receive, send)
+
+    app.router.default = page_or_not_found
 
 
 MAX_REQUEST_BYTES = MAX_BYTES + 1024 * 1024  # the largest photo plus room for the form around it
@@ -237,10 +253,7 @@ def create_app(settings: Settings, resources: AppResources | None = None) -> Fas
         expose_headers=[REQUEST_ID_HEADER],  # so the page can show the id when something fails
     )
     install_error_handlers(app)
-    # Before the page mounts below, which would answer every other path.
     include_routers(app, settings)
     if (web / "index.html").is_file():
-        for old, new in LEGACY_PAGE_REDIRECTS.items():
-            app.add_api_route(old, _redirect_to(new), methods=["GET", "HEAD"], include_in_schema=False)
-        app.mount("/next", SPAStaticFiles(directory=web, html=True), name="web")
+        _serve_pages(app, web)
     return app

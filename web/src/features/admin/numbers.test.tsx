@@ -11,8 +11,8 @@ import { AnalyticsPage } from "./routes/AnalyticsPage";
 import { OverviewPage } from "./routes/OverviewPage";
 import { USE, watchQueries, WEEK } from "./testing/records";
 
-const HOME = "/next/admin";
-const ANALYTICS = "/next/admin/analytics";
+const HOME = "/admin";
+const ANALYTICS = "/admin/analytics";
 
 beforeEach(() => {
   queryClient.clear();
@@ -33,7 +33,7 @@ describe("the overview", () => {
     expect(screen.getByTestId("stat-sign_ins")).toHaveTextContent("9no earlier data");
     expect(await screen.findByTestId("stat-suspended")).toHaveTextContent("1of 10 accounts");
     expect(screen.getByText("Showing 14 Dec 2026 to 20 Dec 2026 (UTC days).")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Rina Akter" })).toHaveAttribute("href", "/next/admin/users/3");
+    expect(screen.getByRole("link", { name: "Rina Akter" })).toHaveAttribute("href", "/admin/users/3");
     expect(screen.getByText("5 sign-ins • 11 actions")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
     expect(await accessibilityProblems()).toEqual([]);
@@ -57,7 +57,7 @@ describe("the overview", () => {
     await screen.findByTestId("stat-total_users");
     expect(asked).toEqual([{ period: "30d" }]);
     expect(screen.getByTestId("period-30d")).toHaveAttribute("aria-current", "true");
-    expect(screen.getByTestId("period-today")).toHaveAttribute("href", "/next/admin?period=today");
+    expect(screen.getByTestId("period-today")).toHaveAttribute("href", "/admin?period=today");
   });
 
   it("takes a first and a last day, and says what is wrong with them", async () => {

@@ -5,7 +5,7 @@ import { CollectionPage } from "@/shared/ui";
 import { type Brand, logoUrl, useArchiveBrand, useBrands, useRestoreBrand } from "../api";
 import { BrandSheet } from "../components/BrandSheet";
 
-/** The brands page at /next/brands. */
+/** The brands page at /brands. */
 export function Brands() {
   const { t } = useTranslation();
   const brands = useBrands();

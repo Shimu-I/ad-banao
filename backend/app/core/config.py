@@ -44,7 +44,7 @@ class AppSettings(BaseSettings):
     frontend_origin: str = Field(
         default="http://localhost:5173", validation_alias=_env("app_frontend_origin", "frontend_origin")
     )
-    # The React app (built by Vite). Served under /next/; the old page addresses redirect there.
+    # The React app (built by Vite). Served at /; addresses that begin with /next, as they did before, lead there.
     # Empty = web/dist in the repository.
     web_dir: str = Field(default="", validation_alias=_env("app_web_dir", "web_dir"))
     # SEED_DEMO=true creates the public demo accounts (with some history) at start-up, once. See app/demo.py.

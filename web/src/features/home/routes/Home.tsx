@@ -17,7 +17,7 @@ import { prefersLessMotion, scrollTo } from "../motion";
 /** How long "Generate Ad" seems to work, so the change is noticed. */
 const GENERATE_MS = 600;
 
-/** The home page at /next/: what AdBanao does, a sample ad to try in the browser, examples and questions. */
+/** The home page at /: what AdBanao does, a sample ad to try in the browser, examples and questions. */
 export function Home() {
   const [demo, dispatch] = useReducer(adDemoReducer, "fashion", demoOf);
   const [touring, setTouring] = useState(false);

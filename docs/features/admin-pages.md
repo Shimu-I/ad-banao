@@ -2,7 +2,7 @@
 
 The pages where admins see how the app is used and look after accounts. Code: `web/src/features/admin/`. Rebuilt in P4-10.
 
-| Page | Address under `/next` | Shows |
+| Page | Address | Shows |
 | --- | --- | --- |
 | Overview | `/admin` | Counts against the period before, sign-ups and active users per day, top users |
 | Users | `/admin/users` | Search, filters, order, CSV export |

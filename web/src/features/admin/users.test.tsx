@@ -11,8 +11,8 @@ import { UserPage } from "./routes/UserPage";
 import { UsersPage } from "./routes/UsersPage";
 import { MADE, numbered, RINA, RINA_DETAIL, SUSPENDED, watchQueries } from "./testing/records";
 
-const LIST = "/next/admin/users";
-const ONE = "/next/admin/users/$userId";
+const LIST = "/admin/users";
+const ONE = "/admin/users/$userId";
 const BOSS = { ...RINA, id: 1, display_name: "Boss", email: "boss@example.com", role: "admin", is_demo: false };
 const rows = () => screen.findAllByTestId("user-row");
 const dialog = () => within(screen.getByRole("dialog"));
@@ -34,13 +34,13 @@ describe("the user list", () => {
     expect(rina).toHaveTextContent("1 Dec 2026");
     expect(rina).toHaveTextContent("2 days ago");
     expect(rina).toHaveTextContent("1,500");
-    expect(within(rina).getByRole("link")).toHaveAttribute("href", "/next/admin/users/3?q=a&page=2");
+    expect(within(rina).getByRole("link")).toHaveAttribute("href", "/admin/users/3?q=a&page=2");
     expect(boss).toHaveTextContent("Admin");
     expect(boss).toHaveTextContent("Never");
     expect(within(boss).getByTestId("user-status")).toHaveAttribute("data-active", "false");
     expect(screen.getByTestId("rows-shown")).toHaveTextContent("26–50 of 60");
-    expect(screen.getByTestId("page-before")).toHaveAttribute("href", "/next/admin/users?q=a");
-    expect(screen.getByTestId("page-after")).toHaveAttribute("href", "/next/admin/users?q=a&page=3");
+    expect(screen.getByTestId("page-before")).toHaveAttribute("href", "/admin/users?q=a");
+    expect(screen.getByTestId("page-after")).toHaveAttribute("href", "/admin/users?q=a&page=3");
     expect(await accessibilityProblems()).toEqual([]);
   });
 
@@ -101,7 +101,7 @@ describe("the page of one user", () => {
     "GET /admin/users/3": users,
     "GET /admin/users/3/content": [[200, MADE]] as Answer[],
   });
-  const open = (address = "/next/admin/users/3?q=rina") => renderPage(UserPage, address, ONE);
+  const open = (address = "/admin/users/3?q=rina") => renderPage(UserPage, address, ONE);
 
   it("shows who they are and how they use the app", async () => {
     fakeApi(answers([200, RINA_DETAIL]));
@@ -110,10 +110,10 @@ describe("the page of one user", () => {
     expect(screen.getByText("Rina Foods", { selector: "dd" })).toBeInTheDocument();
     expect(screen.getByTestId("user-usage")).toHaveTextContent("Ads made6AI ad text3");
     expect(screen.getByTestId("event")).toHaveTextContent("Made an ad – Mango pickle");
-    expect(screen.getByTestId("panel-close")).toHaveAttribute("href", "/next/admin/users?q=rina");
+    expect(screen.getByTestId("panel-close")).toHaveAttribute("href", "/admin/users?q=rina");
     expect(screen.getByRole("link", { name: "View all activity" })).toHaveAttribute(
       "href",
-      "/next/admin/activity?user_id=3",
+      "/admin/activity?user_id=3",
     );
     await screen.findByTestId("user-ads");
     expect(await accessibilityProblems()).toEqual([]);
@@ -216,14 +216,14 @@ describe("the page of one user", () => {
 
   it("says when nobody has this number", async () => {
     const calls = fakeApi({ "GET /admin/users/99": [[404, refusal("not_found", "User not found")]] });
-    await open("/next/admin/users/99");
+    await open("/admin/users/99");
     expect(await screen.findByText("This user does not exist.", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(calls.map(({ call }) => call)).not.toContain("GET /admin/users/99/content");
   });
 
   it("does not ask the server about an address without a number", async () => {
     const calls = fakeApi({});
-    await open("/next/admin/users/abc");
+    await open("/admin/users/abc");
     expect(await screen.findByText("This user does not exist.")).toBeInTheDocument();
     expect(calls).toEqual([]);
   });

@@ -38,7 +38,7 @@ const COLUMNS: Record<(typeof SORTS)[number], string> = {
 /** On a phone the name, the address and the status are enough; the rest is on the user's page. */
 const WIDE = "hidden md:table-cell";
 
-/** The user list at /next/admin/users: search, filter, sort, open a user, download the list. */
+/** The user list at /admin/users: search, filter, sort, open a user, download the list. */
 export function UsersPage() {
   const { t } = useTranslation();
   const filters = userFiltersOf(useAddressQuery());

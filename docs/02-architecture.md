@@ -10,7 +10,7 @@ flowchart LR
     User([Seller]) --> App
     Admin([Admin]) --> App
     subgraph Render["One Docker service (Render free)"]
-        App[FastAPI API<br/>+ React app at /next/<br/>+ old pages at /]
+        App[FastAPI API<br/>+ React app at /]
     end
     App --> DB[(PostgreSQL<br/>Supabase free)]
     App --> LLM[Gemini, Groq, OpenRouter, Cloudflare<br/>ad words, photo check]

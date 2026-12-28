@@ -12,6 +12,6 @@ describe("Terms of use", () => {
     }
     expect(document.body.textContent).toContain("you are responsible for what you publish");
     const link = screen.getByRole("link", { name: "Read the Privacy notice" });
-    expect(link.getAttribute("href")).toBe("/next/privacy");
+    expect(link.getAttribute("href")).toBe("/privacy");
   });
 });

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One command to run AdBanao: frees busy ports, checks the database, migrates, fixes the admin,
-# then starts the API, which also serves the app at /next/. Press Ctrl+C to stop everything.
+# then starts the API, which also serves the app. Press Ctrl+C to stop everything.
 cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 ROOT="$PWD"; PY="$ROOT/.venv/bin/python"; HOST=127.0.0.1
 [ -x "$PY" ] || { echo "Run ./apply-fix.sh first."; exit 1; }
@@ -42,7 +42,7 @@ cat <<MSG
 
 AdBanao is running. Use ONLY these links (127.0.0.1, typed or clicked here):
   App:    http://$HOST:8000/
-  Admin:  http://$HOST:8000/next/admin-login
+  Admin:  http://$HOST:8000/admin-login
   Email:  $("$PY" -c "import sys;sys.path.insert(0,'scripts');import _admin_creds as c;print(c.load()[0])")
   Password and secret word: in .env (ADBANAO_ADMIN_PASSWORD, ADBANAO_ADMIN_SECRET)
 Logs: .run-logs/api.log      Stop: Ctrl+C

@@ -19,7 +19,7 @@ import { UserActions } from "../components/UserActions";
 import { UserContent } from "../components/UserContent";
 import { useFormat } from "../format";
 
-/** The page of one user at /next/admin/users/7: who they are, what they made, and what an admin can do. */
+/** The page of one user at /admin/users/7: who they are, what they made, and what an admin can do. */
 export function UserPage() {
   const { t } = useTranslation();
   const id = Number(useParams({ strict: false, select: (params) => (params as { userId?: string }).userId }));

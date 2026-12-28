@@ -40,7 +40,7 @@ export function AdDemo({ demo, dispatch, onGenerate }: AdDemoProps) {
           a.
         </span>
         <strong aria-hidden="true">AdBanao</strong>
-        <a href="/next/signup" className={styles.start}>
+        <a href="/signup" className={styles.start}>
           {t("startFree")}
         </a>
       </div>

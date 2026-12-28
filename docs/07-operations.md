@@ -19,10 +19,10 @@ local admin and starts the API, which serves the app as well. After a `git pull`
 
 | What | Address |
 | --- | --- |
-| App | http://127.0.0.1:8000/ (use `127.0.0.1`, not `localhost`; it leads to `/next/`) |
-| React app in development | `cd web && npm run dev`, then http://localhost:5174/next/ |
+| App | http://127.0.0.1:8000/ (use `127.0.0.1`, not `localhost`) |
+| React app in development | `cd web && npm run dev`, then http://localhost:5174/ |
 | API reference | http://127.0.0.1:8000/docs |
-| Admin sign-in | http://127.0.0.1:8000/next/admin-login |
+| Admin sign-in | http://127.0.0.1:8000/admin-login |
 
 The first start writes a local admin email, password and secret word into `.env` (`ADBANAO_ADMIN_EMAIL`,
 `ADBANAO_ADMIN_PASSWORD`, `ADBANAO_ADMIN_SECRET`); `.env` is never committed. The start script refuses to make this

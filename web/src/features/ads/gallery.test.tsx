@@ -29,7 +29,7 @@ describe("the gallery", () => {
     fakeApi({ "GET /ads": [page(ads)], "GET /products": [PRODUCTS] });
     await renderPage(Gallery);
     const shown = await cards();
-    expect(shown.map((card) => card.getAttribute("href"))).toEqual([9, 8, 7, 5].map((id) => `/next/ads/${String(id)}`));
+    expect(shown.map((card) => card.getAttribute("href"))).toEqual([9, 8, 7, 5].map((id) => `/ads/${String(id)}`));
     expect(screen.getAllByTestId("ad-status").map((chip) => chip.textContent)).toEqual([
       "Approved",
       "Checked",
@@ -67,12 +67,12 @@ describe("the gallery", () => {
     const query = new URL(asked.find((url) => url.includes("/ads?")) ?? "").searchParams;
     expect([query.get("status"), query.get("product_id")]).toEqual(["draft", "7"]);
     expect(screen.getByTestId("filter-draft")).toHaveAttribute("aria-current", "true");
-    expect(screen.getByTestId("filter-approved")).toHaveAttribute("href", "/next/dashboard?status=approved&product=7");
-    expect(screen.getByTestId("filter-all")).toHaveAttribute("href", "/next/dashboard?product=7");
+    expect(screen.getByTestId("filter-approved")).toHaveAttribute("href", "/dashboard?status=approved&product=7");
+    expect(screen.getByTestId("filter-all")).toHaveAttribute("href", "/dashboard?product=7");
 
     await userEvent.selectOptions(await screen.findByLabelText("Product"), "Honey");
     await userEvent.selectOptions(screen.getByLabelText("Product"), "All products");
-    expect(opened).toEqual(["/next/dashboard?status=draft&product=8", "/next/dashboard?status=draft"]);
+    expect(opened).toEqual(["/dashboard?status=draft&product=8", "/dashboard?status=draft"]);
   });
 
   it("leaves out a filter that makes no sense", async () => {
@@ -97,7 +97,7 @@ describe("the gallery", () => {
     fakeApi({ "GET /ads": [page([])], "GET /products": [PRODUCTS] });
     await renderPage(Gallery);
     expect(await screen.findByText("No ads yet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "New ad" })).toHaveAttribute("href", "/next/create");
+    expect(screen.getByRole("link", { name: "New ad" })).toHaveAttribute("href", "/create");
     expect(screen.queryByTestId("filter-all")).toBeNull();
     expect(await accessibilityProblems()).toEqual([]);
   });
@@ -106,7 +106,7 @@ describe("the gallery", () => {
     fakeApi({ "GET /ads": [page([])], "GET /products": [PRODUCTS] });
     await renderPage(Gallery, "/?status=approved");
     expect(await screen.findByText("No ads here")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Show all ads" })).toHaveAttribute("href", "/next/dashboard");
+    expect(screen.getByRole("link", { name: "Show all ads" })).toHaveAttribute("href", "/dashboard");
     expect(screen.getByTestId("filter-approved")).toBeInTheDocument();
   });
 

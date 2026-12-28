@@ -22,7 +22,7 @@ export function Closing() {
         <path d="M0 0H1440V20C1300 52 1180 6 1010 26C840 46 700 4 520 24C340 44 180 8 0 34Z" fill="currentColor" />
       </svg>
       <SectionHead id="closing-title" eyebrow={t("cta.eyebrow")} title={t("cta.title")}>
-        <a href="/next/signup" className={buttonStyles({ size: "lg" })}>
+        <a href="/signup" className={buttonStyles({ size: "lg" })}>
           {t("cta.btn")}
           <ArrowRight aria-hidden="true" className="size-5" />
         </a>
@@ -45,8 +45,8 @@ export function SiteFooter() {
     <footer className={styles.footer}>
       <p>{t("foot")}</p>
       <nav aria-label={t("home.legal")}>
-        <a href="/next/terms">{t("home.terms")}</a>
-        <a href="/next/privacy">{t("home.privacy")}</a>
+        <a href="/terms">{t("home.terms")}</a>
+        <a href="/privacy">{t("home.privacy")}</a>
       </nav>
     </footer>
   );

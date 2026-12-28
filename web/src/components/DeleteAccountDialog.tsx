@@ -46,7 +46,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
     setError("");
     try {
       await deleteAccount(password);
-      window.location.replace("/next/");
+      window.location.replace("/");
     } catch (err) {
       const failed = t("account.delete.failed");
       setError(errorSentence(err, failed, failed));

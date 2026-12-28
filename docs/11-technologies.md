@@ -41,7 +41,7 @@ every ad looks. Libraries such as scikit-image and imageio read images but do no
 | React 19, TypeScript 7 | All pages | Typed components; the old HTML pages are being replaced one by one |
 | Vite 8 | Build and dev server | Fast, and a single-page app is enough here ([ADR 0005](adr/0005-vite-spa-frontend.md)) |
 | Tailwind CSS 4 (+ `@tailwindcss/vite`) | Utility styles for new components | Page CSS copied from the old pages keeps the exact look |
-| TanStack Router | Routes under `/next`, lazy page files, prefetch on hover, the page-change animation ([features/page-transitions.md](features/page-transitions.md)) | Type-safe routes; built-in view-transition hook |
+| TanStack Router | Routes, lazy page files, prefetch on hover, the page-change animation ([features/page-transitions.md](features/page-transitions.md)) | Type-safe routes; built-in view-transition hook |
 | TanStack Query | Server data helpers | Caching and retries without hand-written code |
 | React Hook Form + Zod | Forms and their checks | Same rules shown to the person and checked in code |
 | openapi-fetch | Typed API calls, checked against the OpenAPI document | ApiError and the CSRF token are added in one place (`web/src/shared/api/client.ts`) |

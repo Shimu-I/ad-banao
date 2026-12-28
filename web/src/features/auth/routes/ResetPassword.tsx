@@ -10,7 +10,7 @@ import { AuthLayout } from "../components/AuthLayout";
 import { TextLink } from "../components/TextLink";
 import { resetSchema } from "../schemas";
 
-/** Set a new password with the token of the emailed link (/next/reset?token=...). */
+/** Set a new password with the token of the emailed link (/reset?token=...). */
 export function ResetPassword() {
   const { t } = useTranslation();
   const reset = useResetPassword();
@@ -32,7 +32,7 @@ export function ResetPassword() {
         <Notice tone="info" data-testid="reset-done">
           {t("pw.reset.doneText")}
         </Notice>
-        <a href="/next/signin" className={buttonStyles({ size: "lg" })} data-testid="reset-signin">
+        <a href="/signin" className={buttonStyles({ size: "lg" })} data-testid="reset-signin">
           {t("pw.reset.signin")}
         </a>
       </AuthLayout>
@@ -41,7 +41,7 @@ export function ResetPassword() {
     return (
       <AuthLayout title={t("pw.reset.title")} tabTitle={t("pw.reset.title")}>
         <Notice tone="error">{t("pw.reset.noToken")}</Notice>
-        <a href="/next/forgot" className={buttonStyles({ size: "lg" })}>
+        <a href="/forgot" className={buttonStyles({ size: "lg" })}>
           {t("pw.forgot.title")}
         </a>
       </AuthLayout>
@@ -65,7 +65,7 @@ export function ResetPassword() {
         </Button>
       </form>
       <p className="text-center">
-        <TextLink href="/next/signin">{t("pw.back")}</TextLink>
+        <TextLink href="/signin">{t("pw.back")}</TextLink>
       </p>
     </AuthLayout>
   );

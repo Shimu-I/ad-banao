@@ -50,7 +50,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
     return this.id === "canvas" ? new DOMRect(0, 0, 200, 100) : new DOMRect(0, 0, 40, 20);
   });
-  history.replaceState(null, "", "/next/create?ad=7");
+  history.replaceState(null, "", "/create?ad=7");
   localStorage.setItem("adbanao-guide-hidden", "1");
   const answers: Record<string, unknown> = {
     "/render/spec": testSpec,

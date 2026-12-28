@@ -94,7 +94,7 @@ export function addressOf(page: string, filters: object = {}): string {
   const query = new URLSearchParams();
   for (const [name, value] of Object.entries(filters) as [string, string | number | undefined][])
     if (value !== undefined && value !== "" && value !== "all" && value !== USUAL[name]) query.set(name, String(value));
-  return `/next/admin${page && `/${page}`}${query.size ? `?${query.toString()}` : ""}`;
+  return `/admin${page && `/${page}`}${query.size ? `?${query.toString()}` : ""}`;
 }
 
 /** The part of the address after the question mark. */

@@ -31,7 +31,7 @@ export function AuthLayout({ title, tabTitle, lede, badge, children }: AuthLayou
       <div>
         <header className="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-1">
           <a
-            href="/next/"
+            href="/"
             aria-label={t("auth.home")}
             className="mr-auto flex min-h-touch items-center gap-2 text-lead font-semibold"
           >
@@ -55,13 +55,7 @@ export function AuthLayout({ title, tabTitle, lede, badge, children }: AuthLayou
           {children}
         </main>
         <div className="hidden flex-1 flex-col gap-4 lg:flex">
-          <img
-            src="/next/img/a267e8ab76.webp"
-            alt=""
-            width={1608}
-            height={978}
-            className="h-auto w-full rounded-card"
-          />
+          <img src="/img/a267e8ab76.webp" alt="" width={1608} height={978} className="h-auto w-full rounded-card" />
           <p className="text-center font-medium text-fg-soft">{t("auth.tag")}</p>
         </div>
       </div>

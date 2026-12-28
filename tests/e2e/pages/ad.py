@@ -1,4 +1,4 @@
-"""The page of one saved ad (/next/ads/<id>): checks, Approve, Download, Share, post text and history."""
+"""The page of one saved ad (/ads/<id>): checks, Approve, Download, Share, post text and history."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ class AdPage(Page):
 
     def open(self, ad_id: int) -> AdPage:
         """Go to the ad and wait until it was checked."""
-        self.driver.get(f"{self.base_url}/next/ads/{ad_id}")
+        self.driver.get(f"{self.base_url}/ads/{ad_id}")
         return self.wait_checked()
 
     def wait_checked(self) -> AdPage:
@@ -69,4 +69,4 @@ class AdPage(Page):
     def edit(self) -> None:
         """Open the ad in the editor."""
         self.click("edit-ad")
-        self.wait().until(lambda d: "/next/create?ad=" in d.current_url)
+        self.wait().until(lambda d: "/create?ad=" in d.current_url)

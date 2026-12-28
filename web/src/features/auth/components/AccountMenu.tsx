@@ -65,12 +65,12 @@ export function AccountMenu({ user, photoVersion, onSignOut }: AccountMenuProps)
           <strong data-testid="account-name">{user.display_name}</strong>
           <span>{user.email}</span>
         </p>
-        <a href="/next/dashboard" data-testid="menu-dashboard">
+        <a href="/dashboard" data-testid="menu-dashboard">
           {t("dash")}
         </a>
-        <a href="/next/create">{t("home.create")}</a>
-        <a href="/next/profile">{t("home.profile")}</a>
-        {user.role === "admin" ? <a href="/next/admin">{t("home.admin")}</a> : null}
+        <a href="/create">{t("home.create")}</a>
+        <a href="/profile">{t("home.profile")}</a>
+        {user.role === "admin" ? <a href="/admin">{t("home.admin")}</a> : null}
         <button type="button" data-testid="sign-out" onClick={onSignOut}>
           {t("home.signOut")}
         </button>

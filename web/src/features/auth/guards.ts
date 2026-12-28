@@ -20,7 +20,7 @@ function sendTo(to: string, search: AuthSearch & { email_link?: string } = {}): 
 
 /** Opens a path that may have a search and a hash of its own; `href` keeps them as they are written. */
 function sendToPath(path: string): never {
-  redirect({ href: `/next${path}`, replace: true, throw: true });
+  redirect({ href: path, replace: true, throw: true });
   throw new Error("redirect() throws");
 }
 

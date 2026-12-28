@@ -7,7 +7,7 @@ import { buttonStyles, CollectionPage } from "@/shared/ui";
 import { photoUrl, type Product, useArchiveProduct, useProducts, useRestoreProduct } from "../api";
 import { ProductSheet } from "../components/ProductSheet";
 
-/** The products page at /next/products. */
+/** The products page at /products. */
 export function Products() {
   const { t, i18n } = useTranslation();
   const products = useProducts();
@@ -40,7 +40,7 @@ export function Products() {
       empty={{ title: t("products.none"), description: t(noBrand ? "products.needsBrand" : "products.noneText") }}
       instead={
         noBrand ? (
-          <a href="/next/brands" className={buttonStyles()}>
+          <a href="/brands" className={buttonStyles()}>
             {t("brands.add")}
           </a>
         ) : undefined

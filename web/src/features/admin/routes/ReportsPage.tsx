@@ -14,7 +14,7 @@ import { useFormat } from "../format";
 const STATUSES: ReportStatus[] = ["open", "resolved", "all"];
 const MAX_REPLY = 1000;
 
-/** Problem reports at /next/admin/reports: read each one, answer it and close it. */
+/** Problem reports at /admin/reports: read each one, answer it and close it. */
 export function ReportsPage() {
   const { t } = useTranslation();
   const { count } = useFormat();

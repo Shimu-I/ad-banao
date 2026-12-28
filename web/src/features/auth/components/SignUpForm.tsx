@@ -108,8 +108,8 @@ export function SignUpForm({ problem, signInHref, onPending, onDone }: SignUpFor
             <Trans
               i18nKey="auth.agree"
               components={{
-                terms: <TextLink href="/next/terms" target="_blank" rel="noopener" />,
-                privacy: <TextLink href="/next/privacy" target="_blank" rel="noopener" />,
+                terms: <TextLink href="/terms" target="_blank" rel="noopener" />,
+                privacy: <TextLink href="/privacy" target="_blank" rel="noopener" />,
               }}
             />
           }

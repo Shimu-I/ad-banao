@@ -35,7 +35,7 @@ def test_a_reset_link_leads_to_the_site_whatever_host_the_request_names(user_a, 
     links = _links(mail_sink.messages(user_a.email))
     assert answer.status_code == 202
     assert len(links) == 1
-    assert links[0].startswith(f"{SITE}/next/reset?token=")
+    assert links[0].startswith(f"{SITE}/reset?token=")
 
 
 @pytest.mark.tc("REG-038", "API-EMAIL-003")

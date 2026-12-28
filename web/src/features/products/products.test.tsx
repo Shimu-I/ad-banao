@@ -62,7 +62,7 @@ describe("the products page", () => {
   it("sends a person without a brand to the brands page first", async () => {
     fakeApi({ "GET /brands": [page(brand(2, "Old shop", true))], "GET /products": [page()] });
     await renderPage(Products);
-    expect(await screen.findByRole("link", { name: "Add a brand" })).toHaveAttribute("href", "/next/brands");
+    expect(await screen.findByRole("link", { name: "Add a brand" })).toHaveAttribute("href", "/brands");
     expect(screen.queryByRole("button", { name: "Add a product" })).toBeNull();
   });
 

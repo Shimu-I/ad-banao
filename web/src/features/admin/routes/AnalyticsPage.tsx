@@ -14,7 +14,7 @@ import { dayColumns, statsPeriod } from "../stats";
 
 const LEVELS = ["power", "regular", "signed_in_only", "inactive"] as const;
 
-/** The analytics at /next/admin/analytics: how many ads are made, and how and when people use the app. */
+/** The analytics at /admin/analytics: how many ads are made, and how and when people use the app. */
 export function AnalyticsPage() {
   const { t } = useTranslation();
   const period = statsPeriod(periodOf(useAddressQuery(), "30d"));

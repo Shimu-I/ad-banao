@@ -129,7 +129,7 @@ export function Profile() {
     logout()
       .catch(() => {})
       .finally(() => {
-        go("/next/signin");
+        go("/signin");
       });
   };
 

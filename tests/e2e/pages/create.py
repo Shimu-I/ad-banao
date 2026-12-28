@@ -1,4 +1,4 @@
-"""The create page at /next/create: product form, the ad and its editor, its checks, Approve and Download."""
+"""The create page at /create: product form, the ad and its editor, its checks, Approve and Download."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ class CreatePage(Page):
 
     def open(self, ad_id: int | None = None) -> CreatePage:
         """Go to the page, empty or with a saved ad."""
-        self.driver.get(f"{self.base_url}/next/create" + (f"?ad={ad_id}" if ad_id else ""))
+        self.driver.get(f"{self.base_url}/create" + (f"?ad={ad_id}" if ad_id else ""))
         self.visible("create-ad")
         self.dismiss_guide()
         if ad_id:

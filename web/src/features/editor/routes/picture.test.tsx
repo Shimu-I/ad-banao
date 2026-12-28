@@ -42,7 +42,7 @@ beforeEach(() => {
   let made = 0;
   URL.createObjectURL = vi.fn(() => `blob:preview-${String(++made)}`);
   URL.revokeObjectURL = vi.fn();
-  history.replaceState(null, "", "/next/create?ad=7");
+  history.replaceState(null, "", "/create?ad=7");
   localStorage.setItem("adbanao-guide-hidden", "1");
   const answers: Record<string, unknown> = {
     "/render/spec": testSpec,

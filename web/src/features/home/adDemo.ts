@@ -17,7 +17,7 @@ export const EXAMPLES = {
     name: "Classic Panjabi",
     price: 1299,
     feature: "Premium Cotton",
-    photo: "/next/img/9646be80d5.jpg",
+    photo: "/img/9646be80d5.jpg",
     focus: "48% 50%",
   },
   food: {
@@ -25,7 +25,7 @@ export const EXAMPLES = {
     name: "Berry Cheesecake",
     price: 1450,
     feature: "Fresh Berries",
-    photo: "/next/img/472341ffd5.jpg",
+    photo: "/img/472341ffd5.jpg",
     focus: "56% 50%",
   },
   beauty: {
@@ -33,7 +33,7 @@ export const EXAMPLES = {
     name: "Rose Body Lotion",
     price: 890,
     feature: "Gentle Daily Care",
-    photo: "/next/img/485f188e20.jpg",
+    photo: "/img/485f188e20.jpg",
     focus: "50% 50%",
   },
   tech: {
@@ -41,7 +41,7 @@ export const EXAMPLES = {
     name: "Studio Headphones",
     price: 4990,
     feature: "Noise Cancelling",
-    photo: "/next/img/60debb24c6.jpg",
+    photo: "/img/60debb24c6.jpg",
     focus: "52% 50%",
   },
 } as const satisfies Record<string, Example>;

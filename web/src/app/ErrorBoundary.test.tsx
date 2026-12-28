@@ -32,7 +32,7 @@ describe("the error boundary", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
     expect(screen.getByRole("alert")).not.toHaveTextContent("x is not a function");
     expect(screen.getByRole("button", { name: "Load the page again" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "AdBanao" })).toHaveAttribute("href", "/next/");
+    expect(screen.getByRole("link", { name: "AdBanao" })).toHaveAttribute("href", "/");
   });
 
   it("names the request id of a failed API call", () => {

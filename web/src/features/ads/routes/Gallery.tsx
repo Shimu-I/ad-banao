@@ -18,7 +18,7 @@ function addressOf({ status, product_id }: AdFilters): string {
   const query = new URLSearchParams();
   if (status) query.set("status", status);
   if (product_id) query.set("product", String(product_id));
-  return `/next/dashboard${query.size ? `?${query.toString()}` : ""}`;
+  return `/dashboard${query.size ? `?${query.toString()}` : ""}`;
 }
 
 /** The filters in the address; what makes no sense there is left out. */
@@ -30,7 +30,7 @@ function filtersOf(search: Readonly<Record<string, unknown>>): AdFilters {
   };
 }
 
-/** The dashboard at /next/dashboard: every saved ad with its status, newest first. */
+/** The dashboard at /dashboard: every saved ad with its status, newest first. */
 export function Gallery() {
   const { t } = useTranslation();
   const filters = filtersOf(useLocation({ select: ({ search }) => search as Record<string, unknown> }));
@@ -40,7 +40,7 @@ export function Gallery() {
   usePageTitle(`AdBanao – ${t("ads.title")}`);
 
   const add = (
-    <a href="/next/create" className={buttonStyles()} data-testid="new-ad">
+    <a href="/create" className={buttonStyles()} data-testid="new-ad">
       <Plus aria-hidden="true" className="size-5" />
       {t("ads.new")}
     </a>
@@ -163,7 +163,7 @@ function Card({ ad }: { ad: Ad }) {
   return (
     <li className="flex">
       <a
-        href={`/next/ads/${String(ad.id)}`}
+        href={`/ads/${String(ad.id)}`}
         data-testid="ad-card"
         className="flex w-full min-w-0 flex-col gap-2 rounded-card border border-line bg-surface p-3 hover:border-control focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >

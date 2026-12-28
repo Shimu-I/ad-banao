@@ -104,9 +104,7 @@ describe("the home page", () => {
   it("leads visitors to sign-in, sign-up, the notices and every section", () => {
     renderHome();
     const targets = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
-    expect(targets).toEqual(
-      expect.arrayContaining(["/next/signin", "/next/signup", "/next/create", "/next/terms", "/next/privacy"]),
-    );
+    expect(targets).toEqual(expect.arrayContaining(["/signin", "/signup", "/create", "/terms", "/privacy"]));
     for (const target of targets.filter((href) => href?.startsWith("#")))
       expect(document.querySelector(target ?? ""), target ?? "").not.toBeNull();
   });
@@ -129,7 +127,7 @@ describe("the top bar", () => {
   it("shows the account, and the visitor's links again after signing out", async () => {
     signedInAs(ANN);
     renderHome();
-    expect(await screen.findByTestId("dashboard-link")).toHaveAttribute("href", "/next/dashboard");
+    expect(await screen.findByTestId("dashboard-link")).toHaveAttribute("href", "/dashboard");
     const avatar = screen.getByTestId("avatar");
     expect(avatar).toHaveTextContent("A");
     await userEvent.click(avatar);
@@ -149,7 +147,7 @@ describe("the top bar", () => {
       expect(screen.queryByTestId("avatar")).toBeNull();
     });
     expect(calls).toContain("POST /auth/logout");
-    expect(screen.getAllByRole("link", { name: "Sign in" })[0]).toHaveAttribute("href", "/next/signin");
+    expect(screen.getAllByRole("link", { name: "Sign in" })[0]).toHaveAttribute("href", "/signin");
   });
 
   it("shows the photo and the admin link to those who have them", async () => {
@@ -158,7 +156,7 @@ describe("the top bar", () => {
     const avatar = await screen.findByTestId("avatar");
     expect(avatar.querySelector("img")?.src).toContain("/users/me/avatar");
     await userEvent.click(avatar);
-    expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/next/admin");
+    expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
   });
 
   it("closes the small-screen menu after a choice, a click beside it and Escape", async () => {

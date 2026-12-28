@@ -47,7 +47,7 @@ describe("forgot password", () => {
 
 describe("reset password", () => {
   it("[UT-WEB-003] checks the length, can show the password, and confirms when saved", async () => {
-    window.history.replaceState({}, "", "/next/reset?token=abc");
+    window.history.replaceState({}, "", "/reset?token=abc");
     const calls = fakeApi({
       "POST /auth/password/reset": [[400, refusal("bad_request", "This link has expired.")], [204]],
     });
@@ -66,7 +66,7 @@ describe("reset password", () => {
     await click("reset-submit");
     expect(await screen.findByTestId("reset-done")).toBeInTheDocument();
     expect(calls[0].body).toEqual({ token: "abc", new_password: "short-no-more" });
-    expect(screen.getByTestId("reset-signin")).toHaveAttribute("href", "/next/signin");
+    expect(screen.getByTestId("reset-signin")).toHaveAttribute("href", "/signin");
     expect(await accessibilityProblems()).toEqual([]);
   });
 
@@ -87,7 +87,7 @@ describe("confirm the email address", () => {
     expect(screen.getByTestId("email-gate")).toHaveTextContent("rina@example.com");
     await userEvent.type(screen.getByTestId("email-code"), "123456{Enter}");
     await waitFor(() => {
-      expect(opened).toEqual(["/next/create"]);
+      expect(opened).toEqual(["/create"]);
     });
     expect(calls).toEqual([{ call: "POST /auth/email/verify", body: { code: "123456" } }]);
     expect(knownUser()?.needs_email_verification).toBe(false);
@@ -104,7 +104,7 @@ describe("confirm the email address", () => {
     expect(await accessibilityProblems()).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => {
-      expect(opened).toEqual(["/next/"]);
+      expect(opened).toEqual(["/"]);
     });
     expect(calls.map(({ call }) => call)).toEqual(["POST /auth/email/send", "POST /auth/logout"]);
     expect(knownUser()).toBeNull();

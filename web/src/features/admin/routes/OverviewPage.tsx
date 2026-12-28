@@ -19,7 +19,7 @@ const STATS = [
   ["ads_created", "admin.ads"],
 ] as const;
 
-/** The first admin page at /next/admin: users, sign-ups and activity of a period. */
+/** The first admin page at /admin: users, sign-ups and activity of a period. */
 export function OverviewPage() {
   const { t } = useTranslation();
   const period = statsPeriod(periodOf(useAddressQuery(), "7d"));
