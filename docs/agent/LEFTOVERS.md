@@ -55,7 +55,7 @@ One block per finished task. Remove a line when it is done; name the task that w
 - Proven in unit tests (adsApi.test.ts) and, end to end, by E2E-AD-003/004 (headed and headless); live try is P8-13.
 - The create page runs the server check after every autosave (cheap, no AI), so each edit adds an `ad_verified` event.
 - The old local "Risky claim" Fix-it shortcut is kept next to the server's list (it can duplicate the claims check).
-- Texts are English only (legacy page has no i18n); P4-09 rewrite moves them to en/bn.
+- The create page's texts are English only (P4-11); the ad page (P4-09) shows the checks in en and bn.
 
 ## P0-02 AI smoke (done locally 2026-12-16)
 - Local API (SQLite, real keys, AI_FAKE off): `source: gemini`; with GEMINI_API_KEY blanked: `source: groq`. Live run: P8-07.
@@ -497,7 +497,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Proposed catalogue rows are in the pull request; their tests carry IT-STOR-002 for now.
 
 ## P3-07 Ad versions
-- No page shows the history or the revert yet, and the API has no picture of an earlier version; both belong to the editor (P4-09).
 - A scene still names its photo, logo and background by key, so the clean-up searches the scenes for a key (`ads_naming`).
 - Every automatic save adds a version and nothing is pruned (ADR 0011 allows it later).
 - A backup holds the current version only.
@@ -589,7 +588,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - After pulling, Windows needs `npm ci` in web/ (new packages). Update the two aliases in package.json when typescript-eslint supports TypeScript 7.
 
 ## P4-02 Typed client
-- The old `api()` stays for the lists of the old dashboard until P4-09.
+- The old `api()` stays for the old admin pages until P4-10.
 - window.fetch is still wrapped for CSRF, because the old pages call fetch themselves; the wrapper goes with them (P4-12).
 - The catalogue lists in the old pages are still copies; the render spec (P4-06) replaces them.
 - The OpenAPI document still names only 422 and `default` for errors (P1-14 note), so error codes are plain strings in the types.
@@ -625,8 +624,8 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The new API and web cases are proposed in P1-25-proposed-cases.md.
 
 ## P4-07 Editor
-- The create page keeps legacy/pages/create.css and the old header (P4-12), and its words are English only (P4-11). It still uses adsApi, cutout
-  and postText from legacy/pages.
+- The create page keeps legacy/pages/create.css and the old header (P4-12), and its words are English only (P4-11). It still uses adsApi and cutout
+  from legacy/pages.
 - Existing tests edited, approved by the user (2026-12-28); no expected result changed: the wait in REG-036 (editor.test.ts) is 1.6 s instead of 1.0 s, and
   the tests of the page and its model moved to features/editor with the code
   (imports, types and names such as makeSession only; editor.test.ts is session.test.ts now).
@@ -640,3 +639,12 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The bell's label still fails axe's label-content-name-mismatch on every page (P4-11).
 - Existing tests edited, approved by the user (2026-12-28): two addresses added in app/routes.test.ts, two pages added in tests/e2e/test_i18n.py, and the new path of
   photoPrep in its own test (moved) and in adFlow.test.tsx. No expected result of a case changed.
+
+## P4-09 Dashboard and approval
+- The old dashboard could search by words and showed counts per status; the gallery filters by status and product. Both would need the server; the user may want a row.
+- What a check says about a problem is English on the Bangla pages too, because the server writes it.
+- The create page keeps its own checks, Approve and Download (E2E-AD-003, E2E-AD-004); P4-12 can send people to the ad page instead.
+- Every opening of an ad page adds a check run, as the create page does. Nothing prunes them.
+- Sharing was tried without a share window (headless Chrome) and with a stand-in; a real phone is P8-13.
+- Existing tests edited, approved by the user (2026-12-28), set-up only: the new address in app/routes.test.ts, pages/Admin in test/import-rules.test.ts, the dashboard
+  page object, and how test_security.py and test_catalogue.py reach products and brands. postText.test.ts moved unchanged.

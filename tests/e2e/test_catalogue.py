@@ -37,9 +37,8 @@ def _rename_archive_restore(page: CollectionPage, steps, kind: str, old: str, ne
 @pytest.mark.mobile
 @pytest.mark.usefixtures("user")
 def test_brand_and_product_management(driver, base_url, photo, steps):
-    dashboard = DashboardPage(driver, base_url).open()
-    dashboard.show_tab("brands")
-    dashboard.click("manage-brands")
+    dashboard = DashboardPage(driver, base_url).open().wait_loaded()
+    dashboard.click("nav-brands")
     page = CollectionPage(driver, base_url)
 
     page.start_new()

@@ -5984,7 +5984,7 @@
     },
     "/api/v1/ads": {
       "get": {
-        "description": "One page of the signed-in user's ads, newest first.",
+        "description": "One page of the signed-in user's ads, newest first; of one product or in one status when asked.",
         "operationId": "list_ads",
         "parameters": [
           {
@@ -6035,6 +6035,30 @@
                 }
               ],
               "title": "Product Id"
+            }
+          },
+          {
+            "description": "Only the ads in this state.",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "needs_fix",
+                    "verified",
+                    "approved"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the ads in this state.",
+              "title": "Status"
             }
           },
           {
@@ -7045,6 +7069,101 @@
           }
         },
         "summary": "List Ad Versions",
+        "tags": [
+          "ads"
+        ]
+      }
+    },
+    "/api/v1/ads/{ad_id}/versions/{version_no}/image": {
+      "get": {
+        "description": "Return the picture of one version of the ad.",
+        "operationId": "get_ad_version_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ad_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Ad Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_no",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Version No",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The picture of this version."
+          },
+          "307": {
+            "description": "The file is in a bucket; the address works for 5 minutes.",
+            "headers": {
+              "Location": {
+                "description": "The signed address.",
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Get Ad Version Image",
         "tags": [
           "ads"
         ]

@@ -25,6 +25,7 @@ from app.db.conventions import utcnow
 from app.db.models import (
     Ad,
     AdApproval,
+    AdStatus,
     AdVersion,
     CheckResult,
     File,
@@ -153,7 +154,11 @@ class AdService:
         """One page of the workspace's ads, newest first."""
         with self._units() as uow:
             found = AdRepository(uow.session).list_page(
-                scope(uow, user_id), product_id=query.product_id, before=query.cursor, limit=query.limit + 1
+                scope(uow, user_id),
+                product_id=query.product_id,
+                status=AdStatus(query.status) if query.status else None,
+                before=query.cursor,
+                limit=query.limit + 1,
             )
             ads, next_cursor = cut_page(found, query.limit, lambda ad: ad.id)
             return AdPage(items=[ad_read(ad) for ad in ads], next_cursor=next_cursor)
@@ -379,13 +384,18 @@ class AdService:
             items = [version_read(version, ad) for version in versions]
             return AdVersionPage(items=items, next_cursor=next_cursor)
 
+    def version_image(self, user_id: int, ad_id: int, version_no: int) -> Picture:
+        """The picture of one version, also when the ad shows another one now."""
+        with self._units() as uow:
+            version = _version(uow, _owned_ad(uow, scope(uow, user_id), ad_id), version_no)
+            key, etag = version.render.storage_key if version.render else None, version.content_hash or ""
+        return stored_picture(self._storage, key, PICTURE_MISSING, etag)
+
     def revert(self, user_id: int, ad_id: int, version_no: int) -> AdRead:
         """Go back to an earlier version by copying it, picture included, into a new one. The history stays."""
         with self._units() as uow:
             ad = _owned_ad(uow, scope(uow, user_id), ad_id, lock=True)
-            old = AdRepository(uow.session).version(ad.workspace_id, ad.id, version_no)
-            if old is None:
-                raise NotFoundError("Version not found")
+            old = _version(uow, ad, version_no)
             if old.id == ad.current_version_id:
                 raise ConflictError("The ad already shows this version.")
             if old.scene is None:
@@ -454,6 +464,13 @@ def _owned_ad(uow: UnitOfWork, workspace_id: int, ad_id: int, *, lock: bool = Fa
     if ad is None:
         raise NotFoundError("Ad not found")
     return ad
+
+
+def _version(uow: UnitOfWork, ad: Ad, version_no: int) -> AdVersion:
+    version = AdRepository(uow.session).version(ad.workspace_id, ad.id, version_no)
+    if version is None:
+        raise NotFoundError("Version not found")
+    return version
 
 
 def _event(ad: Ad, user_id: int, happened: _Happened) -> DomainEvent:

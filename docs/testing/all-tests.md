@@ -1246,6 +1246,31 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/api/test_api_ad_gallery.py`
+
+**What it checks:** Ads by status and the picture of an earlier version.
+
+**Tests:** 8 test functions. **Case IDs:** API-AD-009, API-APPR-003, IT-DB-007, IT-STOR-001, SEC-AUTHZ-001.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_ad_gallery.py -v
+```
+
+<details><summary>Every test in this file</summary>
+
+- test_each_status_lists_its_own_ads
+- test_an_edit_moves_an_approved_ad_to_the_drafts
+- test_the_ads_of_one_status_come_in_pages
+- test_an_unknown_status_is_refused
+- test_a_status_shows_only_your_own_ads
+- test_an_earlier_version_keeps_its_picture
+- test_a_version_or_picture_that_is_not_there_is_a_404
+- test_with_a_bucket_the_picture_is_a_short_lived_address
+
+</details>
+
 #### `backend/tests/unit/test_security.py`
 
 **What it checks:** Password hashing, token hashing, email helpers and password rules.
@@ -2620,7 +2645,7 @@ npx vitest run src/shared/lib/photoPrep.test.ts -t "sends a photo that already f
 
 </details>
 
-#### `web/src/legacy/pages/postText.test.ts`
+#### `web/src/features/ads/postText.test.ts`
 
 **What it checks:** Social post text for Facebook, WhatsApp, Reels and Instagram, hashtags, and Bangla labels.
 
@@ -2630,8 +2655,8 @@ npx vitest run src/shared/lib/photoPrep.test.ts -t "sends a photo that already f
 
 ```bash
 cd web
-npx vitest run src/legacy/pages/postText.test.ts
-npx vitest run src/legacy/pages/postText.test.ts -t "joins words and drops symbols"   # tests whose name contains this text
+npx vitest run src/features/ads/postText.test.ts
+npx vitest run src/features/ads/postText.test.ts -t "joins words and drops symbols"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -3299,6 +3324,112 @@ npx vitest run src/app/AppFrame.test.tsx
 
 </details>
 
+#### `web/src/features/ads/gallery.test.tsx`
+
+**What it checks:** The dashboard: ads with their status, filters, pages.
+
+**Tests:** 8 test functions. **Case IDs:** none yet (UT-WEB-030 proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/ads/gallery.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- shows each ad with its picture and its status in words
+- speaks Bangla, dates included
+- asks the server for the status and the product in the address
+- leaves out a filter that makes no sense
+- loads the next page when asked, and only while there is one
+- says how to start when there is no ad, and how to go on when none matches
+- keeps the filters while none matches
+- offers another try when the list cannot be loaded
+
+</details>
+
+#### `web/src/features/ads/adPage.test.tsx`
+
+**What it checks:** The page of one ad: checks, approve, download, share, history.
+
+**Tests:** 22 test functions. **Case IDs:** none yet (UT-WEB-031 proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/ads/adPage.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- checks the ad when it opens and shows each result
+- allows approving only after the checks passed, and leaving the app only after approving
+- explains a problem and does not offer to approve
+- does not call an empty run or an unknown result passed
+- takes the approval back when the check finds a new problem
+- says so when the check fails, and tries again
+- checks again when the server does not accept the approval
+- saves the picture under the product's name
+- asks for the ad again when the server refuses the download
+- shares the file with the text of the chosen platform
+- asks for one more click when the browser wants a fresh one, without loading the picture twice
+- saves the picture and copies the text when the browser keeps refusing
+- says nothing when the person closes the share window
+- saves the picture and copies the text where nothing can be shared
+- copies the text alone, or selects it when that is not allowed
+- shares the picture alone when the product's facts cannot be loaded
+- shows the versions with their pictures, older ones when asked
+- goes back to an earlier version, which is checked again
+- says why going back was refused
+- speaks Bangla, but keeps the language of the ad in its post text
+- says that %s is not here
+- offers another try when the ad cannot be loaded
+
+</details>
+
+#### `web/src/features/ads/post.test.ts`
+
+**What it checks:** Which text goes with a shared ad.
+
+**Tests:** 3 test functions. **Case IDs:** none yet (UT-WEB-032 proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/ads/post.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- is the person's own text for the platform they wrote it for, and ours for the others
+- uses the ad's description only when it says more than the facts
+- follows the language of the ad
+
+</details>
+
+#### `web/src/shared/lib/saveFile.test.ts`
+
+**What it checks:** The file name of a saved picture.
+
+**Tests:** 1 test functions. **Case IDs:** none yet (UT-WEB-032 proposed).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/shared/lib/saveFile.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- %s becomes %s
+
+</details>
+
 #### `web/src/features/auth/signIn.test.tsx`
 
 **What it checks:** Sign-in and admin sign-in: missing input, one answer for a wrong password, why the page opened, Bangla, the theme, and the page opened afterwards.
@@ -3499,6 +3630,43 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 - `test_wrong_password_and_unknown_email_get_the_same_message`: Wrong password and unknown email get the same message (E2E-AUTH-003)
 - `test_disposable_email_refused`: Disposable email refused (E2E-AUTH-004)
 - `test_password_reset`: Password reset (E2E-AUTH-006)
+
+</details>
+
+#### `tests/e2e/test_ad_page.py`
+
+**What it checks:** Approve, download and share from the gallery; an edit and going back need a new approval.
+
+**Tests:** 2 test functions. **Case IDs:** none yet (E2E-AD-006 proposed).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_ad_page.py -v   # stack must answer at http://localhost:8001
+```
+
+<details><summary>Every test in this file</summary>
+
+- test_approve_download_and_share_from_the_gallery
+- test_an_edit_and_going_back_both_need_a_new_approval
+
+</details>
+
+#### `tests/e2e/test_mobile.py`
+
+**What it checks:** The whole journey at 390x844: every control reachable, no sideways scroll.
+
+**Tests:** 1 test functions. **Case IDs:** E2E-MOB-001.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_mobile.py -v   # stack must answer at http://localhost:8001
+```
+
+<details><summary>Every test in this file</summary>
+
+- test_the_whole_journey_on_a_phone
 
 </details>
 

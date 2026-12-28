@@ -14,7 +14,8 @@ The React app is the whole front end. The old page addresses (`/`, `/index.html`
 | --- | --- |
 | `/` | Home |
 | `/signin`, `/signup`, `/verify-email` | Sign in, sign up with the emailed code, confirm the address of an older account |
-| `/dashboard` | Brands, products and ads |
+| `/dashboard` | Every saved ad with its status, filters by status and product |
+| `/ads/<id>` | One ad: checks, approve, download, share, post text, history |
 | `/brands`, `/products` | List, add, change, archive and restore brands and products, with logo and photo |
 | `/create` | Create and edit an ad: words, layout, template, size, background, checks, approve, download |
 | `/profile` | Name, business, language, photo, password, **Your data and account**: export, import, delete ([features/account-data.md](features/account-data.md)) |
@@ -90,6 +91,15 @@ Decision record: [ADR 0042](adr/0042-editor-reducer.md).
 - `useSave` sends the fields, then the picture. When only the picture is refused, the next try changes the same record.
 - Zod schemas repeat the API's limits, and tests compare the text lengths with `openapi.json`. The price is sent as it was typed.
 - `prepareForUpload` in `shared/lib/photoPrep.ts` makes a picture smaller only when it is over the upload limit.
+
+### Gallery and ad page
+
+- Both are in `features/ads`. The gallery's filters are part of the address (`?status=approved&product=7`), and the server applies them.
+- The page of an ad runs the server's checks each time it opens, because the product may have changed. A new problem takes the approval back.
+- Approve needs a passed check of the version shown; Download and Share need its approval. The server enforces both; the page explains them.
+- Share fetches `GET /ads/{id}/download`, then opens the device's share window with the file and the text. If the browser wants a fresh click, the
+  page asks for one. Without a share window it saves the file and copies the text.
+- "Use this version" copies an earlier version into a new one, which needs its own check and approval.
 
 ### Import rules
 

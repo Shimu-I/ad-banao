@@ -36,9 +36,9 @@ describe("import rules", () => {
   it.each([
     ["shared code", "a feature", "shared/lib/nav.ts", "@/features/admin"],
     ["shared code", "the app", "shared/lib/nav.ts", "@/app/router"],
-    ["shared code", "an old page", "shared/lib/nav.ts", "@/pages/Dashboard"],
+    ["shared code", "an old page", "shared/lib/nav.ts", "@/pages/Admin"],
     ["a feature", "the app", "features/home/index.ts", "@/app/router"],
-    ["the app", "an old page", "app/router.tsx", "@/pages/Dashboard"],
+    ["the app", "an old page", "app/router.tsx", "@/pages/Admin"],
   ])(
     "[LINT-WEB-009] %s cannot import %s",
     async (_from, _to, file, target) => {

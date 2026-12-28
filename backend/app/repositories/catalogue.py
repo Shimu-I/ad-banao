@@ -12,6 +12,7 @@ from sqlalchemy.orm.interfaces import ORMOption
 from app.db.models import (
     Ad,
     AdRender,
+    AdStatus,
     AdVersion,
     Brand,
     File,
@@ -189,11 +190,21 @@ class AdRepository(TenantRepository[Ad]):
     def _versions(workspace_id: int, ad_id: int) -> Select[AdVersion]:
         return select(AdVersion).where(AdVersion.workspace_id == workspace_id, AdVersion.ad_id == ad_id)
 
-    def list_page(self, workspace_id: int, *, product_id: int | None, before: int | None, limit: int) -> list[Ad]:
-        """The workspace's ads older than `before`, newest first, for one product when product_id is given."""
+    def list_page(
+        self,
+        workspace_id: int,
+        *,
+        product_id: int | None,
+        status: AdStatus | None = None,
+        before: int | None,
+        limit: int,
+    ) -> list[Ad]:
+        """The workspace's ads older than `before`, newest first; only those of a product or in a status when given."""
         stmt = self._within(workspace_id).order_by(Ad.id.desc()).limit(limit)
         if before is not None:
             stmt = stmt.where(Ad.id < before)
         if product_id is not None:
             stmt = stmt.where(Ad.product_id == product_id)
+        if status is not None:
+            stmt = stmt.where(Ad.status == status)
         return list(self.session.scalars(stmt))

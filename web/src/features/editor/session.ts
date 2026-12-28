@@ -15,6 +15,7 @@ import {
   type Verification,
 } from "@/legacy/pages/adsApi";
 import { prepareForUpload } from "@/shared/lib/photoPrep";
+import { pictureName, saveFile } from "@/shared/lib/saveFile";
 import { drawPreview, type PreviewChange, type RenderSpec } from "./api";
 import {
   buildLayout,
@@ -34,7 +35,7 @@ import {
 import { createOnAd } from "./onAd";
 import { createPreviewer } from "./preview";
 import { editorReducer, newEditor, type EditorAction } from "./reducer";
-import { buildPost, PLATFORMS, type PlatformId } from "@/legacy/pages/postText";
+import { buildPost, PLATFORMS, type PlatformId } from "@/features/ads";
 export type FormField = "pname" | "price" | "cur" | "orig" | "unit" | "brand";
 export interface AiInfo {
   available: boolean;
@@ -741,21 +742,8 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
     try {
       if (saveTimer) await saveNow();
       else if (saving) await saving; // the file must be the ad as it looks now
-      const url = URL.createObjectURL(await api.downloadAd(s.adId)), // the server sends it only while the approval is valid
-        a = document.createElement("a");
-      const slug =
-        (s.form.pname.trim() || "ad")
-          .toLowerCase()
-          .replace(/[^a-z0-9\u0980-\u09ff]+/g, "-")
-          .replace(/^-|-$/g, "") || "ad";
-      a.href = url;
-      a.download = `${slug}-${s.doc.design.size}.png`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => {
-        URL.revokeObjectURL(url);
-      }, 4000);
+      // the server sends it only while the approval is valid
+      saveFile(await api.downloadAd(s.adId), pictureName(s.form.pname, s.doc.design.size));
       toast("Downloaded to your device.");
     } catch (err) {
       toast("Could not download: " + errorWithRequestId(err));

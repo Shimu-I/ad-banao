@@ -1,7 +1,7 @@
 """Script in user data is shown as text, never run (E2E-SEC-001)."""
 
 import pytest
-from pages import CreatePage, DashboardPage
+from pages import CollectionPage, CreatePage, DashboardPage
 from selenium.common.exceptions import NoAlertPresentException
 from selenium.webdriver.common.by import By
 
@@ -31,10 +31,10 @@ def test_html_in_a_product_name_is_shown_literally(driver, base_url, stack, phot
     dashboard.visible("ad-card")
     steps.shot("dashboard ads")
     _no_script_ran(driver)
-    dashboard.show_tab("prods")
-    dashboard.wait().until(lambda _d: dashboard.shown("card-name"))  # the tab fills in a moment after the click
-    names = [card.text for card in dashboard.shown("card-name")]
-    steps.shot("dashboard products")
+    products = CollectionPage(driver, base_url).open("products")
+    products.wait().until(lambda _d: products.shown("record-name"))
+    names = products.names()
+    steps.shot("products")
     _no_script_ran(driver)
     assert PAYLOAD in names
 

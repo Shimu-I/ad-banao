@@ -60,7 +60,7 @@ def create_ad(
 
 @router.get("/ads", operation_id="list_ads", response_model=AdPage)
 def list_ads(query: Annotated[AdListQuery, Query()], ads: Ads, user: User = SignedIn) -> AdPage:
-    """One page of the signed-in user's ads, newest first."""
+    """One page of the signed-in user's ads, newest first; of one product or in one status when asked."""
     return ads.list_owned(user.id, query)
 
 
@@ -185,6 +185,17 @@ def list_ad_versions(
 ) -> AdVersionPage:
     """One page of the ad's history, newest first. Every edit is a version; an approval belongs to one of them."""
     return ads.history(user.id, ad_id, query)
+
+
+@router.get(
+    "/ads/{ad_id}/versions/{version_no}/image",
+    operation_id="get_ad_version_image",
+    **binary_route("image/png", description="The picture of this version.", linked=True),
+)
+def get_ad_version_image(ad_id: PathId, version_no: PathId, ads: Ads, user: User = SignedIn) -> Response:
+    """Return the picture of one version of the ad."""
+    picture = ads.version_image(user.id, ad_id, version_no)
+    return picture_response(picture, "private, max-age=3600")
 
 
 @router.post("/ads/{ad_id}/versions/{version_no}/revert", operation_id="revert_ad", response_model=AdRead)

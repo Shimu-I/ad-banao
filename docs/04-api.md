@@ -61,7 +61,7 @@ everything else newest first. An unknown parameter (such as the old `offset`) or
 | --- | --- | --- |
 | `GET /brands` | 50 | `include_archived` |
 | `GET /products` | 50 | `brand_id`, `include_archived` |
-| `GET /ads` | 50 | `product_id` |
+| `GET /ads` | 50 | `product_id`, `status` (`draft`, `needs_fix`, `verified`, `approved`) |
 | `GET /notifications` | 30 | answers `unread`, counted over all pages |
 | `GET /admin/reports` | 100 | `status` (`open`, `resolved`, `all`); answers `open`, counted over all pages |
 | `GET /admin/notifications/sent` | 30 | |
@@ -92,7 +92,7 @@ names its `operation_id` (snake_case, unique); the generated web client uses the
 | AI background | `GET /ai/backgrounds` (moods), `POST /ads/{id}/ai-background`, `GET /ads/{id}/background` |
 | Jobs | `GET /jobs/{id}`: `status`, then `result` (`ad_id`, `content_hash`) or `error` (`status`, `code`, `message`, `details`, as the request would have answered). Made by sending `Prefer: respond-async` with `POST /products/{id}/ads`, `PATCH /ads/{id}`, `POST /ads/{id}/rewrite` or `POST /ads/{id}/ai-background`: the answer is then 202 `{job_id, status}`. Without that header they answer with the ad, as before |
 | Checks and approval | `POST /ads/{id}/verify`, `GET /ads/{id}/verification`, `POST /ads/{id}/approve` (409 `not_verified` unless the latest check run is current and verified), `GET /ads/{id}/download` (409 `not_approved` unless the current version is approved) |
-| Ad history | `GET /ads/{id}/versions` (cursor pages, newest first: `version_no`, `headline`, `size`, `copy_source`, `current`, `approved`, `approved_at`, `created_at`), `POST /ads/{id}/versions/{version_no}/revert` (copies it into a new version, a draft; 404 unknown version, 409 when it is the current one) |
+| Ad history | `GET /ads/{id}/versions` (cursor pages, newest first: `version_no`, `headline`, `size`, `copy_source`, `current`, `approved`, `approved_at`, `created_at`), `GET /ads/{id}/versions/{version_no}/image` (the picture of that version), `POST /ads/{id}/versions/{version_no}/revert` (copies it into a new version, a draft; 404 unknown version, 409 when it is the current one) |
 | Admin | `GET /admin/overview`, `GET /admin/users`, `GET`/`PATCH /admin/users/{id}`, `POST /admin/users/{id}/sign-out`, `GET /admin/activity`, `GET /admin/export/users.csv`, `GET /admin/export/activity.csv`, `POST /admin/notifications` (to one user or all), `GET /admin/notifications/sent`, `GET /admin/reports?status=`, `POST /admin/reports/{id}/resolve` |
 
 All paths above except health are under `/api/v1`. Every query on business data is filtered by the workspace of the request;

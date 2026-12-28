@@ -52,13 +52,14 @@ export function fakeApi(answers: Record<string, (Answer | Promise<Answer>)[]>): 
 /**
  * Shows one page of a feature at an address, inside the providers of the app.
  *
+ * @param path - The route of a page whose address holds an id, such as "/ads/$adId".
  * @returns The addresses the page opened.
  */
-export async function renderPage(Page: () => ReactNode, address = "/"): Promise<string[]> {
+export async function renderPage(Page: () => ReactNode, address = "/", path = "/"): Promise<string[]> {
   const opened: string[] = [];
   registerNavigator((to) => opened.push(to));
   const root = createRootRoute();
-  const page = createRoute({ getParentRoute: () => root, path: "/", component: Page });
+  const page = createRoute({ getParentRoute: () => root, path, component: Page });
   const router = createRouter({
     routeTree: root.addChildren([page]),
     history: createMemoryHistory({ initialEntries: [address] }),

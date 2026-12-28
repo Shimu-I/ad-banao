@@ -297,7 +297,7 @@ export interface paths {
     };
     /**
      * List Ads
-     * @description One page of the signed-in user's ads, newest first.
+     * @description One page of the signed-in user's ads, newest first; of one product or in one status when asked.
      */
     get: operations["list_ads"];
     put?: never;
@@ -507,6 +507,26 @@ export interface paths {
      * @description One page of the ad's history, newest first. Every edit is a version; an approval belongs to one of them.
      */
     get: operations["list_ad_versions"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/ads/{ad_id}/versions/{version_no}/image": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Ad Version Image
+     * @description Return the picture of one version of the ad.
+     */
+    get: operations["get_ad_version_image"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3829,6 +3849,8 @@ export interface operations {
         cursor?: string | null;
         limit?: number;
         product_id?: number | null;
+        /** @description Only the ads in this state. */
+        status?: ("draft" | "needs_fix" | "verified" | "approved") | null;
       };
       header?: never;
       path?: never;
@@ -4377,6 +4399,58 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["AdVersionPage"];
         };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  get_ad_version_image: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        ad_id: number;
+        version_no: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The picture of this version. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/png": string;
+        };
+      };
+      /** @description The file is in a bucket; the address works for 5 minutes. */
+      307: {
+        headers: {
+          /** @description The signed address. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description The request is not valid; `error.details` names the problems. */
       422: {

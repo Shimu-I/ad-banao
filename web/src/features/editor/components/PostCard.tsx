@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
-import { PLATFORMS } from "@/legacy/pages/postText";
+import { PLATFORMS } from "@/features/ads";
 import type { Session } from "../session";
 
 /** Make a text box exactly as tall as its text. */

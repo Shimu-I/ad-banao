@@ -53,11 +53,12 @@ const DEPTH: Record<string, number> = {
   "/dashboard": 1,
   "/brands": 2,
   "/products": 2,
+  "/ads": 2, // the page of one ad, /ads/7
   "/create": 2,
   "/profile": 2,
   "/admin": 2,
 };
-const depthOf = (pathname: string) => DEPTH[pathname.replace(/^\/next/, "").replace(/(.)\/$/, "$1") || "/"] ?? 1;
+const depthOf = (pathname: string) => DEPTH[/^\/[^/]*/.exec(pathname.replace(/^\/next/, ""))?.[0] ?? "/"] ?? 1;
 
 /**
  * The kind of page change, which styles.css turns into a direction: going deeper slides in from the right, going back

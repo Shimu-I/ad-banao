@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P4-09)
+- A page for each ad (`/next/ads/<id>`): check results, Approve, Download, Share with the post text, and the history with a way back to an earlier version.
+- `GET /ads` takes `status`; `GET /ads/{id}/versions/{version_no}/image` gives the picture of a version.
+
+### Changed (P4-09)
+- The dashboard shows the saved ads with filters by status and product, page by page. Its lists of products and brands are gone, because they have pages of their own; so are the number tiles and the search box.
+
 ### Added (P4-08)
 - Pages for brands and products (`/next/brands`, `/next/products`), in English and Bangla: add, change, archive and restore, with logo, colours and photo. The dashboard links to them.
 

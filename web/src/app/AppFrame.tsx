@@ -55,6 +55,7 @@ export function AppFrame() {
                 <a
                   key={path}
                   href={`/next${path}`}
+                  data-testid={`nav-${path.slice(1)}`}
                   aria-current={here ? "page" : undefined}
                   className={cn(
                     "flex min-h-touch shrink-0 items-center border-b-2 border-transparent px-2 font-medium sm:px-3 text-fg-soft",

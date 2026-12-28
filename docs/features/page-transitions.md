@@ -15,7 +15,7 @@ for "who am I" first and only then for its lists, and showed a plain "Loading" l
 | Direction-aware transition: going deeper (Home → Dashboard → Create) slides the new page in from the right, going back from the left, sibling pages (Create/Profile) rise gently; the old page fades out first; about 260 ms in all | `web/src/app/router.tsx` (`transitionTypes`), `web/src/styles.css` |
 | The app top bar has its own transition name, so it stays in place while the page under it moves | `web/src/components/AppHeader.tsx` |
 | No animation when the person asks for reduced motion; browsers without view transitions just switch | `styles.css` |
-| Dashboard asks for its lists in parallel with the account | `web/src/pages/Dashboard.tsx` |
+| The dashboard shows the ads it knows at once and asks for fresh ones | `web/src/features/ads/api.ts` |
 | Pulsing placeholder cards instead of "Loading", and cards that ease in | `styles.css` (`.sk-card`, `card-in`) |
 | Scheduled ping of `/health` and `/health/db` every 10 minutes keeps the free server awake | `.github/workflows/keep-warm.yml` |
 | Pages are fetched on hover, on idle and on click (earlier work) | `web/src/app/navigation.ts`, `router.tsx` |

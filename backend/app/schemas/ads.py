@@ -39,6 +39,9 @@ class AdCreate(_AdText):
     language: Language = Language.EN
 
 
+AdState = Literal["draft", "needs_fix", "verified", "approved"]
+"""Where an ad is in its life, as the view v_ad_state works it out."""
+
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
 
 
@@ -174,6 +177,7 @@ class AdListQuery(CursorQuery):
     """Which of the user's ads to list."""
 
     product_id: DbId | None = None
+    status: AdState | None = Field(default=None, description="Only the ads in this state.")
 
 
 class AdPage(CursorPage[AdRead]):

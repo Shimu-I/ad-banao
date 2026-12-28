@@ -99,7 +99,9 @@ export function buildPost(platform: PlatformId, f: PostFacts): string {
   const delivery = f.delivery.trim() || w.deliveryDefault;
   const order = f.order.trim();
   const L: string[] = [];
-  const list = (mark: string, n: number) => features.slice(0, n).forEach((x) => L.push(`${mark} ${x}`));
+  const list = (mark: string, n: number) => {
+    L.push(...features.slice(0, n).map((x) => `${mark} ${x}`));
+  };
 
   if (platform === "whatsapp") {
     L.push(`✨ ${f.name} ✨`, "", w.waNext, "");

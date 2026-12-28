@@ -6,6 +6,7 @@ const ADDRESSES = [
   "/",
   "/admin",
   "/admin-login",
+  "/ads/$adId",
   "/brands",
   "/create",
   "/dashboard",

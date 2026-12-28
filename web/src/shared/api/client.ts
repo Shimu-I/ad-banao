@@ -87,7 +87,7 @@ export async function unwrap<T>(call: Promise<{ data?: T }>): Promise<T> {
 }
 
 /**
- * Send one request to the API without types. TODO(P4-09): the lists of the old dashboard are its last users; move them to {@link client}.
+ * Send one request to the API without types. TODO(P4-10): the old admin pages are its last users; move them to {@link client}.
  *
  * @param path - The path after /api/v1, such as "/users/me".
  * @param init - The `fetch` options; a body that is not a form is sent as JSON.
