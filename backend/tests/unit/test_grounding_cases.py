@@ -107,6 +107,82 @@ def test_a_phone_number_is_still_flagged(text):
     assert "invented_contact" in {issue.code for issue in issues(text)}
 
 
+PHONE = "01711-223344"
+SHOP = "shop.example.com"
+IN_THE_BRAND = replace(F1, brand_name=f"Shonar Gram {PHONE} {SHOP}")
+IN_THE_CONTACT = replace(F1, contacts=(PHONE, SHOP))
+
+
+@pytest.mark.tc("UT-GRD-012")
+@pytest.mark.parametrize("facts", [IN_THE_BRAND, IN_THE_CONTACT], ids=["brand", "contact"])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Call 01711-223344",
+        "Call 01711223344 now",
+        "Call +880 1711-223344",
+        "Call +88 01711-223344",
+        "Call 008801711223344",
+        "কল করুন ০১৭১১-২২৩৩৪৪",
+        "Call 01711-223344 500ml ৳285",  # numbers of the facts right behind the phone number
+        "See shop.example.com",
+        "See www.shop.example.com.",
+        "অর্ডার: https://Shop.Example.com/।",
+    ],
+)
+def test_a_contact_in_the_facts_may_be_repeated(facts, text):
+    assert issues(text, facts) == []
+
+
+@pytest.mark.tc("UT-GRD-012")
+@pytest.mark.parametrize("facts", [IN_THE_BRAND, IN_THE_CONTACT], ids=["brand", "contact"])
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("Call 01811-556677", "01811-556677"),
+        ("Call 01711-223344 or 01811-556677", "01811-556677"),
+        ("Call 01711-2233445", "01711-2233445"),  # one digit more is another number
+        ("See www.other.example.com", "www.other.example.com"),
+        ("See www.shop.example.com.evil.example", "www.shop.example.com.evil.example"),
+        ("See https://shop.example.com/sale", "https://shop.example.com/sale"),  # a page nobody entered
+        ("Write to a@shop.example.com", "a@shop.example.com"),
+    ],
+)
+def test_a_contact_that_is_not_in_the_facts_is_still_flagged(facts, text, found):
+    contacts = [issue.found for issue in issues(text, facts) if issue.code == "invented_contact"]
+
+    assert contacts == [found]
+
+
+@pytest.mark.tc("UT-GRD-012")
+def test_an_entered_number_with_another_country_code_is_refused():
+    assert issues("Call +1 01711-223344", IN_THE_CONTACT) != []
+
+
+@pytest.mark.tc("UT-GRD-012")
+def test_other_forms_of_entered_contacts():
+    facts = replace(F1, contacts=("+8801711223344", "+44 20 7946 0958", "https://www.fb.com/Shonar", "me@shop.co.bd"))
+
+    assert issues("Call 01711-223344 or +442079460958", facts) == []
+    assert issues("fb.com/Shonar, https://fb.com/Shonar, Me@Shop.co.bd", facts) == []
+    assert [issue.found for issue in issues("me@shop.co.uk", facts)] == ["me@shop.co.uk"]
+    assert [issue.found for issue in issues("www.fb.com/shonar", facts)] == ["www.fb.com/shonar"]
+
+
+@pytest.mark.tc("UT-GRD-012", "UT-GRD-003")
+def test_the_digits_of_a_phone_number_are_no_price():
+    assert [(issue.code, issue.found) for issue in issues("Only ৳1711", IN_THE_CONTACT)] == [
+        ("invented_number", "1711")
+    ]
+
+
+@pytest.mark.tc("UT-GRD-012", "REG-030")
+def test_numbers_in_a_row_in_the_facts_stay_numbers():
+    facts = replace(F1, key_features=("sizes 100 200 300 400",))
+
+    assert issues("Sizes 100 and 400", facts) == []
+
+
 @pytest.mark.tc("UT-MOD-001")
 @pytest.mark.parametrize("word", sorted(LATIN_WORDS))
 def test_every_listed_word_is_found_in_any_case(word):

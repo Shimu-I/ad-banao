@@ -25,7 +25,9 @@ plain code in the browser from the same facts (`postText.ts`), not by AI.
 3. Parse a strict JSON reply (description, headline, tagline, button) and check lengths.
 4. **Fact check** (`app/domain/grounding.py`): numbers not in the facts (unit conversions and the rounded discount are
    allowed), wrong currency, links, email addresses and phone numbers, risky claims ("best", "cheapest", "guaranteed",
-   health claims, free delivery) unless the user wrote them, and rude words.
+   health claims, free delivery) unless the user wrote them, and rude words. A phone number, link or email address that the
+   user entered may be repeated, also in another spelling (`01711-223344`, `+8801711223344`, Bangla digits; with or
+   without `https://www.`); its digits never count as an allowed price, and another page of the same site is refused.
 5. A reply that fails is rejected and the next provider is tried: Gemini, Groq, OpenRouter, then Cloudflare (whichever has a
    key).
 6. If none passes, plain template text is used and labelled `basic`, with the reasons as warnings.

@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-RULESET_VERSION = 1
+RULESET_VERSION = 2
 """Raise it whenever a rule is added, removed or decides differently (test_version_numbers.py sees most such changes).
 0 marks runs from before it was recorded."""
 

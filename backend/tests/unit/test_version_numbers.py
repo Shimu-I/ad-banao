@@ -60,6 +60,7 @@ EXAMPLES = (
     ({"tagline": "Certified organic"}, {}, True, True),
     ({"tagline": "Only $285"}, {}, True, True),
     ({"description": "Call 01711-223344 or see www.example.com"}, {}, True, True),
+    ({"cta": "Call 01711-223344"}, {"key_features": ["Order at 01711-223344"]}, True, True),
     ({"layout": {"extras": [{"text": "Free delivery"}]}}, {}, True, True),
     ({"brand_name": "Other"}, {}, True, True),
     ({"photo_key": None}, {}, True, True),

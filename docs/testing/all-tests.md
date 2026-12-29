@@ -620,7 +620,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** The UT-GRD catalogue cases for grounding, plus the rude-word check.
 
-**Tests:** 10 test functions, 83 runs with parameters. **Case IDs:** UT-GRD-001, UT-GRD-002, UT-GRD-003, UT-GRD-004, UT-GRD-005, UT-GRD-006, UT-GRD-007, UT-GRD-008, UT-GRD-009, UT-GRD-010, REG-030, UT-MOD-001.
+**Tests:** 18 test functions, 128 runs with parameters. **Case IDs:** UT-GRD-001, UT-GRD-002, UT-GRD-003, UT-GRD-004, UT-GRD-005, UT-GRD-006, UT-GRD-007, UT-GRD-008, UT-GRD-009, UT-GRD-010, UT-GRD-012, REG-030, UT-MOD-001.
 
 **Run it by hand:**
 
@@ -640,6 +640,12 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_a_claim_in_the_facts_is_supported`: A claim in the facts is supported (UT-GRD-007)
 - `test_rude_words_are_inappropriate_language`: Rude words are inappropriate language (UT-GRD-008)
 - `test_clean_text_has_no_issues`: Clean text has no issues (UT-GRD-009)
+- `test_a_contact_in_the_facts_may_be_repeated`: A contact in the facts may be repeated (20 cases; UT-GRD-012)
+- `test_a_contact_that_is_not_in_the_facts_is_still_flagged`: A contact that is not in the facts is still flagged (14 cases; UT-GRD-012)
+- `test_an_entered_number_with_another_country_code_is_refused`: An entered number with another country code is refused (UT-GRD-012)
+- `test_other_forms_of_entered_contacts`: Other forms of entered contacts (UT-GRD-012)
+- `test_the_digits_of_a_phone_number_are_no_price`: The digits of a phone number are no price (UT-GRD-012, UT-GRD-003)
+- `test_numbers_in_a_row_in_the_facts_stay_numbers`: Numbers in a row in the facts stay numbers (UT-GRD-012, REG-030)
 - `test_every_listed_word_is_found_in_any_case`: Every listed word is found in any case (74 cases; UT-MOD-001)
 
 </details>

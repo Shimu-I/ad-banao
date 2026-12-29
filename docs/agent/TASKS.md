@@ -106,7 +106,7 @@ new numbers: end of P5.md.
 | P4-13 | skip | P4-03 | Notifications: bell for every user, admin sends to one user or all (merged #183, #190, #192) | catalogue cases needed (team) |
 | P4-14 | skip | P4-03 | Report a problem from the ad maker; admin Reports page (merged #185) | catalogue cases needed (team) |
 | P5-01 | done | - | Close the small gaps the audit of P0-P4 found (list in P5.md) | each gap has a test or is gone |
-| P5-02 | todo | - | AI text may repeat phone numbers and links that are in the entered facts | proposed UT case passes |
+| P5-02 | done | - | AI text may repeat phone numbers and links that are in the entered facts | proposed UT case passes |
 | P5-03 | todo | - | Bangla rendering: fribidi, Raqm check, OFL Bengali fonts, taka glyph | golden images |
 | P5-04 | todo | P5-03 | Playbook v1 JSON + schema + loader + tests | schema validation in CI |
 | P5-05 | todo | P5-04 | Palette engine with WCAG contrast enforcement | unit tests |

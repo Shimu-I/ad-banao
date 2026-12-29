@@ -54,11 +54,13 @@ One block per finished task. Remove a line when it is done; name the task that w
 - First run failed for the wrong reason: the smoke brand name `AI smoke <YYYYMMDD-HHMMSS>` was quoted by the models and
   the grounding check calls a 14-digit run a phone number. Fixed in the script (letters-only tag) with a test
   (test_ai_text_that_names_the_brand_passes).
-- Product finding, not fixed (needs a catalogue case, owned by P5-02): `check_generated_text` flags phone-like
-  numbers and links even when they are in the entered facts (its message says "not entered" but it never checks), so a
-  seller's own phone number or website in the brand/contact (P5-06) would make every AI reply fall back to basic text.
-  Case: UT-GRD-012, approved 2026-12-29.
 - Gemini answered 503 (overloaded) on the first run; Groq covered it after the fix. Transient; nothing to change.
+
+## P5-02 Contacts in AI text (done 2026-12-29)
+- `Facts.contacts` is read by the checks, but nothing fills it yet: P5-06 adds the contact fields, passes them in `facts_from_product` and
+  decides whether the prompt names them. Until then a contact counts when it stands in the brand name or the product details.
+- A link without `http` or `www.` that nobody entered ("other-shop.com") is not found by the check; it was so before P5-02 and no case asks for it.
+  Owner: P6-01 (rule engine); needs a proposed case.
 
 ## P0-06 Memory check (done locally 2026-12-16)
 - API image (backend/Dockerfile) with --memory=512m --memory-swap=512m, Postgres 19, STORAGE_BACKEND=database,
