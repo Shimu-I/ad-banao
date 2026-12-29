@@ -46,6 +46,8 @@ abbreviations except id, url, api, ai, db).
 | Slot | The place of one piece in a layout: photo, logo, badge, headline, tagline, price, button, contact |
 | Look | An overall style with its own colours and font pairs, such as "clean and minimal" |
 | Occasion | A festival or season with its colours, such as Eid |
+| Swatch | One colour a palette is made from, as #rrggbb |
+| Palette | The colours of an ad by role: background, surface, text, accent and on-accent (words on the accent) |
 | Type pair | The fonts of the headline and of the other text, in Latin and Bangla letters |
 
 ## People and access

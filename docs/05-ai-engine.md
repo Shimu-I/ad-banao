@@ -80,6 +80,12 @@ Decision record: [ADR 0044](adr/0044-playbook-as-versioned-data.md).
   `backend/tests/goldens/versions.json`. A recorded version never changes, because stored designs name it.
 - After a change of the models, write `schema.json` again: `python -m app.ai.playbook.loader` in backend/.
 
+## Palette engine
+
+`app/domain/palette.py` makes the colours of an ad from 1 to 5 swatches and, if there is one, an occasion: background, surface, text, accent and the words on the
+accent. Plain code, no AI. Whatever the swatches, text has a contrast of at least 4.5 to 1 and the accent 3 to 1 (WCAG); a colour that is too close only gets
+lighter or darker. Decision record: [ADR 0045](adr/0045-palettes-in-oklch.md). No ad uses it yet (P5-10, P5-11).
+
 ## Photo check (vision)
 
 `app/providers/vision.py` sends a shrunk copy of an uploaded photo to Cloudflare (`AI_CLOUDFLARE_VISION_MODEL`,

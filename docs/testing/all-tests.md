@@ -1016,6 +1016,42 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_palette.py`
+
+**What it checks:** The palette engine: colour maths against published values, readable colours from any swatches (property-based), and how an occasion blends with a brand.
+
+**Tests:** 18 test functions, 27 runs with parameters. **Case IDs:** none yet (proposed: UT-PAL-001..005).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_palette.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_palette.py::test_contrast_is_the_one_of_wcag" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_contrast_is_the_one_of_wcag`: Contrast is the one of wcag (4 cases)
+- `test_oklch_has_the_known_values`: Oklch has the known values (3 cases)
+- `test_a_colour_survives_the_way_there_and_back`: A colour survives the way there and back
+- `test_a_colour_no_screen_can_show_loses_chroma_and_keeps_its_hue`: A colour no screen can show loses chroma and keeps its hue
+- `test_every_pair_is_readable_whatever_the_swatches`: Every pair is readable whatever the swatches
+- `test_every_grey_alone_gives_a_readable_palette`: Every grey alone gives a readable palette
+- `test_the_whole_playbook_gives_readable_palettes`: The whole playbook gives readable palettes
+- `test_swatches_that_are_readable_already_are_used_as_they_are`: Swatches that are readable already are used as they are
+- `test_one_strong_colour_becomes_the_accent_on_a_light_tint`: One strong colour becomes the accent on a light tint
+- `test_an_accent_that_is_too_close_changes_its_lightness_and_not_its_hue`: An accent that is too close changes its lightness and not its hue
+- `test_an_occasion_gives_the_ground_and_shares_the_accent_with_the_brand`: An occasion gives the ground and shares the accent with the brand
+- `test_the_share_of_the_occasion_is_the_one_of_the_rules`: The share of the occasion is the one of the rules
+- `test_a_brand_never_turns_an_occasion_into_a_strange_colour`: A brand never turns an occasion into a strange colour
+- `test_a_grey_has_no_hue_to_blend`: A grey has no hue to blend
+- `test_capitals_and_repeated_swatches_change_nothing`: Capitals and repeated swatches change nothing
+- `test_wrong_swatches_are_refused`: Wrong swatches are refused (5 cases)
+- `test_a_contrast_that_some_colours_cannot_reach_is_refused`: A contrast that some colours cannot reach is refused
+- `test_a_palette_has_the_five_roles`: A palette has the five roles
+
+</details>
+
 #### `backend/tests/unit/test_playbook.py`
 
 **What it checks:** The playbook: the shipped file fits its schema, every reference in it leads somewhere, the 32 layouts are usable, a recorded version never changes, and the app does not start with a broken one.

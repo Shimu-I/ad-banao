@@ -49,6 +49,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0042](0042-editor-reducer.md) | Every change to an ad in the editor goes through one pure reducer | Proposed (P4-07) |
 | [0043](0043-one-text-two-fonts.md) | One line of text, two fonts | Proposed (P5-03) |
 | [0044](0044-playbook-as-versioned-data.md) | The playbook is versioned data, checked by our own models | Proposed (P5-04) |
+| [0045](0045-palettes-in-oklch.md) | Palettes are derived in OKLCH and checked with WCAG | Proposed (P5-05) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

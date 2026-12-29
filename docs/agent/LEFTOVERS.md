@@ -75,6 +75,10 @@ One block per finished task. Remove a line when it is done; name the task that w
 - `banned_claims` has Bangla claims ("সেরা"), but `check_generated_text` finds only English ones. Owner: P6-03.
 - `/render/spec` still lists only "classic"; the archetypes come with P5-11.
 
+## P5-05 Palette engine (done 2026-12-29)
+- The red of Victory Day becomes light, almost pink, on its green, because red and green are equally dark. Other colours need playbook version 2 (P8-15, point 4).
+- The engine makes sure of colours only. A background picture or photo behind the words is P5-11 (scrim) and P6-02 (sampled pixels).
+
 ## P0-06 Memory check (done locally 2026-12-16)
 - API image (backend/Dockerfile) with --memory=512m --memory-swap=512m, Postgres 19, STORAGE_BACKEND=database,
   APP_ENV=development (so the cookie works over http): idle 72 MB, peak 179 MB (cgroup memory.peak), 0 OOM kills, no 5xx

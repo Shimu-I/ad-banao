@@ -29,6 +29,18 @@ The tests are in backend/tests/unit/test_playbook.py, which is in the baseline u
 | UT-PLAY-006 | A version never changes | P5 | compare each file with its recorded fingerprint | identical; the highest is PLAYBOOK_VERSION | P1 |
 | UT-PLAY-007 | No start with a broken playbook | P5 | start the app with one; ask for version 999 | the start fails; PlaybookError | P1 |
 
+## To approve: P5-05
+
+The tests are in backend/tests/unit/test_palette.py, which is in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-PAL-001 | Colour maths | P5 | contrast of black, grey and red on white; OKLCH of red, green and blue; there and back for any colour | 21, 4.48, 4.00; the published values; the same colour | P1 |
+| UT-PAL-002 | Always readable | P5 | palettes from any 1-5 swatches, with and without an occasion (property-based); every look with every occasion | text and words on the accent 4.5 or more, accent 3.0 or more, on background and surface | P1 |
+| UT-PAL-003 | Good colours stay | P5 | readable swatches; one strong colour; a yellow accent on white | unchanged; accent on a light tint; darker with the same hue, no more than needed | P1 |
+| UT-PAL-004 | Occasion and brand | P5 | Eid with a red and a blue brand; any brand with gold | ground of Eid, different accents; hue within 15 degrees of the occasion | P1 |
+| UT-PAL-005 | Wrong input | P5 | no swatches, 6, "#fff", "red"; a body contrast of 7 | ValueError | P2 |
+
 ## Approved: change of UT-IMG-006, done with its code in P5-18
 
 | ID | Field | Current | Approved | Why |
