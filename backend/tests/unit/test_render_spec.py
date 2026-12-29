@@ -64,7 +64,11 @@ def test_the_limits_are_where_the_renderer_stops():
 def test_the_fonts_say_which_languages_they_can_draw():
     fonts = service.render_spec().fonts
 
-    assert [(font.family, font.languages) for font in fonts] == [("DM Sans", ["en"])]  # Bangla comes with P5-03
+    assert [(font.family, font.languages) for font in fonts] == [
+        ("DM Sans", ["en"]),
+        ("Noto Sans Bengali", ["bn"]),
+        ("Hind Siliguri", ["bn"]),
+    ]
 
 
 @pytest.mark.tc("UT-RND-018")

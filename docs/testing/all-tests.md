@@ -240,6 +240,33 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_bangla_rendering.py`
+
+**What it checks:** Bangla on an ad: joined letters against golden pictures, the taka sign, which font each part of a text uses, shortening, and reading the words back with Tesseract (skipped without its Bangla data, never in CI).
+
+**Tests:** 9 test functions, 32 runs with parameters. **Case IDs:** UT-RND-005, UT-RND-001.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_bangla_rendering.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_bangla_rendering.py::test_raqm_is_active" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_raqm_is_active`: Raqm is active (UT-RND-005)
+- `test_conjuncts_match_their_golden`: Conjuncts match their golden (10 cases; UT-RND-005)
+- `test_a_conjunct_is_one_shape_and_not_letters_in_a_row`: A conjunct is one shape and not letters in a row (4 cases; UT-RND-005)
+- `test_a_bangla_ad_matches_its_golden`: A Bangla ad matches its golden (UT-RND-005)
+- `test_the_taka_sign_is_drawn_as_a_sign`: The taka sign is drawn as a sign (6 cases; UT-RND-005)
+- `test_each_part_of_a_text_uses_the_font_that_has_its_letters`: Each part of a text uses the font that has its letters (UT-RND-005)
+- `test_a_long_bangla_text_is_not_cut_inside_a_letter`: A long Bangla text is not cut inside a letter (UT-RND-005, UT-RND-001)
+- `test_tesseract_reads_the_words_back`: Tesseract reads the words back (5 cases; UT-RND-005)
+- `test_words_drawn_without_shaping_are_not_read_back`: Words drawn without shaping are not read back (3 cases; UT-RND-005)
+
+</details>
+
 #### `backend/tests/unit/test_check_commit_msg.py`
 
 **What it checks:** scripts/check_commit_msg.py: commit subjects must be Conventional Commits with a task id; checks hook, PR title and commit range modes.
@@ -1073,9 +1100,9 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 #### `backend/tests/unit/test_render.py`
 
-**What it checks:** The ad renderer: sizes, colours, photo placement and crop, long headlines, repeatable output, the taka sign, backgrounds and layouts.
+**What it checks:** The ad renderer: sizes, colours, photo placement and crop, long headlines, repeatable output, backgrounds and layouts.
 
-**Tests:** 20 test functions, 27 runs with parameters. **Case IDs:** UT-RND-007, UT-RND-008, UT-RND-009, UT-RND-010, UT-RND-001, UT-RND-011, UT-RND-013, UT-RND-014, UT-RND-015, UT-RND-002, UT-RND-003, UT-RND-016.
+**Tests:** 19 test functions, 26 runs with parameters. **Case IDs:** UT-RND-007, UT-RND-008, UT-RND-009, UT-RND-010, UT-RND-001, UT-RND-011, UT-RND-013, UT-RND-014, UT-RND-015, UT-RND-002, UT-RND-003, UT-RND-016.
 
 **Run it by hand:**
 
@@ -1093,7 +1120,6 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_a_broken_photo_does_not_stop_the_ad`: A broken photo does not stop the ad (UT-RND-010)
 - `test_a_very_long_headline_stays_inside_the_picture`: A very long headline stays inside the picture (UT-RND-001)
 - `test_same_input_gives_the_same_bytes`: Same input gives the same bytes (UT-RND-011)
-- `test_the_taka_sign_is_written_as_text_the_font_can_draw`: The taka sign is written as text the font can draw
 - `test_unknown_size_or_template_is_refused`: Unknown size or template is refused (UT-RND-013)
 - `test_the_crop_keeps_the_busy_part_of_the_photo`: The crop keeps the busy part of the photo (UT-RND-014)
 - `test_a_photo_that_already_fits_is_not_shifted`: A photo that already fits is not shifted (UT-RND-014)
@@ -3708,9 +3734,9 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 
 #### `tests/e2e/test_ads.py`
 
-**What it checks:** In a real Chrome: the first ad, editing on the ad, verify then approve then download, an edit cancels approval, and a price change is found by the checks.
+**What it checks:** In a real Chrome: the first ad, editing on the ad, verify then approve then download, an edit cancels approval, a price change is found by the checks, and a Bangla ad has readable Bangla on its picture (needs Tesseract with its Bangla data).
 
-**Tests:** 5 test functions, 5 runs with parameters. **Case IDs:** E2E-AD-001, E2E-AD-002, E2E-AD-003, E2E-AD-004, E2E-AD-005, REG-016.
+**Tests:** 6 test functions, 6 runs with parameters. **Case IDs:** E2E-AD-001, E2E-AD-002, E2E-AD-003, E2E-AD-004, E2E-AD-005, E2E-AD-006, REG-016.
 
 **Run it by hand:**
 
@@ -3727,6 +3753,7 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 - `test_verify_approve_download`: Verify approve download (E2E-AD-003)
 - `test_edit_cancels_approval`: Edit cancels approval (E2E-AD-004)
 - `test_a_price_change_is_found_by_the_checks`: A price change is found by the checks (E2E-AD-005, REG-016)
+- `test_a_bangla_ad_has_readable_bangla_on_the_picture`: A Bangla ad has readable Bangla on the picture (E2E-AD-006)
 
 </details>
 

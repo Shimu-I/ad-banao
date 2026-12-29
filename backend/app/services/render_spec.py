@@ -7,9 +7,10 @@ from functools import lru_cache
 from PIL import Image
 
 from app.core.errors import NotFoundError
-from app.domain.catalog import AdSize, Language
+from app.domain.catalog import AdSize
 from app.rendering import layout
 from app.rendering.backgrounds import BACKGROUNDS, load_background
+from app.rendering.fonts import FONTS
 from app.rendering.render import PREVIEW_MAX_SIDE
 from app.rendering.scene import FONT_PCT, LAYOUTS, RENDERER_VERSION, SIZES, TEMPLATES
 from app.schemas.render import (
@@ -54,8 +55,7 @@ def build_spec() -> RenderSpec:
             BackgroundSpec(key=key, label=label, image_url=f"/api/v1/render/background?key={key}")
             for key, label in BACKGROUNDS.items()
         ],
-        # TODO(P5-03): add the Bangla fonts here when the renderer has them; the editor's notice then goes by itself
-        fonts=[FontSpec(family="DM Sans", languages=[Language.EN])],
+        fonts=[FontSpec(family=font.family, languages=list(font.languages)) for font in FONTS.values()],
         limits=LimitsSpec(
             max_position=layout.MAX_POSITION,
             min_text_width=layout.MIN_TEXT_WIDTH,

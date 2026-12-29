@@ -235,7 +235,7 @@ When a real address was refused, add its domain to `backend/app/data/disposable_
 | Address | Says |
 | --- | --- |
 | `/health` | The process is up. Asks nothing else; Render's health check and the container use it |
-| `/health/ready` | 200 when the database and the file storage answer, else 503 with the state of each part. For an uptime monitor. `text_shaping: missing` (no Raqm) is only reported until Bangla ads are drawn (P5-03) |
+| `/health/ready` | 200 when the database and the file storage answer, else 503 with the state of each part. For an uptime monitor. `text_shaping` is about Raqm, which joins Bangla letters: without it production is not ready (`down`), other environments only report `missing` |
 | `/health/db` | Only the database |
 
 Do not point Render's health check at `/health/ready`: a short database outage would then restart a healthy server.

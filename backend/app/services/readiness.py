@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.errors import UnavailableError
 from app.rendering.render import shapes_complex_text
 from app.repositories import HealthRepository
-from app.schemas.health import ReadinessChecks
+from app.schemas.health import PartState, ReadinessChecks
 from app.services.uow import UnitOfWork
 from app.storage import Storage, StorageUnavailableError
 
@@ -21,12 +21,14 @@ class ReadinessService:
     Args:
         units: Opens a unit of work on the request's session.
         storage: Where this app keeps uploaded files.
+        shaping_required: Whether missing Raqm makes the app not ready. Production draws Bangla ads for sellers.
     """
 
-    def __init__(self, units: Callable[[], UnitOfWork], storage: Storage) -> None:
+    def __init__(self, units: Callable[[], UnitOfWork], storage: Storage, *, shaping_required: bool) -> None:
         """Keep what is checked."""
         self._units = units
         self._storage = storage
+        self._shaping_required = shaping_required
 
     def require_database(self) -> None:
         """Raise UnavailableError, without connection details, when the database does not answer."""
@@ -38,13 +40,17 @@ class ReadinessService:
         checks = ReadinessChecks(
             database="ok" if self._database_answers() else "down",
             storage="ok" if self._storage_answers() else "down",
-            # TODO(P5-03): count as down in production, once Bangla ads are drawn
-            text_shaping="ok" if shapes_complex_text() else "missing",
+            text_shaping=self._text_shaping(),
         )
         states = checks.model_dump()
         if "down" in states.values():
             raise UnavailableError("Not ready", code="not_ready", details={"checks": states})
         return checks
+
+    def _text_shaping(self) -> PartState:
+        if shapes_complex_text():
+            return "ok"
+        return "down" if self._shaping_required else "missing"
 
     def _database_answers(self) -> bool:
         try:

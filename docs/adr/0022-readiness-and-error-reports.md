@@ -8,7 +8,7 @@ Error trackers collect a lot by default (requests, variables, statements), and o
 
 ## Decision
 - `/health` asks nothing. `/health/ready` checks the database (`SELECT 1`), the file storage and Raqm, and answers 503 when
-  the database or the storage is down. Missing Raqm is reported but not counted until Bangla ads are drawn (P5-03).
+  the database or the storage is down. Missing Raqm is reported; in production it counts as down since Bangla ads are drawn (P5-03, ADR 0043).
 - Sentry starts only when `SENTRY_DSN` is set. It gets the app's own ERROR lines and nothing else: no other integrations,
   tracing, breadcrumbs or log shipping.
 - Values are dropped, not searched for secrets: exception messages, log arguments, variables and extra fields never leave the

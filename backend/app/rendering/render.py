@@ -10,26 +10,24 @@ and named in the result's warnings. Any other fault is raised.
 
 import io
 import logging
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
-from functools import lru_cache
-from pathlib import Path
 from typing import cast
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, features
+from PIL import Image, ImageDraw, ImageFilter, ImageOps, features
 
+from app.rendering.fonts import TextFont, text_font
 from app.rendering.layout import ExtraText, Overrides, apply_layout
 from app.rendering.result import RenderResult, RenderWarning, WarningCode
 from app.rendering.scene import FONT_PCT, LAYOUTS, SIZES, TEMPLATES, AdScene
 
-FONT_FILE = Path(__file__).parent / "fonts" / "DMSans-Variable.ttf"
 SCALE = 2
 PREVIEW_MAX_SIDE = 600  # pixels: sharp enough to edit on, and a tenth of the bytes of the finished picture
 MIN_SHRINK = 0.55
 _PROBE_SIDE = 64  # pixels: large enough to decode the whole file, small enough to be quick
 _FULL_WIDTH = 100  # percent: a photo this wide leaves no room beside it for the panel
-# The bundled font has no taka sign yet (Bangla fonts come later), so it is written as "Tk" instead of drawing a box.
-GLYPH_FALLBACKS = {"৳": "Tk "}
+_JOINERS = ("\u09cd", "\u200d")  # Bangla: the letter after one of these is part of the same shape
 _MESSAGES = {
     WarningCode.BACKGROUND_UNREADABLE: "The background could not be read, so the plain colour is shown.",
     WarningCode.PHOTO_UNREADABLE: "The product photo could not be read, so a drawing is shown in its place.",
@@ -47,20 +45,7 @@ def shapes_complex_text() -> bool:
     return bool(features.check("raqm"))
 
 
-@lru_cache(maxsize=64)
-def _font(px: int, weight: int) -> ImageFont.FreeTypeFont:
-    font = ImageFont.truetype(str(FONT_FILE), max(px, 1))
-    font.set_variation_by_axes([min(max(px / SCALE * 0.5, 9), 40), weight])
-    return font
-
-
-def _safe(text: str) -> str:
-    for char, plain in GLYPH_FALLBACKS.items():
-        text = text.replace(char, plain)
-    return text.strip()
-
-
-def _lines(text: str, font: ImageFont.FreeTypeFont, width: float) -> list[str]:
+def _lines(text: str, font: TextFont, width: float) -> list[str]:
     lines: list[str] = []
     line = ""
     for word in text.split():
@@ -75,13 +60,25 @@ def _lines(text: str, font: ImageFont.FreeTypeFont, width: float) -> list[str]:
     return lines
 
 
+def _without_last_letter(text: str) -> str:
+    """The text without its last letter; in Bangla a letter goes with its vowel signs and the letters joined to it."""
+    start = len(text) - 1
+    while start > 0 and (_belongs_to_the_letter_before(text[start]) or text[start - 1] in _JOINERS):
+        start -= 1
+    return text[: max(start, 0)]
+
+
+def _belongs_to_the_letter_before(char: str) -> bool:
+    return char in _JOINERS or unicodedata.category(char).startswith("M")
+
+
 def _fit(
     text: str, px: int, weight: int, width: float, height: float, leading: float
-) -> tuple[ImageFont.FreeTypeFont, list[str], float]:
+) -> tuple[TextFont, list[str], float]:
     """The biggest size, down to a floor, at which the wrapped text fits the box."""
     size = float(px)
     while True:
-        font = _font(round(size), weight)
+        font = text_font(round(size), weight)
         lines = _lines(text, font, width)
         line_h = round(size) * leading
         if len(lines) * line_h <= height or size <= px * MIN_SHRINK:
@@ -92,7 +89,7 @@ def _fit(
         lines = lines[:max_lines]
         last = lines[-1]
         while last and font.getlength(last + "...") > width:
-            last = last[:-1].rstrip()
+            last = _without_last_letter(last).rstrip()
         lines[-1] = last + "..."
     return font, lines, line_h
 
@@ -338,11 +335,11 @@ class _Page:
             return
         left, top = self.position(piece)
         width = self.layout[piece][2] / 100 * self.width
-        text = _safe(getattr(self.scene, piece))
+        text = getattr(self.scene, piece)
         font, lines, line_height = _fit(text, self.font_size(piece), weight, width, bottom - top, leading)
         ink = self.changes.colors.get(piece, TEMPLATES[self.scene.template][1])
         for number, line in enumerate(lines):
-            self.draw.text((left, top + number * line_height), line, font=font, fill=ink)
+            font.draw_below(self.draw, (left, top + number * line_height), line, ink)
 
     def draw_price(self) -> Box | None:
         """The price badge with the struck-through old price and the unit; returns where it is."""
@@ -350,8 +347,8 @@ class _Page:
             return None
         paper, _, accent = TEMPLATES[self.scene.template]
         em = self.font_size("price")
-        font, unit_font, old_font = _font(em, 700), _font(round(em * 0.5), 500), _font(round(em * 0.6), 400)
-        amount, old, unit = _safe(self.scene.price), _safe(self.scene.original_price), self.scene.unit
+        font, unit_font, old_font = text_font(em, 700), text_font(round(em * 0.5), 500), text_font(round(em * 0.6), 400)
+        amount, old, unit = self.scene.price.strip(), self.scene.original_price.strip(), self.scene.unit.strip()
         gap, side = em * 0.4, em * 0.7
         old_width = old_font.getlength(old) + gap if old else 0
         unit_width = unit_font.getlength(unit) + gap if unit else 0
@@ -364,13 +361,13 @@ class _Page:
         ink = self.changes.colors.get("price", paper)
         x, middle = x + side, top + height / 2
         if old:
-            self.draw.text((x, middle), old, font=old_font, fill=ink, anchor="lm")
+            old_font.draw_centred(self.draw, (x, middle), old, ink)
             self.draw.line((x, middle, x + old_font.getlength(old), middle), fill=ink, width=max(em // 18, 2))
             x += old_width
-        self.draw.text((x, middle), amount, font=font, fill=ink, anchor="lm")
+        font.draw_centred(self.draw, (x, middle), amount, ink)
         if unit:
             x += font.getlength(amount) + gap
-            self.draw.text((x, middle), _safe(unit), font=unit_font, fill=ink, anchor="lm")
+            unit_font.draw_centred(self.draw, (x, middle), unit, ink)
         return box
 
     def draw_button(self, price: Box | None) -> None:
@@ -378,7 +375,7 @@ class _Page:
             return
         paper, _, accent = TEMPLATES[self.scene.template]
         em = self.font_size("button")
-        font, label = _font(em, 700), _safe(self.scene.cta)
+        font, label = text_font(em, 700), self.scene.cta.strip()
         width, height = font.getlength(label) + em * 2.2, em * 2.0
         x: float
         y: float
@@ -389,16 +386,16 @@ class _Page:
         fill = self.changes.fills.get("button", accent)
         self.draw.rounded_rectangle((x, y, x + width, y + height), radius=em * 0.6, fill=fill)
         ink = self.changes.colors.get("button", paper)
-        self.draw.text((x + em * 1.1, y + em), label, font=font, fill=ink, anchor="lm")
+        font.draw_centred(self.draw, (x + em * 1.1, y + em), label, ink)
 
     def draw_extra(self, extra: ExtraText) -> None:
         """One line of text the user added."""
         left, top = round(extra["x"] / 100 * self.width), round(extra["y"] / 100 * self.height)
         size, width = round(extra["fs"] / 100 * self.width), extra["w"] / 100 * self.width
-        font, lines, line_height = _fit(_safe(extra["text"]), size, 500, width, self.height * 0.97 - top, 1.3)
+        font, lines, line_height = _fit(extra["text"], size, 500, width, self.height * 0.97 - top, 1.3)
         ink = extra["color"] or TEMPLATES[self.scene.template][1]
         for number, line in enumerate(lines):
-            self.draw.text((left, top + number * line_height), line, font=font, fill=ink)
+            font.draw_below(self.draw, (left, top + number * line_height), line, ink)
 
     def png(self, max_side: int | None = None) -> bytes:
         """The canvas scaled down to the ad's real size, or further, until its longer side is max_side."""

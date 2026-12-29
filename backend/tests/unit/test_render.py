@@ -87,12 +87,6 @@ def test_same_input_gives_the_same_bytes():
     assert first == second
 
 
-def test_the_taka_sign_is_written_as_text_the_font_can_draw():
-    from app.rendering.render import _safe
-
-    assert _safe("৳285") == "Tk 285"
-
-
 @pytest.mark.tc("UT-RND-013")
 def test_unknown_size_or_template_is_refused():
     with pytest.raises(ValueError, match="unknown size"):

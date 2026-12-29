@@ -27,7 +27,7 @@ function Canvas({ ed, spec }: CanvasProps) {
     "--ar": `${String(z.width)} / ${String(z.height)}`,
     "--rr": r,
     "--cw": `max(16rem, calc((100svh / var(--z, 1) - 24rem) * ${String(r)}))`,
-    fontFamily: s.lang === "bn" ? "'Hind Siliguri'" : "'DM Sans'",
+    fontFamily: "var(--font-sans)", // the renderer's fonts, so that a handle is as wide as its words
   } as CSSProperties;
 
   let inner: ReactNode;

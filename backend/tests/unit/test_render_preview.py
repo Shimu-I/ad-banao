@@ -7,7 +7,8 @@ from PIL import Image
 
 from app.rendering.render import PREVIEW_MAX_SIDE, render
 from app.rendering.scene import SIZES, TEMPLATES, AdScene
-from tests.unit.test_golden_images import GOLDENS, LIMIT, LOGO, PHOTO, mean_difference
+from tests.support.goldens import GOLDENS, LIMIT, mean_difference
+from tests.unit.test_golden_images import LOGO, PHOTO
 
 
 def _scene(size, template="forest", **changes) -> AdScene:

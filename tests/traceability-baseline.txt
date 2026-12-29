@@ -3,7 +3,6 @@
 # on an entry with no untagged test left, so this list only shrinks: tag a file's tests (docs/08-testing.md, "Case IDs
 # in tests") and delete its line. Never add a file.
 backend/tests/integration/test_profiles_api.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
-backend/tests/unit/test_render.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
 web/src/features/editor/adsApi.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
 web/src/features/profile/avatarCrop.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
 web/src/features/editor/cutout.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md

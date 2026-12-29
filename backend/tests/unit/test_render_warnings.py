@@ -77,10 +77,14 @@ def test_a_fault_of_our_own_is_raised_not_turned_into_an_ad_without_its_photo(mo
 
 
 @pytest.mark.tc("UT-RND-006")
-@pytest.mark.parametrize(("available", "level"), [(True, logging.INFO), (False, logging.WARNING)])
-def test_start_up_says_whether_bangla_can_be_shaped(monkeypatch, caplog, available, level):
+@pytest.mark.parametrize(
+    ("available", "env", "level"),
+    [(True, "test", logging.INFO), (False, "test", logging.WARNING), (False, "production", logging.ERROR)],
+)
+def test_start_up_says_whether_bangla_can_be_shaped(monkeypatch, caplog, available, env, level):
     monkeypatch.setattr("app.factory.shapes_complex_text", lambda: available)
     app = make_app()  # sets up logging anew, which drops caplog's own handler
+    monkeypatch.setattr(app.state.settings.app, "env", env)
     logging.getLogger("app.factory").addHandler(caplog.handler)
     try:
         with TestClient(app):

@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import type { RenderSpec } from "../api";
 
-/** Bangla letters and digits. The taka sign (U+09F3) is left out: the renderer writes it as "Tk". */
+/** Bangla letters and digits. The taka sign (U+09F3) is left out: it says nothing about the language. */
 const BANGLA = /[\u0980-\u09F2\u09F4-\u09FF]/;
 
 /** Props of {@link MissingLettersNotice}. */

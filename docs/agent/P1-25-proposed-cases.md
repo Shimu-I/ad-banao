@@ -1,8 +1,19 @@
 # Test cases that are not in the catalogue yet (P1-25)
 
 The team approved every row proposed until 2026-12-29 (P8-15, point 1). The 119 rows whose tests were known are in docs/testing/ and their tests carry the IDs.
-So are the nine rows for notifications and problem reports, approved later the same day. This file keeps the rest: new rows to approve (none now), and approved
+So are the nine rows for notifications and problem reports, approved later the same day. This file keeps the rest: new rows to approve (from P5-03), and approved
 rows that P5-18 and P8-16 finish. A row leaves this file when it is in the catalogue.
+
+## To approve: P5-03
+
+The tests exist and carry UT-RND-005, UT-RND-001 or API-HEALTH-001 until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-RND-019 | Each script in its own font | P5 | split "Oil খাঁটি তেল, ৳285!"; draw the taka sign in 3 weights | Bangla and ৳ use the Bangla font, the rest DM Sans; ৳ is no empty box | P1 |
+| UT-RND-020 | Bangla is not cut inside a letter | P5 | shorten "স্বাস্থ্যকর" to many widths | no cut before a vowel sign or after a joining sign | P1 |
+| UT-RND-021 | The read-back notices broken letters | P5 | read text drawn without Raqm | less than 0.9 of the letters are read | P2 |
+| API-HEALTH-003 | Not ready without text shaping | P5 | Raqm missing, in production and elsewhere | production: 503, `text_shaping` down, `/health` 200; elsewhere: 200, `missing` | P1 |
 
 ## Approved: change of UT-IMG-006, done with its code in P5-18
 
@@ -15,8 +26,6 @@ The product upload passes `reject_below=MIN_SIDE_PRODUCT_HARD` (320). integratio
 gets UT-IMG-006 and a photo of 400 px. The row changes in the same commit as the code, because a case in the catalogue has to pass as written.
 
 ## Approved: P8-16 finds or writes the tests, then moves the rows
-
-UT-RND-012 describes the "Tk" that P5-03 replaces with the taka sign, so it does not go into the catalogue: P5-03 deletes its test.
 
 | Proposed ID | Title | Phase | Steps | Expected | Pri |
 | --- | --- | --- | --- | --- | --- |
@@ -50,7 +59,7 @@ Without an ID yet, from P2-08 to P3-08 (moved here from the pull request in P5-0
 | P2-10 | Unreadable photo in the check | check an ad whose photo cannot be read | the ad check fails on the photo |
 | P2-10 | Faults of our own | an error in our own drawing code | raised, never turned into a warning |
 | P2-10 | One drawing at a time | several requests draw ads at once | drawn one after the other |
-| P2-10 | Text shaping in the log | start the app | one line says whether Raqm is available |
+| P2-10 | Text shaping in the log | start the app | one line says whether Raqm is available; an error in production when it is not |
 | P2-13 | Not ready | see the title | database or storage down: 503 `not_ready` naming the part, no connection details; `/health` stays 200 |
 | P2-13 | Access line | see the title | route, status, duration, request id and user id; no query string or email |
 | P2-13 | Error report | see the title | nothing without a DSN; with one, no exception message, log argument or variable |

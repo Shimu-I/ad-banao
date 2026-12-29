@@ -16,6 +16,8 @@ All paid options were rejected on purpose: the product runs on free tiers with n
 | SQLAlchemy 2 | Tables and queries (`app/db/models.py`, `app/services/`) | Parameterised queries only, which closes SQL injection |
 | Alembic | Database migrations `0001`..`0013` (`backend/alembic/versions/`) | Every schema change is a reviewed file; CI runs them all on SQLite and PostgreSQL |
 | psycopg 3 | PostgreSQL driver | Works with Supabase and with the PostgreSQL 19 used in CI |
+| Raqm, FriBidi (system packages in the image) | Join Bangla letters into the right shapes when Pillow draws them | Without them Bangla is wrong, so production is then not ready ([ADR 0043](adr/0043-one-text-two-fonts.md)) |
+| DM Sans, Noto Sans Bengali, Hind Siliguri (files in `app/rendering/fonts/`) | The words on an ad | SIL Open Font License; bundled, so an ad looks the same everywhere |
 | python-multipart | Reads uploaded files (logos, photos, backup ZIPs) | Needed by FastAPI for forms and files |
 | **Pillow** | Checks uploads (real image? size? pixel limit), reads photos, and **draws the final ad** (photo, logo, text, blur, shadow) in `app/domain/images.py`, `app/providers/vision.py`, `app/rendering/render.py` | The server-drawn image is the verified one ([ADR 0001](adr/0001-ad-stored-as-layers.md)). Alternatives need system programs or lack text drawing; see below |
 | httpx | Calls to Gemini, Groq, Cloudflare and the mail script over HTTPS | One client for every provider; tests fake it |

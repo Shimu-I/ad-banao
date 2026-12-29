@@ -224,9 +224,11 @@ def get_admin_stats_service(db: Session = Depends(get_db)) -> AdminStatsService:
 AdminStats = Annotated[AdminStatsService, Depends(get_admin_stats_service)]
 
 
-def get_readiness_service(storage: FileStorage, db: Session = Depends(get_db)) -> ReadinessService:
+def get_readiness_service(
+    settings: RequestSettings, storage: FileStorage, db: Session = Depends(get_db)
+) -> ReadinessService:
     """The checks behind /health/ready and /health/db on this request's session."""
-    return ReadinessService(request_units(db), storage)
+    return ReadinessService(request_units(db), storage, shaping_required=settings.app.env == "production")
 
 
 Readiness = Annotated[ReadinessService, Depends(get_readiness_service)]

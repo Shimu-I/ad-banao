@@ -62,6 +62,12 @@ One block per finished task. Remove a line when it is done; name the task that w
 - A link without `http` or `www.` that nobody entered ("other-shop.com") is not found by the check; it was so before P5-02 and no case asks for it.
   Owner: P6-01 (rule engine); needs a proposed case.
 
+## P5-03 Bangla rendering (done 2026-12-29)
+- A person has to look at the 11 new Bangla pictures in backend/tests/goldens/render/ (P8-15, point 1); the agent approved them by eye.
+- Hind Siliguri is bundled but no ad uses it until the font pairs (P5-04, P5-11). Tesseract misreads some of its conjuncts, so it has goldens only.
+- `MissingLettersNotice` stays in the editor but never shows, because the spec now lists fonts with "bn". P5-11 can delete it.
+- One word that is wider than its box is not shortened (`_lines` never splits a word); it was so before. P5-11 owns the text fitting.
+
 ## P0-06 Memory check (done locally 2026-12-16)
 - API image (backend/Dockerfile) with --memory=512m --memory-swap=512m, Postgres 19, STORAGE_BACKEND=database,
   APP_ENV=development (so the cookie works over http): idle 72 MB, peak 179 MB (cgroup memory.peak), 0 OOM kills, no 5xx
@@ -243,7 +249,7 @@ One block per finished task. Remove a line when it is done; name the task that w
   fails until then. mutmut runs from backend/ (backend/setup.cfg + mutmut-pytest.ini): run from the root, the
   mutants were named backend.app.* while tests import app.*, and mutmut stopped with 0 checked.
 - Golden images: the 20 goldens were approved by the agent after an eye check ("team review pending" in
-  backend/tests/goldens/APPROVALS.md). The taka sign renders as "Tk" (no glyph in DM Sans) until the Bangla fonts (P5).
+  backend/tests/goldens/APPROVALS.md).
 - REG-004 is an E2E test (the post price is built in create.ts from the typed text; no unit seam until P5-12). REG-003
   measures RSS on Linux and Windows only (skips elsewhere). REG-005/006/007 are strict xfails for P3-09/P3-04/P2-04.
 - web/src/legacy/pages/create.html: data-testid="post-text" added for REG-004; web/dist rebuilt on Linux.
@@ -370,7 +376,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - `render_ad` and `render_scene` still return only the PNG bytes, because existing tests state that.
 - `_fit` keeps six arguments (narrow Ruff exception in pyproject.toml): the UT-RND-001 test calls it that way.
 - A request and the job worker can each draw one ad at the same time, so two at most (before: one).
-- Raqm missing is only logged at start-up; it must stop the start from P5-03 on.
 - `domain/images.py` still treats damaged EXIF data as upright without a log line (allow-listed, not part of rendering).
 
 ## P2-11 AI router
@@ -383,7 +388,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Backgrounds have their own limit per person and are not counted in the router's Cloudflare budget.
 
 ## P2-13 Health and observability
-- Raqm missing does not make `/health/ready` fail until P5-03 (TODO in services/readiness.py).
 - No Sentry project exists yet: checked against a local receiver only. Account, DSN, alerts and the uptime monitor on
   `/health/ready`: P8-04, P8-11.
 - PostgreSQL's duplicate-key text can still put the clashing value (an email) into our own log; it is never sent to Sentry.
@@ -583,9 +587,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 ## P4-06 Render spec and previews
 - Existing tests edited, approved by the user (2026-12-27); no expected result changed: one route added to the limited list in test_api_rate_limits.py, a body
   for the new route in test_tenancy.py, and the render spec as set-up in Create.test.tsx, create/editor.test.ts and create/model.test.ts.
-- The renderer has no Bangla letters: they are empty boxes in the file, and now also in the editor, with a notice (user decision, 2026-12-27).
-  The notice goes by itself when P5-03 adds a font with "bn" to `build_spec`.
-- The handle of a taka price is a little narrower than the badge: the renderer writes "Tk" for the sign (P5-03).
 - Each pause while editing draws twice, for the preview and for saving; since P4-07 it saves 1.5 s after the last change instead of 0.9 s. Not measured on the small online server.
 - The spec has one arrangement ("classic"); P5-11 adds more. The editor uses the first one.
 

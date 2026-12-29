@@ -21,9 +21,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# Raqm and FriBidi join Bangla letters; Pillow loads FriBidi from the system, and without it production is not ready.
 # Debian's security fixes often land before a new base image is published (SEC-SCAN-006: no fixable high/critical).
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends "libfribidi0=1.0.*" "libraqm0=0.10.*" \
     && rm -rf /var/lib/apt/lists/*
 
 # Exact, hash-checked packages only (see requirements.in and docs/07-operations.md).

@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 
 from app.db.models import Ad, AdApproval, AdPostText, AdRender, AdVersion, File, VerificationRun
 from app.domain.check_rules import RULES, RULESET_VERSION
+from app.rendering.scene import RENDERER_VERSION
 from tests.api.conftest import PASSWORD
 
 ADS = "/api/v1/ads"
@@ -75,7 +76,7 @@ def test_an_edit_leaves_the_earlier_version_as_it_was(user_a, db_session):
     assert (dict(old.scene), old.content_hash, old.render.storage_key) == before
     assert (new.version_no, new.parent_version_id, ad.current_version_id) == (2, old.id, new.id)
     assert (new.created_by, new.workspace_id) == (user_a.user["id"], ad.workspace_id)
-    assert (new.scene_schema_version, new.renderer_version, new.copy_source) == (1, 1, "basic")
+    assert (new.scene_schema_version, new.renderer_version, new.copy_source) == (1, RENDERER_VERSION, "basic")
     sizes = db_session.execute(select(AdRender.ad_version_id, AdRender.size).order_by(AdRender.ad_version_id)).all()
     assert sizes == [(old.id, "fb"), (new.id, "story")]
     posts = db_session.execute(select(AdPostText.ad_version_id, AdPostText.platform, AdPostText.body)).all()

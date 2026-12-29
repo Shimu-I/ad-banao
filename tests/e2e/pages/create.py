@@ -42,6 +42,12 @@ class CreatePage(Page):
         self.type("product-name", name)
         self.type("product-price", price)
 
+    def choose_language(self, language: str) -> None:
+        """Pick the language of the ad: "en" or "bn" (under "More options")."""
+        button = (By.CSS_SELECTOR, f'[data-lang="{language}"]')
+        self.into_view(self.driver.find_element(*button)).click()
+        self.wait().until(lambda d: d.find_element(*button).get_attribute("aria-pressed") == "true")
+
     def create_ad(self) -> None:
         """Press Create and wait for the saved picture."""
         self.click("create-ad")

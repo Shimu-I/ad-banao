@@ -80,13 +80,13 @@ def _prepare_database(resources: AppResources) -> None:
             )
 
 
-def _log_text_shaping() -> None:
-    """Say at start-up whether Bangla can be drawn correctly on this machine."""
+def _log_text_shaping(settings: Settings) -> None:
+    """Say at start-up whether Bangla can be drawn correctly on this machine; an error in production."""
     if shapes_complex_text():
         log.info("text shaping: Raqm is available")
     else:
-        # TODO(P5-03): refuse to start, once Bangla ads are drawn
-        log.warning("text shaping: Raqm is missing, so Bangla letters would not be joined correctly")
+        level = logging.ERROR if settings.app.env == "production" else logging.WARNING
+        log.log(level, "text shaping: Raqm is missing, so Bangla letters would not be joined correctly")
 
 
 def _start_model_check(settings: Settings) -> None:
@@ -120,7 +120,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         attach_resources(app, build_resources(app.state.settings))
     resources: AppResources = app.state.resources
     _prepare_database(resources)
-    _log_text_shaping()
+    _log_text_shaping(resources.settings)
     _start_model_check(resources.settings)
     worker = app.state.job_worker = _start_job_worker(resources)
     try:
