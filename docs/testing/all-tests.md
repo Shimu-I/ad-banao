@@ -1016,6 +1016,37 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_playbook.py`
+
+**What it checks:** The playbook: the shipped file fits its schema, every reference in it leads somewhere, the 32 layouts are usable, a recorded version never changes, and the app does not start with a broken one.
+
+**Tests:** 13 test functions, 33 runs with parameters. **Case IDs:** none yet (proposed: UT-PLAY-001..007).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_playbook.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_playbook.py::test_every_version_fits_the_json_schema" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_every_version_fits_the_json_schema`: Every version fits the json schema
+- `test_the_schema_file_is_the_one_of_the_models`: The schema file is the one of the models
+- `test_a_version_never_changes_once_it_is_recorded`: A version never changes once it is recorded
+- `test_it_has_the_content_of_the_plan`: It has the content of the plan
+- `test_every_goal_leaves_a_choice_of_three_archetypes_that_suit_it`: Every goal leaves a choice of three archetypes that suit it
+- `test_the_words_pass_our_own_checks_without_any_facts`: The words pass our own checks without any facts
+- `test_no_two_pieces_of_a_layout_cover_each_other`: No two pieces of a layout cover each other
+- `test_every_text_has_room_for_a_line_and_the_photo_is_large`: Every text has room for a line and the photo is large
+- `test_a_broken_playbook_is_refused_and_the_message_names_the_mistake`: A broken playbook is refused and the message names the mistake (21 cases)
+- `test_the_number_in_the_file_is_the_one_in_its_name`: The number in the file is the one in its name
+- `test_an_unknown_version_is_refused`: An unknown version is refused
+- `test_it_is_read_once`: It is read once
+- `test_the_app_does_not_start_with_a_broken_playbook`: The app does not start with a broken playbook
+
+</details>
+
 #### `backend/tests/unit/test_production_settings.py`
 
 **What it checks:** Unsafe production settings stop the app; development is never blocked.

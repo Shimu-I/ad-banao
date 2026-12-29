@@ -39,6 +39,14 @@ abbreviations except id, url, api, ai, db).
 | Approval | A person's decision that one ad version may be published. The next edit makes a version without one |
 | Ad status | `draft`, `needs_fix`, `verified`, `approved`; follows from the current version's approval and latest check run |
 | Ad version | An immutable snapshot of an ad: scene, picture, post texts. Every edit adds one; an approval belongs to one |
+| Playbook | The versioned file of marketing and design options that ads are planned from |
+| Segment | A group of buyers in the playbook, such as family shoppers. It steers look and tone |
+| Goal | What an ad has to achieve, such as "sell now" or "get messages" |
+| Archetype | A tested arrangement of an ad's pieces, with a layout for every size |
+| Slot | The place of one piece in a layout: photo, logo, badge, headline, tagline, price, button, contact |
+| Look | An overall style with its own colours and font pairs, such as "clean and minimal" |
+| Occasion | A festival or season with its colours, such as Eid |
+| Type pair | The fonts of the headline and of the other text, in Latin and Bangla letters |
 
 ## People and access
 

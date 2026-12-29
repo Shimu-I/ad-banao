@@ -98,6 +98,32 @@ class WordRule(StrEnum):
     NEVER = "never"
 
 
+class LocationType(StrEnum):
+    """Where the buyers of an ad live; the language and the delivery line follow it."""
+
+    MAJOR_CITY = "major_city"
+    OTHER_CITY = "other_city"
+    TOWN = "town"
+    RURAL = "rural"
+    ABROAD = "abroad"
+
+
+class ReadingLevel(StrEnum):
+    """How much text, and which words, the buyers of an ad read with ease."""
+
+    SIMPLE = "simple"
+    EVERYDAY = "everyday"
+    PROFESSIONAL = "professional"
+
+
+class SpendingLevel(StrEnum):
+    """What the buyers of an ad usually spend; a lower level makes the discount louder."""
+
+    BUDGET = "budget"
+    MID = "mid"
+    PREMIUM = "premium"
+
+
 class FileKind(StrEnum):
     """What a stored picture is for."""
 

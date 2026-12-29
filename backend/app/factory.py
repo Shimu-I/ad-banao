@@ -24,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Receive, Scope, Send
 
+from app.ai.playbook.loader import load_playbook
 from app.api.registry import API_PREFIX, include_routers
 from app.api.v1.deps import SESSION_COOKIE
 from app.bootstrap_admin import ensure_admin
@@ -113,8 +114,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     The job worker runs in between; at shutdown it finishes the job it is on first.
 
+    A mistake in the playbook stops the start here, not a seller's ad later.
+
     Resources that were passed to create_app belong to the caller, who disposes of their engine.
     """
+    load_playbook()
     owned = not hasattr(app.state, "resources")
     if owned:
         attach_resources(app, build_resources(app.state.settings))

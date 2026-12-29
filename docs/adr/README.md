@@ -48,6 +48,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0041](0041-render-spec-and-server-previews.md) | The renderer describes itself, and the editor shows its pictures | Proposed (P4-06) |
 | [0042](0042-editor-reducer.md) | Every change to an ad in the editor goes through one pure reducer | Proposed (P4-07) |
 | [0043](0043-one-text-two-fonts.md) | One line of text, two fonts | Proposed (P5-03) |
+| [0044](0044-playbook-as-versioned-data.md) | The playbook is versioned data, checked by our own models | Proposed (P5-04) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

@@ -68,6 +68,13 @@ One block per finished task. Remove a line when it is done; name the task that w
 - `MissingLettersNotice` stays in the editor but never shows, because the spec now lists fonts with "bn". P5-11 can delete it.
 - One word that is wider than its box is not shortened (`_lines` never splits a word); it was so before. P5-11 owns the text fitting.
 
+## P5-04 Playbook (done 2026-12-29)
+- A person has to review playbook v1 (P8-15, point 4): the segments, the layouts and the Bangla. The agent wrote what the plan does not give: font pairs, all
+  colour values, places and sizes of the layouts, limits for reading levels, and most Bangla labels.
+- The plan's Bangla button for "restock" had a typing mistake; the playbook says "এসেছে".
+- `banned_claims` has Bangla claims ("সেরা"), but `check_generated_text` finds only English ones. Owner: P6-03.
+- `/render/spec` still lists only "classic"; the archetypes come with P5-11.
+
 ## P0-06 Memory check (done locally 2026-12-16)
 - API image (backend/Dockerfile) with --memory=512m --memory-swap=512m, Postgres 19, STORAGE_BACKEND=database,
   APP_ENV=development (so the cookie works over http): idle 72 MB, peak 179 MB (cgroup memory.peak), 0 OOM kills, no 5xx

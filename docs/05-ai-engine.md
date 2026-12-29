@@ -69,6 +69,17 @@ settings. Decision record: [ADR 0021](adr/0021-ai-router-with-daily-budgets-and-
 | `AI_OPENROUTER_DAILY_BUDGET` | `50` | OpenRouter's free limit for an account that never bought credit |
 | `AI_CLOUDFLARE_DAILY_BUDGET` | `60` | About half of the free 10,000 Neurons; the rest is for backgrounds |
 
+## Playbook
+
+`app/ai/playbook/v1.json` is the marketing and design knowledge the planner (P5-10) will choose from: segments of buyers, goals with button texts in English and
+Bangla, looks, occasions, font pairs, colour and copy rules, safe zones, and 8 arrangements with a layout for every ad size. Nothing uses it for an ad yet.
+Decision record: [ADR 0044](adr/0044-playbook-as-versioned-data.md).
+
+- `model.py` says what the file must contain and `loader.py` reads it; a mistake stops the start of the app and names the entry.
+- **To change it:** copy the file to `v2.json`, set its `version`, raise `PLAYBOOK_VERSION`, and add the fingerprint that the failing test shows to
+  `backend/tests/goldens/versions.json`. A recorded version never changes, because stored designs name it.
+- After a change of the models, write `schema.json` again: `python -m app.ai.playbook.loader` in backend/.
+
 ## Photo check (vision)
 
 `app/providers/vision.py` sends a shrunk copy of an uploaded photo to Cloudflare (`AI_CLOUDFLARE_VISION_MODEL`,

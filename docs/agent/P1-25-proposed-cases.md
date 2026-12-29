@@ -15,6 +15,20 @@ The tests exist and carry UT-RND-005, UT-RND-001 or API-HEALTH-001 until the row
 | UT-RND-021 | The read-back notices broken letters | P5 | read text drawn without Raqm | less than 0.9 of the letters are read | P2 |
 | API-HEALTH-003 | Not ready without text shaping | P5 | Raqm missing, in production and elsewhere | production: 503, `text_shaping` down, `/health` 200; elsewhere: 200, `missing` | P1 |
 
+## To approve: P5-04
+
+The tests are in backend/tests/unit/test_playbook.py, which is in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-PLAY-001 | Every version fits the schema | P5 | check each v*.json against schema.json; compare schema.json with the models | valid; identical | P1 |
+| UT-PLAY-002 | References lead somewhere | P5 | break one reference or limit at a time (unknown archetype, look, goal, font, weight, missing size or slot, ...) | refused; the message names the mistake | P1 |
+| UT-PLAY-003 | Content of version 1 | P5 | count the entries; look for archetypes per goal | 7 segments, 6 goals, 8 archetypes in 4 sizes, 6 type pairs; 3 or more archetypes for each goal | P1 |
+| UT-PLAY-004 | Layouts are usable | P5 | compare the boxes of each of the 32 layouts | nothing overlaps; every text has room for a line; the photo has a quarter of the picture | P1 |
+| UT-PLAY-005 | Button texts are honest and short | P5 | check them with no facts | no finding; 25 characters at most | P1 |
+| UT-PLAY-006 | A version never changes | P5 | compare each file with its recorded fingerprint | identical; the highest is PLAYBOOK_VERSION | P1 |
+| UT-PLAY-007 | No start with a broken playbook | P5 | start the app with one; ask for version 999 | the start fails; PlaybookError | P1 |
+
 ## Approved: change of UT-IMG-006, done with its code in P5-18
 
 | ID | Field | Current | Approved | Why |

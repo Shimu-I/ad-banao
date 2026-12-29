@@ -1179,6 +1179,7 @@ jsonschema==4.25.1 \
     --hash=sha256:3fba0169e345c7175110351d456342c364814cfcf3b964ba4587f22915230a63 \
     --hash=sha256:e4a9655ce0da0c0b67a085847e00a3a51449e1157f4f75e9fb5aa545e122eb85
     # via
+    #   -r requirements-dev.in
     #   mcp
     #   openapi-schema-validator
     #   openapi-spec-validator
