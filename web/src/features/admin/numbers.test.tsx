@@ -24,7 +24,7 @@ describe("the overview", () => {
     typeof fakeApi
   >[0];
 
-  it("shows each number with its change, the suspended accounts and the top users", async () => {
+  it("[UT-WEB-033] shows each number with its change, the suspended accounts and the top users", async () => {
     fakeApi(answers);
     await renderPage(OverviewPage, HOME, HOME);
     expect(await screen.findByTestId("stat-total_users")).toHaveTextContent("10+25% vs previous period");
@@ -39,7 +39,7 @@ describe("the overview", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("draws the counts per day, and lists them in a table when asked", async () => {
+  it("[UT-WEB-033] draws the counts per day, and lists them in a table when asked", async () => {
     fakeApi(answers);
     await renderPage(OverviewPage, HOME, HOME);
     expect(await screen.findByRole("img", { name: /^Sign-ups per day: .*16 Dec 2026 2, 17 Dec 2026 0/ })).toBeVisible();
@@ -50,7 +50,7 @@ describe("the overview", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("asks for the period in the address and offers the others", async () => {
+  it("[UT-WEB-033] asks for the period in the address and offers the others", async () => {
     fakeApi(answers);
     const asked = watchQueries("/admin/overview");
     await renderPage(OverviewPage, `${HOME}?period=30d`, HOME);
@@ -60,7 +60,7 @@ describe("the overview", () => {
     expect(screen.getByTestId("period-today")).toHaveAttribute("href", "/admin?period=today");
   });
 
-  it("takes a first and a last day, and says what is wrong with them", async () => {
+  it("[UT-WEB-033] takes a first and a last day, and says what is wrong with them", async () => {
     fakeApi(answers);
     const asked = watchQueries("/admin/overview");
     await renderPage(OverviewPage, HOME, HOME);
@@ -77,7 +77,7 @@ describe("the overview", () => {
     expect(screen.getByLabelText("From")).toHaveValue("2026-12-10");
   });
 
-  it("speaks Bangla, numbers and days included", async () => {
+  it("[UT-WEB-033] speaks Bangla, numbers and days included", async () => {
     setLang("bn");
     fakeApi(answers);
     await renderPage(OverviewPage, HOME, HOME);
@@ -85,7 +85,7 @@ describe("the overview", () => {
     expect(screen.getByText(/১৪ ডিসে.* ২০২৬ থেকে/)).toBeInTheDocument();
   });
 
-  it("offers another try when the numbers cannot be loaded", async () => {
+  it("[UT-WEB-033] offers another try when the numbers cannot be loaded", async () => {
     const no: [number, unknown] = [400, refusal("bad", "No")];
     fakeApi({ ...answers, "GET /admin/overview": [no, no, [200, { ...WEEK, top_users: [] }]] });
     await renderPage(OverviewPage, HOME, HOME);
@@ -95,7 +95,7 @@ describe("the overview", () => {
 });
 
 describe("the analytics", () => {
-  it("names the hours in Bangla digits on the Bangla page", async () => {
+  it("[UT-WEB-033] names the hours in Bangla digits on the Bangla page", async () => {
     setLang("bn");
     vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(-360);
     fakeApi({ "GET /admin/analytics": [[200, USE]] });

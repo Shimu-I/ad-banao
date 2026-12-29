@@ -152,6 +152,7 @@ def test_a_product_without_a_photo_cannot_make_an_ad(people):
     assert "issues" in r.json()["error"]["details"] or "issues" in str(r.json())
 
 
+@pytest.mark.tc("API-AD-010")
 def test_editing_draws_the_ad_again_and_changes_the_hash(people):
     rina, _ = people
     product = _product(rina)
@@ -209,6 +210,7 @@ def test_the_users_own_layout_is_saved_and_drawn(people):
         assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"layout": bad}).status_code == 422
 
 
+@pytest.mark.tc("API-AD-011")
 def test_the_post_text_is_saved_with_the_ad(people):
     rina, _ = people
     product = _product(rina)
@@ -251,6 +253,7 @@ def test_nobody_else_can_see_or_change_the_ad(people):
     assert rina.get(f"/api/v1/ads/{ad['id']}").status_code == 200
 
 
+@pytest.mark.tc("API-AUTH-014")
 def test_signed_out_visitors_are_turned_away(people):
     anonymous = TestClient(app)
     for method, path in (("get", "/api/v1/ads"), ("get", "/api/v1/ads/1"), ("get", "/api/v1/ads/1/image")):
@@ -315,6 +318,7 @@ def test_rewrite_replaces_one_text_labels_it_and_cancels_approval(people, monkey
     assert rina.post(f"/api/v1/ads/{ad['id']}/rewrite", json={"field": "price"}).status_code == 422
 
 
+@pytest.mark.tc("API-AD-010")
 def test_resending_the_same_words_does_not_make_them_edited_by_you(people):
     rina, _ = people
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
@@ -344,6 +348,7 @@ def test_a_clean_ad_is_verified_and_an_edit_makes_the_report_old(people):
     assert karim.post(f"/api/v1/ads/{ad['id']}/verify").status_code == 404
 
 
+@pytest.mark.tc("API-VER-004")
 def test_an_ad_with_an_unsupported_claim_needs_a_fix(people):
     rina, _ = people
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={"headline": "The best oil, guaranteed"}).json()
@@ -371,6 +376,7 @@ def _fake_painting():
     return buf.getvalue()
 
 
+@pytest.mark.tc("API-AD-012")
 def test_an_ai_background_is_painted_used_and_private(people, monkeypatch):
     from app.providers import backgrounds
 
@@ -466,6 +472,7 @@ def test_rude_words_are_refused_in_product_brand_and_ad_text(people):
     assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"tagline": "Fresh and pure"}).status_code == 200
 
 
+@pytest.mark.tc("API-PROD-011")
 def test_an_unsuitable_photo_is_refused_and_not_saved(people, monkeypatch):
     from app.providers import vision
 
@@ -481,6 +488,7 @@ def test_an_unsuitable_photo_is_refused_and_not_saved(people, monkeypatch):
     assert r.status_code == 422
 
 
+@pytest.mark.tc("API-PROD-011")
 def test_a_photo_that_could_not_be_checked_is_saved_with_a_note(people, monkeypatch):
     from app.providers import vision
 

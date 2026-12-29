@@ -6,14 +6,14 @@ REG id and the original case id. Rows are never deleted.
 | ID | Date | Bug | Test (suite) | Expected after fix | Status |
 |---|---|---|---|---|---|
 | REG-001 | 2026-12-16 | Default Groq model `llama-3.3-70b-versatile` retired 2026-08-16; all copy fell back to basic | UT-GEN-014 (unit) + PM live smoke `source != basic` | defaults are live models; startup logs model list check | open |
-| REG-002 | 2026-12-16 | Approval only in the browser (create.ts:305); download not gated | API-APPR-001/002, SEC-AUTHZ-004 | server enforces approval | open |
-| REG-003 | 2026-12-12 | 502 out-of-memory when redrawing from 16 MP photos on 512 MB | IT render memory test: 16 MP photo, 5 edits, RSS delta < 150 MB | no 502 | open |
+| REG-002 | 2026-12-16 | Approval only in the browser (create.ts:305); download not gated | API-APPR-001/002, SEC-AUTHZ-004 | server enforces approval | fixed |
+| REG-003 | 2026-12-12 | 502 out-of-memory when redrawing from 16 MP photos on 512 MB | IT render memory test: 16 MP photo, 5 edits, RSS delta < 150 MB | no 502 | fixed |
 | REG-004 | 2026-12-16 | Price "৳1000" in post text vs "৳1,000" on the ad | UT-FMT-004 | one formatter | open |
 | REG-005 | 2026-12-16 | AI background quota in process memory resets on restart | API-QUOTA-001 | quota persists | fixed |
 | REG-006 | 2026-12-16 | Brand/product name uniqueness checked only in Python (race) | IT-DB-004 | DB rejects duplicate | fixed |
 | REG-007 | 2026-12-16 | `ads` list loads product and brand per row (N+1) | IT-REPO-001 | <= 3 queries | fixed |
 | REG-008 | 2026-12-16 | `scripts/smoke_test.py` crashes with UnicodeEncodeError on "৳" when Windows output is piped or redirected (cp1252) | REG-008 (unit) | all PASS/FAIL lines print; exit code reflects the checks | fixed |
-| REG-009 | 2026-12-17 | On SQLite, API responses send `created_at` and other times without a time zone ("2026-12-16T18:57:57"), which breaks the OpenAPI `date-time` format | REG-009 (unit) + every API case (OpenAPI validation) | every response time carries a UTC offset | open |
+| REG-009 | 2026-12-17 | On SQLite, API responses send `created_at` and other times without a time zone ("2026-12-16T18:57:57"), which breaks the OpenAPI `date-time` format | REG-009 (unit) + every API case (OpenAPI validation) | every response time carries a UTC offset | fixed |
 | REG-010 | 2026-12-17 | Test isolation lost on in-memory SQLite: `app_client` (and the API suite's schema loader) start the app's lifespan, whose `create_all` borrows the one shared connection and, on return to the pool, rolls back `db_session`'s outer transaction; later commits persist into the next test | REG-010 (integration) + IT-INFRA-002 | the outer transaction is still open after the client starts and serves a request | fixed |
 | REG-011 | 2026-12-17 | Suspending a user deleted their sessions, so their next request got 401 "Not signed in" instead of 403 "suspended" | API-AUTH-006 (API) + integration suspend test | next request 403 "suspended"; sessions end on reactivation, so an old session never comes back | fixed |
 | REG-012 | 2026-12-17 | The product API accepted an original price below the sale price (only the ad check noticed later) | API-PROD-002 (API) | 422 "higher than the original" | fixed |

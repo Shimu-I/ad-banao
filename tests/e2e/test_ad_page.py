@@ -23,6 +23,7 @@ def _files(driver, folder, count: int):
     return WebDriverWait(driver, 30, poll_frequency=0.3).until(arrived)
 
 
+@pytest.mark.tc("E2E-AD-009")
 @pytest.mark.mobile
 def test_approve_download_and_share_from_the_gallery(driver, base_url, seller, steps, download_dir):
     account, product = seller
@@ -65,6 +66,7 @@ def test_approve_download_and_share_from_the_gallery(driver, base_url, seller, s
     dashboard.wait_filter("approved")  # the filter is part of the address
 
 
+@pytest.mark.tc("E2E-AD-009")
 @pytest.mark.mobile
 def test_an_edit_and_going_back_both_need_a_new_approval(driver, base_url, seller, steps):
     account, product = seller

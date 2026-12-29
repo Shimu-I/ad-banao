@@ -74,6 +74,7 @@ def test_delete_removes_and_is_repeatable(storage):
     assert not storage.exists(k)
 
 
+@pytest.mark.tc("IT-STOR-003")
 def test_local_storage_leaves_no_temp_files(tmp_path):
     LocalStorage(tmp_path).put("brands/a.png", b"1", "image/png")
     assert [p.name for p in (tmp_path / "brands").iterdir()] == ["a.png"]
@@ -94,6 +95,7 @@ def test_putting_the_same_key_again_replaces_the_bytes(storage):
     assert storage.get(k) == b"two"
 
 
+@pytest.mark.tc("UT-CFG-001")
 def test_settings_choose_the_backend(tmp_path):
     from sqlalchemy.orm import sessionmaker
 

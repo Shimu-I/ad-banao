@@ -100,6 +100,7 @@ def test_basic_text_fails(client, monkeypatch, capsys):
     assert "FAIL" in out
 
 
+@pytest.mark.tc("LINT-ALL-027")
 def test_wrong_password_fails_without_creating_anything(client, capsys):
     assert ai_smoke.run(_send(client), "smoke@example.com", "wrong-password-1") == 1
     assert "sign in failed" in capsys.readouterr().out.lower()

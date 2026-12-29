@@ -15,6 +15,7 @@ from app.services import render_spec as service
 BIG = 1000
 
 
+@pytest.mark.tc("UT-RND-018")
 def test_sizes_and_colour_sets_are_the_renderers_own():
     spec = service.render_spec()
 
@@ -23,6 +24,7 @@ def test_sizes_and_colour_sets_are_the_renderers_own():
     assert spec.renderer_version == RENDERER_VERSION
 
 
+@pytest.mark.tc("UT-RND-018")
 @pytest.mark.parametrize("size", list(SIZES))
 def test_every_slot_is_where_the_renderer_puts_the_piece(size):
     [archetype] = service.render_spec().archetypes
@@ -37,6 +39,7 @@ def test_every_slot_is_where_the_renderer_puts_the_piece(size):
     assert slots == {}
 
 
+@pytest.mark.tc("UT-RND-018")
 def test_the_limits_are_where_the_renderer_stops():
     limits = service.render_spec().limits
     base = {"photo": (0, 0, 44, 100), "headline": (50, 22, 46)}
@@ -57,12 +60,14 @@ def test_the_limits_are_where_the_renderer_stops():
     assert limits.preview_max_side == PREVIEW_MAX_SIDE
 
 
+@pytest.mark.tc("UT-RND-018")
 def test_the_fonts_say_which_languages_they_can_draw():
     fonts = service.render_spec().fonts
 
     assert [(font.family, font.languages) for font in fonts] == [("DM Sans", ["en"])]  # Bangla comes with P5-03
 
 
+@pytest.mark.tc("UT-RND-018")
 def test_the_version_follows_the_content(monkeypatch):
     before = service.render_spec().version
     assert service.build_spec().version == before
@@ -72,6 +77,7 @@ def test_the_version_follows_the_content(monkeypatch):
     assert service.build_spec().version != before
 
 
+@pytest.mark.tc("UT-RND-018")
 @pytest.mark.parametrize("key", list(BACKGROUNDS))
 def test_every_background_has_a_small_picture(key):
     [listed] = [one for one in service.render_spec().backgrounds if one.key == key]
@@ -83,6 +89,7 @@ def test_every_background_has_a_small_picture(key):
     assert max(Image.open(io.BytesIO(picture.data)).size) <= 400
 
 
+@pytest.mark.tc("UT-RND-018")
 @pytest.mark.parametrize("key", ["space", "../fonts/DMSans-Variable", ""])
 def test_a_background_that_is_not_listed_is_not_found(key):
     with pytest.raises(NotFoundError):

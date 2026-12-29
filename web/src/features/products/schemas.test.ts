@@ -30,17 +30,20 @@ describe("the price a seller types", () => {
     ["285.50", 285.5],
     [".5", 0.5],
     ["১,২৯৯", 1299],
-  ])("reads %s", (typed, amount) => {
+  ])("[UT-WEB-028] reads %s", (typed, amount) => {
     expect(readPrice(typed)).toBe(amount);
   });
 
-  it.each(["", "abc", "12,99", "285.505", "from 200", "-5", "1 000"])("does not guess what %j means", (typed) => {
-    expect(readPrice(typed)).toBeNull();
-  });
+  it.each(["", "abc", "12,99", "285.505", "from 200", "-5", "1 000"])(
+    "[UT-WEB-028] does not guess what %j means",
+    (typed) => {
+      expect(readPrice(typed)).toBeNull();
+    },
+  );
 });
 
 describe("the product form", () => {
-  it("sends the price as it was typed, one entry per line, and null for what is empty", () => {
+  it("[UT-WEB-028] sends the price as it was typed, one entry per line, and null for what is empty", () => {
     expect(productBody(productSchema.parse(FORM))).toEqual({
       name: "Mustard oil",
       price: "1,285.50",
@@ -53,14 +56,14 @@ describe("the product form", () => {
     });
   });
 
-  it("needs a brand and a name; the price can wait", () => {
+  it("[UT-WEB-028] needs a brand and a name; the price can wait", () => {
     expect(problems({ brand_id: "", name: "  ", price: "" })).toEqual({
       brand_id: "products.ebrand",
       name: "products.ename",
     });
   });
 
-  it("refuses prices that cannot be right", () => {
+  it("[UT-WEB-028] refuses prices that cannot be right", () => {
     expect(problems({ price: "12,99" })).toEqual({ price: "products.eprice" });
     expect(problems({ price: "0" })).toEqual({ price: "products.eprice" });
     expect(problems({ price: "10000000000" })).toEqual({ price: "products.eprice" });
@@ -68,7 +71,7 @@ describe("the product form", () => {
     expect(problems({ price: "300", original_price: "350" })).toEqual({});
   });
 
-  it("refuses lists that are too long", () => {
+  it("[UT-WEB-028] refuses lists that are too long", () => {
     const rows = (count: number, length = 5) => Array.from({ length: count }, () => "x".repeat(length)).join("\n");
     expect(problems({ key_features: rows(20) })).toEqual({});
     expect(problems({ key_features: rows(21) })).toEqual({ key_features: "products.efeatures" });
@@ -81,7 +84,7 @@ describe("the limits of the forms", () => {
   it.each([
     ["ProductCreate", "name", 300],
     ["ProductCreate", "description", 5000],
-  ])("%s.%s is as long as the API allows", (schema, field, limit) => {
+  ])("[UT-WEB-028] %s.%s is as long as the API allows", (schema, field, limit) => {
     expect(longest(schema, field)).toBe(limit);
     expect(problems({ [field]: "x".repeat(limit) })).toEqual({});
     expect(Object.keys(problems({ [field]: "x".repeat(limit + 1) }))).toEqual([field]);

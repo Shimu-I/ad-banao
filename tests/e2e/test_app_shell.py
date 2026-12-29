@@ -21,6 +21,7 @@ return [...document.querySelectorAll('*')].flatMap(element => [null, '::before',
 """
 
 
+@pytest.mark.tc("E2E-APP-001")
 def test_a_browser_accepts_the_manifest_and_its_icons(driver, base_url):
     driver.get(f"{base_url}/")
     answer = driver.execute_cdp_cmd("Page.getAppManifest", {})
@@ -34,6 +35,7 @@ def test_a_browser_accepts_the_manifest_and_its_icons(driver, base_url):
         assert (served.status_code, served.headers["content-type"]) == (200, icon["type"])
 
 
+@pytest.mark.tc("E2E-APP-001")
 @pytest.mark.mobile
 @pytest.mark.usefixtures("user")
 def test_nothing_moves_for_people_who_ask_for_less_motion(driver, base_url):
@@ -52,6 +54,7 @@ def test_nothing_moves_for_people_who_ask_for_less_motion(driver, base_url):
     assert driver.execute_script(STILL_MOVING) == [], "create"
 
 
+@pytest.mark.tc("E2E-APP-001")
 @pytest.mark.mobile
 @pytest.mark.usefixtures("user")
 def test_the_name_of_the_app_and_the_buttons_of_the_top_bar_do_not_overlap(driver, base_url):

@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 describe("the user list", () => {
-  it("shows each user and leads to their page, which can come back to the same list", async () => {
+  it("[UT-WEB-034] shows each user and leads to their page, which can come back to the same list", async () => {
     fakeApi({ "GET /admin/users": [numbered([RINA, { ...BOSS, is_active: false, last_active: null }], 60, 2)] });
     await renderPage(UsersPage, `${LIST}?q=a&page=2`, LIST);
     const [rina, boss] = await rows();
@@ -44,7 +44,7 @@ describe("the user list", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("searches while the person types, and filters and sorts on the server", async () => {
+  it("[UT-WEB-034] searches while the person types, and filters and sorts on the server", async () => {
     fakeApi({ "GET /admin/users": [numbered([RINA])] });
     const asked = watchQueries("/admin/users");
     await renderPage(UsersPage, `${LIST}?page=2`, LIST);
@@ -67,7 +67,7 @@ describe("the user list", () => {
     expect(screen.getByRole("link", { name: "Name" }).getAttribute("href")).toContain("sort=name&direction=asc");
   });
 
-  it("empties the search box when the address loses the search", async () => {
+  it("[UT-WEB-034] empties the search box when the address loses the search", async () => {
     fakeApi({ "GET /admin/users": [numbered([])] });
     await renderPage(UsersPage, `${LIST}?q=nobody`, LIST);
     expect(await screen.findByText("No users match.")).toBeInTheDocument();
@@ -76,7 +76,7 @@ describe("the user list", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("downloads the users that match, and says why when it cannot", async () => {
+  it("[UT-WEB-034] downloads the users that match, and says why when it cannot", async () => {
     fakeApi({
       "GET /admin/users": [numbered([RINA])],
       "GET /admin/export/users.csv": [
@@ -103,7 +103,7 @@ describe("the page of one user", () => {
   });
   const open = (address = "/admin/users/3?q=rina") => renderPage(UserPage, address, ONE);
 
-  it("shows who they are and how they use the app", async () => {
+  it("[UT-WEB-034] shows who they are and how they use the app", async () => {
     fakeApi(answers([200, RINA_DETAIL]));
     await open();
     expect(await screen.findByRole("heading", { level: 1, name: "Rina Akter" })).toBeInTheDocument();
@@ -137,7 +137,7 @@ describe("the page of one user", () => {
     expect(screen.getByTestId("user-suspend")).toBeEnabled(); // the rest of the page still works
   });
 
-  it("suspends after asking, with the reason, and shows it", async () => {
+  it("[UT-WEB-034] suspends after asking, with the reason, and shows it", async () => {
     const calls = fakeApi({
       ...answers([200, RINA_DETAIL], [200, SUSPENDED]),
       "PATCH /admin/users/3": [[200, { ...RINA, is_active: false }]],
@@ -160,7 +160,7 @@ describe("the page of one user", () => {
     expect(screen.getByTestId("user-reactivate")).toBeInTheDocument();
   });
 
-  it("does nothing when the admin changes their mind", async () => {
+  it("[UT-WEB-034] does nothing when the admin changes their mind", async () => {
     const calls = fakeApi(answers([200, RINA_DETAIL]));
     await open();
     await userEvent.click(await screen.findByTestId("user-promote"));
@@ -169,7 +169,7 @@ describe("the page of one user", () => {
     expect(calls.every(({ call }) => call.startsWith("GET"))).toBe(true);
   });
 
-  it("gives and takes admin access, reactivates and signs out everywhere", async () => {
+  it("[UT-WEB-034] gives and takes admin access, reactivates and signs out everywhere", async () => {
     const calls = fakeApi({
       ...answers([200, SUSPENDED]),
       "PATCH /admin/users/3": [[200, RINA]],
@@ -192,7 +192,7 @@ describe("the page of one user", () => {
     ]);
   });
 
-  it("tells the server's reason in the dialog when it refuses", async () => {
+  it("[UT-WEB-034] tells the server's reason in the dialog when it refuses", async () => {
     fakeApi({
       ...answers([200, { ...RINA_DETAIL, role: "admin", has_secret_word: true }]),
       "PATCH /admin/users/3": [[409, refusal("conflict", "This is the last admin.")]],
@@ -205,7 +205,7 @@ describe("the page of one user", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("does not let admins suspend or demote themselves", async () => {
+  it("[UT-WEB-034] does not let admins suspend or demote themselves", async () => {
     fakeApi({ ...answers([200, { ...RINA_DETAIL, role: "admin" }]), "GET /users/me": [[200, { ...BOSS, id: 3 }]] });
     await open();
     expect(await screen.findByText(/You cannot suspend or demote yourself/)).toBeInTheDocument();
@@ -214,14 +214,14 @@ describe("the page of one user", () => {
     expect(screen.getByTestId("user-sign-out")).toBeEnabled();
   });
 
-  it("says when nobody has this number", async () => {
+  it("[UT-WEB-034] says when nobody has this number", async () => {
     const calls = fakeApi({ "GET /admin/users/99": [[404, refusal("not_found", "User not found")]] });
     await open("/admin/users/99");
     expect(await screen.findByText("This user does not exist.", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(calls.map(({ call }) => call)).not.toContain("GET /admin/users/99/content");
   });
 
-  it("does not ask the server about an address without a number", async () => {
+  it("[UT-WEB-034] does not ask the server about an address without a number", async () => {
     const calls = fakeApi({});
     await open("/admin/users/abc");
     expect(await screen.findByText("This user does not exist.")).toBeInTheDocument();

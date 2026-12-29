@@ -78,6 +78,7 @@ def _age_last_send(email, seconds):
         db.commit()
 
 
+@pytest.mark.tc("API-EMAIL-012")
 def test_without_email_set_up_nobody_is_asked_to_confirm():
     get_settings.cache_clear()
     c, user = _signup("ev_off")
@@ -139,6 +140,7 @@ def test_a_code_must_be_six_digits_and_you_must_be_signed_in(mail):
     assert TestClient(app).post("/api/v1/auth/email/verify", json={"code": "123456"}).status_code == 401
 
 
+@pytest.mark.tc("API-EMAIL-012")
 def test_if_the_email_cannot_be_sent_sign_up_still_works_and_send_again_says_so(mail, monkeypatch):
     def broken(*args):
         raise MailError("the mail key or sender was rejected")

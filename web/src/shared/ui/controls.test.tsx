@@ -9,12 +9,12 @@ import { accessibilityProblems } from "@/shared/testing/axe";
 import { Button, buttonStyles, Checkbox, IconButton, Input, Select, Textarea } from ".";
 
 describe("Button", () => {
-  it("does not send a form unless told to", () => {
+  it("[UT-WEB-012] does not send a form unless told to", () => {
     render(<Button>Save</Button>);
     expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("type", "button");
   });
 
-  it("runs onClick, but not while it is loading or disabled", async () => {
+  it("[UT-WEB-012] runs onClick, but not while it is loading or disabled", async () => {
     const onClick = vi.fn();
     const { rerender } = render(<Button onClick={onClick}>Save</Button>);
     await userEvent.click(screen.getByRole("button"));
@@ -33,7 +33,7 @@ describe("Button", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("says that it is busy, keeps the focus and does not send its form again", async () => {
+  it("[UT-WEB-012] says that it is busy, keeps the focus and does not send its form again", async () => {
     const onSubmit = vi.fn((event: React.SubmitEvent) => {
       event.preventDefault();
     });
@@ -51,11 +51,11 @@ describe("Button", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("lends its look to links", () => {
+  it("[UT-WEB-012] lends its look to links", () => {
     expect(buttonStyles({ variant: "secondary" })).toContain("bg-surface");
   });
 
-  it("has no accessibility problems, with text or with only an icon", async () => {
+  it("[UT-WEB-012] has no accessibility problems, with text or with only an icon", async () => {
     render(
       <>
         <Button>Save</Button>
@@ -80,7 +80,7 @@ describe.each([
   // The four take the same texts; their other props differ, and this test uses none of those.
   const Control = Component as typeof Input;
 
-  it("is named by its label, and describes itself with the hint and the error", () => {
+  it("[UT-WEB-012] is named by its label, and describes itself with the hint and the error", () => {
     render(<Control label="Brand" hint="As on your shop sign" error="Write a name" aria-describedby="more" />);
     const control = screen.getByRole(role, { name: "Brand" });
     expect(control).toBeInvalid();
@@ -88,26 +88,26 @@ describe.each([
     expect(control.getAttribute("aria-describedby")).toContain("more");
   });
 
-  it("is valid and has no description without them", () => {
+  it("[UT-WEB-012] is valid and has no description without them", () => {
     render(<Control label="Brand" />);
     expect(screen.getByRole(role)).toBeValid();
     expect(screen.getByRole(role)).not.toHaveAttribute("aria-describedby");
   });
 
-  it("hands its element to a ref, as React Hook Form needs, and keeps a given id", () => {
+  it("[UT-WEB-012] hands its element to a ref, as React Hook Form needs, and keeps a given id", () => {
     const ref = createRef<HTMLInputElement>();
     render(<Control label="Brand" ref={ref} id="brand" name="brand" />);
     expect(ref.current).toBe(screen.getByRole(role));
     expect(ref.current).toHaveAttribute("id", "brand");
   });
 
-  it("has no accessibility problems", async () => {
+  it("[UT-WEB-012] has no accessibility problems", async () => {
     render(<Control label="Brand" hint="As on your shop sign" error="Write a name" />);
     expect(await accessibilityProblems()).toEqual([]);
   });
 });
 
-it("Select offers its options and Checkbox is ticked by its label", async () => {
+it("[UT-WEB-012] Select offers its options and Checkbox is ticked by its label", async () => {
   render(
     <>
       <Select label="Language">

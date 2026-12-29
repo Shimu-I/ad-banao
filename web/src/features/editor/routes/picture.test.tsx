@@ -81,7 +81,7 @@ async function openAd() {
 }
 
 describe("the picture on the create page", () => {
-  it("shows the saved picture first, and the server's preview after a change", async () => {
+  it("[UT-WEB-021] shows the saved picture first, and the server's preview after a change", async () => {
     await openAd();
     expect(shown()).toMatch(/\/ads\/7\/image\?v=v1$/);
     expect(previews).toEqual([]); // opening an ad costs no drawing
@@ -96,7 +96,7 @@ describe("the picture on the create page", () => {
     expect(previews[0]).not.toHaveProperty("price");
   });
 
-  it("puts a handle over each piece where the spec says", async () => {
+  it("[UT-WEB-021] puts a handle over each piece where the spec says", async () => {
     await openAd();
     const { headline } = testSpec.archetypes[0].layouts.fb;
     expect(screen.getByTestId("piece-headline")).toHaveStyle({
@@ -106,7 +106,7 @@ describe("the picture on the create page", () => {
     });
   });
 
-  it("warns about Bangla letters on the ad, not about those in the description, which is no part of it", async () => {
+  it("[UT-WEB-021] warns about Bangla letters on the ad, not about those in the description, which is no part of it", async () => {
     await openAd();
     fireEvent.change(screen.getByTestId("field-desc"), { target: { value: "খাঁটি তেল" } });
     expect(screen.queryByText(/empty boxes/)).toBeNull();
@@ -114,7 +114,7 @@ describe("the picture on the create page", () => {
     expect(screen.getByText(/empty boxes/)).toBeInTheDocument();
   });
 
-  it("never stretches a picture of another size", async () => {
+  it("[UT-WEB-021] never stretches a picture of another size", async () => {
     await openAd();
     act(() => {
       screen.getByRole("button", { name: "Square" }).click();
@@ -126,7 +126,7 @@ describe("the picture on the create page", () => {
     expect(previews[0]).toMatchObject({ size: "ig" });
   });
 
-  it("goes back to the saved picture when a preview is refused", async () => {
+  it("[UT-WEB-021] goes back to the saved picture when a preview is refused", async () => {
     previewStatus = 429;
     await openAd();
     fireEvent.change(screen.getByTestId("field-headline"), { target: { value: "Fresh oil" } });

@@ -43,7 +43,7 @@ prepares data for its folder and is not a test. A malformed `tc` marker (no ID, 
   every phase up to P1 were done. It writes `reports/traceability.html` (the matrix: case, tests, last JUnit result from
   `reports/`), `reports/traceability.json` and a `traceability:` line in `reports/summary.md`.
 - Tests written before the catalogue are listed, per file, in `tests/traceability-baseline.txt`, each tagged with the task
-  that clears it (P1-25). The gate fails on an entry whose file has no untagged test left, so the list only shrinks;
+  that clears it (P8-16). The gate fails on an entry whose file has no untagged test left, so the list only shrinks;
   a new test file must carry IDs from the start.
 
 ## Gates

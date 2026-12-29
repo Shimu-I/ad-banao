@@ -37,7 +37,7 @@ describe("forgot password", () => {
     expect(screen.getByTestId("forgot-email")).toBeInTheDocument();
   });
 
-  it("says when it could not be sent", async () => {
+  it("[UT-WEB-015] says when it could not be sent", async () => {
     fakeApi({ "POST /auth/password/forgot": [[503, refusal("unavailable", "upstream down")]] });
     await renderPage(ForgotPassword);
     await userEvent.type(screen.getByTestId("forgot-email"), "me@example.com{Enter}");
@@ -70,7 +70,7 @@ describe("reset password", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("asks for a new link when the address has no token", async () => {
+  it("[UT-WEB-015] asks for a new link when the address has no token", async () => {
     await renderPage(ResetPassword);
     expect(screen.getByRole("alert")).toHaveTextContent("This page needs the link from the email.");
     expect(screen.queryByTestId("reset-password")).toBeNull();
@@ -80,7 +80,7 @@ describe("reset password", () => {
 describe("confirm the email address", () => {
   const USER = { id: 1, email: "rina@example.com", needs_email_verification: true } as User;
 
-  it("shows the address, takes the code, and opens the page the person wanted", async () => {
+  it("[UT-WEB-015] shows the address, takes the code, and opens the page the person wanted", async () => {
     startSession(USER);
     const calls = fakeApi({ "POST /auth/email/verify": [[200, { ...USER, needs_email_verification: false }]] });
     const opened = await renderPage(VerifyEmail, "/?next=%2Fcreate");
@@ -94,7 +94,7 @@ describe("confirm the email address", () => {
     expect(screen.getByText("Email confirmed. You can create ads now.")).toBeInTheDocument();
   });
 
-  it("says that a link was too old, sends a new code, and can sign out", async () => {
+  it("[UT-WEB-015] says that a link was too old, sends a new code, and can sign out", async () => {
     startSession(USER);
     const calls = fakeApi({ "POST /auth/email/send": [[204]], "POST /auth/logout": [[204]] });
     const opened = await renderPage(VerifyEmail, "/?email_link=invalid");

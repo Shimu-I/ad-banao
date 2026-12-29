@@ -109,6 +109,7 @@ def problem(name, version, fingerprint, record):
     return f"{name} is {version}, but {RECORD.name} goes up to {len(record)}"
 
 
+@pytest.mark.tc("LINT-ALL-029")
 @pytest.mark.parametrize(
     ("name", "version", "fingerprint"),
     [("RENDERER_VERSION", scene.RENDERER_VERSION, pictures), ("RULESET_VERSION", RULESET_VERSION, rules)],
@@ -119,6 +120,7 @@ def test_the_version_rises_with_what_it_stands_for(name, version, fingerprint):
     assert problem(name, version, fingerprint(), record) is None
 
 
+@pytest.mark.tc("LINT-ALL-029")
 def test_a_changed_picture_or_rule_changes_the_fingerprint(monkeypatch, tmp_path):
     (tmp_path / "a.png").write_bytes(b"one")
     before, rules_before = pictures(tmp_path), rules()
@@ -133,6 +135,7 @@ def test_a_changed_picture_or_rule_changes_the_fingerprint(monkeypatch, tmp_path
     assert rules() != rules_before
 
 
+@pytest.mark.tc("LINT-ALL-029")
 def test_each_mistake_is_told():
     record = {"1": "old", "2": "now"}
 

@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 describe("the account calls", () => {
-  it("saves the profile and shows the new name everywhere without asking again", async () => {
+  it("[UT-WEB-018] saves the profile and shows the new name everywhere without asking again", async () => {
     const saved = { id: 1, display_name: "Rina" } as User;
     const requests = answer(200, saved);
     await updateProfile({ display_name: "Rina" });
@@ -30,7 +30,7 @@ describe("the account calls", () => {
     expect(queryClient.getQueryData(queryKeys.me)).toEqual(saved);
   });
 
-  it("changes the password, and passes a refusal on", async () => {
+  it("[UT-WEB-018] changes the password, and passes a refusal on", async () => {
     const requests = answer(204, null);
     await changePassword("old-River-42", "new-River-42");
     expect(await requests[0].json()).toEqual({ current_password: "old-River-42", new_password: "new-River-42" });
@@ -38,7 +38,7 @@ describe("the account calls", () => {
     await expect(changePassword("x", "new-River-42")).rejects.toThrow("Your current password is not right.");
   });
 
-  it("says when the backup could not be made", async () => {
+  it("[UT-WEB-018] says when the backup could not be made", async () => {
     answer(500, null);
     expect(await downloadBackup()).toBe("Could not make the backup. Please try again.");
   });

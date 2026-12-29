@@ -147,6 +147,7 @@
                 "exec": [
                   "pm.test(\"[PM-AUTH-001] status 201\", () => pm.response.to.have.status(201));",
                   "pm.test(\"[PM-AUTH-001] schema UserRead\", () => pm.response.to.have.jsonSchema(JSON.parse(pm.collectionVariables.get(\"schema_UserRead\"))));",
+                  "pm.test(\"[PM-AUTH-001] no email to confirm, because mail is off\", () => pm.expect(pm.response.json().needs_email_verification).to.eql(false));",
                   "pm.test(\"[PM-AUTH-001] session cookie set\", () => pm.expect(pm.response.headers.filter((h) => h.key.toLowerCase() === \"set-cookie\").map((h) => h.value).join(\"\\n\")).to.include(\"adbanao_session=\"));",
                   "pm.test(\"[PM-AUTH-001] email is the one signed up with, lower-case\", () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get(\"email\").toLowerCase()));"
                 ]

@@ -141,6 +141,7 @@ def test_profile_rejects_bad_values(client):
     assert client.get("/api/v1/users/me").json()["email"] == "bad@example.com"
 
 
+@pytest.mark.tc("API-AUTH-014")
 def test_profile_needs_sign_in(client):
     client.cookies.clear()
     assert client.get("/api/v1/users/me").status_code == 401
@@ -173,6 +174,7 @@ def test_change_password(client):
     )
 
 
+@pytest.mark.tc("API-AUTH-015")
 def test_users_cannot_see_each_other(client):
     _signup(client, email="a1@example.com", display_name="A")
     client.post("/api/v1/auth/logout")

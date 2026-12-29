@@ -41,7 +41,7 @@ function setUp() {
 const pause = () => vi.advanceTimersByTimeAsync(PREVIEW_DELAY);
 
 describe("the preview of the ad", () => {
-  it("asks 300 ms after the last change, once, with the newest state", async () => {
+  it("[UT-WEB-021] asks 300 ms after the last change, once, with the newest state", async () => {
     const { change, draw, show, answer } = setUp();
     change("a");
     await vi.advanceTimersByTimeAsync(299);
@@ -56,7 +56,7 @@ describe("the preview of the ad", () => {
     expect(show.mock.calls).toEqual([["blob:1", "ab"]]);
   });
 
-  it("draws one picture at a time, and then only the newest state", async () => {
+  it("[UT-WEB-021] draws one picture at a time, and then only the newest state", async () => {
     const { change, draw, show, answer } = setUp();
     change("a");
     await pause();
@@ -74,7 +74,7 @@ describe("the preview of the ad", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:1");
   });
 
-  it("does not ask again for a state that is already in the picture, or when there is no ad", async () => {
+  it("[UT-WEB-021] does not ask again for a state that is already in the picture, or when there is no ad", async () => {
     const { change, draw, answer } = setUp();
     change("a");
     await pause();
@@ -86,7 +86,7 @@ describe("the preview of the ad", () => {
     expect(draw).toHaveBeenCalledTimes(1);
   });
 
-  it("tells the editor about a failure and tries again with the next change", async () => {
+  it("[UT-WEB-021] tells the editor about a failure and tries again with the next change", async () => {
     const { change, answers, answer, draw, show, fail } = setUp();
     change("a");
     await pause();
@@ -101,7 +101,7 @@ describe("the preview of the ad", () => {
     expect(show).toHaveBeenCalledTimes(1);
   });
 
-  it("forgets answers and changes from before it was dropped", async () => {
+  it("[UT-WEB-021] forgets answers and changes from before it was dropped", async () => {
     const { previewer, change, answers, answer, draw, show, fail } = setUp();
     change("a");
     await pause();

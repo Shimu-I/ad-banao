@@ -59,6 +59,7 @@ def _setup(client, brand="Pickles", product="Mango Pickle"):
     return b, p
 
 
+@pytest.mark.tc("API-AUTH-014")
 @pytest.mark.parametrize(
     ("method", "path"),
     [

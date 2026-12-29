@@ -79,7 +79,7 @@ afterEach(() => {
 });
 
 describe("the home page", () => {
-  it("has its words in both languages, with the emphasised words of the headline marked", () => {
+  it("[UT-WEB-020] has its words in both languages, with the emphasised words of the headline marked", () => {
     for (const lang of ["en", "bn"] as const) {
       localStorage.setItem("adbanao-lang", lang);
       const { unmount } = renderHome();
@@ -90,7 +90,7 @@ describe("the home page", () => {
     }
   });
 
-  it("has no accessibility problems, for a visitor and for a signed-in person", async () => {
+  it("[UT-WEB-020] has no accessibility problems, for a visitor and for a signed-in person", async () => {
     const { unmount } = renderHome();
     expect(await accessibilityProblems()).toEqual([]);
     unmount();
@@ -101,7 +101,7 @@ describe("the home page", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("leads visitors to sign-in, sign-up, the notices and every section", () => {
+  it("[UT-WEB-020] leads visitors to sign-in, sign-up, the notices and every section", () => {
     renderHome();
     const targets = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
     expect(targets).toEqual(expect.arrayContaining(["/signin", "/signup", "/create", "/terms", "/privacy"]));
@@ -124,7 +124,7 @@ describe("the top bar", () => {
     expect(await screen.findByTestId("bell")).toBeInTheDocument();
   });
 
-  it("shows the account, and the visitor's links again after signing out", async () => {
+  it("[UT-WEB-020] shows the account, and the visitor's links again after signing out", async () => {
     signedInAs(ANN);
     renderHome();
     expect(await screen.findByTestId("dashboard-link")).toHaveAttribute("href", "/dashboard");
@@ -150,7 +150,7 @@ describe("the top bar", () => {
     expect(screen.getAllByRole("link", { name: "Sign in" })[0]).toHaveAttribute("href", "/signin");
   });
 
-  it("shows the photo and the admin link to those who have them", async () => {
+  it("[UT-WEB-020] shows the photo and the admin link to those who have them", async () => {
     signedInAs({ ...ANN, role: "admin", has_avatar: true });
     renderHome();
     const avatar = await screen.findByTestId("avatar");
@@ -159,7 +159,7 @@ describe("the top bar", () => {
     expect(screen.getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
   });
 
-  it("closes the small-screen menu after a choice, a click beside it and Escape", async () => {
+  it("[UT-WEB-020] closes the small-screen menu after a choice, a click beside it and Escape", async () => {
     renderHome();
     const button = screen.getByRole("button", { name: "Open menu" });
     const menu = () => screen.queryByRole("navigation", { name: "Menu" });
@@ -177,7 +177,7 @@ describe("the top bar", () => {
 });
 
 describe("the sample ad on the page", () => {
-  it("shows what is typed in the form on the ad, and what is typed on the ad in the form", async () => {
+  it("[UT-WEB-020] shows what is typed in the form on the ad, and what is typed on the ad in the form", async () => {
     renderHome();
     const name = screen.getByLabelText("Product Name");
     await userEvent.clear(name);
@@ -199,7 +199,7 @@ describe("the sample ad on the page", () => {
     expect(price).not.toHaveFocus();
   });
 
-  it("generates only with complete details, and moves the workflow on", async () => {
+  it("[UT-WEB-020] generates only with complete details, and moves the workflow on", async () => {
     renderHome();
     expect(step(/Check for Issues/)).toHaveAttribute("aria-current", "step");
     const name = screen.getByLabelText("Product Name");
@@ -214,7 +214,7 @@ describe("the sample ad on the page", () => {
     });
   });
 
-  it("leads from a workflow step to its place in the sample, and plays the tour once", async () => {
+  it("[UT-WEB-020] leads from a workflow step to its place in the sample, and plays the tour once", async () => {
     renderHome();
     await userEvent.click(step(/Add Your Product/));
     expect(screen.getByLabelText("Product Name")).toHaveFocus();
@@ -232,11 +232,11 @@ describe("the sample ad on the page", () => {
 });
 
 describe("the feature cards", () => {
-  it("types the new price over the end of the old one", () => {
+  it("[UT-WEB-020] types the new price over the end of the old one", () => {
     expect(typingFrames("৳1,299", "৳1,199")).toEqual(["৳1,299", "৳1,29", "৳1,2", "৳1,", "৳1,1", "৳1,19", "৳1,199"]);
   });
 
-  it("plays a card while it holds the focus, and stops when a finger touches something else", () => {
+  it("[UT-WEB-020] plays a card while it holds the focus, and stops when a finger touches something else", () => {
     lessMotion = false;
     vi.useFakeTimers();
     renderHome();
@@ -262,13 +262,13 @@ describe("the feature cards", () => {
     expect(card).not.toHaveAttribute("data-playing");
   });
 
-  it("shows the result at once to people who asked for less motion", async () => {
+  it("[UT-WEB-020] shows the result at once to people who asked for less motion", async () => {
     renderHome();
     await userEvent.click(screen.getByRole("button", { name: /re-check/ }));
     expect(document.querySelector('[data-card="2"]')).toHaveTextContent("Checked again");
   });
 
-  it("lets the visitor pick a file format and a language", async () => {
+  it("[UT-WEB-020] lets the visitor pick a file format and a language", async () => {
     renderHome();
     await userEvent.click(screen.getByRole("button", { name: "JPG" }));
     expect(screen.getByRole("button", { name: "JPG" })).toHaveAttribute("aria-pressed", "true");
@@ -283,7 +283,7 @@ describe("the feature cards", () => {
 });
 
 describe("the examples", () => {
-  it("changes with a click and the arrow keys, and goes round at the end", async () => {
+  it("[UT-WEB-020] changes with a click and the arrow keys, and goes round at the end", async () => {
     renderHome();
     const shown = () => within(document.querySelector("#examples") as HTMLElement).getByRole("heading", { level: 3 });
     const numbers = within(screen.getByRole("toolbar"));
@@ -296,7 +296,7 @@ describe("the examples", () => {
     expect(shown()).toHaveTextContent("Electronics & Gadgets");
   });
 
-  it("puts the example on the sample ad", async () => {
+  it("[UT-WEB-020] puts the example on the sample ad", async () => {
     renderHome();
     await userEvent.click(within(screen.getByRole("toolbar")).getByRole("button", { name: "Food & Bakery" }));
     const picture = screen.getByRole("button", { name: "Try this example: Food & Bakery" });
@@ -307,7 +307,7 @@ describe("the examples", () => {
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
   });
 
-  it("writes the numbers in Bangla digits on the Bangla page", () => {
+  it("[UT-WEB-020] writes the numbers in Bangla digits on the Bangla page", () => {
     localStorage.setItem("adbanao-lang", "bn");
     renderHome();
     expect(screen.getByRole("toolbar")).toHaveTextContent("০১০২০৩০৪");
@@ -315,7 +315,7 @@ describe("the examples", () => {
 });
 
 describe("the motion of the page", () => {
-  it("lets each part rise in once, when it comes into view, and turns the card", () => {
+  it("[UT-WEB-020] lets each part rise in once, when it comes into view, and turns the card", () => {
     lessMotion = false;
     vi.useFakeTimers();
     const turn = vi.fn();
@@ -330,13 +330,13 @@ describe("the motion of the page", () => {
     expect(turn).toHaveBeenCalledOnce();
   });
 
-  it("holds still for people who asked for less motion", () => {
+  it("[UT-WEB-020] holds still for people who asked for less motion", () => {
     renderHome();
     expect(document.querySelectorAll("[data-reveal]")).toHaveLength(0);
     expect(observers).toHaveLength(0);
   });
 
-  it("moves the shield with the mouse only", () => {
+  it("[UT-WEB-020] moves the shield with the mouse only", () => {
     lessMotion = false;
     renderHome();
     const band = screen.getByRole("region", { name: "Helpful checks. Honest results." });

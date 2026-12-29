@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 
 describe("the activity log", () => {
-  it("says who did what, and which admin did it to them", async () => {
+  it("[UT-WEB-035] says who did what, and which admin did it to them", async () => {
     const boss = { id: 1, display_name: "Boss", email: "boss@example.com", is_demo: false };
     fakeApi({
       "GET /admin/activity": [
@@ -50,7 +50,7 @@ describe("the activity log", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("filters by period, kind and person, and downloads the same lines", async () => {
+  it("[UT-WEB-035] filters by period, kind and person, and downloads the same lines", async () => {
     fakeApi({
       "GET /admin/activity": [numbered([event(1, "login")], 30)],
       "GET /admin/users/3": [[200, RINA_DETAIL]],
@@ -76,7 +76,7 @@ describe("the activity log", () => {
     expect(exported).toEqual([{ period: "7d", group: "signin", user_id: "3" }]);
   });
 
-  it("says so when nothing matches", async () => {
+  it("[UT-WEB-035] says so when nothing matches", async () => {
     fakeApi({ "GET /admin/activity": [numbered([])] });
     await renderPage(ActivityPage, ACTIVITY, ACTIVITY);
     expect(await screen.findByText("No activity yet.")).toBeInTheDocument();
@@ -133,7 +133,7 @@ describe("messages to users", () => {
     expect(calls.some(({ call }) => call.startsWith("POST"))).toBe(false);
   });
 
-  it("keeps the message when the server refuses it", async () => {
+  it("[UT-WEB-035] keeps the message when the server refuses it", async () => {
     fakeApi({
       "GET /admin/notifications/sent": [
         sentPage([{ at: daysAgo(1), detail: "everyone: One" }], "next"),
@@ -150,7 +150,7 @@ describe("messages to users", () => {
     expect(screen.getByTestId("message-title")).toHaveValue("Hi");
   });
 
-  it("has the limits of the API", () => {
+  it("[UT-WEB-035] has the limits of the API", () => {
     const title = longest("NotificationSend", "title") ?? 0;
     const body = longest("NotificationSend", "body") ?? 0;
     const fits = (t: number, b: number) =>
@@ -177,7 +177,7 @@ describe("problem reports", () => {
     expect(await screen.findByText("No reports here.")).toBeInTheDocument();
   });
 
-  it("shows the answered ones when asked, also of a deleted account", async () => {
+  it("[UT-WEB-035] shows the answered ones when asked, also of a deleted account", async () => {
     const closed = { ...REPORT, status: "resolved", user_id: null, email: null, display_name: null };
     fakeApi({ "GET /admin/reports": [reports(0, [closed]), reports(0, [{ ...closed, reply: "Fixed" }])] });
     const asked = watchQueries("/admin/reports");
@@ -195,7 +195,7 @@ describe("problem reports", () => {
     expect(await screen.findByText("No reports here.")).toBeInTheDocument();
   });
 
-  it("keeps the answer when the server refuses it", async () => {
+  it("[UT-WEB-035] keeps the answer when the server refuses it", async () => {
     fakeApi({
       "GET /admin/reports": [reports(1, [REPORT])],
       "POST /admin/reports/7/resolve": [[404, refusal("not_found", "Report not found.")]],

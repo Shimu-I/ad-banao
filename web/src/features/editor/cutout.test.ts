@@ -28,7 +28,7 @@ describe("fitWithin", () => {
 describe("the VITE_FEATURE_CUTOUT flag", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it('is off unless it is exactly "true"', () => {
+  it('[UT-WEB-043] is off unless it is exactly "true"', () => {
     expect(cutoutEnabled(undefined)).toBe(false);
     expect(cutoutEnabled("")).toBe(false);
     expect(cutoutEnabled("false")).toBe(false);
@@ -36,14 +36,14 @@ describe("the VITE_FEATURE_CUTOUT flag", () => {
     expect(cutoutEnabled("true")).toBe(true);
   });
 
-  it("is off by default and on when the build sets it", () => {
+  it("[UT-WEB-043] is off by default and on when the build sets it", () => {
     vi.stubEnv("VITE_FEATURE_CUTOUT", "");
     expect(cutoutEnabled()).toBe(false);
     vi.stubEnv("VITE_FEATURE_CUTOUT", "true");
     expect(cutoutEnabled()).toBe(true);
   });
 
-  it("when off, removeBackground refuses before loading the library or the model", async () => {
+  it("[UT-WEB-044] when off, removeBackground refuses before loading the library or the model", async () => {
     vi.stubEnv("VITE_FEATURE_CUTOUT", "");
     const say = vi.fn();
     await expect(removeBackground(new Blob(["x"]), say)).rejects.toThrow("turned off");

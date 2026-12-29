@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { queryKeys } from "./queryKeys";
 
 describe("query keys", () => {
-  it("refreshes the lists and records of one kind, and nothing else", async () => {
+  it("[UT-WEB-010] refreshes the lists and records of one kind, and nothing else", async () => {
     const cache = new QueryClient();
     const list = queryKeys.brands.list({ archived: true });
     const detail = queryKeys.brands.detail(3);
@@ -16,7 +16,7 @@ describe("query keys", () => {
     expect([list, detail, other].map((key) => cache.getQueryState(key)?.isInvalidated)).toEqual([true, true, false]);
   });
 
-  it("keeps lists with other filters apart", () => {
+  it("[UT-WEB-010] keeps lists with other filters apart", () => {
     expect(queryKeys.ads.list({ status: "draft" })).not.toEqual(queryKeys.ads.list());
   });
 });

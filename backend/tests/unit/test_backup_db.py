@@ -34,6 +34,7 @@ def _put(storage, moment, *endings):
         storage.put(script._key(moment, ending), b"x")
 
 
+@pytest.mark.tc("IT-BKP-002")
 def test_after_months_of_nights_seven_days_and_four_weeks_are_kept(tmp_path):
     storage = LocalStorage(tmp_path)
     for night in range(90):
@@ -78,6 +79,7 @@ def test_a_run_that_stopped_half_way_is_no_backup_and_is_cleared_by_the_next(tmp
     assert not storage.exists(script._key(NIGHT, "dump"))
 
 
+@pytest.mark.tc("IT-BKP-002")
 def test_other_things_in_the_bucket_are_left_alone(tmp_path):
     storage = LocalStorage(tmp_path)
     storage.put("database/notes.txt", b"mine")

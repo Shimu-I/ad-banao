@@ -5,6 +5,7 @@ from pages import DashboardPage, SignUpPage
 from selenium.webdriver.support import expected_conditions as ec
 
 
+@pytest.mark.tc("E2E-AUTH-007")
 @pytest.mark.mobile
 def test_an_ended_session_asks_to_sign_in_and_returns_to_the_same_page(driver, base_url, stack, steps):
     account = stack.sign_up()

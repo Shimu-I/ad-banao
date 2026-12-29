@@ -59,7 +59,7 @@ afterEach(() => {
 });
 
 describe("the profile page", () => {
-  it("shows who is signed in, and saves the details with an emptied field as nothing", async () => {
+  it("[UT-WEB-039] shows who is signed in, and saves the details with an emptied field as nothing", async () => {
     const calls = fakeApi({
       "GET /users/me": [[200, RINA]],
       "PATCH /users/me": [[200, { ...RINA, display_name: "Rina Akter" }]],
@@ -77,7 +77,7 @@ describe("the profile page", () => {
     });
   });
 
-  it("asks for a name before it sends anything, and shows why the server refused", async () => {
+  it("[UT-WEB-039] asks for a name before it sends anything, and shows why the server refused", async () => {
     const calls = fakeApi({
       "GET /users/me": [[200, RINA]],
       "PATCH /users/me": [[400, refusal("bad_request", "That phone number is not right.")]],
@@ -92,7 +92,7 @@ describe("the profile page", () => {
     expect(await screen.findByTestId("profile-error")).toHaveTextContent("That phone number is not right.");
   });
 
-  it("changes the password and empties the boxes, but keeps them after a refusal", async () => {
+  it("[UT-WEB-039] changes the password and empties the boxes, but keeps them after a refusal", async () => {
     const calls = fakeApi({
       "GET /users/me": [[200, RINA]],
       "POST /users/me/password": [[400, refusal("bad_request", "Your current password is not right.")], [204]],
@@ -113,7 +113,7 @@ describe("the profile page", () => {
     expect(calls.at(-1)?.body).toEqual({ current_password: "old-words", new_password: "short-no-more" });
   });
 
-  it("cuts the photo as it was dragged and zoomed, saves it and can remove it again", async () => {
+  it("[UT-WEB-039] cuts the photo as it was dragged and zoomed, saves it and can remove it again", async () => {
     pictures(true);
     const calls = fakeApi({
       "GET /users/me": [[200, RINA]],
@@ -139,7 +139,7 @@ describe("the profile page", () => {
     });
   });
 
-  it("keeps the photo dialog open when saving fails, and refuses what is not a picture", async () => {
+  it("[UT-WEB-039] keeps the photo dialog open when saving fails, and refuses what is not a picture", async () => {
     pictures(true);
     fakeApi({
       "GET /users/me": [[200, RINA]],
@@ -159,7 +159,7 @@ describe("the profile page", () => {
     expect(await screen.findByText("That file could not be read as an image.")).toBeInTheDocument();
   });
 
-  it("offers another try when the profile cannot be loaded", async () => {
+  it("[UT-WEB-039] offers another try when the profile cannot be loaded", async () => {
     fakeApi({ "GET /users/me": [[500, null]] });
     await renderPage(Profile);
     expect(await screen.findByRole("alert", undefined, { timeout: 10_000 })).toBeInTheDocument();

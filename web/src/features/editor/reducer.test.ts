@@ -35,7 +35,7 @@ describe("the editor's reducer", () => {
     expect(run(other, { type: "redo" })).toBe(other);
   });
 
-  it("keeps the last 50 steps", () => {
+  it("[UT-WEB-024] keeps the last 50 steps", () => {
     let state = start();
     for (let i = 1; i <= MAX_UNDO + 5; i++) state = run(state, { type: "move", piece: "price", x: i, y: 0 });
     for (let i = 0; i < MAX_UNDO + 5; i++) state = run(state, { type: "undo" });
@@ -44,7 +44,7 @@ describe("the editor's reducer", () => {
     expect(at(state, "price").x).toBe(5);
   });
 
-  it("makes one step of a change made in many small parts", () => {
+  it("[UT-WEB-024] makes one step of a change made in many small parts", () => {
     const dragged = run(
       start(),
       { type: "move", piece: "price", x: 51, y: 70, live: true },
@@ -59,7 +59,7 @@ describe("the editor's reducer", () => {
     expect(run(dragged, { type: "cancel" }).design).toEqual(start().design);
   });
 
-  it("knows whether there is a way back or forward", () => {
+  it("[UT-WEB-024] knows whether there is a way back or forward", () => {
     const first = start();
     expect([canUndo(first), canRedo(first)]).toEqual([false, false]);
     const live = run(first, { type: "move", piece: "price", x: 1, y: 1, live: true });
@@ -70,38 +70,38 @@ describe("the editor's reducer", () => {
     expect(run(first, { type: "select", piece: null })).toBe(first);
   });
 
-  it("cannot resize words whose size on the screen is not known", () => {
+  it("[UT-WEB-024] cannot resize words whose size on the screen is not known", () => {
     const state = start();
     const from = at(state, "price");
     expect(run(state, { type: "resize", piece: "price", corner: "br", from, dx: 5, dy: 5 })).toBe(state);
   });
 
-  it("does not make a step when nothing changed", () => {
+  it("[UT-WEB-024] does not make a step when nothing changed", () => {
     const state = start();
     expect(run(state, { type: "move", piece: "price", x: 50, y: 70 }).steps).toHaveLength(1);
     expect(run(state, { type: "undo" })).toBe(state);
     expect(run(state, { type: "move", piece: "nothing", x: 1, y: 1 })).toBe(state);
   });
 
-  it("keeps a moved piece on the ad", () => {
+  it("[UT-WEB-024] keeps a moved piece on the ad", () => {
     const state = run(start(), { type: "move", piece: "price", x: -4, y: 300 });
     expect(at(state, "price")).toMatchObject({ x: 0, y: testSpec.limits.max_position });
     expect(at(run(state, { type: "nudge", piece: "price", dx: 10, dy: -1 }), "price")).toMatchObject({ x: 10, y: 94 });
   });
 
-  it("keeps the whole photo on the ad when it is moved", () => {
+  it("[UT-WEB-024] keeps the whole photo on the ad when it is moved", () => {
     const state = run(start(), { type: "move", piece: "photo", x: 90, y: 20 });
     expect(at(state, "photo")).toMatchObject({ x: 56, y: 0, w: 44, h: 100 });
   });
 
-  it("takes a photo without a size for one that fills the ad", () => {
+  it("[UT-WEB-024] takes a photo without a size for one that fills the ad", () => {
     const pieces = { ...start().design.pieces, photo: { x: 0, y: 0 } };
     const state = run(start(), { type: "open", design: { ...start().design, pieces } });
     expect(at(run(state, { type: "move", piece: "photo", x: 5, y: 5 }), "photo")).toMatchObject({ x: 0, y: 0 });
     expect(at(run(state, { type: "photo", focus: { fx: 10 } }), "photo")).toMatchObject({ w: 100, h: 100, fx: 10 });
   });
 
-  it("resizes from each corner, and keeps the opposite one in its place", () => {
+  it("[UT-WEB-024] resizes from each corner, and keeps the opposite one in its place", () => {
     const from = { x: 20, y: 20, w: 40, h: 40 };
     const photo = (corner: "tl" | "tr" | "bl" | "br", dx: number, dy: number) =>
       at(run(start(), { type: "resize", piece: "photo", corner, from, dx, dy }), "photo");
@@ -125,12 +125,12 @@ describe("the editor's reducer", () => {
     expect(words).toMatchObject({ x: 40, y: 65, w: null, fs: 4.5 });
   });
 
-  it("keeps the letters inside the sizes the server draws", () => {
+  it("[UT-WEB-024] keeps the letters inside the sizes the server draws", () => {
     const size = (value: number) => at(run(start(), { type: "fontSize", piece: "headline", value }), "headline").fs;
     expect([size(0), size(5), size(99)]).toEqual([1, 5, 12]);
   });
 
-  it("changes words and colours, and goes back to the standard colours", () => {
+  it("[UT-WEB-024] changes words and colours, and goes back to the standard colours", () => {
     const state = run(
       start(),
       { type: "text", piece: "headline", value: "Pure oil" },
@@ -148,7 +148,7 @@ describe("the editor's reducer", () => {
     });
   });
 
-  it("hides a piece, forgets that it was picked, and shows it again", () => {
+  it("[UT-WEB-024] hides a piece, forgets that it was picked, and shows it again", () => {
     const hidden = run(start(), { type: "select", piece: "logo" }, { type: "hide", piece: "logo" });
     expect(at(hidden, "logo").hidden).toBe(true);
     expect(hidden.selected).toBeNull();
@@ -157,7 +157,7 @@ describe("the editor's reducer", () => {
     expect(kept.selected).toBe("price");
   });
 
-  it("adds a text, hides it or removes it, and gives it back", () => {
+  it("[UT-WEB-024] adds a text, hides it or removes it, and gives it back", () => {
     const added = run(start(), { type: "addText", piece: "ex_1", words: "Your text" });
     expect(added.selected).toBe("ex_1");
     expect(added.design.words.ex_1).toBe("Your text");
@@ -170,20 +170,20 @@ describe("the editor's reducer", () => {
     expect(run(start(), { type: "remove", piece: "price" })).toEqual(start()); // only a text the person added can go
   });
 
-  it("adds no more texts than the server draws", () => {
+  it("[UT-WEB-024] adds no more texts than the server draws", () => {
     let state = start();
     for (let i = 0; i < 8; i++) state = run(state, { type: "addText", piece: `ex_${String(i)}`, words: "x" });
     expect(Object.keys(state.design.pieces).filter((key) => key.startsWith("ex_"))).toHaveLength(6);
   });
 
-  it("points and zooms the photo, and puts it back", () => {
+  it("[UT-WEB-024] points and zooms the photo, and puts it back", () => {
     const state = run(start(), { type: "photo", focus: { fx: 130, fy: -2, zoom: 9 } });
     expect(at(state, "photo")).toMatchObject({ fx: 100, fy: 0, zoom: 4 });
     expect(at(run(state, { type: "photoReset" }), "photo")).toEqual(at(start(), "photo"));
     expect(at(run(state, { type: "photo", focus: { x: 0, y: 0, w: 2, h: 100 } }), "photo")).toMatchObject({ w: 5 });
   });
 
-  it("changes the look of the whole ad", () => {
+  it("[UT-WEB-024] changes the look of the whole ad", () => {
     const state = run(
       start(),
       { type: "colour", piece: "headline", part: "color", value: "#111111" },
@@ -205,12 +205,12 @@ describe("the editor's reducer", () => {
     expect(square.selected).toBeNull();
   });
 
-  it("forgets a picked piece that is no longer there after going back", () => {
+  it("[UT-WEB-024] forgets a picked piece that is no longer there after going back", () => {
     const added = run(start(), { type: "addText", piece: "ex_1", words: "x" });
     expect(run(added, { type: "undo" }).selected).toBeNull();
   });
 
-  it("opens another ad with a history of its own", () => {
+  it("[UT-WEB-024] opens another ad with a history of its own", () => {
     const other = { ...start().design, size: "ig" as const };
     const state = run(start(), { type: "move", piece: "price", x: 1, y: 1 }, { type: "open", design: other });
     expect(state).toMatchObject({ design: other, steps: [other], step: 0, selected: null });

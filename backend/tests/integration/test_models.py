@@ -63,6 +63,7 @@ def _add_version(db, ad, content_hash):
     db.commit()
 
 
+@pytest.mark.tc("IT-DB-010")
 def test_ad_defaults_and_relationships(db):
     brand, product, ad = make_ad(db)
     assert ad.status == AdStatus.DRAFT
@@ -72,6 +73,7 @@ def test_ad_defaults_and_relationships(db):
     assert product.price == Decimal("1299.00")
 
 
+@pytest.mark.tc("IT-DB-010")
 def test_product_with_ads_cannot_be_hard_deleted(db):
     _, product, _ = make_ad(db)
     db.delete(product)
@@ -80,6 +82,7 @@ def test_product_with_ads_cannot_be_hard_deleted(db):
     db.rollback()
 
 
+@pytest.mark.tc("IT-DB-010")
 def test_approval_is_invalidated_when_ad_changes(db):
     _, _, ad = make_ad(db)
     ad.current_version.approval = AdApproval(approved_by=db.scalar(select(User.id)))
@@ -89,6 +92,7 @@ def test_approval_is_invalidated_when_ad_changes(db):
     assert not ad.approval_is_valid
 
 
+@pytest.mark.tc("IT-DB-010")
 def test_unapproved_ad_has_no_valid_approval(db):
     _, _, ad = make_ad(db)
     assert not ad.approval_is_valid
@@ -134,6 +138,7 @@ def test_overall_result_worst_wins(db):
     )
 
 
+@pytest.mark.tc("IT-DB-010")
 def test_deleting_ad_deletes_its_runs_and_findings(db):
     _, _, ad = make_ad(db)
     _run_with(db, ad, [CheckResult.VERIFIED])
@@ -143,6 +148,7 @@ def test_deleting_ad_deletes_its_runs_and_findings(db):
     assert db.query(VerificationFinding).count() == 0
 
 
+@pytest.mark.tc("IT-DB-010")
 def test_all_tables_registered():
     names = set(models.Base.metadata.tables)
     assert {"brands", "products", "ads", "verification_runs", "verification_findings"} <= names

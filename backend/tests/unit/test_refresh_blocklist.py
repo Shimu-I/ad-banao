@@ -63,24 +63,28 @@ def test_an_unchanged_list_changes_no_file(data):
     assert (data / "README.md").read_text(encoding="utf-8") == before
 
 
+@pytest.mark.tc("UT-EMAIL-013")
 @pytest.mark.parametrize("domain", [*COMMON_DOMAINS, "com.bd", "edu.bd", "co.uk"])
 def test_a_list_that_blocks_a_common_provider_or_a_whole_country_is_refused(domain):
     with pytest.raises(ValueError, match=domain):
         refresh.checked(_text(domain), CURRENT)
 
 
+@pytest.mark.tc("UT-EMAIL-013")
 @pytest.mark.parametrize("line", ["com", "<html>", "a b.com", "-a.com", "a..com", "ｍail.com", "x@trash.com"])
 def test_a_line_that_is_no_domain_is_refused(line):
     with pytest.raises(ValueError, match="not a domain"):
         refresh.checked(_text(line), CURRENT)
 
 
+@pytest.mark.tc("UT-EMAIL-013")
 def test_a_list_that_lost_more_than_a_tenth_is_refused():
     assert len(refresh.checked(_text(drop=10), CURRENT)) == 90
     with pytest.raises(ValueError, match="11 of 100"):
         refresh.checked(_text(drop=11), CURRENT)
 
 
+@pytest.mark.tc("UT-EMAIL-013")
 def test_a_refused_list_leaves_the_files_alone(data, capsys):
     before = (data / refresh.LIST_NAME).read_bytes()
 

@@ -41,7 +41,7 @@ beforeEach(() => {
 });
 
 describe("the products page", () => {
-  it("shows each product with its photo, brand, price and unit", async () => {
+  it("[UT-WEB-027] shows each product with its photo, brand, price and unit", async () => {
     fakeApi({ "GET /brands": [BRANDS], "GET /products": [page(OIL, { ...OIL, id: 8, name: "Honey", price: null })] });
     await renderPage(Products);
     const [oil, honey] = await screen.findAllByTestId("record-card");
@@ -52,21 +52,21 @@ describe("the products page", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("writes the price in Bangla digits on the Bangla page", async () => {
+  it("[UT-WEB-027] writes the price in Bangla digits on the Bangla page", async () => {
     setLang("bn");
     fakeApi({ "GET /brands": [BRANDS], "GET /products": [page(OIL)] });
     await renderPage(Products);
     expect(await screen.findByTestId("record-card")).toHaveTextContent("১,২৮৫");
   });
 
-  it("sends a person without a brand to the brands page first", async () => {
+  it("[UT-WEB-027] sends a person without a brand to the brands page first", async () => {
     fakeApi({ "GET /brands": [page(brand(2, "Old shop", true))], "GET /products": [page()] });
     await renderPage(Products);
     expect(await screen.findByRole("link", { name: "Add a brand" })).toHaveAttribute("href", "/brands");
     expect(screen.queryByRole("button", { name: "Add a product" })).toBeNull();
   });
 
-  it("makes a product under an active brand, with its photo", async () => {
+  it("[UT-WEB-027] makes a product under an active brand, with its photo", async () => {
     const calls = fakeApi({
       "GET /brands": [BRANDS],
       "GET /products": [page(), page(OIL)],
@@ -106,7 +106,7 @@ describe("the products page", () => {
     ]);
   });
 
-  it("opens a product as it was saved, and names the box the server refused", async () => {
+  it("[UT-WEB-027] opens a product as it was saved, and names the box the server refused", async () => {
     const details = [{ loc: ["body", "unit"], msg: "Value error, cannot read" }];
     const calls = fakeApi({
       "GET /brands": [BRANDS],
@@ -130,7 +130,7 @@ describe("the products page", () => {
     expect(sent).not.toHaveProperty("specs"); // not in the form, so left as they are
   });
 
-  it("says that the brand has to come back before its product can", async () => {
+  it("[UT-WEB-027] says that the brand has to come back before its product can", async () => {
     fakeApi({
       "GET /brands": [BRANDS],
       "GET /products": [page({ ...OIL, brand_id: 2, is_archived: true })],

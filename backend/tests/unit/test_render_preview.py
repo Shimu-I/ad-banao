@@ -29,6 +29,7 @@ def _open(png: bytes) -> Image.Image:
     return Image.open(io.BytesIO(png)).convert("RGB")
 
 
+@pytest.mark.tc("UT-RND-017")
 @pytest.mark.parametrize("template", list(TEMPLATES))
 @pytest.mark.parametrize("size", list(SIZES))
 def test_a_preview_is_its_golden_picture_made_smaller(size, template):
@@ -38,6 +39,7 @@ def test_a_preview_is_its_golden_picture_made_smaller(size, template):
     assert mean_difference(golden.resize(preview.size, Image.Resampling.LANCZOS), preview) < LIMIT
 
 
+@pytest.mark.tc("UT-RND-017")
 @pytest.mark.parametrize("size", list(SIZES))
 def test_shortened_words_and_moved_pieces_are_the_same_in_the_preview(size):
     """Words wrap and shrink by whole pixels, so drawing on a smaller canvas would break the lines elsewhere."""
@@ -55,6 +57,7 @@ def test_shortened_words_and_moved_pieces_are_the_same_in_the_preview(size):
     assert mean_difference(final.resize(preview.size, Image.Resampling.LANCZOS), preview) < LIMIT
 
 
+@pytest.mark.tc("UT-RND-017")
 @pytest.mark.parametrize(
     ("size", "expected"), [("fb", (600, 315)), ("ig", (600, 600)), ("story", (338, 600)), ("banner", (600, 150))]
 )
@@ -62,5 +65,6 @@ def test_no_side_of_a_preview_is_longer_than_the_limit(size, expected):
     assert _open(render(_scene(size), max_side=PREVIEW_MAX_SIDE).png).size == expected
 
 
+@pytest.mark.tc("UT-RND-017")
 def test_a_limit_above_the_real_size_does_not_enlarge_the_picture():
     assert _open(render(_scene("banner"), max_side=5000).png).size == (1200, 300)

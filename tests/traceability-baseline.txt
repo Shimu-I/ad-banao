@@ -1,94 +1,15 @@
 # Test files that still have tests without a case ID (traceability gate, scripts/traceability.py; P1-11).
-# Each line: a path, then a comment naming the task that clears it, as `# TODO(P1-25): reason` below. The gate fails
+# Each line: a path, then a comment naming the task that clears it, as `# TODO(P8-16): reason` below. The gate fails
 # on an entry with no untagged test left, so this list only shrinks: tag a file's tests (docs/08-testing.md, "Case IDs
 # in tests") and delete its line. Never add a file.
-backend/tests/integration/test_admin_api.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/integration/test_ads_api.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/integration/test_ai_smoke.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/integration/test_api_foundations.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/integration/test_auth_api.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/integration/test_big_photo_check.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/integration/test_bootstrap_admin.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/integration/test_demo_seed.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/integration/test_email_verification.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/integration/test_models.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/integration/test_ownership.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/integration/test_profiles_api.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/integration/test_serving_pages.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/integration/test_serving_web.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/test_admin_creds.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/test_free_port.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_admin_domain.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_ads_domain.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_check_commit_msg.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_config_paths.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_db_url.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_demo_tests.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_generation.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_grounding.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_images.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_moderation.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_normalize.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_profile_checks.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_render.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_schemas.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_storage.py  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/unit/test_verify_ad.py  # TODO(P1-25): legacy tests written before the catalogue
-web/src/shared/api/client.test.ts  # TODO(P1-25): legacy tests written before the catalogue
-web/src/features/editor/adsApi.test.ts  # TODO(P1-25): legacy tests written before the catalogue
-web/src/features/profile/avatarCrop.test.ts  # TODO(P1-25): legacy tests written before the catalogue
-web/src/features/editor/cutout.test.ts  # TODO(P1-25): legacy tests written before the catalogue
-web/src/shared/lib/photoPrep.test.ts  # TODO(P1-25): legacy tests written before the catalogue
-web/src/features/ads/postText.test.ts  # TODO(P1-25): legacy tests written before the catalogue
-web/src/shared/lib/utils.test.ts  # TODO(P1-25): legacy tests written before the catalogue
-web/src/shared/i18n/locales/locales.test.ts  # TODO(P1-25): legacy tests written before the catalogue
-web/src/features/home/routes/Privacy.test.tsx  # TODO(P1-25): legacy tests written before the catalogue
-backend/tests/api/test_api_signup_code.py  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
-web/src/features/editor/routes/Create.test.tsx  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
-web/src/features/home/routes/Terms.test.tsx  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
-web/src/features/editor/model.test.ts  # TODO(P1-25): written in the React migration (P4-12) before the catalogue has cases for them
-web/src/app/ErrorBoundary.test.tsx  # TODO(P1-25): written in P4-01; its rows are proposed in docs/agent/P1-25-proposed-cases.md
-web/src/app/routes.test.ts  # TODO(P1-25): written in P4-01; its rows are proposed in docs/agent/P1-25-proposed-cases.md
-web/src/shared/api/queryKeys.test.ts  # TODO(P1-25): written in P4-02; its row is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/shared/ui/tokens.test.ts  # TODO(P1-25): written in P4-03; its row (UT-WEB-011) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/shared/ui/controls.test.tsx  # TODO(P1-25): written in P4-03; its row (UT-WEB-012) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/shared/ui/overlays.test.tsx  # TODO(P1-25): written in P4-03; its row (UT-WEB-013) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/shared/ui/states.test.tsx  # TODO(P1-25): written in P4-03; its row (UT-WEB-014) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/app/guards.test.tsx  # TODO(P1-25): written in P4-04; its row (UT-WEB-016) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/auth/watchSession.test.ts  # TODO(P1-25): written in P4-04; its row (UT-WEB-016) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/auth/signIn.test.tsx  # TODO(P1-25): written in P4-04; its row (UT-WEB-015) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/auth/signUp.test.tsx  # TODO(P1-25): written in P4-04; its row (UT-WEB-015) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/auth/returnPath.test.ts  # TODO(P1-25): written in P4-04; its row (UT-WEB-017) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/profile/account.test.ts  # TODO(P1-25): written in P4-04; its row (UT-WEB-018) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/profile/routes/profile.test.tsx  # TODO(P1-25): written in P4-12; its row (UT-WEB-039) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/auth/passwordAndEmail.test.tsx  # TODO(P1-25): written in P4-04; its row (UT-WEB-015) is proposed in docs/agent/P1-25-proposed-cases.md
-tests/e2e/test_session.py  # TODO(P1-25): written in P4-04; its row (E2E-AUTH-007) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/shared/api/errorSentence.test.ts  # TODO(P1-25): written in P4-04; its row (UT-WEB-018) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/home/adDemo.test.ts  # TODO(P1-25): written in P4-05; its row (UT-WEB-019) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/home/home.test.tsx  # TODO(P1-25): written in P4-05; its row (UT-WEB-020) is proposed in docs/agent/P1-25-proposed-cases.md
-backend/tests/unit/test_render_preview.py  # TODO(P1-25): written in P4-06; its row (UT-RND-017) is proposed in docs/agent/P1-25-proposed-cases.md
-backend/tests/unit/test_render_spec.py  # TODO(P1-25): written in P4-06; its row (UT-RND-018) is proposed in docs/agent/P1-25-proposed-cases.md
-backend/tests/api/test_api_render.py  # TODO(P1-25): written in P4-06; its row (API-RND-001 and 002) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/editor/preview.test.ts  # TODO(P1-25): written in P4-06; its row (UT-WEB-021) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/editor/routes/picture.test.tsx  # TODO(P1-25): written in P4-06; its row (UT-WEB-021) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/editor/renderSpec.test.tsx  # TODO(P1-25): written in P4-06; its row (UT-WEB-022) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/editor/routes/editing.test.tsx  # TODO(P1-25): written in P4-07; its row (UT-WEB-023) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/editor/reducer.test.ts  # TODO(P1-25): written in P4-07; UT-WEB-001 is tagged, the row of the others (UT-WEB-024) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/editor/routes/adFlow.test.tsx  # TODO(P1-25): written in P4-07; its row (UT-WEB-025) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/brands/brands.test.tsx  # TODO(P1-25): written in P4-08; its row (UT-WEB-026) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/products/products.test.tsx  # TODO(P1-25): written in P4-08; its row (UT-WEB-027) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/products/schemas.test.ts  # TODO(P1-25): written in P4-08; its row (UT-WEB-028) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/app/AppFrame.test.tsx  # TODO(P1-25): written in P4-08; its row (UT-WEB-029) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/ads/gallery.test.tsx  # TODO(P1-25): written in P4-09; its row (UT-WEB-030) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/ads/adPage.test.tsx  # TODO(P1-25): written in P4-09; its row (UT-WEB-031) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/ads/post.test.ts  # TODO(P1-25): written in P4-09; its row (UT-WEB-032) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/shared/lib/saveFile.test.ts  # TODO(P1-25): written in P4-09; its row (UT-WEB-032) is proposed in docs/agent/P1-25-proposed-cases.md
-tests/e2e/test_ad_page.py  # TODO(P1-25): written in P4-09; its row (E2E-AD-009) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/admin/address.test.ts  # TODO(P1-25): written in P4-10; its row (UT-WEB-033) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/admin/numbers.test.tsx  # TODO(P1-25): written in P4-10; its row (UT-WEB-033) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/admin/users.test.tsx  # TODO(P1-25): written in P4-10; its row (UT-WEB-034) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/features/admin/log.test.tsx  # TODO(P1-25): written in P4-10; its row (UT-WEB-035) is proposed in docs/agent/P1-25-proposed-cases.md
-web/src/test/manifest.test.ts  # TODO(P1-25): written in P4-11; its row (UT-WEB-038) is proposed in docs/agent/P1-25-proposed-cases.md
-tests/e2e/test_app_shell.py  # TODO(P1-25): written in P4-11; its row (E2E-APP-001) is proposed in docs/agent/P1-25-proposed-cases.md
-backend/tests/unit/test_task_ledger.py  # TODO(P8-16): its row (LINT-ALL-028) is proposed in docs/agent/P1-25-proposed-cases.md
-backend/tests/unit/test_version_numbers.py  # TODO(P8-16): its row (LINT-ALL-029) is proposed in docs/agent/P1-25-proposed-cases.md
+backend/tests/integration/test_profiles_api.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+backend/tests/unit/test_render.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/features/editor/adsApi.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/features/profile/avatarCrop.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/features/editor/cutout.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/shared/lib/photoPrep.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/features/ads/postText.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+backend/tests/api/test_api_signup_code.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/features/editor/routes/Create.test.tsx  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/features/home/routes/Terms.test.tsx  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/features/editor/model.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md

@@ -30,6 +30,7 @@ def _picture(response):
     return Image.open(io.BytesIO(response.content)).convert("RGB")
 
 
+@pytest.mark.tc("API-RND-001")
 @pytest.mark.readonly
 def test_the_spec_is_kept_by_the_browser_and_asked_for_again_by_its_version(anonymous):
     first = anonymous.get(SPEC)
@@ -44,6 +45,7 @@ def test_the_spec_is_kept_by_the_browser_and_asked_for_again_by_its_version(anon
     assert anonymous.get(SPEC, headers={"If-None-Match": '"older"'}).status_code == 200
 
 
+@pytest.mark.tc("API-RND-001")
 @pytest.mark.readonly
 def test_every_background_of_the_spec_has_its_picture(anonymous):
     listed = anonymous.get(SPEC).json()["backgrounds"]
@@ -57,6 +59,7 @@ def test_every_background_of_the_spec_has_its_picture(anonymous):
     assert anonymous.get("/api/v1/render/background?key=space").status_code == 404
 
 
+@pytest.mark.tc("API-RND-002")
 def test_a_preview_shows_the_change_and_saves_nothing(user_a, db_session):
     ad = _ad(user_a, size="fb", template="forest")
     rows = [select(func.count(model.id)) for model in (AdVersion, File)]
@@ -73,6 +76,7 @@ def test_a_preview_shows_the_change_and_saves_nothing(user_a, db_session):
     assert user_a.client.get(f"{ADS}/{ad['id']}").json() == ad
 
 
+@pytest.mark.tc("API-RND-002")
 def test_a_preview_is_what_saving_the_same_change_draws(user_a):
     ad = _ad(user_a)
     change = {"size": "ig", "headline": "Fresh today", "background": "teal-wash", "layout": {"price": {"x": 40}}}
@@ -85,10 +89,12 @@ def test_a_preview_is_what_saving_the_same_change_draws(user_a):
     assert sum(differences) / len(differences) < 1.5
 
 
+@pytest.mark.tc("API-RND-002")
 def test_a_preview_without_changes_shows_the_saved_ad(user_a):
     assert _picture(_preview(user_a, _ad(user_a, size="story"))).size == (338, 600)
 
 
+@pytest.mark.tc("API-RND-002")
 def test_an_approval_survives_a_preview(user_a):
     ad = _ad(user_a)
     user_a.client.post(f"{ADS}/{ad['id']}/verify")
@@ -99,6 +105,7 @@ def test_an_approval_survives_a_preview(user_a):
     assert user_a.client.get(f"{ADS}/{ad['id']}").json()["approved"] is True
 
 
+@pytest.mark.tc("API-RND-002")
 @pytest.mark.parametrize(
     "change",
     [
@@ -115,6 +122,7 @@ def test_a_change_that_cannot_be_saved_has_no_preview(user_a, change):
     assert _preview(user_a, _ad(user_a), **change).status_code == 422
 
 
+@pytest.mark.tc("API-RND-002")
 def test_words_that_cannot_be_saved_have_no_preview(user_a):
     ad = _ad(user_a)
     saved = user_a.client.patch(f"{ADS}/{ad['id']}", json={"headline": "This is shit quality"})
@@ -124,6 +132,7 @@ def test_words_that_cannot_be_saved_have_no_preview(user_a):
     assert (saved.status_code, shown.status_code) == (422, 422)
 
 
+@pytest.mark.tc("API-RND-002")
 def test_a_preview_needs_the_ads_own_workspace(user_a, user_b, anonymous):
     ad = _ad(user_a)
 
@@ -131,6 +140,7 @@ def test_a_preview_needs_the_ads_own_workspace(user_a, user_b, anonymous):
     assert anonymous.post(PREVIEWS, json={"ad_id": ad["id"]}).status_code == 401
 
 
+@pytest.mark.tc("API-RND-002")
 def test_previews_have_a_limit_of_their_own(user_a, api_app, clock, monkeypatch):
     ad = _ad(user_a)
     del api_app.dependency_overrides[get_rate_limiter]

@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 
 describe("the frame around the signed-in pages", () => {
-  it("links the pages, follows the language and signs out to the home page", async () => {
+  it("[UT-WEB-029] links the pages, follows the language and signs out to the home page", async () => {
     const calls = fakeApi({
       "GET /users/me": [[200, ANN]],
       "GET /notifications": [[200, { items: [], unread: 0, next_cursor: null }]],

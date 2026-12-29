@@ -11,14 +11,14 @@ const sent = (fetchMock: ReturnType<typeof respond>) => fetchMock.mock.calls[0][
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the client", () => {
-  it("calls the API under /api/v1 and returns the JSON body", async () => {
+  it("[UT-WEB-040] calls the API under /api/v1 and returns the JSON body", async () => {
     const fetchMock = respond(200, { status: "ok" });
     vi.stubGlobal("fetch", fetchMock);
     await expect(unwrap(client.GET("/api/v1/users/me"))).resolves.toEqual({ status: "ok" });
     expect(new URL(sent(fetchMock).url).pathname).toBe("/api/v1/users/me");
   });
 
-  it("sends JSON bodies with a JSON content type", async () => {
+  it("[UT-WEB-040] sends JSON bodies with a JSON content type", async () => {
     const fetchMock = respond(201, { id: 1 });
     vi.stubGlobal("fetch", fetchMock);
     await client.POST("/api/v1/brands", { body: { name: "x" } });
@@ -26,7 +26,7 @@ describe("the client", () => {
     await expect(sent(fetchMock).json()).resolves.toEqual({ name: "x" });
   });
 
-  it("returns undefined for 204 No Content", async () => {
+  it("[UT-WEB-040] returns undefined for 204 No Content", async () => {
     vi.stubGlobal("fetch", respond(204, null));
     await expect(unwrap(client.POST("/api/v1/auth/logout"))).resolves.toBeUndefined();
   });

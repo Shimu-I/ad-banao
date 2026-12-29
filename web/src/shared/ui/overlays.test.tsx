@@ -51,7 +51,7 @@ describe.each([
     );
   }
 
-  it("shows nothing until it is opened, then has a name and a description", async () => {
+  it("[UT-WEB-013] shows nothing until it is opened, then has a name and a description", async () => {
     render(<Example />);
     expect(screen.queryByRole("dialog")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Rename" }));
@@ -60,7 +60,7 @@ describe.each([
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("stays open in React's strict mode and tells its owner once when the person closes it", async () => {
+  it("[UT-WEB-013] stays open in React's strict mode and tells its owner once when the person closes it", async () => {
     const onClose = vi.fn();
     render(<Example onClose={onClose} />, { wrapper: StrictMode });
     await userEvent.click(screen.getByRole("button", { name: "Rename" }));
@@ -73,7 +73,7 @@ describe.each([
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("forgets what was typed when its owner closes it", async () => {
+  it("[UT-WEB-013] forgets what was typed when its owner closes it", async () => {
     render(<Example />);
     await userEvent.click(screen.getByRole("button", { name: "Rename" }));
     await userEvent.type(screen.getByRole("textbox"), "Rongdhonu");
@@ -106,7 +106,7 @@ describe("Toast", () => {
     });
   };
 
-  it("announces the message and takes it away after a while", () => {
+  it("[UT-WEB-013] announces the message and takes it away after a while", () => {
     vi.useFakeTimers();
     show("success");
     expect(screen.getByText("Brand saved").closest("[aria-live=polite]")).not.toBeNull();
@@ -116,7 +116,7 @@ describe("Toast", () => {
     expect(screen.queryByText("Brand saved")).toBeNull();
   });
 
-  it("waits while the pointer or the focus is on it", () => {
+  it("[UT-WEB-013] waits while the pointer or the focus is on it", () => {
     vi.useFakeTimers();
     show();
     const message = screen.getByText("Brand saved");
@@ -136,7 +136,7 @@ describe("Toast", () => {
     expect(message).not.toBeInTheDocument();
   });
 
-  it("keeps an error until it is closed", () => {
+  it("[UT-WEB-013] keeps an error until it is closed", () => {
     vi.useFakeTimers();
     show("error");
     wait(TOAST_MS * 10);
@@ -145,12 +145,12 @@ describe("Toast", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("has no accessibility problems", async () => {
+  it("[UT-WEB-013] has no accessibility problems", async () => {
     show("error");
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("says what is missing when there is no provider", () => {
+  it("[UT-WEB-013] says what is missing when there is no provider", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined); // React reports the throw there
     expect(() => render(<Example />)).toThrow("ToastProvider");
     vi.restoreAllMocks();
@@ -162,7 +162,7 @@ describe("Tooltip", () => {
     <Tooltip text="Your price is not on the ad">{(trigger) => <Button {...trigger}>Check</Button>}</Tooltip>
   );
 
-  it("shows on keyboard focus, describes the button, and hides on Escape and when the focus leaves", async () => {
+  it("[UT-WEB-013] shows on keyboard focus, describes the button, and hides on Escape and when the focus leaves", async () => {
     render(example);
     await userEvent.tab();
     expect(screen.getByRole("tooltip")).toBeInTheDocument();
@@ -177,7 +177,7 @@ describe("Tooltip", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("stays while the pointer moves from the button onto the text", async () => {
+  it("[UT-WEB-013] stays while the pointer moves from the button onto the text", async () => {
     render(example);
     await userEvent.hover(screen.getByRole("button"));
     await userEvent.hover(screen.getByRole("tooltip"));

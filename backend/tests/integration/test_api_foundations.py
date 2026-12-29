@@ -26,12 +26,14 @@ def client():
         yield c
 
 
+@pytest.mark.tc("API-BASE-001")
 def test_every_answer_has_a_request_id(client):
     r = client.get("/health")
     assert r.status_code == 200
     assert len(r.headers["X-Request-ID"]) >= 8
 
 
+@pytest.mark.tc("API-BASE-001")
 def test_a_safe_id_from_the_caller_is_kept_and_an_unsafe_one_replaced(client):
     assert (
         client.get("/health", headers={"X-Request-ID": "trace-abc-12345"}).headers["X-Request-ID"] == "trace-abc-12345"
@@ -41,6 +43,7 @@ def test_a_safe_id_from_the_caller_is_kept_and_an_unsafe_one_replaced(client):
     assert clean_request_id(bad) == bad
 
 
+@pytest.mark.tc("API-BASE-002")
 def test_not_found_uses_the_error_format(client):
     r = client.get("/nope")
     body = r.json()
@@ -50,6 +53,7 @@ def test_not_found_uses_the_error_format(client):
     assert body["error"]["request_id"] == r.headers["X-Request-ID"]
 
 
+@pytest.mark.tc("API-BASE-002")
 def test_signed_out_and_conflict_keep_their_detail_and_get_a_code(client):
     r = client.get("/api/v1/users/me")
     assert r.status_code == 401
@@ -63,6 +67,7 @@ def test_signed_out_and_conflict_keep_their_detail_and_get_a_code(client):
     assert "already exists" in dup.json()["error"]["message"]
 
 
+@pytest.mark.tc("API-BASE-002")
 def test_validation_errors_are_listed_with_a_code(client):
     r = client.post("/api/v1/auth/signup", json={"email": "not-an-email"})
     body = r.json()
@@ -91,6 +96,7 @@ def _app_with_test_routes():
     return test_app
 
 
+@pytest.mark.tc("API-BASE-002")
 def test_a_route_that_names_its_problem_keeps_that_code():
     with TestClient(_app_with_test_routes()) as c:
         r = c.get("/_named")
@@ -112,6 +118,7 @@ def test_unexpected_error_hides_the_cause_and_is_logged_with_the_id(caplog, monk
     assert any("unhandled error" in rec.getMessage() for rec in caplog.records)
 
 
+@pytest.mark.tc("API-BASE-003")
 def test_json_log_line_is_valid_json_with_the_request_id():
     token = request_id_var.set("req-123456")
     try:
@@ -132,6 +139,7 @@ class _Settings:
         self.gemini_model, self.groq_model = "gemini-test-model", "groq-test-model"
 
 
+@pytest.mark.tc("UT-GEN-015")
 def test_model_names_come_from_settings():
     found = providers_from_settings(_Settings("g-key", "q-key"))
     assert [type(p) for p in found] == [GeminiProvider, GroqProvider]

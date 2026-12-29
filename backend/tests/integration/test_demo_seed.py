@@ -30,6 +30,7 @@ def _count(db, model):
     return db.scalar(select(func.count()).select_from(model))
 
 
+@pytest.mark.tc("IT-DEMO-001")
 def test_creates_three_users_and_a_suspended_user_but_no_admin(db):
     assert seed_demo(db) == 4
     assert _count(db, models.User) == 4
@@ -43,6 +44,7 @@ def test_creates_three_users_and_a_suspended_user_but_no_admin(db):
     assert verify_password(DEMO_PASSWORD, rina.password_hash)
 
 
+@pytest.mark.tc("IT-DEMO-001")
 def test_running_it_again_adds_nothing(db):
     seed_demo(db)
     users, events_n = _count(db, models.User), _count(db, models.AuditEvent)
@@ -51,6 +53,7 @@ def test_running_it_again_adds_nothing(db):
     assert _count(db, models.AuditEvent) == events_n
 
 
+@pytest.mark.tc("IT-DEMO-001")
 def test_there_is_history_to_show(db):
     seed_demo(db)
     kinds = set(db.scalars(select(models.AuditEvent.action)))
@@ -71,6 +74,7 @@ def test_there_is_history_to_show(db):
     assert (newest - oldest).days >= 7  # spread over days, not all at one moment
 
 
+@pytest.mark.tc("IT-DEMO-001")
 def test_an_existing_account_is_left_alone(db):
     seed_demo(db)
     rina = db.scalar(select(models.User).where(models.User.email == "rina@demo.adbanao.test"))
@@ -81,6 +85,7 @@ def test_an_existing_account_is_left_alone(db):
     assert rina.display_name == "Changed by someone"
 
 
+@pytest.mark.tc("IT-DEMO-001")
 def test_an_old_public_demo_admin_is_switched_off(db):
     from app.domain.security import hash_password
 

@@ -27,6 +27,6 @@ const CASES: [string, unknown, string][] = [
   ],
 ];
 
-it("tells a person about each kind of failure in a sentence", () => {
+it("[UT-WEB-018] tells a person about each kind of failure in a sentence", () => {
   for (const [what, error, sentence] of CASES) expect(say(error), what).toBe(sentence);
 });

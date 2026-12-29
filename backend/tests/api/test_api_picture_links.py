@@ -33,7 +33,7 @@ def _pictures(seller):
     }
 
 
-@pytest.mark.tc("IT-STOR-001")
+@pytest.mark.tc("IT-STOR-001", "API-IMG-001")
 def test_every_picture_is_a_redirect_that_is_never_kept(user_a, admin, linked, monkeypatch):
     pictures = _pictures(user_a)
     monkeypatch.setattr(linked, "get", _never)
@@ -47,7 +47,7 @@ def test_every_picture_is_a_redirect_that_is_never_kept(user_a, admin, linked, m
         assert answer.headers["cache-control"] == "private, no-store", path
 
 
-@pytest.mark.tc("SEC-AUTHZ-001")
+@pytest.mark.tc("SEC-AUTHZ-001", "API-IMG-001")
 def test_someone_elses_picture_gets_no_address(user_a, user_b, linked):
     for path in _pictures(user_a):
         if "/me/" not in path:

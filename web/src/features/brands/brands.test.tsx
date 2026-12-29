@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 
 describe("the brands page", () => {
-  it("lists the brands, and archived ones only when asked", async () => {
+  it("[UT-WEB-026] lists the brands, and archived ones only when asked", async () => {
     fakeApi({ "GET /brands": [page(GRAM, OLD)] });
     await renderPage(Brands);
     await screen.findByText("Shonar Gram");
@@ -48,14 +48,14 @@ describe("the brands page", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("says what to do first, and offers a new try when the list does not load", async () => {
+  it("[UT-WEB-026] says what to do first, and offers a new try when the list does not load", async () => {
     fakeApi({ "GET /brands": [[400], [400], page()] });
     await renderPage(Brands);
     await userEvent.click(await screen.findByRole("button", { name: "Try again" }, { timeout: 4000 }));
     expect(await screen.findByText("No brands yet", {}, { timeout: 4000 })).toBeInTheDocument();
   });
 
-  it("makes a brand with colours and a logo", async () => {
+  it("[UT-WEB-026] makes a brand with colours and a logo", async () => {
     const made = brand(5, "New shop");
     const calls = fakeApi({
       "GET /brands": [page(), page(made)],
@@ -84,7 +84,7 @@ describe("the brands page", () => {
     ]);
   });
 
-  it("asks for a name before anything is sent", async () => {
+  it("[UT-WEB-026] asks for a name before anything is sent", async () => {
     const calls = fakeApi({ "GET /brands": [page(GRAM)] });
     await renderPage(Brands);
     await userEvent.click(await screen.findByRole("button", { name: "Add a brand" }));
@@ -93,7 +93,7 @@ describe("the brands page", () => {
     expect(calls.some(({ call }) => call.startsWith("POST"))).toBe(false);
   });
 
-  it("changes a brand without touching its fonts, which the form does not show", async () => {
+  it("[UT-WEB-026] changes a brand without touching its fonts, which the form does not show", async () => {
     const calls = fakeApi({
       "GET /brands": [page(GRAM), page(brand(1, "Shonar Bari"))],
       "PATCH /brands/1": [
@@ -124,7 +124,7 @@ describe("the brands page", () => {
     });
   });
 
-  it("does not make the brand twice when only its logo was refused", async () => {
+  it("[UT-WEB-026] does not make the brand twice when only its logo was refused", async () => {
     const made = brand(5, "New shop");
     const calls = fakeApi({
       "GET /brands": [page(GRAM), page(GRAM, made)],
@@ -155,7 +155,7 @@ describe("the brands page", () => {
     ]);
   });
 
-  it("hides an archived brand at once, and brings it back when the server refuses", async () => {
+  it("[UT-WEB-026] hides an archived brand at once, and brings it back when the server refuses", async () => {
     let answer: (value: Answer) => void = () => undefined;
     fakeApi({
       "GET /brands": [page(GRAM)],
@@ -175,7 +175,7 @@ describe("the brands page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong. Try again.");
   });
 
-  it("restores a brand, unless another one took its name", async () => {
+  it("[UT-WEB-026] restores a brand, unless another one took its name", async () => {
     const back = { ...OLD, is_archived: false };
     fakeApi({
       "GET /brands": [page(OLD), page(back)],
@@ -197,7 +197,7 @@ describe("the limits of the brand form", () => {
   it.each([
     ["name", 200],
     ["tone_notes", 2000],
-  ])("%s is as long as the API allows", (field, limit) => {
+  ])("[UT-WEB-026] %s is as long as the API allows", (field, limit) => {
     const empty = { name: "Shop", primary_colors: [], secondary_colors: [], tone_notes: "" };
     expect(longest("BrandCreate", field)).toBe(limit);
     expect(brandSchema.safeParse({ ...empty, [field]: "x".repeat(limit) }).success).toBe(true);

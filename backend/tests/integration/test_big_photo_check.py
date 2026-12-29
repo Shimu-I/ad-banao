@@ -71,6 +71,7 @@ def test_a_big_photo_survives_upload_create_and_five_edits(client, capsys):
     assert client.get("/api/v1/products").json()["items"] == []  # tidied up
 
 
+@pytest.mark.tc("LINT-ALL-027")
 def test_a_failed_step_stops_and_fails(client, capsys):
     assert big_photo_check.run(_send(client), "big@example.com", "wrong-password-1", b"x") == 1
     assert "FAIL sign in" in capsys.readouterr().out

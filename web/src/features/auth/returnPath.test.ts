@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readAuthSearch, returnPath } from "./returnPath";
 
 describe("the page to go back to after signing in", () => {
-  it.each(["/create?ad=3", "/profile", "/admin#users"])("keeps %s", (next) => {
+  it.each(["/create?ad=3", "/profile", "/admin#users"])("[UT-WEB-017] keeps %s", (next) => {
     expect(returnPath(next)).toBe(next);
   });
 
@@ -17,15 +17,18 @@ describe("the page to go back to after signing in", () => {
     "",
     undefined,
     7,
-  ])("never follows %s", (next) => {
+  ])("[UT-WEB-017] never follows %s", (next) => {
     expect(returnPath(next)).toBe("/dashboard");
   });
 
-  it.each(["/signin", "/signup?next=/signin", "/verify-email", "/admin-login"])("does not go round to %s", (next) => {
-    expect(returnPath(next, "/admin")).toBe("/admin");
-  });
+  it.each(["/signin", "/signup?next=/signin", "/verify-email", "/admin-login"])(
+    "[UT-WEB-017] does not go round to %s",
+    (next) => {
+      expect(returnPath(next, "/admin")).toBe("/admin");
+    },
+  );
 
-  it("reads only what it knows from an address", () => {
+  it("[UT-WEB-017] reads only what it knows from an address", () => {
     expect(readAuthSearch({ next: "/create", reason: "expired", other: 1 })).toEqual({
       next: "/create",
       reason: "expired",

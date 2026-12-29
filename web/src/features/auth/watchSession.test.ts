@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe("a session that ends while a page is open", () => {
-  it("is ended here too, once, and all that belonged to the person is forgotten", async () => {
+  it("[UT-WEB-016] is ended here too, once, and all that belonged to the person is forgotten", async () => {
     startSession(USER);
     queryClient.setQueryData(["brands", "list", {}], ["Rongdhonu"]);
     const first = await call("/api/v1/ads", 401);
@@ -33,7 +33,7 @@ describe("a session that ends while a page is open", () => {
     expect(takeEndedReason()).toBeUndefined();
   });
 
-  it("knows a suspended account from another refusal, and leaves the answer readable", async () => {
+  it("[UT-WEB-016] knows a suspended account from another refusal, and leaves the answer readable", async () => {
     startSession(USER);
     expect((await call("/api/v1/admin/users", 403)).onEnded).not.toHaveBeenCalled();
     const { onEnded, response } = await call("/api/v1/ads", 403, SUSPENDED);
@@ -46,13 +46,13 @@ describe("a session that ends while a page is open", () => {
     ["a wrong password", "/api/v1/auth/login", 401],
     ["another site", "https://elsewhere.example/api/v1/ads", 401],
     ["an answer that is fine", "/api/v1/ads", 200],
-  ])("is not ended by %s", async (_what, path, status) => {
+  ])("[UT-WEB-016] is not ended by %s", async (_what, path, status) => {
     startSession(USER);
     expect((await call(path, status)).onEnded).not.toHaveBeenCalled();
     expect(knownUser()).toEqual(USER);
   });
 
-  it("says nothing to a visitor", async () => {
+  it("[UT-WEB-016] says nothing to a visitor", async () => {
     expect((await call("/api/v1/users/me", 401)).onEnded).not.toHaveBeenCalled();
   });
 });

@@ -106,7 +106,7 @@ def filled(db_url):  # noqa: F811
     engine.dispose()
 
 
-@pytest.mark.tc("IT-DB-003")
+@pytest.mark.tc("IT-DB-003", "IT-DB-011")
 def test_the_old_columns_and_tables_go_and_everything_else_stays(filled):
     config, engine = filled
     before, triggers = _schema(engine), _triggers(engine)
@@ -133,7 +133,7 @@ def test_the_old_columns_and_tables_go_and_everything_else_stays(filled):
         assert ad.updated_at.isoformat().startswith("2026-01-01T00:00:00")
 
 
-@pytest.mark.tc("IT-DB-001", "IT-DB-003")
+@pytest.mark.tc("IT-DB-001", "IT-DB-003", "IT-DB-011")
 def test_a_downgrade_makes_the_same_tables_again_and_fills_what_that_code_reads(filled):
     config, engine = filled
     before, triggers = _schema(engine), _triggers(engine)
@@ -177,7 +177,7 @@ def test_the_older_downgrades_fill_the_columns_that_came_back(filled):
         assert conn.scalar(text("select count(*) from activity_events")) == 1
 
 
-@pytest.mark.tc("IT-DB-003")
+@pytest.mark.tc("IT-DB-003", "IT-DB-011")
 @pytest.mark.parametrize(
     ("change", "message"),
     [

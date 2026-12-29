@@ -53,6 +53,8 @@ def test_first_ad(driver, base_url, user, photo, steps):
     assert "written by AI" in create.ai_note()
     created = WebDriverWait(driver, 10).until(lambda d: d.execute_script("return window.__createdAd"))
     assert created["status"] == "draft"
+    create.wait_check_result("verified")
+    assert not create.is_enabled("download")  # checked is not approved
     steps.shot("ad with AI text")
 
 

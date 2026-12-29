@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Privacy } from "./Privacy";
 
 describe("Privacy notice", () => {
-  it("says what is kept, the AI and email services, and that a copy of a photo may be sent to an AI", () => {
+  it("[UT-WEB-007] says what is kept, the AI and email services, and that a copy of a photo may be sent to an AI", () => {
     render(<Privacy />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Privacy notice");
     for (const heading of ["What we keep", "Email", "AI services", "Where it is stored", "Your choices"]) {

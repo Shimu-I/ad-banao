@@ -49,28 +49,33 @@ def test_good_png_and_webp_are_accepted():
     assert webp.extension == ".webp"
 
 
+@pytest.mark.tc("UT-IMG-010")
 def test_low_resolution_warns_but_is_accepted():
     info = inspect_image(encode(Image.new("RGB", (300, 300))))
     assert "low_resolution" in codes(info)
 
 
+@pytest.mark.tc("UT-IMG-010")
 def test_min_side_is_configurable_for_logos():
     data = encode(Image.new("RGB", (100, 100)))
     assert "low_resolution" in codes(inspect_image(data))
     assert "low_resolution" not in codes(inspect_image(data, min_side=64))
 
 
+@pytest.mark.tc("UT-IMG-010")
 def test_transparent_png_warns():
     info = inspect_image(encode(Image.new("RGBA", (800, 800), (0, 0, 0, 0))))
     assert "transparency" in codes(info)
 
 
+@pytest.mark.tc("UT-IMG-010")
 def test_palette_png_with_transparency_warns():
     image = Image.new("P", (800, 800))
     info = inspect_image(encode(image, "PNG", transparency=0))
     assert "transparency" in codes(info)
 
 
+@pytest.mark.tc("UT-IMG-010")
 def test_cmyk_jpeg_warns():
     info = inspect_image(encode(Image.new("CMYK", (800, 800)), "JPEG"))
     assert "cmyk" in codes(info)
@@ -90,6 +95,7 @@ def test_exif_rotation_flag_warns():
     assert "exif_rotated" in codes(inspect_image(data))
 
 
+@pytest.mark.tc("UT-IMG-010")
 def test_animated_png_warns():
     frames = [Image.new("RGB", (700, 700), color) for color in ((255, 0, 0), (0, 255, 0))]
     data = encode(frames[0], "PNG", save_all=True, append_images=frames[1:])
@@ -135,6 +141,7 @@ def test_too_many_pixels_is_rejected_without_decoding():
     assert caught.value.code == "too_many_pixels"
 
 
+@pytest.mark.tc("UT-IMG-011")
 def test_truncated_file_is_rejected_as_corrupt():
     data = encode(noisy(), "JPEG")
     with pytest.raises(ImageRejected) as caught:

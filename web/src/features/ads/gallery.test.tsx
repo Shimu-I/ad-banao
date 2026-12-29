@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 
 describe("the gallery", () => {
-  it("shows each ad with its picture and its status in words", async () => {
+  it("[UT-WEB-030] shows each ad with its picture and its status in words", async () => {
     const ads = [
       { ...APPROVED, id: 9 },
       { ...AD, id: 8, status: "verified" },
@@ -45,7 +45,7 @@ describe("the gallery", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("speaks Bangla, dates included", async () => {
+  it("[UT-WEB-030] speaks Bangla, dates included", async () => {
     setLang("bn");
     fakeApi({ "GET /ads": [page([AD])], "GET /products": [PRODUCTS] });
     await renderPage(Gallery);
@@ -54,7 +54,7 @@ describe("the gallery", () => {
     expect(card).toHaveTextContent("২০২৬");
   });
 
-  it("asks the server for the status and the product in the address", async () => {
+  it("[UT-WEB-030] asks the server for the status and the product in the address", async () => {
     const asked: string[] = [];
     fakeApi({ "GET /ads": [page([AD])], "GET /products": [PRODUCTS] });
     const answer = globalThis.fetch;
@@ -75,14 +75,14 @@ describe("the gallery", () => {
     expect(opened).toEqual(["/dashboard?status=draft&product=8", "/dashboard?status=draft"]);
   });
 
-  it("leaves out a filter that makes no sense", async () => {
+  it("[UT-WEB-030] leaves out a filter that makes no sense", async () => {
     fakeApi({ "GET /ads": [page([AD])], "GET /products": [PRODUCTS] });
     await renderPage(Gallery, "/?status=toString&product=-1");
     await cards();
     expect(screen.getByTestId("filter-all")).toHaveAttribute("aria-current", "true");
   });
 
-  it("loads the next page when asked, and only while there is one", async () => {
+  it("[UT-WEB-030] loads the next page when asked, and only while there is one", async () => {
     fakeApi({ "GET /ads": [page([AD], "abc"), page([{ ...AD, id: 4 }])], "GET /products": [PRODUCTS] });
     await renderPage(Gallery);
     expect(await cards()).toHaveLength(1);
@@ -93,7 +93,7 @@ describe("the gallery", () => {
     expect(screen.queryByRole("button", { name: "Show more ads" })).toBeNull();
   });
 
-  it("says how to start when there is no ad, and how to go on when none matches", async () => {
+  it("[UT-WEB-030] says how to start when there is no ad, and how to go on when none matches", async () => {
     fakeApi({ "GET /ads": [page([])], "GET /products": [PRODUCTS] });
     await renderPage(Gallery);
     expect(await screen.findByText("No ads yet")).toBeInTheDocument();
@@ -102,7 +102,7 @@ describe("the gallery", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("keeps the filters while none matches", async () => {
+  it("[UT-WEB-030] keeps the filters while none matches", async () => {
     fakeApi({ "GET /ads": [page([])], "GET /products": [PRODUCTS] });
     await renderPage(Gallery, "/?status=approved");
     expect(await screen.findByText("No ads here")).toBeInTheDocument();
@@ -110,7 +110,7 @@ describe("the gallery", () => {
     expect(screen.getByTestId("filter-approved")).toBeInTheDocument();
   });
 
-  it("offers another try when the list cannot be loaded", async () => {
+  it("[UT-WEB-030] offers another try when the list cannot be loaded", async () => {
     fakeApi({
       "GET /ads": [[400, refusal("bad", "No")], [400, refusal("bad", "No")], page([AD])],
       "GET /products": [PRODUCTS],

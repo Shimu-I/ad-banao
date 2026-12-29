@@ -49,26 +49,26 @@ const EDGE_PAIRS = ["control", "focus"].flatMap((edge) =>
 );
 
 describe("design tokens", () => {
-  it("gives every colour a value in both themes", () => {
+  it("[UT-WEB-011] gives every colour a value in both themes", () => {
     expect(Object.keys(THEMES.light).length).toBeGreaterThan(20);
     expect(Object.keys(THEMES.dark)).toEqual(Object.keys(THEMES.light));
   });
 
   describe.each(Object.entries(THEMES))("in the %s theme", (_name, colours) => {
-    it.each(TEXT_PAIRS)("%s can be read on %s (4.5 to 1)", (text, ground) => {
+    it.each(TEXT_PAIRS)("[UT-WEB-011] %s can be read on %s (4.5 to 1)", (text, ground) => {
       expect(contrast(colours[text], colours[ground])).toBeGreaterThanOrEqual(4.5);
     });
 
-    it.each(EDGE_PAIRS)("the %s line can be seen on %s (3 to 1)", (edge, ground) => {
+    it.each(EDGE_PAIRS)("[UT-WEB-011] the %s line can be seen on %s (3 to 1)", (edge, ground) => {
       expect(contrast(colours[edge], colours[ground])).toBeGreaterThanOrEqual(3);
     });
   });
 
-  it("names the type sizes that cn() knows", () => {
+  it("[UT-WEB-011] names the type sizes that cn() knows", () => {
     expect([...css.matchAll(/--text-(\w+): /g)].map(([, name]) => name)).toEqual(TEXT_SIZES);
   });
 
-  it("takes the fonts from this site, with Bangla letters and the taka sign", () => {
+  it("[UT-WEB-011] takes the fonts from this site, with Bangla letters and the taka sign", () => {
     const fonts = [...css.matchAll(/@import "(@fontsource-variable\/[\w-]+)"/g)].map(([, name]) =>
       readFileSync(join(web, "node_modules", name, "index.css"), "utf-8"),
     );

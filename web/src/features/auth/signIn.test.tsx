@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 describe("sign in", () => {
-  it("signs in and opens the page the person wanted", async () => {
+  it("[UT-WEB-015] signs in and opens the page the person wanted", async () => {
     const calls = fakeApi({ "POST /auth/login": [[200, USER]] });
     const opened = await renderPage(SignIn, "/?next=%2Fcreate%3Fad%3D3");
     await waitFor(() => {
@@ -39,7 +39,7 @@ describe("sign in", () => {
     expect(knownUser()).toEqual(USER);
   });
 
-  it("asks for what is missing without calling the server", async () => {
+  it("[UT-WEB-015] asks for what is missing without calling the server", async () => {
     const calls = fakeApi({});
     await renderPage(SignIn);
     await type("signin-email", "rina");
@@ -49,7 +49,7 @@ describe("sign in", () => {
     expect(calls).toEqual([]);
   });
 
-  it("gives one answer for a wrong password, marks no field, and has no accessibility problems", async () => {
+  it("[UT-WEB-015] gives one answer for a wrong password, marks no field, and has no accessibility problems", async () => {
     fakeApi({ "POST /auth/login": [[401, refusal("not_signed_in", "Incorrect email or password.")]] });
     const opened = await renderPage(SignIn);
     await type("signin-email", "rina@example.com");
@@ -62,7 +62,7 @@ describe("sign in", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("uses the server's sentence, or its own when the server cannot be reached", async () => {
+  it("[UT-WEB-015] uses the server's sentence, or its own when the server cannot be reached", async () => {
     fakeApi({ "POST /auth/login": [[429, refusal("rate_limited", "Too many tries. Wait a minute.")]] });
     await renderPage(SignIn);
     await type("signin-email", "rina@example.com");
@@ -79,12 +79,12 @@ describe("sign in", () => {
     ["expired", "You were signed out."],
     ["suspended", "This account has been suspended."],
     ["link", "That link no longer works."],
-  ])("says why it opened: %s", async (reason, words) => {
+  ])("[UT-WEB-015] says why it opened: %s", async (reason, words) => {
     await renderPage(SignIn, `/?reason=${reason}`);
     expect(screen.getByTestId("signin-reason")).toHaveTextContent(words);
   });
 
-  it("speaks Bangla when asked, keeps the page wanted on the way to sign-up, and shows the password", async () => {
+  it("[UT-WEB-015] speaks Bangla when asked, keeps the page wanted on the way to sign-up, and shows the password", async () => {
     await renderPage(SignIn, "/?next=%2Fcreate");
     expect(screen.getByTestId("signin-to-signup")).toHaveAttribute("href", "/signup?next=%2Fcreate");
     await userEvent.click(screen.getByRole("button", { name: "Show password" }));
@@ -95,7 +95,7 @@ describe("sign in", () => {
     expect(document.title).toBe("AdBanao – সাইন ইন");
   });
 
-  it("changes between light and dark and remembers it", async () => {
+  it("[UT-WEB-015] changes between light and dark and remembers it", async () => {
     await renderPage(SignIn);
     await click("theme-toggle");
     expect(document.documentElement.dataset.theme).toBe("dark");
@@ -106,7 +106,7 @@ describe("sign in", () => {
 });
 
 describe("admin sign in", () => {
-  it("needs all three, sends them, and opens the console", async () => {
+  it("[UT-WEB-015] needs all three, sends them, and opens the console", async () => {
     const calls = fakeApi({ "POST /auth/admin-login": [[200, USER]] });
     const opened = await renderPage(AdminSignIn);
     await click("admin-signin");
@@ -122,7 +122,7 @@ describe("admin sign in", () => {
     expect(calls[0].body).toEqual({ email: "boss@example.com", password: "blue-River-42", secret_word: "owl" });
   });
 
-  it("gives one answer whatever was wrong, and empties the secret word", async () => {
+  it("[UT-WEB-015] gives one answer whatever was wrong, and empties the secret word", async () => {
     fakeApi({ "POST /auth/admin-login": [[401, refusal("not_signed_in", "no")]] });
     await renderPage(AdminSignIn, "/?reason=expired");
     expect(screen.getByText(/You were signed out/)).toBeInTheDocument();

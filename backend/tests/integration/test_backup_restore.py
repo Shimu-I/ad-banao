@@ -97,6 +97,7 @@ def storage(tmp_path):
     return LocalStorage(tmp_path)
 
 
+@pytest.mark.tc("IT-BKP-001")
 def test_everything_comes_back(source, new_database, storage):
     target = new_database("target")
 
@@ -117,6 +118,7 @@ def test_everything_comes_back(source, new_database, storage):
         after.commit()  # the id counters continue after the restored rows
 
 
+@pytest.mark.tc("IT-BKP-001")
 def test_a_database_with_something_in_it_is_not_touched(source, storage):
     script.backup(source, storage, NOW)
 
@@ -127,6 +129,7 @@ def test_a_database_with_something_in_it_is_not_touched(source, storage):
         assert db.query(User).count() == 1
 
 
+@pytest.mark.tc("IT-BKP-001")
 def test_a_damaged_backup_is_not_restored(source, new_database, storage):
     target = new_database("target")
     script.backup(source, storage, NOW)

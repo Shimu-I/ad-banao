@@ -18,14 +18,14 @@ const manifest = JSON.parse(open("public/manifest.webmanifest").toString()) as M
 const sizeOf = (png: Buffer) => `${String(png.readUInt32BE(16))}x${String(png.readUInt32BE(20))}`;
 
 describe("the web app manifest", () => {
-  it("has icons that exist in the sizes it names, with one that a phone may cut to its own shape", () => {
+  it("[UT-WEB-038] has icons that exist in the sizes it names, with one that a phone may cut to its own shape", () => {
     const pictures = manifest.icons.filter(({ type }) => type === "image/png");
     expect(pictures.map(({ src }) => sizeOf(open(`public/${src}`)))).toEqual(pictures.map(({ sizes }) => sizes));
     expect(pictures.map(({ sizes }) => sizes)).toEqual(expect.arrayContaining(["192x192", "512x512"]));
     expect(manifest.icons.some(({ purpose }) => purpose === "maskable")).toBe(true);
   });
 
-  it("does not name the folder the app is served from, and the page links to it", () => {
+  it("[UT-WEB-038] does not name the folder the app is served from, and the page links to it", () => {
     expect([manifest.scope, manifest.start_url]).toEqual(["./", "./dashboard"]);
     const page = open("index.html").toString();
     for (const [, file] of page.matchAll(/<link rel="[^"]+" href="([^"]+)"/g))

@@ -167,6 +167,7 @@ def test_default_models_are_live_models(monkeypatch):
     assert settings.gemini_model in ALLOWED_GEMINI_MODELS
 
 
+@pytest.mark.tc("UT-GEN-015")
 def test_providers_are_tried_gemini_then_groq():
     from app.core.config import Settings
     from app.providers.llm import providers_from_settings
@@ -180,6 +181,7 @@ def test_parse_reply_ignores_a_reasoning_field():
     assert parse_reply(json.dumps({"reasoning": "The facts say 1299.", **GOOD})) == GOOD
 
 
+@pytest.mark.tc("UT-GEN-016")
 def test_groq_reply_with_reasoning_uses_the_content_and_asks_for_json(monkeypatch):
     from app.providers import llm
 
@@ -206,6 +208,7 @@ def test_groq_reply_with_reasoning_uses_the_content_and_asks_for_json(monkeypatc
     assert sent["model"] == "openai/gpt-oss-120b"
 
 
+@pytest.mark.tc("UT-GEN-015")
 def test_ai_fake_writes_grounded_text_from_the_facts_only():
     from app.core.config import Settings
     from app.providers.llm import providers_from_settings

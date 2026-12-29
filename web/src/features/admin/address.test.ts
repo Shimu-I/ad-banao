@@ -7,7 +7,7 @@ import { formatAgo, localHours } from "./format";
 const query = (text: string) => new URLSearchParams(text);
 
 describe("the filters in an address", () => {
-  it("come back as they were written", () => {
+  it("[UT-WEB-033] come back as they were written", () => {
     const filters = {
       q: "a & b",
       status: "suspended",
@@ -20,12 +20,12 @@ describe("the filters in an address", () => {
     expect(userFiltersOf(query(addressOf("users", filters).split("?")[1]))).toEqual(filters);
   });
 
-  it("are left out when they change nothing", () => {
+  it("[UT-WEB-033] are left out when they change nothing", () => {
     expect(addressOf("users", userFiltersOf(query("")))).toBe("/admin/users");
     expect(addressOf("", { period: "7d" })).toBe("/admin?period=7d");
   });
 
-  it("are ignored when they make no sense", () => {
+  it("[UT-WEB-033] are ignored when they make no sense", () => {
     expect(userFiltersOf(query("status=x&role=toString&sort=password&direction=up&page=-2"))).toEqual(
       userFiltersOf(query("")),
     );
@@ -35,7 +35,7 @@ describe("the filters in an address", () => {
     expect(periodOf(query("period=year"), "7d")).toEqual({ period: "7d" });
   });
 
-  it("take a first and a last day at most 366 days apart", () => {
+  it("[UT-WEB-033] take a first and a last day at most 366 days apart", () => {
     expect(isRange("2026-12-01", "2026-12-01")).toBe(true);
     expect(isRange("2026-01-01", "2027-01-01")).toBe(true);
     expect(isRange("2026-01-01", "2027-01-02")).toBe(false);
@@ -53,7 +53,7 @@ describe("numbers and times", () => {
     expect(localHours([{ hour: 23, count: 2 }], -60)[0]).toBe(2); // wraps past midnight
   });
 
-  it("says how long ago something was, and after a week when", () => {
+  it("[UT-WEB-033] says how long ago something was, and after a week when", () => {
     const now = Date.parse("2026-12-20T12:00:00Z");
     const ago = (moment: string, lang = "en") => formatAgo(moment, lang, now);
     expect(ago("2026-12-20T11:59:30Z")).toBe("now");
@@ -65,7 +65,7 @@ describe("numbers and times", () => {
     expect(ago("2026-12-20T11:55:00Z", "bn")).toContain("৫");
   });
 
-  it("ends the scale of a chart at a round number", () => {
+  it("[UT-WEB-033] ends the scale of a chart at a round number", () => {
     expect([0, 5, 6, 11, 21, 51, 101, 1500].map(scaleTop)).toEqual([5, 5, 10, 20, 50, 100, 200, 2000]);
   });
 });

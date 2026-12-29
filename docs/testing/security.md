@@ -18,7 +18,8 @@ API Security Top 10 (2023) mapped in the last column. No tool can prove that no 
 | SEC-SCAN-009 | Schemathesis negative/fuzz (API-FUZZ-001) | API | 0 server errors |
 | SEC-SCAN-010 | Hadolint + Dockerfile checks (non-root, pinned base digest, no secrets in layers) | Dockerfile | 0 errors |
 ## Accepted exceptions
-Must be empty at release. `scripts/security_gate.py` skips a finding only while a row here covers it, fails the build once
+At release a row may stay only when the flaw cannot be reached through the app, and the row has an expiry date and an owner
+(the team, 2026-12-29). `scripts/security_gate.py` skips a finding only while a row here covers it, fails the build once
 the row's Expires date has passed, and fails when a row matches no finding any more (the table may only shrink). The Finding
 cell starts with a key in backticks, `<scanner>:<ids>@<where>`: semgrep (rule name, path), dep (advisory id, package;
 pip-audit and osv-scanner), trivy (CVE, package), zap (plugin id, URL prefix); `*` means any place.

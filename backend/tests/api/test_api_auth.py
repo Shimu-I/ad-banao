@@ -220,7 +220,7 @@ def test_admin_routes_need_an_admin_verified_session(anonymous, user_a, new_clie
     assert answers[2].json()["error"]["message"] == "Admin sign-in required."
 
 
-@pytest.mark.tc("API-AUTH-013")
+@pytest.mark.tc("API-AUTH-013", "API-ADMIN-006")
 def test_the_admin_session_route_says_who_may_use_the_console(anonymous, user_a, new_client, admin):
     plain_admin = new_client()
     assert plain_admin.post(LOGIN, json={"email": ADMIN_EMAIL, "password": PASSWORD}).status_code == 200

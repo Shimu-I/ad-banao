@@ -93,6 +93,7 @@ def test_empty_fields_are_ignored():
     assert codes({"headline": "", "tagline": ""}) == []
 
 
+@pytest.mark.tc("UT-GRD-011")
 def test_facts_from_product_object():
     product = SimpleNamespace(
         name=" Mug ",

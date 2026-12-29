@@ -63,7 +63,7 @@ beforeEach(() => {
 });
 
 describe("checking and approving", () => {
-  it("checks the ad when it opens and shows each result", async () => {
+  it("[UT-WEB-031] checks the ad when it opens and shows each result", async () => {
     await openAd();
     expect(await screen.findByTestId("check-result")).toHaveTextContent("All checks passed.");
     const checks = within(screen.getByTestId("checks")).getAllByRole("listitem");
@@ -75,7 +75,7 @@ describe("checking and approving", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("allows approving only after the checks passed, and leaving the app only after approving", async () => {
+  it("[UT-WEB-031] allows approving only after the checks passed, and leaving the app only after approving", async () => {
     let finish: (answer: Answer) => void = () => undefined;
     const checked = new Promise<Answer>((done) => (finish = done));
     const calls = await openAd({
@@ -107,7 +107,7 @@ describe("checking and approving", () => {
     expect(count(calls, "POST /ads/5/approve")).toBe(1);
   });
 
-  it("explains a problem and does not offer to approve", async () => {
+  it("[UT-WEB-031] explains a problem and does not offer to approve", async () => {
     await openAd({ "POST /ads/5/verify": [[200, WRONG_PRICE]] });
     expect(await screen.findByText("Create the ad again.")).toBeInTheDocument();
     expect(screen.getByTestId("checks")).toHaveTextContent("Price: Issue foundThe product now costs 300.");
@@ -115,7 +115,7 @@ describe("checking and approving", () => {
     expect(screen.getByRole("link", { name: "Change this ad" })).toHaveAttribute("href", "/create?ad=5");
   });
 
-  it("does not call an empty run or an unknown result passed", async () => {
+  it("[UT-WEB-031] does not call an empty run or an unknown result passed", async () => {
     await openAd({
       "POST /ads/5/verify": [
         [200, { ...PASSED, result: "cannot_verify", checks: [] }],
@@ -132,7 +132,7 @@ describe("checking and approving", () => {
     expect(screen.getByTestId("approve")).toBeDisabled();
   });
 
-  it("takes the approval back when the check finds a new problem", async () => {
+  it("[UT-WEB-031] takes the approval back when the check finds a new problem", async () => {
     await openAd({
       "GET /ads/5": [
         [200, APPROVED],
@@ -146,7 +146,7 @@ describe("checking and approving", () => {
     expect(screen.getByTestId("download")).toBeDisabled();
   });
 
-  it("says so when the check fails, and tries again", async () => {
+  it("[UT-WEB-031] says so when the check fails, and tries again", async () => {
     await openAd({
       "POST /ads/5/verify": [
         [409, refusal("conflict", "This ad was changed.")],
@@ -159,7 +159,7 @@ describe("checking and approving", () => {
     expect(await screen.findByTestId("check-result")).toHaveTextContent("All checks passed.");
   });
 
-  it("checks again when the server does not accept the approval", async () => {
+  it("[UT-WEB-031] checks again when the server does not accept the approval", async () => {
     const calls = await openAd({ "POST /ads/5/approve": [[409, refusal("not_verified", "Check the ad first.")]] });
     await waitFor(() => {
       expect(screen.getByTestId("approve")).toBeEnabled();
@@ -182,14 +182,14 @@ describe("downloading and sharing", () => {
     await userEvent.click(wanted);
   };
 
-  it("saves the picture under the product's name", async () => {
+  it("[UT-WEB-031] saves the picture under the product's name", async () => {
     await openAd(approved);
     await press("Download");
     expect(await screen.findByText("The picture is saved on your device.")).toBeInTheDocument();
     expect(saved).toEqual(["mustard-oil-fb.png"]);
   });
 
-  it("asks for the ad again when the server refuses the download", async () => {
+  it("[UT-WEB-031] asks for the ad again when the server refuses the download", async () => {
     const calls = await openAd({ ...approved, "GET /ads/5/download": [[409, refusal("not_approved", "Approve it.")]] });
     await press("Download");
     expect(await screen.findByText("Approve it.")).toBeInTheDocument();
@@ -197,7 +197,7 @@ describe("downloading and sharing", () => {
     expect(count(calls, "GET /ads/5")).toBeGreaterThan(2);
   });
 
-  it("shares the file with the text of the chosen platform", async () => {
+  it("[UT-WEB-031] shares the file with the text of the chosen platform", async () => {
     const given = shareWindow(null);
     await openAd(approved);
     await userEvent.selectOptions(await screen.findByLabelText("Where will you post?"), "WhatsApp");
@@ -211,7 +211,7 @@ describe("downloading and sharing", () => {
     expect(saved).toEqual([]);
   });
 
-  it("asks for one more click when the browser wants a fresh one, without loading the picture twice", async () => {
+  it("[UT-WEB-031] asks for one more click when the browser wants a fresh one, without loading the picture twice", async () => {
     const given = shareWindow("NotAllowedError", null);
     const calls = await openAd(approved);
     await press("Share");
@@ -222,7 +222,7 @@ describe("downloading and sharing", () => {
     expect(count(calls, "GET /ads/5/download")).toBe(1);
   });
 
-  it("saves the picture and copies the text when the browser keeps refusing", async () => {
+  it("[UT-WEB-031] saves the picture and copies the text when the browser keeps refusing", async () => {
     shareWindow("NotAllowedError", "NotAllowedError");
     await openAd(approved);
     await press("Share");
@@ -233,7 +233,7 @@ describe("downloading and sharing", () => {
     });
   });
 
-  it("says nothing when the person closes the share window", async () => {
+  it("[UT-WEB-031] says nothing when the person closes the share window", async () => {
     const given = shareWindow("AbortError");
     await openAd(approved);
     await press("Share");
@@ -247,7 +247,7 @@ describe("downloading and sharing", () => {
     expect(saved).toEqual([]);
   });
 
-  it("saves the picture and copies the text where nothing can be shared", async () => {
+  it("[UT-WEB-031] saves the picture and copies the text where nothing can be shared", async () => {
     await openAd(approved);
     await press("Share");
     expect(await screen.findByText(/The picture is saved and the text is copied/)).toBeInTheDocument();
@@ -255,7 +255,7 @@ describe("downloading and sharing", () => {
     expect(writeText.mock.calls[0][0]).toContain("Mustard oil");
   });
 
-  it("copies the text alone, or selects it when that is not allowed", async () => {
+  it("[UT-WEB-031] copies the text alone, or selects it when that is not allowed", async () => {
     await openAd();
     const box = await screen.findByLabelText<HTMLTextAreaElement>("Post text");
     await userEvent.click(await button("Copy the text"));
@@ -266,7 +266,7 @@ describe("downloading and sharing", () => {
     expect(box.selectionEnd).toBe(box.value.length);
   });
 
-  it("shares the picture alone when the product's facts cannot be loaded", async () => {
+  it("[UT-WEB-031] shares the picture alone when the product's facts cannot be loaded", async () => {
     const given = shareWindow(null);
     await openAd({ ...approved, "GET /products": [[400, refusal("bad", "No")]] });
     const wanted = await button("Share");
@@ -286,7 +286,7 @@ describe("downloading and sharing", () => {
 describe("the history", () => {
   const VERSIONS = page([version(3, { current: true }), version(2, { approved: true })], "abc");
 
-  it("shows the versions with their pictures, older ones when asked", async () => {
+  it("[UT-WEB-031] shows the versions with their pictures, older ones when asked", async () => {
     await openAd({
       "GET /ads/5/versions": [VERSIONS, page([version(1)])],
       "POST /ads/5/verify": [new Promise<Answer>(() => undefined)], // a finished check asks for the history again
@@ -305,7 +305,7 @@ describe("the history", () => {
     });
   });
 
-  it("goes back to an earlier version, which is checked again", async () => {
+  it("[UT-WEB-031] goes back to an earlier version, which is checked again", async () => {
     const reverted = { ...AD, headline: "Words 2" };
     const calls = await openAd({
       "GET /ads/5": [
@@ -327,7 +327,7 @@ describe("the history", () => {
     });
   });
 
-  it("says why going back was refused", async () => {
+  it("[UT-WEB-031] says why going back was refused", async () => {
     await openAd({
       "GET /ads/5/versions": [VERSIONS],
       "POST /ads/5/versions/2/revert": [[409, refusal("conflict", "The ad already shows this version.")]],
@@ -338,7 +338,7 @@ describe("the history", () => {
 });
 
 describe("the page itself", () => {
-  it("speaks Bangla, but keeps the language of the ad in its post text", async () => {
+  it("[UT-WEB-031] speaks Bangla, but keeps the language of the ad in its post text", async () => {
     setLang("bn");
     await openAd();
     expect(await screen.findByTestId("check-result")).toHaveTextContent("সব যাচাইয়ে পাস করেছে।");
@@ -349,13 +349,13 @@ describe("the page itself", () => {
   it.each([
     ["an ad of somebody else", "/ads/5"],
     ["an address without a number", "/ads/new"],
-  ])("says that %s is not here", async (_what, address) => {
+  ])("[UT-WEB-031] says that %s is not here", async (_what, address) => {
     await openAd({ "GET /ads/5": [[404, refusal("not_found", "Ad not found")]] }, address);
     expect(await screen.findByText("This ad is not here", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Your ads" })).toHaveAttribute("href", "/dashboard");
   });
 
-  it("offers another try when the ad cannot be loaded", async () => {
+  it("[UT-WEB-031] offers another try when the ad cannot be loaded", async () => {
     await openAd({
       "GET /ads/5": [
         [400, refusal("bad", "No")],

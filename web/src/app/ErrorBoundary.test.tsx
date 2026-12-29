@@ -17,13 +17,13 @@ describe("the error boundary", () => {
     vi.restoreAllMocks();
   });
 
-  it("shows the page when nothing fails", () => {
+  it("[UT-WEB-008] shows the page when nothing fails", () => {
     render(<ErrorBoundary>All good</ErrorBoundary>);
     expect(screen.getByText("All good")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("shows a plain message with a way on, and not the error's own text", () => {
+  it("[UT-WEB-008] shows a plain message with a way on, and not the error's own text", () => {
     render(
       <ErrorBoundary>
         <Broken error={new Error("x is not a function")} />
@@ -35,7 +35,7 @@ describe("the error boundary", () => {
     expect(screen.getByRole("link", { name: "AdBanao" })).toHaveAttribute("href", "/");
   });
 
-  it("names the request id of a failed API call", () => {
+  it("[UT-WEB-008] names the request id of a failed API call", () => {
     render(
       <ErrorBoundary>
         <Broken error={new ApiError("Boom", 500, "internal_error", "abc-12345")} />

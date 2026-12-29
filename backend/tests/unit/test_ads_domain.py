@@ -62,12 +62,14 @@ def test_the_scene_keeps_the_price_as_text_and_the_photo_key():
     assert scene["brand_name"] == "Shonar Gram"
 
 
+@pytest.mark.tc("UT-RND-007")
 def test_a_scene_is_drawn_at_the_chosen_size():
     storage = MemoryStorage()
     png = render_scene(make_scene(storage, size="ig"), storage)
     assert Image.open(io.BytesIO(png)).size == (1080, 1080)
 
 
+@pytest.mark.tc("UT-RND-015")
 @pytest.mark.parametrize("key", list(BACKGROUNDS))
 def test_every_listed_background_exists_and_can_be_drawn(key):
     assert Image.open(io.BytesIO(load_background(key))).size[0] > 500
@@ -89,6 +91,7 @@ def test_an_unknown_background_is_refused_and_cannot_name_a_path():
         check_choices("fb", "neon", None)
 
 
+@pytest.mark.tc("UT-RND-010")
 def test_a_missing_photo_is_a_clear_error():
     storage = MemoryStorage()
     scene = make_scene(storage)
@@ -131,7 +134,7 @@ def test_the_picture_is_stored_under_a_key_made_from_its_own_hash():
     assert len(storage.files) == 1
 
 
-@pytest.mark.tc("SEC-AUTHZ-003")
+@pytest.mark.tc("SEC-AUTHZ-003", "UT-AD-005")
 def test_blank_text_means_not_given_and_unknown_fields_are_refused():
     assert AdCreate(headline="   ").headline is None
     assert AdUpdate(background=None).model_dump(exclude_unset=True) == {"background": None}

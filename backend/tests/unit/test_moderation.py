@@ -45,10 +45,12 @@ def test_nothing_to_check_is_fine():
     assert find_bad_words(None, "", "   ") == []
 
 
+@pytest.mark.tc("UT-MOD-002")
 def test_message_names_the_words():
     assert "“shit”" in bad_words_message(["shit"], "ad text")
 
 
+@pytest.mark.tc("UT-MOD-003")
 def test_photo_verdict_reads_the_models_json():
     assert (
         vision.parse_verdict('{"adult": false, "violent_or_disturbing": false, "hateful_symbols": false}') == vision.OK
@@ -57,11 +59,13 @@ def test_photo_verdict_reads_the_models_json():
     assert vision.parse_verdict('```json\n{"adult": false, "violent_or_disturbing": true}\n```') == vision.BLOCKED
 
 
+@pytest.mark.tc("UT-MOD-004")
 def test_an_unreadable_verdict_is_never_a_pass():
     assert vision.parse_verdict("sure, looks fine") == vision.FAILED
     assert vision.parse_verdict('{"adult": false}') == vision.FAILED
 
 
+@pytest.mark.tc("UT-MOD-005")
 def test_no_gemini_key_means_the_check_is_off():
     class NoKey:
         gemini_api_key = ""

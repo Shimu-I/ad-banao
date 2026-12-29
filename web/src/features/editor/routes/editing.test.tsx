@@ -93,7 +93,7 @@ const left = (name: string) => parseFloat(piece(name).style.left);
 const top = (name: string) => parseFloat(piece(name).style.top);
 
 describe("editing on the ad", () => {
-  it("moves a piece with the arrow keys, by 1 or with Shift by 10 percent", async () => {
+  it("[UT-WEB-023] moves a piece with the arrow keys, by 1 or with Shift by 10 percent", async () => {
     await openAd();
     fireEvent.keyDown(piece("price"), { key: "ArrowRight" });
     expect(left("price")).toBe(start.price.x + 1);
@@ -101,7 +101,7 @@ describe("editing on the ad", () => {
     expect(top("price")).toBe(start.price.y - 10);
   });
 
-  it("goes back and forward with the keyboard; a held arrow key is one step", async () => {
+  it("[UT-WEB-023] goes back and forward with the keyboard; a held arrow key is one step", async () => {
     await openAd();
     for (let i = 0; i < 5; i++) fireEvent.keyDown(piece("price"), { key: "ArrowRight" });
     fireEvent.keyUp(piece("price"), { key: "ArrowRight" });
@@ -114,14 +114,14 @@ describe("editing on the ad", () => {
     expect(left("price")).toBe(start.price.x + 5);
   });
 
-  it("leaves Ctrl+Z in a text box to the box", async () => {
+  it("[UT-WEB-023] leaves Ctrl+Z in a text box to the box", async () => {
     await openAd();
     fireEvent.keyDown(piece("price"), { key: "ArrowRight" });
     expect(fireEvent.keyDown(screen.getByTestId("field-headline"), { key: "z", ctrlKey: true })).toBe(true);
     expect(left("price")).toBe(start.price.x + 1);
   });
 
-  it("hides a piece with Delete and leaves the keyboard on its Show button", async () => {
+  it("[UT-WEB-023] hides a piece with Delete and leaves the keyboard on its Show button", async () => {
     await openAd();
     fireEvent.keyDown(piece("tagline"), { key: "Delete" });
     expect(screen.queryByTestId("piece-tagline")).toBeNull();
@@ -131,7 +131,7 @@ describe("editing on the ad", () => {
     expect(piece("tagline")).toBeInTheDocument();
   });
 
-  it("drags a piece as one step, cancels the approval and saves once after the pause", async () => {
+  it("[UT-WEB-023] drags a piece as one step, cancels the approval and saves once after the pause", async () => {
     await openAd();
     expect(screen.getByTestId("approve")).toHaveTextContent("Approved");
     vi.useFakeTimers();
@@ -155,7 +155,7 @@ describe("editing on the ad", () => {
     expect(screen.getByTestId("undo")).toBeDisabled();
   });
 
-  it("resizes with a corner", async () => {
+  it("[UT-WEB-023] resizes with a corner", async () => {
     await openAd();
     fireEvent.keyDown(piece("headline"), { key: "Enter" });
     const corner = piece("headline").querySelector('[data-c="br"]') as Element;
@@ -165,7 +165,7 @@ describe("editing on the ad", () => {
     expect(piece("headline").style.width).toBe(percent((start.headline.w ?? 0) * 1.5));
   });
 
-  it("does not take a trembling finger for a drag, and puts a piece back when the touch is taken away", async () => {
+  it("[UT-WEB-023] does not take a trembling finger for a drag, and puts a piece back when the touch is taken away", async () => {
     await openAd();
     fireEvent.pointerDown(piece("price"), { clientX: 0, clientY: 0 });
     fireEvent.pointerMove(piece("price"), { clientX: 2, clientY: 0 });
@@ -177,7 +177,7 @@ describe("editing on the ad", () => {
     expect(screen.getByTestId("undo")).toBeDisabled();
   });
 
-  it("keeps what was typed just before a drag that is interrupted", async () => {
+  it("[UT-WEB-023] keeps what was typed just before a drag that is interrupted", async () => {
     await openAd();
     fireEvent.change(screen.getByTestId("field-headline"), { target: { value: "Fresh oil" } });
     fireEvent.pointerDown(piece("price"), { clientX: 0, clientY: 0 });
@@ -186,7 +186,7 @@ describe("editing on the ad", () => {
     expect(screen.getByTestId("field-headline")).toHaveValue("Fresh oil");
   });
 
-  it("gives the old words back on Escape, also to the server", async () => {
+  it("[UT-WEB-023] gives the old words back on Escape, also to the server", async () => {
     await openAd();
     for (let tap = 0; tap < 2; tap++) {
       fireEvent.pointerDown(piece("headline"), { clientX: 0, clientY: 0 });
@@ -214,7 +214,7 @@ describe("editing on the ad", () => {
     );
   });
 
-  it("saves the last change when the page is left before the pause is over", async () => {
+  it("[UT-WEB-023] saves the last change when the page is left before the pause is over", async () => {
     const page = await openAd();
     fireEvent.change(screen.getByTestId("field-headline"), { target: { value: "Fresh oil" } });
     page.unmount();
@@ -229,7 +229,7 @@ describe("the guide on a first visit", () => {
     localStorage.removeItem("adbanao-guide-hidden");
   });
 
-  it("opens with the keyboard on Start, keeps Tab inside and closes with Escape", async () => {
+  it("[UT-WEB-023] opens with the keyboard on Start, keeps Tab inside and closes with Escape", async () => {
     await openAd();
     const start = await screen.findByRole("button", { name: "Start" });
     expect(start).toHaveFocus();
@@ -239,7 +239,7 @@ describe("the guide on a first visit", () => {
     expect(screen.queryByRole("dialog", { name: "How to start" })).toBeNull();
   });
 
-  it("closes with a click outside, and stays away when the person asked for it", async () => {
+  it("[UT-WEB-023] closes with a click outside, and stays away when the person asked for it", async () => {
     await openAd();
     fireEvent.click(await screen.findByRole("checkbox", { name: /show this again/ }));
     fireEvent.click(screen.getByRole("heading", { name: "How to start" }));
@@ -251,7 +251,7 @@ describe("the guide on a first visit", () => {
 });
 
 describe("the cards beside the ad", () => {
-  it("takes a photo that is dropped on the form", async () => {
+  it("[UT-WEB-023] takes a photo that is dropped on the form", async () => {
     await openAd();
     const files = [new File(["photo"], "oil.png", { type: "image/png" })];
     fireEvent.drop(document.getElementById("drop") as HTMLElement, { dataTransfer: { files } });
@@ -259,7 +259,7 @@ describe("the cards beside the ad", () => {
     expect(screen.getByTestId("approve")).not.toHaveTextContent("Approved");
   });
 
-  it("changes colours, sizes, the photo and the background, each as one step", async () => {
+  it("[UT-WEB-023] changes colours, sizes, the photo and the background, each as one step", async () => {
     await openAd();
     fireEvent.click(screen.getByRole("button", { name: "Price" }));
     fireEvent.input(screen.getByLabelText("Text colour"), { target: { value: "#112233" } });
@@ -290,7 +290,7 @@ describe("the cards beside the ad", () => {
     expect(screen.getByTestId("undo")).toBeDisabled();
   });
 
-  it("adds a text, ready to be typed over, and removes it again", async () => {
+  it("[UT-WEB-023] adds a text, ready to be typed over, and removes it again", async () => {
     await openAd();
     fireEvent.click(screen.getByRole("button", { name: "+ Add text" }));
     expect(screen.getByLabelText("Text", { selector: "input" })).toHaveFocus();
@@ -299,7 +299,7 @@ describe("the cards beside the ad", () => {
     expect(screen.queryByText("Free delivery")).toBeNull();
   });
 
-  it("writes the post again from the details", async () => {
+  it("[UT-WEB-023] writes the post again from the details", async () => {
     await openAd();
     const post = screen.getByTestId("post-text");
     const written = (post as HTMLTextAreaElement).value;

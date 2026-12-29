@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe("sign up", () => {
-  it("waits for the emailed code: only the right one signs in", async () => {
+  it("[UT-WEB-015] waits for the emailed code: only the right one signs in", async () => {
     const calls = fakeApi({
       "POST /auth/signup": [PENDING],
       "POST /auth/signup/verify": [
@@ -65,7 +65,7 @@ describe("sign up", () => {
     expect(screen.getByText("Email confirmed. You can create ads now.")).toBeInTheDocument();
   });
 
-  it("signs in at once when the server has no email set up", async () => {
+  it("[UT-WEB-015] signs in at once when the server has no email set up", async () => {
     fakeApi({ "POST /auth/signup": [[201, USER]] });
     const opened = await renderPage(SignUp, "/?next=%2Fcreate");
     await fill("mita@gmail.com");
@@ -74,7 +74,7 @@ describe("sign up", () => {
     });
   });
 
-  it("asks for an address, a long enough password and the terms", async () => {
+  it("[UT-WEB-015] asks for an address, a long enough password and the terms", async () => {
     const calls = fakeApi({});
     await renderPage(SignUp);
     await click("signup-submit");
@@ -85,7 +85,7 @@ describe("sign up", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("puts a refused address under its box, and other refusals above the button", async () => {
+  it("[UT-WEB-015] puts a refused address under its box, and other refusals above the button", async () => {
     fakeApi({
       "POST /auth/signup": [
         [422, refusal("disposable_email", "no")],
@@ -107,7 +107,7 @@ describe("sign up", () => {
     });
   });
 
-  it("offers the domain it thinks was meant, and lets the person keep their own", async () => {
+  it("[UT-WEB-015] offers the domain it thinks was meant, and lets the person keep their own", async () => {
     const calls = fakeApi({
       "POST /auth/signup": [
         [422, refusal("email_typo", "?", { suggestion: "gmail.com" })],
@@ -130,7 +130,7 @@ describe("sign up", () => {
     ]);
   });
 
-  it("sends a new code after the wait, and goes back to the form when the sign-up is gone", async () => {
+  it("[UT-WEB-015] sends a new code after the wait, and goes back to the form when the sign-up is gone", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fakeApi({
       "POST /auth/signup": [PENDING],
@@ -166,7 +166,7 @@ describe("sign up", () => {
     expect(await screen.findByTestId("signup-error")).toHaveTextContent("This sign-up is too old.");
   });
 
-  it("goes back to the form for a different address", async () => {
+  it("[UT-WEB-015] goes back to the form for a different address", async () => {
     fakeApi({ "POST /auth/signup": [PENDING] });
     await renderPage(SignUp);
     await fill("mita@gmail.com");

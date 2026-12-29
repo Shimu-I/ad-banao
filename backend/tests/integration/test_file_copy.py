@@ -67,7 +67,7 @@ def _store(source, data, folder="products"):
     return key
 
 
-@pytest.mark.tc("IT-STOR-001")
+@pytest.mark.tc("IT-STOR-001", "IT-STOR-004")
 def test_every_picture_is_copied_once_and_stays_in_the_database(copy, source, bucket):
     pictures = {
         _store(source, png((shade, 0, 0)), folder): png((shade, 0, 0))
@@ -83,7 +83,7 @@ def test_every_picture_is_copied_once_and_stays_in_the_database(copy, source, bu
     assert {key: source.get(key) for key in pictures} == pictures
 
 
-@pytest.mark.tc("IT-STOR-001")
+@pytest.mark.tc("IT-STOR-001", "IT-STOR-004")
 def test_a_wrong_copy_in_the_bucket_is_replaced(copy, source, bucket):
     key = _store(source, png())
     bucket.put(key, b"half a pict", "image/png")
@@ -92,7 +92,7 @@ def test_a_wrong_copy_in_the_bucket_is_replaced(copy, source, bucket):
     assert bucket.get(key) == png()
 
 
-@pytest.mark.tc("IT-STOR-001")
+@pytest.mark.tc("IT-STOR-001", "IT-STOR-004")
 def test_bytes_that_do_not_match_their_name_are_reported_and_not_copied(copy, source, bucket):
     damaged = _store(source, png())
     source.put(damaged, b"other bytes", "image/png")
@@ -105,7 +105,7 @@ def test_bytes_that_do_not_match_their_name_are_reported_and_not_copied(copy, so
     assert bucket.exists(healthy)
 
 
-@pytest.mark.tc("IT-STOR-001")
+@pytest.mark.tc("IT-STOR-001", "IT-STOR-004")
 def test_a_copy_that_reads_back_differently_is_reported(copy, source, bucket, monkeypatch):
     key = _store(source, png())
     monkeypatch.setattr(bucket, "get", lambda _: b"cut short")

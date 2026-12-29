@@ -25,14 +25,14 @@ const showGate = () =>
   );
 
 describe("the render spec", () => {
-  it("opens the editor when it has arrived", async () => {
+  it("[UT-WEB-022] opens the editor when it has arrived", async () => {
     vi.stubGlobal("fetch", async () => Response.json(testSpec));
     showGate();
     expect(screen.getByRole("status")).toBeInTheDocument();
     expect(await screen.findByText("test is here")).toBeInTheDocument();
   });
 
-  it("says when it could not be loaded, and tries again on request", async () => {
+  it("[UT-WEB-022] says when it could not be loaded, and tries again on request", async () => {
     queryClient.setDefaultOptions({ queries: { retry: false } });
     const answers = [Response.json({}, { status: 503 }), Response.json(testSpec)];
     vi.stubGlobal("fetch", async () => answers.shift());
@@ -47,7 +47,7 @@ describe("the render spec", () => {
 });
 
 describe("drawPreview", () => {
-  it("sends the ad with its changes and gives back the picture", async () => {
+  it("[UT-WEB-022] sends the ad with its changes and gives back the picture", async () => {
     let sent: unknown;
     vi.stubGlobal("fetch", async (request: Request) => {
       sent = [request.method, new URL(request.url).pathname, await request.json()];
@@ -69,7 +69,7 @@ describe("the notice about missing letters", () => {
     ["Bangla words on an English ad", testSpec, "en", ["Pure oil", "খাঁটি"], true],
     ["an English ad with the taka sign", testSpec, "en", ["Only ৳285"], false],
     ["a renderer that has the letters", withBangla, "bn", ["খাঁটি"], false],
-  ])("%s", (_, spec, language, words, shown) => {
+  ])("[UT-WEB-022] %s", (_, spec, language, words, shown) => {
     render(<MissingLettersNotice spec={spec} language={language} words={words} />);
     expect(screen.queryByText(/empty boxes/) !== null).toBe(shown);
   });

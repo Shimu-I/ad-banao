@@ -135,7 +135,7 @@ const inEveryFile = (look: (file: ts.SourceFile) => string[]) =>
   sources.flatMap((name) => look(parse(readFileSync(join(src, name), "utf-8"), name)).map((what) => `${name}:${what}`));
 
 describe("the words of the app", () => {
-  it("[UT-WEB-003] finds text written into a page, and leaves code alone", () => {
+  it("[UT-WEB-037, UT-WEB-003] finds text written into a page, and leaves code alone", () => {
     const code = `
       const Page = ({ open }) => (
         <main className="not shown" title="Shown title" aria-label={open ? "Shown name" : t("ui.close")}>
@@ -155,18 +155,18 @@ describe("the words of the app", () => {
     ]);
   });
 
-  it("[UT-WEB-003] finds a key that no locale has", () => {
+  it("[UT-WEB-037, UT-WEB-003] finds a key that no locale has", () => {
     expect(
       unknownKeys(parse('t("ui.close"); i18n.t("no.such"); t(`ads.check.${name}`); t(`nowhere.${name}`);')),
     ).toEqual(["no.such", "`nowhere.${name}`"]);
   });
 
-  it("[UT-WEB-003] no page has text of its own", () => {
+  it("[UT-WEB-037, UT-WEB-003] no page has text of its own", () => {
     expect(sources.length).toBeGreaterThan(100);
     expect(inEveryFile(writtenText)).toEqual([]);
   });
 
-  it("[UT-WEB-003, REG-040] every key a page asks for is in the locales", () => {
+  it("[UT-WEB-037, UT-WEB-003, REG-040] every key a page asks for is in the locales", () => {
     expect(inEveryFile(unknownKeys)).toEqual([]);
   });
 });

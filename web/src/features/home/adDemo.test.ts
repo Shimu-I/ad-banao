@@ -5,14 +5,14 @@ import { adDemoReducer, demoOf, looksRight, missingDetail, parsePrice, stepReach
 const start = demoOf("fashion");
 
 describe("the sample ad", () => {
-  it("reads a price as people type it, in both kinds of digits", () => {
+  it("[UT-WEB-019] reads a price as people type it, in both kinds of digits", () => {
     expect(["1299", "1,299", "৳ 1,299", "tk. 1299", "১২৯৯", " 1299.0 "].map(parsePrice)).toEqual(
       Array.from({ length: 6 }, () => 1299),
     );
     for (const text of ["", "৳—", "about 5", "1.2.3", "-5"]) expect(parsePrice(text), text).toBeNaN();
   });
 
-  it("keeps the price box, the slider and the price tag together", () => {
+  it("[UT-WEB-019] keeps the price box, the slider and the price tag together", () => {
     const typed = adDemoReducer(start, { type: "adPrice", value: "১৫৫০" });
     expect(typed).toMatchObject({ priceTag: "৳1,550", slider: { value: 1550, max: 1800 } });
     const slid = adDemoReducer(typed, { type: "slide", value: 999 });
@@ -21,7 +21,7 @@ describe("the sample ad", () => {
     expect(onTheAd).toMatchObject({ adPrice: "2000", slider: { value: 2000, max: 2300 } });
   });
 
-  it("does not guess a price it cannot read", () => {
+  it("[UT-WEB-019] does not guess a price it cannot read", () => {
     expect(adDemoReducer(start, { type: "adPrice", value: "abc" })).toMatchObject({
       priceTag: "৳—",
       slider: start.slider,
@@ -29,14 +29,14 @@ describe("the sample ad", () => {
     expect(adDemoReducer(start, { type: "priceTag", value: "free" })).toMatchObject({ adPrice: "1299" });
   });
 
-  it("finds a wrong price, a risky claim and a common typo", () => {
+  it("[UT-WEB-019] finds a wrong price, a risky claim and a common typo", () => {
     expect(looksRight(start)).toBe(true);
     expect(looksRight(adDemoReducer(start, { type: "adPrice", value: "999" }))).toBe(false);
     for (const value of ["100% cotton", "Guaranteed", "World's best", "No. 1 choice", "Premuim Cotton"])
       expect(looksRight(adDemoReducer(start, { type: "feature", value })), value).toBe(false);
   });
 
-  it("follows the steps of the workflow, and every change asks for a new check", () => {
+  it("[UT-WEB-019] follows the steps of the workflow, and every change asks for a new check", () => {
     expect(stepReached(start)).toBe(2);
     const checked = adDemoReducer(adDemoReducer(start, { type: "generate" }), { type: "generated" });
     expect(stepReached(checked)).toBe(3);

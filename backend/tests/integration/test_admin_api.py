@@ -213,6 +213,7 @@ def test_demoted_admin_loses_the_secret_word(admin):
     assert admin.patch(f"/api/v1/admin/users/{second_id}", json={"role": "user"}).status_code == 200
 
 
+@pytest.mark.tc("API-AUTH-015")
 def test_role_is_in_users_me(admin, member):
     assert admin.get("/api/v1/users/me").json()["role"] == "admin"
     assert member.get("/api/v1/users/me").json()["role"] == "user"
@@ -236,6 +237,7 @@ def test_signup_cannot_choose_a_role():
         assert r.json()["role"] == "user"
 
 
+@pytest.mark.tc("API-ADMIN-004")
 def test_overview_shape(admin, member):
     r = admin.get("/api/v1/admin/overview?period=7d")
     assert r.status_code == 200
@@ -249,6 +251,7 @@ def test_overview_shape(admin, member):
     assert admin.get("/api/v1/admin/overview?period=today").json()["start"] == body["end"]
 
 
+@pytest.mark.tc("API-ADMIN-004")
 def test_overview_custom_range_validation(admin):
     assert admin.get("/api/v1/admin/overview?period=custom").status_code == 422
     assert admin.get("/api/v1/admin/overview?period=custom&start=2026-02-01&end=2026-01-01").status_code == 422
@@ -278,6 +281,7 @@ def test_users_list_search_filter_sort_paging(admin, member):
     assert admin.get("/api/v1/admin/users?page=0").status_code == 422
 
 
+@pytest.mark.tc("API-ADMIN-005")
 def test_user_detail_and_unknown_user(admin, member):
     uid = member.user["id"]
     d = admin.get(f"/api/v1/admin/users/{uid}").json()
@@ -313,6 +317,7 @@ def test_failed_login_for_unknown_email_is_logged_without_the_email(admin):
     assert "nobody-here" not in str(ev)
 
 
+@pytest.mark.tc("API-ADMIN-004")
 def test_activity_filters(admin, member):
     assert admin.get("/api/v1/admin/activity?group=content").json()["items"]
     assert all(

@@ -41,12 +41,12 @@ describe("the guard in front of a page", () => {
     ["/admin", "/admin-login?next=%2Fadmin"],
     ["/verify-email", "/signin"],
     ["/verify-email?email_link=invalid", "/signin?reason=link"],
-  ])("sends a visitor from %s to %s", async (from, to) => {
+  ])("[UT-WEB-016] sends a visitor from %s to %s", async (from, to) => {
     signedInAs(401);
     expect(await open(from)).toBe(to);
   });
 
-  it("opens the admin pages only to an admin who signed in with the secret word", async () => {
+  it("[UT-WEB-036] opens the admin pages only to an admin who signed in with the secret word", async () => {
     const answers = { me: { ...PERSON, role: "admin" }, session: 403 };
     vi.stubGlobal("fetch", (request: Request) =>
       Promise.resolve(
@@ -61,12 +61,12 @@ describe("the guard in front of a page", () => {
     expect(await open("/admin/users?q=rina")).toBe("/admin/users?q=rina");
   });
 
-  it("tells a suspended person why", async () => {
+  it("[UT-WEB-016] tells a suspended person why", async () => {
     signedInAs(403);
     expect(await open("/dashboard")).toBe("/signin?next=%2Fdashboard&reason=suspended");
   });
 
-  it("asks who is signed in once for several pages", async () => {
+  it("[UT-WEB-016] asks who is signed in once for several pages", async () => {
     signedInAs(PERSON);
     const asked = vi.spyOn(globalThis, "fetch");
     expect(await open("/profile")).toBe("/profile");
@@ -74,7 +74,7 @@ describe("the guard in front of a page", () => {
     expect(asked).toHaveBeenCalledOnce();
   });
 
-  it("sends a person with an unconfirmed address to confirm it, but not from their profile", async () => {
+  it("[UT-WEB-016] sends a person with an unconfirmed address to confirm it, but not from their profile", async () => {
     signedInAs({ ...PERSON, needs_email_verification: true });
     expect(await open("/create")).toBe("/verify-email?next=%2Fcreate");
     expect(await open("/profile")).toBe("/profile");
@@ -85,7 +85,7 @@ describe("the guard in front of a page", () => {
     ["/signin?next=https%3A%2F%2Fevil.example", "/dashboard"],
     ["/signup", "/dashboard"],
     ["/verify-email", "/dashboard"],
-  ])("sends a signed-in person on from %s to %s", async (from, to) => {
+  ])("[UT-WEB-016] sends a signed-in person on from %s to %s", async (from, to) => {
     signedInAs(PERSON);
     expect(await open(from)).toBe(to);
   });
@@ -95,19 +95,19 @@ describe("the guard in front of a page", () => {
     ["/#signup", "/signup"],
     ["/?email_link=invalid", "/signin?reason=link"],
     ["/#faq", "/#faq"],
-  ])("follows the older link %s to %s", async (from, to) => {
+  ])("[UT-WEB-016] follows the older link %s to %s", async (from, to) => {
     signedInAs(401);
     expect(await open(from)).toBe(to);
   });
 
-  it("shows the error screen's way on when the server cannot say who is signed in", async () => {
+  it("[UT-WEB-016] shows the error screen's way on when the server cannot say who is signed in", async () => {
     vi.stubGlobal("fetch", () => Promise.resolve(new Response("{}", { status: 500 })));
     await open("/dashboard");
     expect(router.state.matches.at(-1)?.status).toBe("error");
   });
 });
 
-it("says that the address is confirmed when the emailed link opened the page, once", async () => {
+it("[UT-WEB-016] says that the address is confirmed when the emailed link opened the page, once", async () => {
   signedInAs(401);
   await open("/forgot?verified=1");
   render(

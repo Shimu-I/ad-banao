@@ -187,6 +187,7 @@ def test_missing_or_doubled_markers_are_refused(text):
         erd.fill(text, {"erd": "new"})
 
 
+@pytest.mark.tc("LINT-DOC-024")
 def test_check_reports_a_stale_document_and_leaves_it_alone(tmp_path, capsys):
     document = tmp_path / "model.md"
     document.write_text(DOC, encoding="utf-8")
@@ -201,6 +202,7 @@ def test_check_reports_a_stale_document_and_leaves_it_alone(tmp_path, capsys):
     assert erd.main(["--check", "--file", str(document)]) == 0
 
 
+@pytest.mark.tc("LINT-DOC-024")
 def test_the_data_model_document_is_up_to_date(capsys):
     assert erd.main(["--check"]) == 0, capsys.readouterr().out
 

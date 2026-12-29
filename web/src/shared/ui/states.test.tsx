@@ -24,7 +24,7 @@ describe("Tabs", () => {
     expect(screen.getByRole("tabpanel", { name })).toHaveTextContent(`Your ${name.toLowerCase()}`);
   };
 
-  it("shows the panel of the tab that was clicked", async () => {
+  it("[UT-WEB-014] shows the panel of the tab that was clicked", async () => {
     render(<Example />);
     isOpen("Ads");
     await userEvent.click(screen.getByRole("tab", { name: "Brands" }));
@@ -32,7 +32,7 @@ describe("Tabs", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("moves with the arrow keys, Home and End, round the ends", async () => {
+  it("[UT-WEB-014] moves with the arrow keys, Home and End, round the ends", async () => {
     render(<Example />);
     await userEvent.tab();
     for (const [key, name] of [
@@ -49,19 +49,19 @@ describe("Tabs", () => {
     }
   });
 
-  it("is one stop for the Tab key", () => {
+  it("[UT-WEB-014] is one stop for the Tab key", () => {
     render(<Example />);
     expect(screen.getAllByRole("tab").map((tab) => tab.tabIndex)).toEqual([0, -1, -1]);
   });
 
-  it("shows no panel for an id it does not have", () => {
+  it("[UT-WEB-014] shows no panel for an id it does not have", () => {
     render(<Tabs<string> label="Dashboard" tabs={TABS} value="gone" onChange={vi.fn()} />);
     expect(screen.queryByRole("tabpanel")).toBeNull();
   });
 });
 
 describe("the states of a list", () => {
-  it("loading: says so once, whatever the number of shapes", async () => {
+  it("[UT-WEB-014] loading: says so once, whatever the number of shapes", async () => {
     render(
       <SkeletonGroup>
         <Skeleton />
@@ -72,7 +72,7 @@ describe("the states of a list", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("empty: says what to do next", async () => {
+  it("[UT-WEB-014] empty: says what to do next", async () => {
     render(
       <EmptyState
         icon={Package}
@@ -86,7 +86,7 @@ describe("the states of a list", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("failed: gives the request id, not the error's own text, and tries again", async () => {
+  it("[UT-WEB-014] failed: gives the request id, not the error's own text, and tries again", async () => {
     const onRetry = vi.fn();
     render(<ErrorState error={new ApiError("Boom", 500, "internal_error", "abc-12345")} onRetry={onRetry} />);
     expect(screen.getByRole("alert")).toHaveTextContent("abc-12345");
@@ -96,7 +96,7 @@ describe("the states of a list", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
-  it("failed: takes its own words, and needs neither an error nor a retry", () => {
+  it("[UT-WEB-014] failed: takes its own words, and needs neither an error nor a retry", () => {
     render(<ErrorState title="No brands" description="Sign in again." />);
     expect(screen.getByRole("alert")).toHaveTextContent("No brandsSign in again.");
     expect(screen.queryByRole("button")).toBeNull();

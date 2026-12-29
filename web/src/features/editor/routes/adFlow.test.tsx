@@ -135,7 +135,7 @@ const pickPhoto = () =>
   });
 
 describe("making an ad", () => {
-  it("asks for the photo, the name and the price, one at a time", async () => {
+  it("[UT-WEB-025] asks for the photo, the name and the price, one at a time", async () => {
     await openPage();
     press("Create my ad");
     expect(toast()).toHaveTextContent("Add a product photo first.");
@@ -151,7 +151,7 @@ describe("making an ad", () => {
     expect(asked.map(({ what }) => what)).not.toContain("POST /products");
   });
 
-  it("makes the ad from what was typed, then checks, approves and downloads it", async () => {
+  it("[UT-WEB-025] makes the ad from what was typed, then checks, approves and downloads it", async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     await openPage();
     pickPhoto();
@@ -187,7 +187,7 @@ describe("making an ad", () => {
     expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("mustard-oil-fb.png");
   });
 
-  it("says why an ad could not be made, and keeps what was typed", async () => {
+  it("[UT-WEB-025] says why an ad could not be made, and keeps what was typed", async () => {
     server["POST /products"] = refuse(422, "The price is too high.");
     await openPage();
     pickPhoto();
@@ -203,7 +203,7 @@ describe("making an ad", () => {
 });
 
 describe("a saved ad", () => {
-  it("opens as it was left: places, colours, added texts, background and post", async () => {
+  it("[UT-WEB-025] opens as it was left: places, colours, added texts, background and post", async () => {
     server["GET /brands"] = { items: [{ ...brand, logo_path: "logo.png" }], next_cursor: null };
     server["GET /ads/7"] = {
       ...ad,
@@ -230,7 +230,7 @@ describe("a saved ad", () => {
     expect(screen.getByLabelText("Unit")).toHaveValue("500 g");
   });
 
-  it("says when it cannot be opened", async () => {
+  it("[UT-WEB-025] says when it cannot be opened", async () => {
     server["GET /ads/7"] = refuse(404, "This ad does not exist.");
     await openPage("?ad=7");
     await waitFor(() => {
@@ -238,7 +238,7 @@ describe("a saved ad", () => {
     });
   });
 
-  it("shows what is wrong and cannot be approved", async () => {
+  it("[UT-WEB-025] shows what is wrong and cannot be approved", async () => {
     server["POST /ads/7/verify"] = check("issue_found", "Create the ad again.");
     await openAd();
     await waitFor(() => {
@@ -250,7 +250,7 @@ describe("a saved ad", () => {
     expect(screen.getByTestId("approve")).toBeDisabled();
   });
 
-  it("finds a risky claim at once and takes it out when asked", async () => {
+  it("[UT-WEB-025] finds a risky claim at once and takes it out when asked", async () => {
     await openAd();
     type("field-headline", "Number 1 oil");
     press("Fix it");
@@ -258,7 +258,7 @@ describe("a saved ad", () => {
     expect(screen.queryByRole("button", { name: "Fix it" })).toBeNull();
   });
 
-  it("says when a change is not saved, and when a check, approval or download is refused", async () => {
+  it("[UT-WEB-025] says when a change is not saved, and when a check, approval or download is refused", async () => {
     server["POST /ads/7/verify"] = refuse(503, "The checks are busy.");
     server["POST /ads/7/approve"] = refuse(409, "Check the ad first.");
     server["PATCH /ads/7"] = refuse(422, "The headline is too long.");
@@ -282,7 +282,7 @@ describe("a saved ad", () => {
     );
   });
 
-  it("refuses a download the server no longer allows", async () => {
+  it("[UT-WEB-025] refuses a download the server no longer allows", async () => {
     server["GET /ads/7"] = { ...ad, approved: true };
     server["GET /ads/7/download"] = refuse(409, "Approve the ad again.");
     await openAd();
@@ -297,7 +297,7 @@ describe("a saved ad", () => {
 });
 
 describe("help from the AI", () => {
-  it("writes one text again, and says when it cannot", async () => {
+  it("[UT-WEB-025] writes one text again, and says when it cannot", async () => {
     server["POST /ads/7/rewrite"] = { ...ad, headline: "Oil from the village" };
     await openAd();
     press("Regenerate Headline");
@@ -313,7 +313,7 @@ describe("help from the AI", () => {
     });
   });
 
-  it("paints a background in the chosen mood, which can be taken back", async () => {
+  it("[UT-WEB-025] paints a background in the chosen mood, which can be taken back", async () => {
     server["POST /ads/7/ai-background"] = { ...ad, background: "ai:7:abc" };
     await openAd();
     press("Eid");
@@ -335,7 +335,7 @@ describe("help from the AI", () => {
 });
 
 describe("the photo, the logo and the post", () => {
-  it("shows the photo without its background only when the person keeps it", async () => {
+  it("[UT-WEB-025] shows the photo without its background only when the person keeps it", async () => {
     vi.mocked(removeBackground).mockResolvedValue(new Blob(["cut"]));
     await openPage();
     pickPhoto();
@@ -355,7 +355,7 @@ describe("the photo, the logo and the post", () => {
     expect(await screen.findByText(/no memory.*Your photo is unchanged/)).toBeInTheDocument();
   });
 
-  it("saves a logo for the brand, or says why not", async () => {
+  it("[UT-WEB-025] saves a logo for the brand, or says why not", async () => {
     server["POST /brands/2/logo"] = { brand };
     await openAd();
     const file = new File(["logo"], "logo.png", { type: "image/png" });
@@ -372,7 +372,7 @@ describe("the photo, the logo and the post", () => {
     });
   });
 
-  it("copies the text for the chosen platform", async () => {
+  it("[UT-WEB-025] copies the text for the chosen platform", async () => {
     const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     await openAd();
@@ -389,7 +389,7 @@ describe("the photo, the logo and the post", () => {
     });
   });
 
-  it("keeps the language of an ad that is written, and says how to change it", async () => {
+  it("[UT-WEB-025] keeps the language of an ad that is written, and says how to change it", async () => {
     await openAd();
     press("বাংলা");
     expect(toast()).toHaveTextContent("The language is chosen before the ad is written.");
