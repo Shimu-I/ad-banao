@@ -98,7 +98,7 @@ const newState = (spec: RenderSpec) => ({
 /** The state of the page; changed in place, and drawn again by `paint`. */
 export type SessionState = ReturnType<typeof newState>;
 
-export function makeSession(paint: () => void, spec: RenderSpec) {
+export function makeSession(redraw: () => void, spec: RenderSpec) {
   const api = createAdsApi(); // the server: brand, product, photo and ad
 
   const s = newState(spec);
@@ -109,7 +109,12 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
   let prog: ReturnType<typeof setInterval> | undefined;
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   let extraN = 0;
+  let onScreen = true;
 
+  // Saves, checks and messages may end after the page is left; there is nothing to draw on then (REG-041).
+  function paint() {
+    if (onScreen) redraw();
+  }
   const priceStr = () => SYM[s.form.cur] + digits(s.form.price.trim(), s.lang);
   const busy = () => !!saveTimer || s.checking || s.approving || s.exporting;
   const approval = () =>
@@ -304,6 +309,19 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
   }
   function saveIfPending() {
     if (saveTimer) void saveNow();
+  }
+
+  /** The page is on screen. React may leave and enter again with the same session (StrictMode). */
+  function enter() {
+    onScreen = true;
+  }
+  /** The page is gone: the last change is still saved, but nothing is drawn any more. */
+  function leave() {
+    onScreen = false;
+    saveIfPending();
+    dropPreview();
+    clearTimeout(toastTimer);
+    s.toastOn = false;
   }
 
   /* ---------- checks on the server ---------- */
@@ -825,6 +843,8 @@ export function makeSession(paint: () => void, spec: RenderSpec) {
     copyPost,
     refreshPost,
     saveIfPending,
+    enter,
+    leave,
   };
 }
 

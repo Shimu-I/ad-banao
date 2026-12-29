@@ -17,7 +17,7 @@ next: P5-06, then the P5 rows of TASKS.md from top to bottom (order and reasons:
 - Selenium stack for tests/e2e: :8001 (APP_ENV=test, mail sink, e2e admin); verify-e2e starts local stacks without Docker.
 
 ## log (last 5)
-- 2026-12-29 P5-05 done: palette engine (app/domain/palette.py, ADR 0045): five roles from 1-5 swatches, always readable (4.5 and 3.0), occasions blend with the brand accent. No ad uses it yet (P5-10, P5-11).
+- 2026-12-29 P5-05 done: palette engine (app/domain/palette.py, ADR 0045): five roles from 1-5 swatches, always readable (4.5 and 3.0), occasions blend with the brand accent. No ad uses it yet (P5-10, P5-11). Its CI run found REG-041 (the create page drew after it was left), fixed.
 - 2026-12-29 P5-04 done: playbook v1 (app/ai/playbook, ADR 0044) from the team plan, checked at start-up and against schema.json in CI; a recorded version never changes. No ad uses it yet (P5-05, P5-10, P5-11).
 - 2026-12-29 P5-03 done: ads draw Bangla and the taka sign (Noto Sans Bengali, Hind Siliguri; ADR 0043), production is not ready without Raqm, Tesseract reads the words back in CI (UT-RND-005, E2E-AD-006); RENDERER_VERSION 2.
 - 2026-12-29 P5-02 done: AI text and ad words may repeat a phone number, link or email address from the facts, in any spelling; any other is refused; RULESET_VERSION 2. `Facts.contacts` waits for P5-06.

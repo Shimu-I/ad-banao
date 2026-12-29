@@ -67,6 +67,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
   /* the router let the person in; their name and business fill the form */
   useEffect(() => {
     let live = true;
+    ed.enter();
     currentUser()
       .then((u) => {
         if (!live || !u) return;
@@ -88,8 +89,7 @@ function CreatePage({ spec }: { spec: RenderSpec }) {
     window.addEventListener("keydown", ed.shortcut);
     return () => {
       live = false;
-      ed.saveIfPending(); // leaving the page must not lose the last change
-      ed.dropPreview(); // nobody would see it
+      ed.leave();
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("keydown", ed.shortcut);
     };
