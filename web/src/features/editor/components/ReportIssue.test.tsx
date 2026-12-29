@@ -6,7 +6,7 @@ import { ReportIssue } from "./ReportIssue";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("report a problem", () => {
-  it("[UT-WEB-003] opens a form, asks for a few words, sends the report and says thank you", async () => {
+  it("[UT-WEB-046, UT-WEB-003] opens a form, asks for a few words, sends the report and says thank you", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: 1 }), { status: 201 }));
     vi.stubGlobal("fetch", fetchMock);
     render(<ReportIssue />);
@@ -18,14 +18,14 @@ describe("report a problem", () => {
     fireEvent.change(screen.getByTestId("report-text"), { target: { value: "  The download button does nothing  " } });
     fireEvent.click(screen.getByTestId("report-send"));
     await waitFor(() => {
-      expect(screen.getByTestId("report-thanks")).toBeTruthy();
+      expect(screen.getByTestId("report-thanks").textContent).toContain("Our answer will appear under your bell.");
     });
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toContain("/reports");
     expect(JSON.parse(init.body as string)).toEqual({ message: "The download button does nothing", page: "create" });
   });
 
-  it("[UT-WEB-003] shows the server's reason when the report is refused", async () => {
+  it("[UT-WEB-046, UT-WEB-003] shows the server's reason when the report is refused", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(JSON.stringify({ error: { message: "Try again tomorrow." } }), { status: 429 })),

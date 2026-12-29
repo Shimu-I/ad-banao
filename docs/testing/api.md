@@ -117,6 +117,13 @@ Fixture `user_a` / `user_b`: verified users with one brand, one product (with ph
 | API-ADMIN-004 | Overview and activity feed | P1 | overview 7d/today/custom (missing, reversed, unknown period); activity by group, event type, period | 7 points per series, totals; 422 for bad ranges; filtered items; 422 for unknown event type | P1 |
 | API-ADMIN-005 | User detail | P1 | GET /admin/users/{id}; unknown id | profile without password_hash, recent events (signup, brand_created, product_created); 404 | P1 |
 | API-ADMIN-006 | May this session use the console | P4 | GET /admin/session as: anonymous, user, admin via normal login, admin-verified | 401, 403, 403, 204 | P1 |
+| API-NOTIF-001 | My notifications | P4 | an admin writes to one person; that person reads the list, marks one read, then all | newest first with the unread count; `read` true for the one; unread 0 after all | P2 |
+| API-NOTIF-002 | Nobody reads or marks another person's | P4 | mark another person's notification read; mark all of one's own read | 404; the other person's stay unread | P1 |
+| API-NOTIF-003 | Sending a message | P4 | an admin writes to one person, to everyone, to an unknown person, without a title; a seller tries to | 201 with the number of people; 404; 422; 403 | P1 |
+| API-NOTIF-004 | Admins hear about a new sign-up | P4 | somebody signs up | each admin has the notification "New sign-up" | P2 |
+| API-REPORT-001 | A report gets an answer | P4 | a seller reports a problem; an admin closes it with an answer | 201; every admin is told; the report is open, then resolved; the answer is in the seller's notifications | P1 |
+| API-REPORT-002 | Who may report and read reports | P4 | signed out; a message under 5 characters; a seller reads or closes reports; an unknown report | 401; 422; 403; 404 | P1 |
+| API-REPORT-003 | Reports have a daily limit | P4 | send 11 reports in one day | 10 are saved; the 11th gets 429 | P2 |
 | API-BASE-001 | Request id | P1 | any request; caller sends a safe id; an unsafe id | X-Request-ID present (>= 8 chars); safe id kept; unsafe id replaced with a clean one | P1 |
 | API-BASE-002 | Error body format | P1 | unknown path; 401; 409; 422; route raising a named code | {code, detail, request_id}; codes not_found, not_signed_in, conflict, validation_error (detail list), the named code | P1 |
 | API-BASE-003 | JSON log lines | P1 | format an access record with a request id | valid JSON with request_id, status, message | P1 |

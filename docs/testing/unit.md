@@ -228,3 +228,5 @@ Fake providers: `Ok(json)`, `Fail(ProviderError)`, `Invents(json with 199)`.
 | UT-WEB-042 | Class name helper | P4 | `cn("a", false, "b")`; two Tailwind classes for the same property | "a b"; the later class wins | P1 |
 | UT-WEB-043 | Cutout flag default | P0 | `cutoutEnabled()` with VITE_FEATURE_CUTOUT unset, "", "false", "1"; "true" | false x4; true | P1 |
 | UT-WEB-044 | Cutout off skips the model | P0 | flag off; `removeBackground(blob)` | rejects "turned off"; progress callback never called | P1 |
+| UT-WEB-045 | The bell | P4 | unread messages; open a long one; mark all read; the server does not answer | count and list as plain text; the whole message in an overlay; no count; no error on the page | P2 |
+| UT-WEB-046 | The report form | P4 | open the form, send without words, send, the server refuses | asks for a few words; thanks and says that the answer comes under the bell; the reason is shown | P2 |

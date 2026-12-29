@@ -33,7 +33,7 @@ function stubServer() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the notification bell", () => {
-  it("[UT-WEB-003] shows the unread count, lists the messages with an icon, as plain text and marks one read", async () => {
+  it("[UT-WEB-045, UT-WEB-003] shows the unread count, lists the messages with an icon, as plain text and marks one read", async () => {
     const calls = stubServer();
     render(<NotificationBell poll={600000} />);
     await waitFor(() => {
@@ -48,7 +48,7 @@ describe("the notification bell", () => {
     expect(calls).toContain("POST /notifications/2/read");
   });
 
-  it("[UT-WEB-003] opens the whole announcement in an overlay and closes it", async () => {
+  it("[UT-WEB-045, UT-WEB-003] opens the whole announcement in an overlay and closes it", async () => {
     stubServer();
     render(<NotificationBell poll={600000} />);
     await waitFor(() => {
@@ -64,7 +64,7 @@ describe("the notification bell", () => {
     expect(screen.queryByTestId("note-full")).toBeNull();
   });
 
-  it("[UT-WEB-003] marks everything read and hides the count", async () => {
+  it("[UT-WEB-045, UT-WEB-003] marks everything read and hides the count", async () => {
     const calls = stubServer();
     render(<NotificationBell lang="bn" poll={600000} />);
     await waitFor(() => {
@@ -78,7 +78,7 @@ describe("the notification bell", () => {
     expect(calls).toContain("POST /notifications/read-all");
   });
 
-  it("[UT-WEB-003] stays quiet when the server cannot be reached", async () => {
+  it("[UT-WEB-045, UT-WEB-003] stays quiet when the server cannot be reached", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {

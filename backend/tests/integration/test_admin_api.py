@@ -482,7 +482,7 @@ def test_analytics_counts_accounts_ads_engagement_and_hours(admin, member, monke
     assert member.get("/api/v1/admin/analytics").status_code == 403
 
 
-@pytest.mark.tc("API-ADMIN-001")
+@pytest.mark.tc("API-NOTIF-001", "API-NOTIF-003")
 def test_an_admin_message_reaches_one_user_or_everyone_and_the_bell_reads_it(admin, member):
     mine = member.user["id"]
     one = admin.post("/api/v1/admin/notifications", json={"user_id": mine, "title": "Hello", "body": "Just you"})
@@ -498,13 +498,16 @@ def test_an_admin_message_reaches_one_user_or_everyone_and_the_bell_reads_it(adm
     after = member.get("/api/v1/notifications").json()
     assert next(n for n in after["items"] if n["id"] == first["id"])["read"] is True
     everyone = admin.post("/api/v1/admin/notifications", json={"title": "To all"})
+    assert everyone.status_code == 201, everyone.text
     assert everyone.json()["sent"] >= 2  # the admin and this member
+    titles = [n["title"] for n in member.get("/api/v1/notifications").json()["items"]]
+    assert titles.index("To all") < titles.index("Hello")  # newest first
     assert member.post("/api/v1/notifications/read-all").status_code == 204
     assert member.get("/api/v1/notifications").json()["unread"] == 0
     assert any("To all" in line["detail"] for line in admin.get("/api/v1/admin/notifications/sent").json()["items"])
 
 
-@pytest.mark.tc("API-ADMIN-001")
+@pytest.mark.tc("API-NOTIF-003", "API-NOTIF-002")
 def test_only_admins_send_messages_and_nobody_reads_someone_elses(admin, member):
     assert member.post("/api/v1/admin/notifications", json={"title": "x"}).status_code == 403
     assert admin.post("/api/v1/admin/notifications", json={"user_id": 999999, "title": "x"}).status_code == 404
@@ -514,7 +517,7 @@ def test_only_admins_send_messages_and_nobody_reads_someone_elses(admin, member)
     assert admin.post(f"/api/v1/notifications/{mine['id']}/read").status_code == 404
 
 
-@pytest.mark.tc("API-ADMIN-001")
+@pytest.mark.tc("API-NOTIF-004")
 def test_admins_are_told_about_a_new_sign_up(admin):
     with _client() as c:
         _signup(c, f"new{uuid.uuid4().hex[:10]}@example.com", "Newcomer Nia")
@@ -522,7 +525,7 @@ def test_admins_are_told_about_a_new_sign_up(admin):
     assert "New sign-up" in titles
 
 
-@pytest.mark.tc("API-ADMIN-001")
+@pytest.mark.tc("API-REPORT-001")
 def test_a_problem_report_reaches_the_admin_who_answers_and_the_person_is_told(admin, member):
     sent = member.post("/api/v1/reports", json={"message": "The Download button does nothing.", "page": "create"})
     assert sent.status_code == 201, sent.text
@@ -545,7 +548,7 @@ def test_a_problem_report_reaches_the_admin_who_answers_and_the_person_is_told(a
     assert any(n["body"] == "Fixed, please try again." for n in told)
 
 
-@pytest.mark.tc("API-ADMIN-001")
+@pytest.mark.tc("API-REPORT-002")
 def test_reports_are_for_signed_in_people_and_only_admins_read_them(admin, member):
     assert member.get("/api/v1/admin/reports").status_code == 403
     assert member.post("/api/v1/admin/reports/1/resolve", json={}).status_code == 403

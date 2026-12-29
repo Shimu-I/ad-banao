@@ -278,7 +278,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - P4-12 wip: frontend/ removed (#196), old page copies and pixel checks removed (#195). Left: web/src/legacy/
   (pages/, shell.css, compat.css), LEGACY_PAGE_REDIRECTS in backend/app/main.py, SPA still mounted at /next, not /.
 - P4-13 / P4-14 new rows: notifications and problem reports were built without their own catalogue cases; the team
-  must add cases (invariant 9). Moved to P8 by the user (2026-12-28; the list of P8-15).
+  had to add cases (invariant 9). Done: approved on 2026-12-29 (API-NOTIF, API-REPORT, UT-WEB-045 and 046).
 - P7-03 wip: route splitting, caching and compression (#167), keep-warm ping (#191); no Lighthouse check yet.
 - P7-09 wip: privacy and terms pages in en and bn (#155, #188), backup download, restore and self-delete on Profile
   (#187, #189, #199). No workspaces yet, so no workspace erasure (P3-03).

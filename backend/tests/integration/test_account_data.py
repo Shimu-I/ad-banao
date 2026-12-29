@@ -193,7 +193,7 @@ def test_the_only_admin_cannot_delete_their_account_until_there_is_another(app, 
     assert accepted.status_code == 204
 
 
-@pytest.mark.tc("LINT-PY-004")
+@pytest.mark.tc("API-REPORT-003", "API-REPORT-001")
 def test_a_problem_report_reaches_the_admins_and_is_limited_per_day(app, rows):
     client = person(app, "rina@example.com")
     person(app, "karim@example.com")
@@ -212,7 +212,7 @@ def test_a_problem_report_reaches_the_admins_and_is_limited_per_day(app, rows):
     }
 
 
-@pytest.mark.tc("LINT-PY-004")
+@pytest.mark.tc("API-NOTIF-002")
 def test_marking_notifications_read_touches_only_ones_own(app, rows):
     rina, karim = person(app, "rina@example.com"), person(app, "karim@example.com")
     rina_id, karim_id = rows.scalars(select(User.id).order_by(User.id))

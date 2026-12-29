@@ -1915,7 +1915,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** The admin console API: secret-word sign-in, who may enter, logging of admin sign-ins and actions, overview numbers, user search and paging, suspend and restore, promote and demote safeguards, sign-out everywhere, CSV exports, and what a user made.
 
-**Tests:** 36 test functions, 36 runs with parameters. **Case IDs:** API-AUTH-012, API-AUTH-013, SEC-AUTHN-003, SEC-AUTHN-005, SEC-LOG-002, REG-011, API-AUTH-015, SEC-AUTHZ-003, API-ADMIN-004, API-ADMIN-001, API-ADMIN-005, SEC-LOG-001, API-ADMIN-002, SEC-SESS-004, API-ADMIN-003, SEC-INJ-003.
+**Tests:** 36 test functions, 36 runs with parameters. **Case IDs:** API-AUTH-012, API-AUTH-013, SEC-AUTHN-003, SEC-AUTHN-005, SEC-LOG-002, REG-011, API-AUTH-015, SEC-AUTHZ-003, API-ADMIN-004, API-ADMIN-001, API-ADMIN-005, SEC-LOG-001, API-ADMIN-002, SEC-SESS-004, API-ADMIN-003, SEC-INJ-003, API-NOTIF-001, API-NOTIF-002, API-NOTIF-003, API-NOTIF-004, API-REPORT-001, API-REPORT-002.
 
 **Run it by hand:**
 
@@ -1954,11 +1954,11 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_users_list_counts_each_users_ads_and_sorts_by_them`: Users list counts each users ads and sorts by them (API-ADMIN-001)
 - `test_suspension_keeps_the_admins_note_and_reactivation_clears_it`: Suspension keeps the admins note and reactivation clears it (REG-011)
 - `test_analytics_counts_accounts_ads_engagement_and_hours`: Analytics counts accounts ads engagement and hours (API-ADMIN-001)
-- `test_an_admin_message_reaches_one_user_or_everyone_and_the_bell_reads_it`: An admin message reaches one user or everyone and the bell reads it (API-ADMIN-001)
-- `test_only_admins_send_messages_and_nobody_reads_someone_elses`: Only admins send messages and nobody reads someone elses (API-ADMIN-001)
-- `test_admins_are_told_about_a_new_sign_up`: Admins are told about a new sign up (API-ADMIN-001)
-- `test_a_problem_report_reaches_the_admin_who_answers_and_the_person_is_told`: A problem report reaches the admin who answers and the person is told (API-ADMIN-001)
-- `test_reports_are_for_signed_in_people_and_only_admins_read_them`: Reports are for signed in people and only admins read them (API-ADMIN-001)
+- `test_an_admin_message_reaches_one_user_or_everyone_and_the_bell_reads_it`: An admin message reaches one user or everyone and the bell reads it (API-NOTIF-001, API-NOTIF-003)
+- `test_only_admins_send_messages_and_nobody_reads_someone_elses`: Only admins send messages and nobody reads someone elses (API-NOTIF-003, API-NOTIF-002)
+- `test_admins_are_told_about_a_new_sign_up`: Admins are told about a new sign up (API-NOTIF-004)
+- `test_a_problem_report_reaches_the_admin_who_answers_and_the_person_is_told`: A problem report reaches the admin who answers and the person is told (API-REPORT-001)
+- `test_reports_are_for_signed_in_people_and_only_admins_read_them`: Reports are for signed in people and only admins read them (API-REPORT-002)
 - `test_a_person_can_download_a_backup_of_their_own_data`: A person can download a backup of their own data (API-ADMIN-001)
 - `test_deleting_your_account_removes_everything_but_keeps_pictures_others_still_use`: Deleting your account removes everything but keeps pictures others still use (API-ADMIN-001)
 - `test_a_backup_can_be_restored_into_another_account`: A backup can be restored into another account (API-ADMIN-001)
@@ -2533,7 +2533,7 @@ npx vitest run src/features/profile/components/AccountData.test.tsx -t "asks for
 
 **What it checks:** The notification bell: unread count, messages shown as plain text with icons, the full announcement in an overlay, mark one or all read, and quiet when the server is down.
 
-**Tests:** 4. **Case IDs:** UT-WEB-003.
+**Tests:** 4. **Case IDs:** UT-WEB-045, UT-WEB-003.
 
 **Run it by hand:**
 
@@ -2545,10 +2545,10 @@ npx vitest run src/features/profile/components/NotificationBell.test.tsx -t "sho
 
 <details><summary>Every test in this file</summary>
 
-- the notification bell: [UT-WEB-003] shows the unread count, lists the messages with an icon, as plain text and marks one read
-- the notification bell: [UT-WEB-003] opens the whole announcement in an overlay and closes it
-- the notification bell: [UT-WEB-003] marks everything read and hides the count
-- the notification bell: [UT-WEB-003] stays quiet when the server cannot be reached
+- the notification bell: [UT-WEB-045, UT-WEB-003] shows the unread count, lists the messages with an icon, as plain text and marks one read
+- the notification bell: [UT-WEB-045, UT-WEB-003] opens the whole announcement in an overlay and closes it
+- the notification bell: [UT-WEB-045, UT-WEB-003] marks everything read and hides the count
+- the notification bell: [UT-WEB-045, UT-WEB-003] stays quiet when the server cannot be reached
 
 </details>
 
@@ -2556,7 +2556,7 @@ npx vitest run src/features/profile/components/NotificationBell.test.tsx -t "sho
 
 **What it checks:** Report a problem: the form asks for a few words, sends the report, says thank you, and shows the server's message on a refusal.
 
-**Tests:** 2. **Case IDs:** UT-WEB-003.
+**Tests:** 2. **Case IDs:** UT-WEB-046, UT-WEB-003.
 
 **Run it by hand:**
 
@@ -2568,8 +2568,8 @@ npx vitest run src/features/editor/components/ReportIssue.test.tsx -t "opens a f
 
 <details><summary>Every test in this file</summary>
 
-- report a problem: [UT-WEB-003] opens a form, asks for a few words, sends the report and says thank you
-- report a problem: [UT-WEB-003] shows the server's reason when the report is refused
+- report a problem: [UT-WEB-046, UT-WEB-003] opens a form, asks for a few words, sends the report and says thank you
+- report a problem: [UT-WEB-046, UT-WEB-003] shows the server's reason when the report is refused
 
 </details>
 

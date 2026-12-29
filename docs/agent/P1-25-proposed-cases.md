@@ -1,23 +1,8 @@
 # Test cases that are not in the catalogue yet (P1-25)
 
 The team approved every row proposed until 2026-12-29 (P8-15, point 1). The 119 rows whose tests were known are in docs/testing/ and their tests carry the IDs.
-This file keeps the rest: rows to approve, and approved rows that P8-16 finishes. A row leaves this file when it is in the catalogue.
-
-## To approve: notifications (P4-13) and problem reports (P4-14)
-
-Drafted on 2026-12-29. The tests exist and carry other IDs for now. Asked from the side of a seller: does the message arrive, is my text safe, do I get an answer.
-
-| Proposed ID | Title | Phase | Steps | Expected | Tests waiting |
-| --- | --- | --- | --- | --- | --- |
-| API-NOTIF-001 | My notifications | P4 | an admin writes to one person; that person reads the list, marks one read, then all | newest first with the unread count; `read` true for the one; unread 0 after all | integration/test_admin_api.py::test_an_admin_message_reaches_one_user_or_everyone_and_the_bell_reads_it |
-| API-NOTIF-002 | Nobody reads or marks another person's | P4 | mark another person's notification read; mark all of one's own read | 404; the other person's stay unread | integration/test_account_data.py::test_marking_notifications_read_touches_only_ones_own |
-| API-NOTIF-003 | Sending a message | P4 | an admin writes to one person, to everyone, to an unknown person, without a title; a seller tries to | 201 with the number of people; 404; 422; 403 | integration/test_admin_api.py::test_only_admins_send_messages_and_nobody_reads_someone_elses |
-| API-NOTIF-004 | Admins hear about a new sign-up | P4 | somebody signs up | each admin has the notification "New sign-up" | integration/test_admin_api.py::test_admins_are_told_about_a_new_sign_up |
-| UT-WEB-045 | The bell | P4 | unread messages; open a long one; mark all read; the server does not answer | count and list as plain text; the whole message in an overlay; no count; no error on the page | web/src/features/profile/components/NotificationBell.test.tsx |
-| API-REPORT-001 | A report gets an answer | P4 | a seller reports a problem; an admin closes it with an answer | 201; every admin is told; the report is open, then resolved; the answer is in the seller's notifications | integration/test_admin_api.py::test_a_problem_report_reaches_the_admin_who_answers_and_the_person_is_told |
-| API-REPORT-002 | Who may report and read reports | P4 | signed out; a message under 5 characters; a seller reads or closes reports; an unknown report | 401; 422; 403; 404 | integration/test_admin_api.py::test_reports_are_for_signed_in_people_and_only_admins_read_them |
-| API-REPORT-003 | Reports have a daily limit | P4 | send 11 reports in one day | 10 are saved; the 11th gets 429 | integration/test_account_data.py::test_a_problem_report_reaches_the_admins_and_is_limited_per_day |
-| UT-WEB-046 | The report form | P4 | open the form, send without words, send, the server refuses | asks for a few words; thanks and says that the answer comes under the bell; the reason is shown | web/src/features/editor/components/ReportIssue.test.tsx |
+So are the nine rows for notifications and problem reports, approved later the same day. This file keeps the rest: new rows to approve (none now), and approved
+rows that P5-18 and P8-16 finish. A row leaves this file when it is in the catalogue.
 
 ## Approved: change of UT-IMG-006, done with its code in P5-18
 
