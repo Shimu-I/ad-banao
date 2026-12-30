@@ -846,6 +846,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/brands/logo-colors": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Find Logo Colors
+     * @description Find up to 5 colours in a logo that is not saved yet; nothing is stored.
+     */
+    post: operations["find_logo_colors"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/brands/{brand_id}": {
     parameters: {
       query?: never;
@@ -865,7 +885,7 @@ export interface paths {
     head?: never;
     /**
      * Update Brand
-     * @description Change a brand's name, colours, fonts or tone notes.
+     * @description Change the fields of a brand that are sent.
      */
     patch: operations["update_brand"];
     trace?: never;
@@ -908,6 +928,26 @@ export interface paths {
      * @description Upload a brand logo after checking the image.
      */
     post: operations["upload_brand_logo"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/brands/{brand_id}/logo/colors": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Logo Colors
+     * @description Find up to 5 colours in the brand's saved logo.
+     */
+    get: operations["get_brand_logo_colors"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1999,6 +2039,11 @@ export interface components {
       /** Label */
       label: string;
     };
+    /** Body_find_logo_colors */
+    Body_find_logo_colors: {
+      /** File */
+      file: string;
+    };
     /** Body_restore_from_backup */
     Body_restore_from_backup: {
       /** File */
@@ -2024,16 +2069,33 @@ export interface components {
      * @description The brand creation form.
      */
     BrandCreate: {
+      /** Delivery Area */
+      delivery_area?: string | null;
       /** Fonts */
       fonts?: string[];
       /** Name */
       name: string;
+      /** Page Name */
+      page_name?: string | null;
       /** Primary Colors */
       primary_colors?: string[];
       /** Secondary Colors */
       secondary_colors?: string[];
+      /** Style Text */
+      style_text?: string | null;
       /** Tone Notes */
       tone_notes?: string | null;
+      /** Traits */
+      traits?: components["schemas"]["BrandTrait"][];
+      type_pair?: components["schemas"]["TypePairId"] | null;
+      /** Vision */
+      vision?: string | null;
+      /** Whatsapp */
+      whatsapp?: string | null;
+      /** Words Always */
+      words_always?: string[];
+      /** Words Never */
+      words_never?: string[];
     };
     /**
      * BrandLogoResult
@@ -2059,7 +2121,7 @@ export interface components {
     };
     /**
      * BrandRead
-     * @description A brand as the API returns it.
+     * @description A brand as the API returns it; `palette` is made from its colours: the first five, the main ones first.
      */
     BrandRead: {
       /**
@@ -2067,6 +2129,8 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+      /** Delivery Area */
+      delivery_area: string | null;
       /** Fonts */
       fonts: string[];
       /** Id */
@@ -2077,33 +2141,73 @@ export interface components {
       logo_path: string | null;
       /** Name */
       name: string;
+      /** Page Name */
+      page_name: string | null;
+      /** Palette */
+      palette: string[];
       /** Primary Colors */
       primary_colors: string[];
       /** Secondary Colors */
       secondary_colors: string[];
+      /** Style Text */
+      style_text: string | null;
       /** Tone Notes */
       tone_notes: string | null;
+      /** Traits */
+      traits: components["schemas"]["BrandTrait"][];
+      type_pair: components["schemas"]["TypePairId"] | null;
       /**
        * Updated At
        * Format: date-time
        */
       updated_at: string;
+      /** Vision */
+      vision: string | null;
+      /** Whatsapp */
+      whatsapp: string | null;
+      /** Words Always */
+      words_always: string[];
+      /** Words Never */
+      words_never: string[];
     };
+    /**
+     * BrandTrait
+     * @description A word for a brand's character; the ad's words and look follow it (P5-06).
+     * @enum {string}
+     */
+    BrandTrait: "friendly" | "premium" | "playful" | "trustworthy" | "traditional" | "modern" | "bold" | "calm";
     /**
      * BrandUpdate
      * @description Only fields that are sent are changed.
      */
     BrandUpdate: {
+      /** Delivery Area */
+      delivery_area?: string | null;
       /** Fonts */
       fonts?: string[] | null;
       /** Name */
       name?: string | null;
+      /** Page Name */
+      page_name?: string | null;
       /** Primary Colors */
       primary_colors?: string[] | null;
       /** Secondary Colors */
       secondary_colors?: string[] | null;
+      /** Style Text */
+      style_text?: string | null;
       /** Tone Notes */
       tone_notes?: string | null;
+      /** Traits */
+      traits?: components["schemas"]["BrandTrait"][] | null;
+      type_pair?: components["schemas"]["TypePairId"] | null;
+      /** Vision */
+      vision?: string | null;
+      /** Whatsapp */
+      whatsapp?: string | null;
+      /** Words Always */
+      words_always?: string[] | null;
+      /** Words Never */
+      words_never?: string[] | null;
     };
     /**
      * CheckRead
@@ -2505,6 +2609,14 @@ export interface components {
       email: string;
       /** Password */
       password: string;
+    };
+    /**
+     * LogoColorsRead
+     * @description The colours found in a logo, the most common first; empty when all of it is transparent.
+     */
+    LogoColorsRead: {
+      /** Colors */
+      colors: string[];
     };
     /**
      * MessageRead
@@ -3071,6 +3183,12 @@ export interface components {
       sign_ins: number;
       user: components["schemas"]["UserBrief"];
     };
+    /**
+     * TypePairId
+     * @description The pairs of fonts a brand can choose from; the playbook (app/ai/playbook) says what each one looks like.
+     * @enum {string}
+     */
+    TypePairId: "clear" | "warm" | "strong" | "punchy" | "light" | "soft";
     /**
      * UsageCount
      * @description How many times one kind of event happened.
@@ -5163,6 +5281,50 @@ export interface operations {
       };
     };
   };
+  find_logo_colors: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_find_logo_colors"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LogoColorsRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   get_brand: {
     parameters: {
       query?: never;
@@ -5370,6 +5532,48 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["BrandLogoResult"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  get_brand_logo_colors: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        brand_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LogoColorsRead"];
         };
       };
       /** @description The request is not valid; `error.details` names the problems. */

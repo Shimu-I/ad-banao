@@ -41,6 +41,28 @@ The tests are in backend/tests/unit/test_palette.py, which is in the baseline un
 | UT-PAL-004 | Occasion and brand | P5 | Eid with a red and a blue brand; any brand with gold | ground of Eid, different accents; hue within 15 degrees of the occasion | P1 |
 | UT-PAL-005 | Wrong input | P5 | no swatches, 6, "#fff", "red"; a body contrast of 7 | ValueError | P2 |
 
+## To approve: P5-06
+
+The tests are in backend/tests/unit/test_brand_profile.py, backend/tests/api/test_api_brand_profile.py, backend/tests/integration/test_brand_profile_storage.py and
+web/src/features/brands/profile.test.tsx, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-BRAND-001 | WhatsApp number | P5 | 01711-223344 in nine spellings (Bangla digits, 880, 00880, brackets); +44 and 0091 numbers; numbers too short, too long or without a clear country | +8801711223344; the same number as E.164; refused with what to type | P1 |
+| UT-BRAND-002 | Profile input cleaned and limited | P5 | padded texts, a trait and a phrase twice; vision 301, style 501, 4 traits, unknown trait or font pair, 21 phrases, phrase of 101, null lists | trimmed, merged, blank -> None; 422 for the rest | P1 |
+| UT-BRAND-003 | Font pairs | P5 | compare the API's list with the playbook | identical | P1 |
+| UT-BRAND-004 | Contacts of the brand are facts | P5 | AI text repeats the WhatsApp number, page and delivery area; another number; "Free delivery" that nobody entered | no finding; invented_contact; risky_claim | P1 |
+| UT-BRAND-005 | Colours of a logo | P5 | flat logo, clear ground, all clear, 8 stripes, two reds, a gradient, grey, palette, 1-bit, 16-bit and CMYK files | most common first, exact values; clear ground left out; none; 5 at most; one red; 1 to 5; all readable | P1 |
+| API-BRAND-006 | Save and change a profile | P5 | POST with every field, GET, list; POST name only; PATCH three fields | echoed, number as E.164; empty profile; only those fields change | P1 |
+| API-BRAND-007 | Refused profile values | P5 | one phrase in both word lists, also over two requests; rude word in each text; rude word in words_never; whatsapp "12345" | 422; 422 inappropriate_text; 200; 422 that names the field | P1 |
+| API-BRAND-008 | Palette | P5 | 3 main and 4 other colours, one of them twice | the first 5 different ones, main first | P1 |
+| API-BRAND-009 | Colours from the logo | P5 | file before saving; saved logo; no logo; text file; 63 px; another person's brand | same colours, nothing stored; 404; 422 not_an_image; 422 too_small; 404 | P1 |
+| IT-DB-012 | Rules of the profile in the database | P5 | store numbers that are not E.164; change each list; set the same list again | refused; updated_at rises; it stays | P1 |
+| IT-DB-013 | Migration 0054 | P5 | upgrade with a brand, downgrade, upgrade; the same name in capitals after each step | brand kept, profile empty; the name is refused each time | P1 |
+| IT-DB-014 | Profile in a backup | P5 | export and restore in another account; restore a damaged and an older backup | everything back; damaged parts left out, the rest kept | P1 |
+| UT-WEB-047 | Profile in the brand form | P5 | fill in everything; change three parts; a fourth trait; number refused by the server; word in both lists; a box cleared after only the logo was refused; texts one longer than the API allows; axe | all sent; only the changed parts sent; not possible; the box is marked; not sent; the clearing is sent; refused; 0 axe violations | P1 |
+| UT-WEB-048 | Colours in the brand form | P5 | take them from the saved logo, from a chosen file, from a clear one, when the server fails; five colours; no logo | they replace the old ones; a sentence says why not and the colours stay; no sixth; no button | P1 |
+
 ## Approved: change of UT-IMG-006, done with its code in P5-18
 
 | ID | Field | Current | Approved | Why |

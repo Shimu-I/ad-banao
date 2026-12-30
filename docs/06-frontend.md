@@ -93,6 +93,8 @@ Decision record: [ADR 0042](adr/0042-editor-reducer.md).
   Restoring and saving wait for the server, which can refuse a name.
 - `useSave` sends the fields, then the picture. When only the picture is refused, the next try changes the same record.
 - Zod schemas repeat the API's limits, and tests compare the text lengths with `openapi.json`. The price is sent as it was typed.
+- The brand form also holds the brand's profile (`BrandProfileFields.tsx`). Only the parts of it that changed are sent. `BrandColors.tsx` can take the colours
+  from the logo, also from one that is not saved yet; the person decides with Save.
 - `prepareForUpload` in `shared/lib/photoPrep.ts` makes a picture smaller only when it is over the upload limit.
 
 ### Gallery and ad page

@@ -345,3 +345,32 @@ def units_equal(a: str, b: str) -> bool:
     """True when two unit strings describe the same amount, e.g. "500g" and "0.5kg"."""
     first, second = parse_unit(a), parse_unit(b)
     return first.dimension == second.dimension and first.quantity == second.quantity
+
+
+_PHONE_PUNCTUATION = re.compile(r"[\s().\-\u2010-\u2015\u200b-\u200f\u202a-\u202e\u2060]")
+_E164 = re.compile(r"\+[1-9][0-9]{7,14}")
+_BANGLADESH_MOBILE = re.compile(r"(?:\+?8800?|0)(1[3-9][0-9]{8})")
+_BANGLADESH_MOBILE_START = re.compile(r"\+8800?1")
+
+
+def parse_whatsapp(value: str) -> str:
+    """Return a WhatsApp number in the international form E.164, such as "+8801711223344".
+
+    A mobile number of Bangladesh may come without its country code; any other number needs one.
+
+    Args:
+        value: The number as typed: Bangla digits, spaces, hyphens, dots and brackets are fine.
+
+    Raises:
+        NormalizationError: It is no complete number, or its country is not clear.
+    """
+    number = _PHONE_PUNCTUATION.sub("", value.translate(_BANGLA_DIGITS))
+    if number.startswith("00"):
+        number = "+" + number[2:]
+    if match := _BANGLADESH_MOBILE.fullmatch(number):
+        return "+880" + match.group(1)
+    if not _E164.fullmatch(number) or _BANGLADESH_MOBILE_START.match(number):
+        raise NormalizationError(
+            "Write the whole WhatsApp number, such as 01711-223344, or with + and the country code for another country."
+        )
+    return number

@@ -155,6 +155,12 @@ erDiagram
         jsonb fonts
         bigint logo_file_id FK "may be empty"
         text tone_notes "may be empty"
+        varchar(300) vision "may be empty"
+        varchar(500) style_text "may be empty"
+        varchar(40) type_pair "may be empty"
+        varchar(16) whatsapp "may be empty"
+        varchar(100) page_name "may be empty"
+        varchar(200) delivery_area "may be empty"
         uuid public_id UK
         timestamptz created_at
         timestamptz updated_at
@@ -384,10 +390,10 @@ erDiagram
 | `ad_events` | The steps of an ad, for product analytics | `ad_id` (cascade), `ad_version_id` (cascade), `event` (`created`, `edited`, `rewritten`, `background_painted`, `reverted`, `checked`, `approved`, `downloaded`, CHECK), `metadata` (JSON), `created_by` (set null), `occurred_at`; row-level security on PostgreSQL |
 | `workspaces` | The tenant: it owns brands, products and ads | `public_id`, `name`, `slug` (unique, random for now), `phone`, `default_locale`, `created_by` (set null), `archived_at`; row-level security on PostgreSQL |
 | `workspace_members` | Who may work in a workspace | `workspace_id`, `user_id` (together the key), `role` (`owner`, `editor`, `viewer`, CHECK), `joined_at`; row-level security on PostgreSQL |
-| `brands` | A seller's brand | `workspace_id`, `name` (unique among the active ones of a workspace, in any case), `fonts` (JSON), `logo_file_id`, `tone_notes`, `archived_at` |
+| `brands` | A seller's brand | `workspace_id`, `name` (unique among the active ones of a workspace, in any case), `logo_file_id`, `tone_notes`, `vision`, `style_text`, `type_pair` (an id of the playbook), `whatsapp` (E.164, CHECK), `page_name`, `delivery_area`, `fonts` (JSON, no ad uses it), `archived_at` ([ADR 0046](adr/0046-brand-profile.md)) |
 | `brand_colors` | A brand's colours | `brand_id`, `role` (`primary`, `secondary`, CHECK), `position` (together the key), `hex` (lower case, CHECK) |
-| `brand_traits` | Words for a brand's character (written from P5-06) | `brand_id`, `trait` (CHECK; together the key) |
-| `brand_word_rules` | Phrases its ads always or never use (written from P5-06) | `brand_id`, `kind` (`always`, `never`, CHECK), `phrase` (together the key) |
+| `brand_traits` | Up to three words for a brand's character | `brand_id`, `trait` (CHECK; together the key) |
+| `brand_word_rules` | Phrases its ads always or never use | `brand_id`, `kind` (`always`, `never`, CHECK), `phrase` (together the key) |
 | `currencies` | The currencies a price may be in; the rows come with the schema | `code` (key), `symbol`, `minor_units` |
 | `products` | One product's facts | `workspace_id`, `brand_id`, `name` (unique among the active ones of a brand, in any case), `description`, `price` (not negative, CHECK), `compare_at_price` (above the price, CHECK; `original_price` in the API), `currency` (BDT), `unit`, `archived_at` |
 | `product_images` | A product's pictures | `product_id`, `position` (together the key), `file_id`, `is_primary` (at most one: the original photo) |
@@ -476,6 +482,7 @@ Made by `make erd` from the first line of each file in `backend/alembic/versions
 | `0051` | Drop the account columns that the tables of P3-02 and P3-05 replaced (P3-11, ADR 0037) |
 | `0052` | Drop the brand and product columns that P3-03 to P3-05 replaced, and the workspace triggers (P3-11, ADR 0037) |
 | `0053` | Drop what ads copied from their versions, the old check reports and the old activity log (P3-11, ADR 0037) |
+| `0054` | What a brand stands for, how its ads look, its font pair, and how buyers reach it (P5-06, ADR 0046) |
 
 <!-- migrations:end -->
 

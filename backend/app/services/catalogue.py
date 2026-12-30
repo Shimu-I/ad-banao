@@ -29,6 +29,7 @@ from app.domain.images import (
     ImageRejected,
     inspect_image,
 )
+from app.domain.logo_colors import logo_colors
 from app.domain.normalize import price_pair_problem
 from app.domain.pagination import cut_page
 from app.domain.profile_checks import blocked_for, check_product
@@ -43,6 +44,7 @@ from app.schemas.profiles import (
     GeneratedCopyRead,
     GroundingIssueRead,
     ImageWarningRead,
+    LogoColorsRead,
     ProductCreate,
     ProductImageResult,
     ProductListQuery,
@@ -60,6 +62,7 @@ from app.services.workspaces import scope
 from app.storage import Storage
 
 BRAND_NAME_TAKEN = "A brand with this name already exists"
+NO_LOGO = "This brand has no logo"
 PRODUCT_NAME_TAKEN = "This brand already has a product with this name"
 BRAND_ARCHIVED = "Brand is archived; restore it first"
 PRODUCT_ARCHIVED = "Product is archived; restore it first"
@@ -108,8 +111,10 @@ class CatalogueService:
             workspace_id = scope(uow, user_id)
             if brands.name_taken(workspace_id, command.name):
                 raise ConflictError(BRAND_NAME_TAKEN)
-            reject_bad_words("brand details", command.name, command.tone_notes)
-            brand = brands.add(workspace_id, Brand(**command.model_dump()))
+            fields = command.model_dump()
+            _check_brand_words(fields)
+            _check_word_rules(command.words_always, command.words_never)
+            brand = brands.add(workspace_id, Brand(**fields))
             return _commit_brand(uow, brand, user_id, events.BRAND_CREATED)
 
     def list_brands(self, user_id: int, query: BrandListQuery) -> BrandPage:
@@ -130,11 +135,14 @@ class CatalogueService:
             return BrandRead.model_validate(_owned_brand(uow, scope(uow, user_id), brand_id))
 
     def update_brand(self, user_id: int, brand_id: int, command: BrandUpdate) -> BrandRead:
-        """Change a brand's name, colours, fonts or tone notes."""
+        """Change the fields of a brand that were sent."""
         with self._units() as uow:
             brand = _editable_brand(uow, scope(uow, user_id), brand_id, lock=True)
             changes = command.model_dump(exclude_unset=True)
-            reject_bad_words("brand details", changes.get("name"), changes.get("tone_notes"))
+            _check_brand_words(changes)
+            _check_word_rules(
+                changes.get("words_always", brand.words_always), changes.get("words_never", brand.words_never)
+            )
             name = _new_name(changes, brand.name)
             if name and BrandRepository(uow.session).name_taken(brand.workspace_id, name, exclude_id=brand.id):
                 raise ConflictError(BRAND_NAME_TAKEN)
@@ -163,7 +171,24 @@ class CatalogueService:
         """The brand's logo as stored."""
         with self._units() as uow:
             key = _owned_brand(uow, scope(uow, user_id), brand_id).logo_path
-        return stored_picture(self._storage, key, "This brand has no logo")
+        return stored_picture(self._storage, key, NO_LOGO)
+
+    def saved_logo_colors(self, user_id: int, brand_id: int) -> LogoColorsRead:
+        """The colours of the brand's stored logo."""
+        with self._units() as uow:
+            key = _owned_brand(uow, scope(uow, user_id), brand_id).logo_path
+        data = self._storage.get(key) if key else None
+        if data is None:
+            raise NotFoundError(NO_LOGO)
+        return self.picture_colors(data)
+
+    def picture_colors(self, data: bytes) -> LogoColorsRead:
+        """The colours of a logo that is only being chosen; nothing is stored."""
+        try:
+            inspect_image(data, min_side=MIN_SIDE_LOGO, reject_below=MIN_SIDE_LOGO)
+        except ImageRejected as exc:
+            raise image_error(exc) from exc
+        return LogoColorsRead(colors=[color.upper() for color in logo_colors(data)])
 
     def upload_logo(self, user_id: int, brand_id: int, data: bytes) -> BrandLogoResult:
         """Check a logo (size, kind, adult content), store it unchanged and put it on the brand."""
@@ -372,6 +397,20 @@ def _new_name(changes: dict[str, Any], current: str) -> str | None:
     """The name the changes give, when it differs from the current one by more than letter case."""
     name: str | None = changes.get("name")
     return name if name and name.lower() != current.lower() else None
+
+
+def _check_brand_words(fields: dict[str, Any]) -> None:
+    """Refuse rude words, but not in `words_never`: a brand may forbid exactly those."""
+    names = ("name", "tone_notes", "vision", "style_text", "page_name", "delivery_area", "words_always")
+    reject_bad_words("brand details", *(fields.get(name) for name in names))
+
+
+def _check_word_rules(always: list[str], never: list[str]) -> None:
+    """No ad can keep both rules when one phrase is in both lists."""
+    forbidden = {phrase.casefold() for phrase in never}
+    for phrase in always:
+        if phrase.casefold() in forbidden:
+            raise ValidationFailedError(f"{phrase!r} cannot be both a word to use and a word to avoid.")
 
 
 def _check_product_words(fields: dict[str, Any]) -> None:

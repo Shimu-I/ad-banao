@@ -47,6 +47,7 @@ BODIES = {
     "rewrite_ad_text": {"json": {"field": "headline"}},
     "generate_product_copy": {"json": {}},
     "upload_brand_logo": {"files": {"file": ("l.jpg", photo_bytes(), "image/jpeg")}},
+    "find_logo_colors": {"files": {"file": ("l.jpg", photo_bytes(), "image/jpeg")}},
     "upload_product_image": {"files": {"file": ("p.jpg", photo_bytes(), "image/jpeg")}},
     "restore_from_backup": {"files": {"file": ("b.zip", b"no zip", "application/zip")}},
 }

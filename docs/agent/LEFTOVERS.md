@@ -57,8 +57,7 @@ One block per finished task. Remove a line when it is done; name the task that w
 - Gemini answered 503 (overloaded) on the first run; Groq covered it after the fix. Transient; nothing to change.
 
 ## P5-02 Contacts in AI text (done 2026-12-29)
-- `Facts.contacts` is read by the checks, but nothing fills it yet: P5-06 adds the contact fields, passes them in `facts_from_product` and
-  decides whether the prompt names them. Until then a contact counts when it stands in the brand name or the product details.
+- Done in P5-06: `Facts.contacts` holds the WhatsApp number and page name of the brand. The prompt does not name them.
 - A link without `http` or `www.` that nobody entered ("other-shop.com") is not found by the check; it was so before P5-02 and no case asks for it.
   Owner: P6-01 (rule engine); needs a proposed case.
 
@@ -74,6 +73,13 @@ One block per finished task. Remove a line when it is done; name the task that w
 - The plan's Bangla button for "restock" had a typing mistake; the playbook says "এসেছে".
 - `banned_claims` has Bangla claims ("সেরা"), but `check_generated_text` finds only English ones. Owner: P6-03.
 - `/render/spec` still lists only "classic"; the archetypes come with P5-11.
+
+## P5-06 Brand profile (done 2026-12-30)
+- Vision, traits, style, font pair, and words to use or avoid are only stored. No ad follows them yet, not even "words to avoid". Owner: P5-10 (planner), which also
+  has to check its copy against `words_never`; P5-11 draws the font pair. The ads show the contact with P5-11 (slot `contact`).
+- `brands.fonts` and its API field have no use any more. Removing them changes the approved cases UT-SCH-002 and UT-SCH-005, so the team has to decide.
+- The API still takes 12 colours in each list (UT-SCH-002); only the form stops at five in all, and ads use the first five.
+- Edited existing tests, allowed by the user (2026-12-30, for P5 to P8): two migration tests assumed that the schema stops at 0053. No expected result changed.
 
 ## P5-05 Palette engine (done 2026-12-29)
 - The red of Victory Day becomes light, almost pink, on its green, because red and green are equally dark. Other colours need playbook version 2 (P8-15, point 4).
@@ -481,7 +487,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Two edits of existing tests, approved by the user (2026-12-25): the link to `currencies.code` is exempt from the 64-bit rule, and
   the REG-006 test lost its expected-failure mark. No expected result changed.
 - User decisions (2026-12-25): the newer of two rows with one name becomes "Name (2)"; an equal original price is refused.
-- `fonts` stays JSON: P5-06 replaces it with a font pair. P5-06 also confirms the eight brand traits.
+- Done in P5-06: a font pair (`type_pair`) and the eight brand traits, which the playbook uses too. `fonts` is still there, see P5-06.
 - Brands and products are locked while they are changed; uploads, archiving and restoring change one column and are not.
 - Approved rows without an ID are in P1-25-proposed-cases.md (P8-16); their tests carry existing IDs for now.
 

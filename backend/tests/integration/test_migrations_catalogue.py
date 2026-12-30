@@ -173,6 +173,9 @@ def test_values_the_new_rules_refuse_do_not_stop_the_migration(db_url):  # noqa:
     before = _old_rows(engine)[1]
 
     command.upgrade(config, LAST_WITH_OLD_COLUMNS)
+    command.downgrade(config, BEFORE)
+    assert [row[2:5] for row in _old_rows(engine)[1]] == [row[2:5] for row in before]
+    command.upgrade(config, "head")  # the models know the newest schema only
 
     with make_sessionmaker(engine)() as session:
         assert session.scalars(select(Brand)).one().primary_colors == ["#AABBCC", "#ABCDEF"]
@@ -180,8 +183,6 @@ def test_values_the_new_rules_refuse_do_not_stop_the_migration(db_url):  # noqa:
         assert (oil.original_price, jam.original_price, oil.currency) == (None, None, "XYZ")
         assert jam.specs == {"k" * 100: ["a", None]}
         assert session.scalar(select(func.count()).select_from(KnownCurrency)) == 6
-    command.downgrade(config, BEFORE)
-    assert [row[2:5] for row in _old_rows(engine)[1]] == [row[2:5] for row in before]
     engine.dispose()
 
 

@@ -44,7 +44,14 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Mapped, Mapper, attributes, column_property, mapped_column, relationship, synonym
 
 from app.db.ad_state import AD_STATE
-from app.db.catalogue_values import CLAIM_LENGTH, HEX_COLOR, SPEC_NAME_LENGTH, kept_claims
+from app.db.catalogue_values import (
+    CLAIM_LENGTH,
+    HEX_COLOR,
+    SPEC_NAME_LENGTH,
+    WHATSAPP_LENGTH,
+    WHATSAPP_NUMBER,
+    kept_claims,
+)
 from app.db.conventions import (
     BIG_ID,
     EMAIL_ADDRESS,
@@ -74,6 +81,7 @@ from app.domain.catalog import (
 )
 from app.domain.events import BY_ADMIN, AdEventKind, SubjectType
 from app.domain.jobs import MAX_ATTEMPTS, JobStatus
+from app.domain.palette import MAX_SWATCHES
 from app.domain.quotas import QuotaKind
 from app.domain.sessions import USER_AGENT_LENGTH
 
@@ -481,7 +489,7 @@ class _Archivable(ArchiveMixin):
 
 
 class Brand(PublicIdMixin, TimestampMixin, _Archivable, Base):
-    """A seller's brand: name, colours, fonts, logo and tone notes."""
+    """A seller's brand: its name and logo, how it looks and speaks, and how buyers reach it."""
 
     __tablename__ = "brands"
     __table_args__ = (
@@ -495,14 +503,21 @@ class Brand(PublicIdMixin, TimestampMixin, _Archivable, Base):
             postgresql_where=sa_text("archived_at IS NULL"),
             sqlite_where=sa_text("archived_at IS NULL"),
         ),
+        CheckConstraint(WHATSAPP_NUMBER, name="whatsapp"),
     )
 
     id: Mapped[PrimaryKey]
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="RESTRICT"))
     name: Mapped[str] = mapped_column(String(200), index=True)
-    fonts: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)
+    fonts: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)  # names as typed; ads use type_pair
     logo_file_id: Mapped[int | None] = mapped_column(BIG_ID, index=True)
-    tone_notes: Mapped[str | None] = mapped_column(Text)
+    tone_notes: Mapped[str | None] = mapped_column(Text)  # how it speaks
+    vision: Mapped[str | None] = mapped_column(String(300))  # what it stands for
+    style_text: Mapped[str | None] = mapped_column(String(500))  # how its ads look
+    type_pair: Mapped[str | None] = mapped_column(String(40))  # an id of the playbook; empty: the app chooses
+    whatsapp: Mapped[str | None] = mapped_column(String(WHATSAPP_LENGTH))  # E.164
+    page_name: Mapped[str | None] = mapped_column(String(100))
+    delivery_area: Mapped[str | None] = mapped_column(String(200))
 
     products: Mapped[list["Product"]] = relationship(
         back_populates="brand", primaryjoin="Brand.id == foreign(Product.brand_id)"
@@ -510,6 +525,8 @@ class Brand(PublicIdMixin, TimestampMixin, _Archivable, Base):
     colors: Mapped[list["BrandColor"]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True, order_by="BrandColor.position"
     )
+    trait_rows: Mapped[list["BrandTraitRow"]] = relationship(cascade="all, delete-orphan", passive_deletes=True)
+    word_rules: Mapped[list["BrandWordRule"]] = relationship(cascade="all, delete-orphan", passive_deletes=True)
     logo_file: Mapped["File | None"] = relationship(primaryjoin="File.id == foreign(Brand.logo_file_id)")
 
     @property
@@ -534,6 +551,51 @@ class Brand(PublicIdMixin, TimestampMixin, _Archivable, Base):
     @secondary_colors.setter
     def secondary_colors(self, values: list[str]) -> None:
         self._set_colors(ColorRole.SECONDARY, values)
+
+    @property
+    def palette(self) -> list[str]:
+        """The swatches an ad's colours are made from: the first five colours, the main ones before the others."""
+        return list(dict.fromkeys(self.primary_colors + self.secondary_colors))[:MAX_SWATCHES]
+
+    @property
+    def traits(self) -> list[BrandTrait]:
+        """The words for the brand's character, always in the order of `BrandTrait`."""
+        chosen = {row.trait for row in self.trait_rows}
+        return [trait for trait in BrandTrait if trait in chosen]
+
+    @traits.setter
+    def traits(self, values: list[BrandTrait]) -> None:
+        if set(values) != set(self.traits):
+            self.trait_rows = [BrandTraitRow(trait=BrandTrait(value).value) for value in dict.fromkeys(values)]
+            _touch(self)
+
+    @property
+    def words_always(self) -> list[str]:
+        """Phrases that belong in its ads, by the alphabet."""
+        return self._phrases(WordRule.ALWAYS)
+
+    @words_always.setter
+    def words_always(self, values: list[str]) -> None:
+        self._set_phrases(WordRule.ALWAYS, values)
+
+    @property
+    def words_never(self) -> list[str]:
+        """Phrases that its ads must not use, by the alphabet."""
+        return self._phrases(WordRule.NEVER)
+
+    @words_never.setter
+    def words_never(self, values: list[str]) -> None:
+        self._set_phrases(WordRule.NEVER, values)
+
+    def _phrases(self, kind: WordRule) -> list[str]:
+        return sorted((rule.phrase for rule in self.word_rules if rule.kind == kind), key=lambda p: (p.casefold(), p))
+
+    def _set_phrases(self, kind: WordRule, values: list[str]) -> None:
+        if set(values) == set(self._phrases(kind)):
+            return
+        others = [rule for rule in self.word_rules if rule.kind != kind]
+        self.word_rules = others + [BrandWordRule(kind=kind.value, phrase=value) for value in dict.fromkeys(values)]
+        _touch(self)
 
     def _colors_of(self, role: ColorRole) -> list[str]:
         return [color.hex.upper() for color in self.colors if color.role == role]
@@ -560,7 +622,7 @@ class BrandColor(Base):
 
 
 class BrandTraitRow(Base):
-    """One word for the brand's character. Written by P5-06."""
+    """One word for the brand's character."""
 
     __tablename__ = "brand_traits"
     __table_args__ = (_one_of("trait", BrandTrait),)
@@ -570,7 +632,7 @@ class BrandTraitRow(Base):
 
 
 class BrandWordRule(Base):
-    """A phrase the brand's ads always or never use. Written by P5-06."""
+    """A phrase the brand's ads always or never use."""
 
     __tablename__ = "brand_word_rules"
     __table_args__ = (_one_of("kind", WordRule),)

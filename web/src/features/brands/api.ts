@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery } from "@tanstack/react-query";
 
 import { API_BASE, client, unwrap } from "@/shared/api/client";
 import { useArchive, useRestore, useSave } from "@/shared/api/collection";
@@ -13,8 +13,9 @@ type Schemas = components["schemas"];
 /** A brand of the signed-in person. */
 export type Brand = Schemas["BrandRead"];
 
-/** The fields the form sends; the fonts are not among them, so a change leaves them alone. */
-export type BrandBody = Omit<Schemas["BrandCreate"], "fonts">;
+/** The fields the form sends. A part of the profile that did not change is left out; the old list of fonts always is. */
+export type BrandBody = Pick<Schemas["BrandCreate"], "name" | "primary_colors" | "secondary_colors" | "tone_notes"> &
+  Partial<Omit<Schemas["BrandCreate"], "fonts">>;
 
 const PATH = "/api/v1/brands/{brand_id}";
 const at = (brand_id: number) => ({ params: { path: { brand_id } } });
@@ -49,6 +50,18 @@ export const useSaveBrand = (brand: Brand | null) =>
       const file = await prepareForUpload(picture);
       const { brand: row, warnings } = await unwrap(client.POST(`${PATH}/logo`, { ...at(id), ...fileBody(file) }));
       return { row, warnings };
+    },
+  });
+
+/** Finds up to 5 colours in a logo: the file that was just chosen, else the one the brand has. */
+export const useLogoColors = (brand: Brand | null) =>
+  useMutation({
+    mutationFn: async (picked: File | null): Promise<string[]> => {
+      if (!picked && !brand?.logo_path) return [];
+      const found = picked
+        ? client.POST("/api/v1/brands/logo-colors", fileBody(await prepareForUpload(picked)))
+        : client.GET(`${PATH}/logo/colors`, at(brand?.id ?? 0));
+      return (await unwrap(found)).colors;
     },
   });
 

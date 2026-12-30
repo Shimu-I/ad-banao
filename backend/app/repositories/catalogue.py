@@ -25,8 +25,9 @@ from app.repositories.base import TenantRepository
 
 
 def brand_details() -> list[ORMOption]:
-    """Load the colours and logo together with the brands."""
-    return [selectinload(Brand.colors), joinedload(Brand.logo_file)]
+    """Load the colours, traits, word rules and logo together with the brands."""
+    lists = (Brand.colors, Brand.trait_rows, Brand.word_rules)
+    return [*(selectinload(one) for one in lists), joinedload(Brand.logo_file)]
 
 
 def product_details() -> list[ORMOption]:

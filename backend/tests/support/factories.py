@@ -212,6 +212,12 @@ class BrandFactory(ModelFactory[Brand]):
     __model__ = Brand
     fonts: ClassVar[list[str]] = []
     tone_notes = None
+    vision = None
+    style_text = None
+    type_pair = None
+    whatsapp = None
+    page_name = None
+    delivery_area = None
     archived_at = None
 
     @classmethod

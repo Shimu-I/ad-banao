@@ -8,7 +8,7 @@ abbreviations except id, url, api, ai, db).
 | Term | Meaning |
 | --- | --- |
 | Seller | The person who makes ads for their own products (the main user) |
-| Brand | A seller's brand: name, colours, fonts, logo, tone notes. Owned by one user |
+| Brand | A seller's brand: name, logo, colours and profile. Owned by one user |
 | Product | One product of a brand, with its facts and its original photo |
 | Facts | What the seller entered about a product: name, price, original price, unit, key features, specs, allowed claims. The only source AI text may use |
 | Original photo | The uploaded product photo, kept byte for byte and identified by its SHA-256. Never changed by AI |
@@ -46,7 +46,9 @@ abbreviations except id, url, api, ai, db).
 | Slot | The place of one piece in a layout: photo, logo, badge, headline, tagline, price, button, contact |
 | Look | An overall style with its own colours and font pairs, such as "clean and minimal" |
 | Occasion | A festival or season with its colours, such as Eid |
-| Swatch | One colour a palette is made from, as #rrggbb |
+| Brand profile | What a brand stands for (vision), its traits, style, font pair, words to use and to avoid, and its contact |
+| Trait | One of eight words for a brand's character, such as "premium"; a brand has up to three |
+| Swatch | One colour a palette is made from, as #rrggbb. A brand's swatches are its first five colours |
 | Palette | The colours of an ad by role: background, surface, text, accent and on-accent (words on the accent) |
 | Type pair | The fonts of the headline and of the other text, in Latin and Bangla letters |
 

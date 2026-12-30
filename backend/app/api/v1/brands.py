@@ -13,7 +13,15 @@ from app.api.v1.deps import Catalogue, SignedIn, Verified
 from app.api.v1.limits import by_user, limit
 from app.db.models import User
 from app.domain.rate_limits import AI
-from app.schemas.profiles import BrandCreate, BrandListQuery, BrandLogoResult, BrandPage, BrandRead, BrandUpdate
+from app.schemas.profiles import (
+    BrandCreate,
+    BrandListQuery,
+    BrandLogoResult,
+    BrandPage,
+    BrandRead,
+    BrandUpdate,
+    LogoColorsRead,
+)
 
 router = APIRouter(prefix="/brands", tags=["brands"])
 
@@ -36,6 +44,12 @@ def list_brands(query: Annotated[BrandListQuery, Query()], catalogue: Catalogue,
     return catalogue.list_brands(user.id, query)
 
 
+@router.post("/logo-colors", operation_id="find_logo_colors", response_model=LogoColorsRead)
+def find_logo_colors(catalogue: Catalogue, file: UploadFile = File(...), user: User = Verified) -> LogoColorsRead:
+    """Find up to 5 colours in a logo that is not saved yet; nothing is stored."""
+    return catalogue.picture_colors(read_upload(file))
+
+
 @router.get("/{brand_id}", operation_id="get_brand", response_model=BrandRead)
 def get_brand(brand_id: PathId, catalogue: Catalogue, user: User = SignedIn) -> BrandRead:
     """Return one of the signed-in user's brands."""
@@ -44,7 +58,7 @@ def get_brand(brand_id: PathId, catalogue: Catalogue, user: User = SignedIn) -> 
 
 @router.patch("/{brand_id}", operation_id="update_brand", response_model=BrandRead)
 def update_brand(brand_id: PathId, payload: BrandUpdate, catalogue: Catalogue, user: User = SignedIn) -> BrandRead:
-    """Change a brand's name, colours, fonts or tone notes."""
+    """Change the fields of a brand that are sent."""
     return catalogue.update_brand(user.id, brand_id, payload)
 
 
@@ -69,6 +83,12 @@ def get_logo(brand_id: PathId, catalogue: Catalogue, user: User = SignedIn) -> R
     """Return the brand's logo image."""
     picture = catalogue.brand_logo(user.id, brand_id)
     return picture_response(picture)
+
+
+@router.get("/{brand_id}/logo/colors", operation_id="get_brand_logo_colors", response_model=LogoColorsRead)
+def get_logo_colors(brand_id: PathId, catalogue: Catalogue, user: User = SignedIn) -> LogoColorsRead:
+    """Find up to 5 colours in the brand's saved logo."""
+    return catalogue.saved_logo_colors(user.id, brand_id)
 
 
 @router.post(

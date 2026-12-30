@@ -11,6 +11,14 @@ SPEC_NAME_LENGTH = 100
 HEX_COLOR = "length(hex) = 7 AND substr(hex, 1, 1) = '#' AND ltrim(substr(hex, 2), '0123456789abcdef') = ''"
 """The CHECK '^#[0-9a-f]{6}$' in words both databases know: SQLite has no regular expressions."""
 
+WHATSAPP_LENGTH = 16
+
+WHATSAPP_NUMBER = (
+    "length(whatsapp) BETWEEN 9 AND 16 AND substr(whatsapp, 1, 1) = '+' AND substr(whatsapp, 2, 1) <> '0' "
+    "AND ltrim(substr(whatsapp, 2), '0123456789') = ''"
+)
+"""The CHECK for a number in the form E.164, such as +8801711223344; an empty column passes."""
+
 CURRENCIES = (("BDT", "৳", 2), ("USD", "$", 2), ("EUR", "€", 2), ("GBP", "£", 2), ("INR", "₹", 2))
 """Code, symbol and decimals of each currency. A new one also needs a migration that adds its row."""
 

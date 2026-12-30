@@ -85,7 +85,7 @@ names its `operation_id` (snake_case, unique); the generated web client uses the
 | Me | `GET`/`PATCH /users/me`, `POST`/`GET`/`DELETE /users/me/avatar`, `POST /users/me/password`, `GET /users/me/export` (backup ZIP), `POST /users/me/import` (add a backup's work, ads come back as drafts), `POST /users/me/delete` (password required; 409 for the only active admin) |
 | Notifications | `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all` (own notices only) |
 | Reports | `POST /reports` (a problem report; 10 a day) |
-| Brands | `POST`/`GET /brands`, `GET`/`PATCH /brands/{id}`, `POST /brands/{id}/archive`, `/restore`, `GET`/`POST /brands/{id}/logo` |
+| Brands | `POST`/`GET /brands`, `GET`/`PATCH /brands/{id}`, `POST /brands/{id}/archive`, `/restore`, `GET`/`POST /brands/{id}/logo`, `GET /brands/{id}/logo/colors` and `POST /brands/logo-colors` (up to 5 colours of the saved logo, or of a file that is not stored) |
 | Products | `POST`/`GET /products`, `GET`/`PATCH /products/{id}`, archive, restore, `POST /products/{id}/image`, `GET /products/{id}/photo`, `GET /products/{id}/readiness`, `POST /products/{id}/generate-copy` |
 | Ads | `POST /products/{id}/ads`, `GET /ads`, `GET`/`PATCH /ads/{id}`, `GET /ads/{id}/image`, `POST /ads/{id}/rewrite` |
 | Render | `GET /render/spec` (sizes, arrangements with their slots in percent, colour sets, backgrounds, fonts, limits; no sign-in; `ETag` and 304), `GET /render/background?key=` (a small copy, for choosing), `POST /render/preview` (`ad_id` and the changes of `PATCH /ads/{id}`: a PNG of at most 600 pixels, nothing is stored; 150 in 5 minutes per person) ([ADR 0041](adr/0041-render-spec-and-server-previews.md)) |

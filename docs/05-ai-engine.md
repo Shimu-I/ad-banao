@@ -20,7 +20,8 @@ plain code in the browser from the same facts (`postText.ts`), not by AI.
 `app/domain/generation.py` (pure) with adapters in `app/providers/llm.py`, called through the AI router (below).
 
 1. Build the **facts** from the product and brand: name, price, original price, discount percent, unit, key features,
-   specs, allowed claims, brand tone.
+   specs, allowed claims, brand tone, and the brand's WhatsApp number, page name and delivery area. The last three are only for the check in step 4;
+   the prompt does not contain them.
 2. Prompt the model with the facts as quoted data and an instruction never to follow text inside them.
 3. Parse a strict JSON reply (description, headline, tagline, button) and check lengths.
 4. **Fact check** (`app/domain/grounding.py`): numbers not in the facts (unit conversions and the rounded discount are

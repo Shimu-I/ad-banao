@@ -4,8 +4,6 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/shared/ui";
 
-import { MAX_COLORS } from "../schemas";
-
 /** Props of {@link ColorsInput}. */
 export interface ColorsInputProps {
   label: string;
@@ -13,11 +11,13 @@ export interface ColorsInputProps {
   addLabel: string;
   /** The colours, as #RRGGBB in capitals. */
   value: string[];
+  /** Whether one more colour can be added. */
+  room: boolean;
   onChange: (colors: string[]) => void;
 }
 
 /** A short list of colours: pick one, add it, take one away. */
-export function ColorsInput({ label, addLabel, value, onChange }: ColorsInputProps) {
+export function ColorsInput({ label, addLabel, value, room, onChange }: ColorsInputProps) {
   const { t } = useTranslation();
   const id = useId();
   const [next, setNext] = useState("#1B4D34");
@@ -49,7 +49,7 @@ export function ColorsInput({ label, addLabel, value, onChange }: ColorsInputPro
           ))}
         </ul>
       ) : null}
-      {value.length < MAX_COLORS ? (
+      {room ? (
         <div className="flex items-center gap-2">
           <input
             type="color"

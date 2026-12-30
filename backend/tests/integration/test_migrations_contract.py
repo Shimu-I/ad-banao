@@ -111,7 +111,7 @@ def test_the_old_columns_and_tables_go_and_everything_else_stays(filled):
     config, engine = filled
     before, triggers = _schema(engine), _triggers(engine)
 
-    command.upgrade(config, "head")
+    command.upgrade(config, "0053")
 
     after = _schema(engine)
     assert set(before) - set(after) == GONE_TABLES
@@ -125,6 +125,7 @@ def test_the_old_columns_and_tables_go_and_everything_else_stays(filled):
         assert made_of["checks"] == before[table]["checks"], table
     assert after["ads"]["columns"]["current_version_id"][1] is False
 
+    command.upgrade(config, "head")  # the models know the newest schema only
     with make_sessionmaker(engine)() as session:
         user, brand, ad = session.get_one(User, 1), session.get_one(Brand, 1), session.get_one(Ad, 1)
         assert (user.password_hash, user.email) == ("new-hash", "rina@example.com")

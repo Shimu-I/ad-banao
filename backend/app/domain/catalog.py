@@ -91,8 +91,19 @@ class BrandTrait(StrEnum):
     CALM = "calm"
 
 
+class TypePairId(StrEnum):
+    """The pairs of fonts a brand can choose from; the playbook (app/ai/playbook) says what each one looks like."""
+
+    CLEAR = "clear"
+    WARM = "warm"
+    STRONG = "strong"
+    PUNCHY = "punchy"
+    LIGHT = "light"
+    SOFT = "soft"
+
+
 class WordRule(StrEnum):
-    """Whether a phrase must be in a brand's ads or must stay out of them (P5-06)."""
+    """Whether a phrase must be in a brand's ads or must stay out of them (P5-10)."""
 
     ALWAYS = "always"
     NEVER = "never"

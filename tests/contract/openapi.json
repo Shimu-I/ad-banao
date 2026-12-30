@@ -1460,6 +1460,20 @@
         "title": "BackgroundSpec",
         "type": "object"
       },
+      "Body_find_logo_colors": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_find_logo_colors",
+        "type": "object"
+      },
       "Body_restore_from_backup": {
         "properties": {
           "file": {
@@ -1520,6 +1534,18 @@
         "additionalProperties": false,
         "description": "The brand creation form.",
         "properties": {
+          "delivery_area": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Area"
+          },
           "fonts": {
             "items": {
               "type": "string"
@@ -1532,6 +1558,18 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "page_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Name"
           },
           "primary_colors": {
             "items": {
@@ -1547,6 +1585,18 @@
             "title": "Secondary Colors",
             "type": "array"
           },
+          "style_text": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style Text"
+          },
           "tone_notes": {
             "anyOf": [
               {
@@ -1558,6 +1608,61 @@
               }
             ],
             "title": "Tone Notes"
+          },
+          "traits": {
+            "items": {
+              "$ref": "#/components/schemas/BrandTrait"
+            },
+            "title": "Traits",
+            "type": "array"
+          },
+          "type_pair": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TypePairId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vision": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vision"
+          },
+          "whatsapp": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp"
+          },
+          "words_always": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Words Always",
+            "type": "array"
+          },
+          "words_never": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Words Never",
+            "type": "array"
           }
         },
         "required": [
@@ -1618,12 +1723,23 @@
         "type": "object"
       },
       "BrandRead": {
-        "description": "A brand as the API returns it.",
+        "description": "A brand as the API returns it; `palette` is made from its colours: the first five, the main ones first.",
         "properties": {
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "delivery_area": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Area"
           },
           "fonts": {
             "items": {
@@ -1655,6 +1771,24 @@
             "title": "Name",
             "type": "string"
           },
+          "page_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Name"
+          },
+          "palette": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Palette",
+            "type": "array"
+          },
           "primary_colors": {
             "items": {
               "type": "string"
@@ -1669,6 +1803,17 @@
             "title": "Secondary Colors",
             "type": "array"
           },
+          "style_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style Text"
+          },
           "tone_notes": {
             "anyOf": [
               {
@@ -1680,10 +1825,63 @@
             ],
             "title": "Tone Notes"
           },
+          "traits": {
+            "items": {
+              "$ref": "#/components/schemas/BrandTrait"
+            },
+            "title": "Traits",
+            "type": "array"
+          },
+          "type_pair": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TypePairId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "vision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vision"
+          },
+          "whatsapp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp"
+          },
+          "words_always": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Words Always",
+            "type": "array"
+          },
+          "words_never": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Words Never",
+            "type": "array"
           }
         },
         "required": [
@@ -1691,9 +1889,19 @@
           "name",
           "primary_colors",
           "secondary_colors",
+          "palette",
           "fonts",
+          "type_pair",
           "logo_path",
           "tone_notes",
+          "vision",
+          "style_text",
+          "traits",
+          "words_always",
+          "words_never",
+          "whatsapp",
+          "page_name",
+          "delivery_area",
           "is_archived",
           "created_at",
           "updated_at"
@@ -1701,10 +1909,37 @@
         "title": "BrandRead",
         "type": "object"
       },
+      "BrandTrait": {
+        "description": "A word for a brand's character; the ad's words and look follow it (P5-06).",
+        "enum": [
+          "friendly",
+          "premium",
+          "playful",
+          "trustworthy",
+          "traditional",
+          "modern",
+          "bold",
+          "calm"
+        ],
+        "title": "BrandTrait",
+        "type": "string"
+      },
       "BrandUpdate": {
         "additionalProperties": false,
         "description": "Only fields that are sent are changed.",
         "properties": {
+          "delivery_area": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Area"
+          },
           "fonts": {
             "anyOf": [
               {
@@ -1729,6 +1964,18 @@
               }
             ],
             "title": "Name"
+          },
+          "page_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Name"
           },
           "primary_colors": {
             "anyOf": [
@@ -1758,6 +2005,18 @@
             ],
             "title": "Secondary Colors"
           },
+          "style_text": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Style Text"
+          },
           "tone_notes": {
             "anyOf": [
               {
@@ -1769,6 +2028,82 @@
               }
             ],
             "title": "Tone Notes"
+          },
+          "traits": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BrandTrait"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traits"
+          },
+          "type_pair": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TypePairId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vision": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vision"
+          },
+          "whatsapp": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Whatsapp"
+          },
+          "words_always": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words Always"
+          },
+          "words_never": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words Never"
           }
         },
         "title": "BrandUpdate",
@@ -2657,6 +2992,23 @@
           "password"
         ],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "LogoColorsRead": {
+        "description": "The colours found in a logo, the most common first; empty when all of it is transparent.",
+        "properties": {
+          "colors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Colors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "colors"
+        ],
+        "title": "LogoColorsRead",
         "type": "object"
       },
       "MessageRead": {
@@ -4136,6 +4488,19 @@
         ],
         "title": "TopUser",
         "type": "object"
+      },
+      "TypePairId": {
+        "description": "The pairs of fonts a brand can choose from; the playbook (app/ai/playbook) says what each one looks like.",
+        "enum": [
+          "clear",
+          "warm",
+          "strong",
+          "punchy",
+          "light",
+          "soft"
+        ],
+        "title": "TypePairId",
+        "type": "string"
       },
       "UsageCount": {
         "description": "How many times one kind of event happened.",
@@ -8165,6 +8530,76 @@
         ]
       }
     },
+    "/api/v1/brands/logo-colors": {
+      "post": {
+        "description": "Find up to 5 colours in a logo that is not saved yet; nothing is stored.",
+        "operationId": "find_logo_colors",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_find_logo_colors"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoColorsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Find Logo Colors",
+        "tags": [
+          "brands"
+        ]
+      }
+    },
     "/api/v1/brands/{brand_id}": {
       "get": {
         "description": "Return one of the signed-in user's brands.",
@@ -8236,7 +8671,7 @@
         ]
       },
       "patch": {
-        "description": "Change a brand's name, colours, fonts or tone notes.",
+        "description": "Change the fields of a brand that are sent.",
         "operationId": "update_brand",
         "parameters": [
           {
@@ -8556,6 +8991,77 @@
           }
         },
         "summary": "Upload Logo",
+        "tags": [
+          "brands"
+        ]
+      }
+    },
+    "/api/v1/brands/{brand_id}/logo/colors": {
+      "get": {
+        "description": "Find up to 5 colours in the brand's saved logo.",
+        "operationId": "get_brand_logo_colors",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brand_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Brand Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoColorsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Get Logo Colors",
         "tags": [
           "brands"
         ]

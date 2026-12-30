@@ -17,6 +17,7 @@ from decimal import ROUND_DOWN, Decimal, InvalidOperation
 from functools import partial
 from typing import Any
 
+from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -40,7 +41,7 @@ from app.repositories import (
     UserRepository,
     WorkspaceRepository,
 )
-from app.schemas.profiles import normalize_hex_color
+from app.schemas.profiles import BrandUpdate, normalize_hex_color
 from app.services.ad_versions import VersionContent, add_version
 from app.services.files import KIND_OF_FOLDER, StorageService, StoredImage, register
 from app.services.uow import UnitOfWork
@@ -53,6 +54,18 @@ VERSION = 1
 JSON_NAME = "adbanao-backup.json"
 FILE_KEY = re.compile(r"^(avatars|brands|products|backgrounds|ads)/[0-9a-f]{64}\.(jpg|png|webp)$")
 SCENE_KEYS = ("photo_key", "logo_key", "background")
+BRAND_PROFILE = (
+    "vision",
+    "style_text",
+    "traits",
+    "type_pair",
+    "words_always",
+    "words_never",
+    "whatsapp",
+    "page_name",
+    "delivery_area",
+)
+"""Fields of a brand that go into the backup as they are and come back through the checks of its form."""
 
 
 def _scene_files(scene: dict[str, Any] | None) -> list[str]:
@@ -99,6 +112,7 @@ def backup_document(owned: OwnedRows) -> dict[str, Any]:
                 "fonts": b.fonts,
                 "logo_key": b.logo_path,
                 "tone_notes": b.tone_notes,
+                **{name: getattr(b, name) for name in BRAND_PROFILE},
                 "is_archived": b.is_archived,
             }
             for b in owned.brands
@@ -198,6 +212,15 @@ def _colors(value: object) -> list[str]:
         with suppress(ValueError):
             found.append(normalize_hex_color(item))
     return list(dict.fromkeys(found))
+
+
+def _brand_profile(item: dict[str, Any]) -> dict[str, Any]:
+    """The parts of a brand's profile that its form would accept; a damaged one is left out, the rest stays."""
+    kept: dict[str, Any] = {}
+    for name in (name for name in BRAND_PROFILE if name in item):
+        with suppress(ValidationError):
+            kept[name] = getattr(BrandUpdate.model_validate({name: item[name]}), name)
+    return kept
 
 
 def _specs(value: object) -> dict[str, Any]:
@@ -328,6 +351,7 @@ def _add_contents(
             fonts=_strings(item.get("fonts")),
             logo_file=pictures.file(item.get("logo_key")),
             tone_notes=_text(item.get("tone_notes"), 5000),
+            **_brand_profile(item),
             is_archived=archived,
         )
         session.add(brand)

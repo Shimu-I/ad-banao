@@ -267,6 +267,38 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_brand_profile.py`
+
+**What it checks:** The brand profile without a database: WhatsApp numbers, limits of the form, font pairs, contacts as facts, and the colours of a logo.
+
+**Tests:** 14 test functions. **Case IDs:** none yet (proposed: UT-BRAND-001..005).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_brand_profile.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_brand_profile.py::test_every_way_to_write_a_mobile_number_gives_the_same_number" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_every_way_to_write_a_mobile_number_gives_the_same_number`: Every way to write a mobile number gives the same number
+- `test_a_number_of_another_country_needs_its_code`: A number of another country needs its code
+- `test_a_number_that_is_not_whole_is_refused`: A number that is not whole is refused
+- `test_the_form_cleans_what_is_typed`: The form cleans what is typed
+- `test_the_form_refuses_what_does_not_fit`: The form refuses what does not fit
+- `test_the_font_pairs_are_those_of_the_playbook`: The font pairs are those of the playbook
+- `test_words_may_repeat_the_contacts_of_the_brand`: Words may repeat the contacts of the brand
+- `test_other_contacts_and_promises_are_still_refused`: Other contacts and promises are still refused
+- `test_the_colours_come_with_the_most_common_first`: The colours come with the most common first
+- `test_a_clear_ground_is_no_colour`: A clear ground is no colour
+- `test_there_are_at_most_five_and_no_two_look_alike`: There are at most five and no two look alike
+- `test_a_photo_like_logo_gives_a_few_colours_too`: A photo like logo gives a few colours too
+- `test_every_kind_of_accepted_picture_can_be_read`: Every kind of accepted picture can be read
+- `test_the_colours_of_a_cmyk_jpeg_are_read`: The colours of a cmyk jpeg are read
+
+</details>
+
 #### `backend/tests/unit/test_check_commit_msg.py`
 
 **What it checks:** scripts/check_commit_msg.py: commit subjects must be Conventional Commits with a task id; checks hook, PR title and commit range modes.
@@ -1759,6 +1791,35 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 
 </details>
 
+#### `backend/tests/api/test_api_brand_profile.py`
+
+**What it checks:** The brand profile over HTTP: saved, changed and refused values, the palette, and the colours of a logo.
+
+**Tests:** 11 test functions. **Case IDs:** none yet (proposed: API-BRAND-006..009).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_brand_profile.py -v
+.venv/bin/python -m pytest "backend/tests/api/test_api_brand_profile.py::test_a_profile_is_saved_and_read_back" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_profile_is_saved_and_read_back`: A profile is saved and read back
+- `test_a_brand_without_a_profile_has_an_empty_one`: A brand without a profile has an empty one
+- `test_a_change_touches_only_what_was_sent`: A change touches only what was sent
+- `test_the_palette_is_the_first_five_colours`: The palette is the first five colours
+- `test_a_phrase_cannot_be_wanted_and_forbidden`: A phrase cannot be wanted and forbidden
+- `test_rude_words_are_refused`: Rude words are refused
+- `test_a_brand_may_forbid_a_rude_word`: A brand may forbid a rude word
+- `test_a_wrong_number_names_its_field`: A wrong number names its field
+- `test_the_colours_of_a_logo_before_and_after_it_is_saved`: The colours of a logo before and after it is saved
+- `test_a_file_that_is_no_logo_has_no_colours`: A file that is no logo has no colours
+- `test_another_persons_logo_is_not_found`: Another persons logo is not found
+
+</details>
+
 #### `backend/tests/api/test_api_catalogue.py`
 
 **What it checks:** Brands and products over HTTP: unique brand names, archived brands, logo size, price echo as text, invalid values and rude words refused, photos kept byte for byte, duplicate photos flagged, readiness, and AI or basic ad copy.
@@ -2226,6 +2287,29 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_running_again_updates_and_does_not_duplicate`: Running again updates and does not duplicate (IT-ADMIN-001)
 - `test_promotes_an_existing_user`: Promotes an existing user (IT-ADMIN-001)
 - `test_missing_or_short_settings_do_nothing`: Missing or short settings do nothing (3 cases; IT-ADMIN-001)
+
+</details>
+
+#### `backend/tests/integration/test_brand_profile_storage.py`
+
+**What it checks:** The brand profile in the database: its rules, migration 0054 both ways, and the profile in a backup.
+
+**Tests:** 5 test functions. **Case IDs:** none yet (proposed: IT-DB-012..014).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_brand_profile_storage.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_brand_profile_storage.py::test_the_database_refuses_a_number_that_is_not_international" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_database_refuses_a_number_that_is_not_international`: The database refuses a number that is not international
+- `test_a_changed_list_is_a_change_of_the_brand`: A changed list is a change of the brand
+- `test_the_migration_keeps_brands_and_their_rules_both_ways`: The migration keeps brands and their rules both ways
+- `test_a_backup_brings_the_profile_back`: A backup brings the profile back
+- `test_a_damaged_or_older_backup_keeps_what_is_right`: A damaged or older backup keeps what is right
 
 </details>
 
@@ -3305,6 +3389,32 @@ npx vitest run src/features/brands/brands.test.tsx
 - hides an archived brand at once, and brings it back when the server refuses
 - restores a brand, unless another one took its name
 - %s is as long as the API allows
+
+</details>
+
+#### `web/src/features/brands/profile.test.tsx`
+
+**What it checks:** The brand profile in the form: what is sent, what is refused, and the colours taken from the logo.
+
+**Tests:** 8 test functions. **Case IDs:** none yet (proposed: UT-WEB-047, UT-WEB-048).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/brands/profile.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- saves everything that was filled in
+- shows what is saved, and sends only the parts of the profile that changed
+- clears a box that was saved while the logo was refused
+- lets a person choose three traits and no more
+- marks the number the server refused, and a word that is in both lists
+- come from the saved logo, or from the one just chosen
+- are five in all, and a brand without a logo has nothing to take them from
+- %s is as long as the API allows (5 cases)
 
 </details>
 

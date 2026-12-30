@@ -84,7 +84,8 @@ class Facts:
     brand_name: str = ""
     tone_notes: str = ""
     contacts: tuple[str, ...] = ()
-    """Phone numbers, links and email addresses the user entered for the ad."""
+    """Phone numbers, links, page names and email addresses the user entered for the ad."""
+    delivery_area: str = ""
 
     @property
     def discount_percent(self) -> Decimal | None:
@@ -96,6 +97,7 @@ class Facts:
     def source_text(self) -> str:
         """Everything the user typed, one entry per line. Claims, numbers and contacts must appear here."""
         parts = [self.name, self.unit or "", self.brand_name, *self.key_features, *self.allowed_claims, *self.contacts]
+        parts.append(self.delivery_area)
         parts += [f"{k} {v}" for k, v in self.specs.items()]
         return "\n".join(p for p in parts if p)
 
@@ -113,6 +115,8 @@ def facts_from_product(product: ProductRecord, brand: BrandRecord | None = None)
         specs=dict(product.specs or {}),
         brand_name=(getattr(brand, "name", "") or "").strip(),
         tone_notes=(getattr(brand, "tone_notes", "") or "").strip(),
+        contacts=tuple(c for c in (getattr(brand, "whatsapp", None), getattr(brand, "page_name", None)) if c),
+        delivery_area=getattr(brand, "delivery_area", None) or "",
     )
 
 
