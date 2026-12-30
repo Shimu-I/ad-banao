@@ -157,8 +157,10 @@ def test_other_contacts_and_promises_are_still_refused():
 def test_the_colours_come_with_the_most_common_first():
     logo = _picture(shapes=[((20, 20, 160, 160), RED), ((170, 170, 230, 230), BLUE)])
 
-    assert logo_colors(logo) == ["#ffffff", RED, BLUE]
-    assert logo_colors(logo) == logo_colors(logo)
+    first, second = logo_colors(logo), logo_colors(logo)
+
+    assert first == ["#ffffff", RED, BLUE]
+    assert second == first
 
 
 def test_a_clear_ground_is_no_colour():
