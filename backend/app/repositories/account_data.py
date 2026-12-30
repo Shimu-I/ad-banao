@@ -1,7 +1,7 @@
 """A person and their workspaces, read or erased as a whole (their backup, and deleting the account)."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -10,8 +10,10 @@ from app.db.models import (
     Ad,
     AdminFactor,
     AiUsage,
+    Audience,
     AuditEvent,
     Brand,
+    Brief,
     File,
     IssueReport,
     Job,
@@ -32,12 +34,14 @@ from app.repositories.unused_files import ads_naming
 
 @dataclass(frozen=True)
 class OwnedRows:
-    """One person's account with all the brands, products and ads, archived ones included, in creation order."""
+    """One person's account with everything in their workspaces, archived rows included, in creation order."""
 
     user: User
     brands: list[Brand]
     products: list[Product]
     ads: list[Ad]
+    audiences: list[Audience] = field(default_factory=list)
+    briefs: list[Brief] = field(default_factory=list)
 
 
 class AccountDataRepository:
@@ -61,7 +65,11 @@ class AccountDataRepository:
         ads = self.session.scalars(
             select(Ad).options(*ad_details(picture=True)).where(Ad.workspace_id.in_(workspace_ids)).order_by(Ad.id)
         )
-        return OwnedRows(user, list(brands), list(products), list(ads))
+        audiences = self.session.scalars(
+            select(Audience).where(Audience.workspace_id.in_(workspace_ids)).order_by(Audience.id)
+        )
+        briefs = self.session.scalars(select(Brief).where(Brief.workspace_id.in_(workspace_ids)).order_by(Brief.id))
+        return OwnedRows(user, list(brands), list(products), list(ads), list(audiences), list(briefs))
 
     def erase(self, user: User, workspace_ids: Sequence[int]) -> None:
         """Delete the account and these workspaces; activity lines stay but no longer point at the person.
@@ -70,7 +78,7 @@ class AccountDataRepository:
         made in other people's workspaces stays there.
         """
         session, user_id, email = self.session, user.id, user.email
-        for model in (Ad, Product, Brand):
+        for model in (Ad, Brief, Audience, Product, Brand):
             session.execute(delete(model).where(model.workspace_id.in_(workspace_ids)))
         FileRepository(session).erase(user_id, workspace_ids)
         session.execute(delete(Workspace).where(Workspace.id.in_(workspace_ids)))

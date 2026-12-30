@@ -18,6 +18,8 @@ from app.domain.records import BrandRecord, ProductRecord
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _URL = re.compile(r"(?:https?://|www\.)\S+|\b[\w.-]+@[\w-]+(?:\.[\w-]+)*\.\w+\b", re.I)
 _BARE_LINK = re.compile(r"(?<![\w@./-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/\S*)?", re.I)  # shop.example.com, without www.
+# For hiding links. "today.Buy" has a dot too, so only endings that shops use count.
+_USUAL_LINK = re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.(?:(?:com|net|org|shop|store|co|bd)\b(?:/\S*)?|me/\S*)", re.I)
 _PHONE = re.compile(r"(?<!\d)\+?\d[\d\s-]{8,}\d(?!\d)")
 # How a phone number starts. Other runs of digits, such as "100 200 300 400", are the user's numbers.
 _PHONE_START = re.compile(r"\+|0\d{2}|880[\s-]?1|\d{10}")
@@ -29,6 +31,8 @@ _CURRENCY_MARKS = {
     Currency.GBP: ("£", "gbp"),
     Currency.INR: ("₹", "inr"),
 }
+
+HIDDEN = "[contact]"
 
 # Phrases that need support from the user's own text. Matched case-insensitively.
 RISKY_PHRASES = (
@@ -118,6 +122,16 @@ def facts_from_product(product: ProductRecord, brand: BrandRecord | None = None)
         contacts=tuple(c for c in (getattr(brand, "whatsapp", None), getattr(brand, "page_name", None)) if c),
         delivery_area=getattr(brand, "delivery_area", None) or "",
     )
+
+
+def hide_contacts(text: str) -> str:
+    """The text with every phone number, link and email address replaced, for text that goes to an AI provider."""
+    for pattern in (_URL, _USUAL_LINK):
+        text = pattern.sub(HIDDEN, text)
+    for phone in _entered_phones(text.translate(_BANGLA_DIGITS)):
+        start = text.translate(_BANGLA_DIGITS).index(phone)
+        text = text[:start] + HIDDEN + text[start + len(phone) :]
+    return text
 
 
 def _norm(number: Decimal) -> Decimal:
@@ -216,7 +230,8 @@ def _only_fact_numbers(text: str, phone_like: re.Match[str], allowed: set[Decima
     return len(numbers) > 1 and all(not re.match(r"0\d", n) and numbers_in(n) <= allowed for n in numbers)
 
 
-def _wrong_currency_marks(text: str, currency: str) -> list[str]:
+def wrong_currency_marks(text: str, currency: str) -> list[str]:
+    """The marks of other currencies in the text, such as "$" when the price is in taka."""
     lowered = text.lower()
     wrong: list[str] = []
     for code, marks in _CURRENCY_MARKS.items():
@@ -251,7 +266,7 @@ def check_generated_text(texts: dict[str, str], facts: Facts) -> list[GroundingI
                         f"{number:f}",
                     )
                 )
-        for mark in _wrong_currency_marks(text, facts.currency):
+        for mark in wrong_currency_marks(text, facts.currency):
             issues.append(
                 GroundingIssue(
                     "wrong_currency",

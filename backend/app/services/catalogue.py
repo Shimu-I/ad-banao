@@ -143,7 +143,7 @@ class CatalogueService:
             _check_word_rules(
                 changes.get("words_always", brand.words_always), changes.get("words_never", brand.words_never)
             )
-            name = _new_name(changes, brand.name)
+            name = new_name(changes, brand.name)
             if name and BrandRepository(uow.session).name_taken(brand.workspace_id, name, exclude_id=brand.id):
                 raise ConflictError(BRAND_NAME_TAKEN)
             for field, value in changes.items():
@@ -234,15 +234,15 @@ class CatalogueService:
     def get_product(self, user_id: int, product_id: int) -> ProductRead:
         """One of the workspace's products."""
         with self._units() as uow:
-            return ProductRead.model_validate(_owned_product(uow, scope(uow, user_id), product_id))
+            return ProductRead.model_validate(owned_product(uow, scope(uow, user_id), product_id))
 
     def update_product(self, user_id: int, product_id: int, command: ProductUpdate) -> ProductRead:
         """Change a product's facts; prices and units arrive normalised."""
         with self._units() as uow:
-            product = _editable_product(uow, scope(uow, user_id), product_id, lock=True)
+            product = editable_product(uow, scope(uow, user_id), product_id, lock=True)
             changes = command.model_dump(exclude_unset=True)
             _check_product_words(changes)
-            name = _new_name(changes, product.name)
+            name = new_name(changes, product.name)
             products, home = ProductRepository(uow.session), product.workspace_id
             if name and products.name_taken(home, product.brand_id, name, exclude_id=product.id):
                 raise ConflictError(PRODUCT_NAME_TAKEN)
@@ -260,14 +260,14 @@ class CatalogueService:
     def archive_product(self, user_id: int, product_id: int) -> ProductRead:
         """Archive a product: hidden from lists, kept for the ads that point at it."""
         with self._units() as uow:
-            product = _owned_product(uow, scope(uow, user_id), product_id)
+            product = owned_product(uow, scope(uow, user_id), product_id)
             product.is_archived = True
             return _commit_product(uow, product, user_id, events.PRODUCT_ARCHIVED)
 
     def restore_product(self, user_id: int, product_id: int) -> ProductRead:
         """Bring an archived product back, once its brand is active and its name is still free."""
         with self._units() as uow:
-            product = _owned_product(uow, scope(uow, user_id), product_id)
+            product = owned_product(uow, scope(uow, user_id), product_id)
             if product.is_archived:
                 if product.brand.is_archived:
                     raise ConflictError(BRAND_ARCHIVED)
@@ -280,7 +280,7 @@ class CatalogueService:
     def product_photo(self, user_id: int, product_id: int) -> Picture:
         """The original photo exactly as it was uploaded."""
         with self._units() as uow:
-            key = _owned_product(uow, scope(uow, user_id), product_id).image_path
+            key = owned_product(uow, scope(uow, user_id), product_id).image_path
         return stored_picture(self._storage, key, "This product has no photo")
 
     def upload_product_photo(self, user_id: int, product_id: int, data: bytes) -> ProductImageResult:
@@ -290,10 +290,10 @@ class CatalogueService:
         same brand with the same hash gets a "duplicate_image" warning.
         """
         with self._units() as uow:
-            _editable_product(uow, scope(uow, user_id), product_id)
+            editable_product(uow, scope(uow, user_id), product_id)
         upload = self._store_checked(data, FileKind.PRODUCT_PHOTO, min_side=MIN_SIDE_PRODUCT)
         with self._units() as uow:
-            product = _editable_product(uow, scope(uow, user_id), product_id)
+            product = editable_product(uow, scope(uow, user_id), product_id)
             warnings = list(upload.warnings)
             duplicate = ProductRepository(uow.session).with_same_photo(
                 product.workspace_id, product.brand_id, upload.info.sha256, exclude_id=product.id
@@ -310,7 +310,7 @@ class CatalogueService:
     def readiness(self, user_id: int, product_id: int) -> Readiness:
         """Which facts are missing before an ad can be made."""
         with self._units() as uow:
-            product = _owned_product(uow, scope(uow, user_id), product_id)
+            product = owned_product(uow, scope(uow, user_id), product_id)
             issues = check_product(product, product.brand)
         return Readiness(
             can_generate=not blocked_for(issues, "generation"),
@@ -324,7 +324,7 @@ class CatalogueService:
         If AI writing is unavailable or invents facts, plain template text comes back labelled source "basic".
         """
         with self._units() as uow:
-            product = _owned_product(uow, scope(uow, user_id), product_id)
+            product = owned_product(uow, scope(uow, user_id), product_id)
             issues = check_product(product, product.brand)
             if blocked_for(issues, "generation"):
                 raise ValidationFailedError(
@@ -378,7 +378,7 @@ def _editable_brand(uow: UnitOfWork, workspace_id: int, brand_id: int, *, lock: 
     return brand
 
 
-def _owned_product(uow: UnitOfWork, workspace_id: int, product_id: int, *, lock: bool = False) -> Product:
+def owned_product(uow: UnitOfWork, workspace_id: int, product_id: int, *, lock: bool = False) -> Product:
     """A product belongs to a workspace; from any other it is a 404."""
     product = ProductRepository(uow.session).get(workspace_id, product_id, lock=lock)
     if product is None:
@@ -386,14 +386,15 @@ def _owned_product(uow: UnitOfWork, workspace_id: int, product_id: int, *, lock:
     return product
 
 
-def _editable_product(uow: UnitOfWork, workspace_id: int, product_id: int, *, lock: bool = False) -> Product:
-    product = _owned_product(uow, workspace_id, product_id, lock=lock)
+def editable_product(uow: UnitOfWork, workspace_id: int, product_id: int, *, lock: bool = False) -> Product:
+    """The product, when it can still be changed and used; an archived one is a 409."""
+    product = owned_product(uow, workspace_id, product_id, lock=lock)
     if product.is_archived:
         raise ConflictError(PRODUCT_ARCHIVED)
     return product
 
 
-def _new_name(changes: dict[str, Any], current: str) -> str | None:
+def new_name(changes: dict[str, Any], current: str) -> str | None:
     """The name the changes give, when it differs from the current one by more than letter case."""
     name: str | None = changes.get("name")
     return name if name and name.lower() != current.lower() else None
@@ -428,10 +429,13 @@ def _check_product_words(fields: dict[str, Any]) -> None:
 
 
 @contextmanager
-def _unique_name(taken: str) -> Iterator[None]:
+def unique_name(taken: str) -> Iterator[None]:
     """A duplicate the database itself refuses is the same Conflict the code check raises.
 
     The name is the only value a person chooses that must be unique. Any other broken rule is a bug and stays an error.
+
+    Args:
+        taken: What to tell the person.
     """
     try:
         yield
@@ -443,7 +447,7 @@ def _unique_name(taken: str) -> Iterator[None]:
 
 def _commit_brand(uow: UnitOfWork, brand: Brand, user_id: int, event: str) -> BrandRead:
     """Save the brand with the event that says what was done to it."""
-    with _unique_name(BRAND_NAME_TAKEN):
+    with unique_name(BRAND_NAME_TAKEN):
         uow.session.flush()  # a new brand gets its public id here
         subject = Subject(SubjectType.BRAND, brand.public_id)
         uow.record(DomainEvent(event, user_id, brand.name, workspace_id=brand.workspace_id, subject=subject))
@@ -454,7 +458,7 @@ def _commit_brand(uow: UnitOfWork, brand: Brand, user_id: int, event: str) -> Br
 
 def _commit_product(uow: UnitOfWork, product: Product, user_id: int, event: str) -> ProductRead:
     """Save the product with the event that says what was done to it."""
-    with _unique_name(PRODUCT_NAME_TAKEN):
+    with unique_name(PRODUCT_NAME_TAKEN):
         uow.session.flush()  # a new product gets its public id here
         subject = Subject(SubjectType.PRODUCT, product.public_id)
         uow.record(DomainEvent(event, user_id, product.name, workspace_id=product.workspace_id, subject=subject))

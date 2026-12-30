@@ -51,6 +51,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0044](0044-playbook-as-versioned-data.md) | The playbook is versioned data, checked by our own models | Proposed (P5-04) |
 | [0045](0045-palettes-in-oklch.md) | Palettes are derived in OKLCH and checked with WCAG | Proposed (P5-05) |
 | [0046](0046-brand-profile.md) | The brand profile lives on the brand, and its palette is its first five colours | Proposed (P5-06) |
+| [0047](0047-audiences-and-briefs.md) | A brief names its product and one kind of buyers, and free words only fill in its form | Proposed (P5-07) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

@@ -1436,6 +1436,305 @@
         "title": "ArchetypeSpec",
         "type": "object"
       },
+      "AudienceCreate": {
+        "additionalProperties": false,
+        "description": "The form of a new audience. Only the name is needed; no place or spending means any.",
+        "properties": {
+          "age_max": {
+            "default": 65,
+            "maximum": 100.0,
+            "minimum": 13.0,
+            "title": "Age Max",
+            "type": "integer"
+          },
+          "age_min": {
+            "default": 18,
+            "maximum": 100.0,
+            "minimum": 13.0,
+            "title": "Age Min",
+            "type": "integer"
+          },
+          "gender_focus": {
+            "$ref": "#/components/schemas/GenderFocus",
+            "default": "any"
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Interests",
+            "type": "array"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language",
+            "default": "bn"
+          },
+          "location_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "reading_level": {
+            "$ref": "#/components/schemas/ReadingLevel",
+            "default": "everyday"
+          },
+          "spending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpendingLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "AudienceCreate",
+        "type": "object"
+      },
+      "AudiencePage": {
+        "description": "One page of audiences.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AudienceRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send it as `cursor` for the next page; null on the last one.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "AudiencePage",
+        "type": "object"
+      },
+      "AudienceRead": {
+        "description": "An audience as the API returns it.",
+        "properties": {
+          "age_max": {
+            "title": "Age Max",
+            "type": "integer"
+          },
+          "age_min": {
+            "title": "Age Min",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "gender_focus": {
+            "$ref": "#/components/schemas/GenderFocus"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Interests",
+            "type": "array"
+          },
+          "is_archived": {
+            "title": "Is Archived",
+            "type": "boolean"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "location_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reading_level": {
+            "$ref": "#/components/schemas/ReadingLevel"
+          },
+          "spending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpendingLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "age_min",
+          "age_max",
+          "gender_focus",
+          "location_type",
+          "language",
+          "reading_level",
+          "spending",
+          "interests",
+          "is_archived",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AudienceRead",
+        "type": "object"
+      },
+      "AudienceUpdate": {
+        "additionalProperties": false,
+        "description": "Only fields that are sent are changed.",
+        "properties": {
+          "age_max": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 13.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Max"
+          },
+          "age_min": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 13.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Min"
+          },
+          "gender_focus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenderFocus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interests": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interests"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "reading_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadingLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpendingLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "AudienceUpdate",
+        "type": "object"
+      },
       "BackgroundSpec": {
         "description": "One picture that can go behind an ad.",
         "properties": {
@@ -2109,6 +2408,570 @@
         "title": "BrandUpdate",
         "type": "object"
       },
+      "BriefCreate": {
+        "additionalProperties": false,
+        "description": "The form of a new brief. What is left out gets a default that fits the buyers.",
+        "properties": {
+          "audience_id": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Id"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/GoalId"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "occasion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OccasionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "offer_ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Ends On"
+          },
+          "offer_text": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Text"
+          },
+          "product_id": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Product Id",
+            "type": "integer"
+          },
+          "segment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SegmentId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdSize"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "product_id",
+          "goal"
+        ],
+        "title": "BriefCreate",
+        "type": "object"
+      },
+      "BriefDraftRead": {
+        "description": "The form filled in from free words; nothing is stored.\n\nAttributes:\n    inferred_fields: Every field that was filled in from the words, for the person to look at.\n    questions: The fields that are still needed, at most two.\n    source: Who read the words: an AI provider, or \"basic\" for plain rules.",
+        "properties": {
+          "audience_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Id"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inferred_fields": {
+            "items": {
+              "$ref": "#/components/schemas/BriefField"
+            },
+            "title": "Inferred Fields",
+            "type": "array"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "occasion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OccasionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "offer_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Text"
+          },
+          "original_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Price"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/BriefField"
+            },
+            "maxItems": 2,
+            "title": "Questions",
+            "type": "array"
+          },
+          "segment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SegmentId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdSize"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "product_id",
+          "goal",
+          "price",
+          "original_price",
+          "offer_text",
+          "segment",
+          "audience_id",
+          "occasion",
+          "language",
+          "size",
+          "inferred_fields",
+          "questions",
+          "source"
+        ],
+        "title": "BriefDraftRead",
+        "type": "object"
+      },
+      "BriefDraftRequest": {
+        "additionalProperties": false,
+        "description": "An ad described in the seller's own words, and the product when it is already chosen.",
+        "properties": {
+          "product_id": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "BriefDraftRequest",
+        "type": "object"
+      },
+      "BriefField": {
+        "description": "What a draft can fill in, and what can be asked.",
+        "enum": [
+          "product_id",
+          "goal",
+          "price",
+          "original_price",
+          "offer_text",
+          "segment",
+          "audience_id",
+          "occasion",
+          "language",
+          "size"
+        ],
+        "title": "BriefField",
+        "type": "string"
+      },
+      "BriefPage": {
+        "description": "One page of briefs.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BriefRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send it as `cursor` for the next page; null on the last one.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "BriefPage",
+        "type": "object"
+      },
+      "BriefRead": {
+        "description": "A brief as the API returns it. The price is not in it: it belongs to the product.",
+        "properties": {
+          "audience_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/GoalId"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_archived": {
+            "title": "Is Archived",
+            "type": "boolean"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "occasion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OccasionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "offer_ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Ends On"
+          },
+          "offer_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Text"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "integer"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "segment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SegmentId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "size": {
+            "$ref": "#/components/schemas/AdSize"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "product_id",
+          "product_name",
+          "goal",
+          "segment",
+          "audience_id",
+          "occasion",
+          "offer_text",
+          "offer_ends_on",
+          "language",
+          "size",
+          "notes",
+          "is_archived",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "BriefRead",
+        "type": "object"
+      },
+      "BriefUpdate": {
+        "additionalProperties": false,
+        "description": "Only fields that are sent are changed. The product stays the same.",
+        "properties": {
+          "audience_id": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audience Id"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "occasion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OccasionId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "offer_ends_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Ends On"
+          },
+          "offer_text": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer Text"
+          },
+          "segment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SegmentId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdSize"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "BriefUpdate",
+        "type": "object"
+      },
       "CheckRead": {
         "description": "One check result as the API returns it.",
         "properties": {
@@ -2606,6 +3469,16 @@
         "title": "ForgotPasswordRequest",
         "type": "object"
       },
+      "GenderFocus": {
+        "description": "Whom an ad speaks to; it steers the pictures and the words, never what an ad says about people.",
+        "enum": [
+          "any",
+          "women",
+          "men"
+        ],
+        "title": "GenderFocus",
+        "type": "string"
+      },
       "GenerateCopyRequest": {
         "additionalProperties": false,
         "description": "Which language to write the ad words in.",
@@ -2673,6 +3546,19 @@
         ],
         "title": "GeneratedCopyRead",
         "type": "object"
+      },
+      "GoalId": {
+        "description": "What an ad can have to achieve; the playbook (app/ai/playbook) says what each one changes.",
+        "enum": [
+          "sell_now",
+          "offer",
+          "launch",
+          "awareness",
+          "messages",
+          "restock"
+        ],
+        "title": "GoalId",
+        "type": "string"
       },
       "GroundingIssueRead": {
         "description": "One place where generated text strays from the facts.",
@@ -2974,6 +3860,18 @@
         "title": "LimitsSpec",
         "type": "object"
       },
+      "LocationType": {
+        "description": "Where the buyers of an ad live; the language and the delivery line follow it.",
+        "enum": [
+          "major_city",
+          "other_city",
+          "town",
+          "rural",
+          "abroad"
+        ],
+        "title": "LocationType",
+        "type": "string"
+      },
       "LoginRequest": {
         "description": "The sign-in form.",
         "properties": {
@@ -3148,6 +4046,19 @@
         ],
         "title": "NotificationSent",
         "type": "object"
+      },
+      "OccasionId": {
+        "description": "The festivals and seasons of the playbook.",
+        "enum": [
+          "eid",
+          "pohela_boishakh",
+          "victory_day",
+          "winter",
+          "wedding",
+          "back_to_school"
+        ],
+        "title": "OccasionId",
+        "type": "string"
       },
       "Overview": {
         "description": "The admin dashboard for one period.",
@@ -3994,6 +4905,16 @@
         "title": "ReadinessIssue",
         "type": "object"
       },
+      "ReadingLevel": {
+        "description": "How much text, and which words, the buyers of an ad read with ease.",
+        "enum": [
+          "simple",
+          "everyday",
+          "professional"
+        ],
+        "title": "ReadingLevel",
+        "type": "string"
+      },
       "RenderSpec": {
         "description": "What the renderer can draw and where it puts things. The first of each list is the default.",
         "properties": {
@@ -4134,6 +5055,20 @@
           "admin"
         ],
         "title": "Role",
+        "type": "string"
+      },
+      "SegmentId": {
+        "description": "The groups of buyers of the playbook, for a seller who has no audience of their own.",
+        "enum": [
+          "urban_gen_z",
+          "young_professionals",
+          "family_shoppers",
+          "town_and_rural",
+          "premium_buyers",
+          "festive_shoppers",
+          "expat_bangladeshis"
+        ],
+        "title": "SegmentId",
         "type": "string"
       },
       "SentNotification": {
@@ -4400,6 +5335,16 @@
         ],
         "title": "SlotsSpec",
         "type": "object"
+      },
+      "SpendingLevel": {
+        "description": "What the buyers of an ad usually spend; a lower level makes the discount louder.",
+        "enum": [
+          "budget",
+          "mid",
+          "premium"
+        ],
+        "title": "SpendingLevel",
+        "type": "string"
       },
       "Stat": {
         "description": "One dashboard number and its change against the previous period.",
@@ -7727,6 +8672,482 @@
         ]
       }
     },
+    "/api/v1/audiences": {
+      "get": {
+        "description": "One page of the signed-in user's audiences, optionally including archived ones.",
+        "operationId": "list_audiences",
+        "parameters": [
+          {
+            "description": "The `next_cursor` of the page before; none for the first.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 16,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next_cursor` of the page before; none for the first.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Archived",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudiencePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "List Audiences",
+        "tags": [
+          "audiences"
+        ]
+      },
+      "post": {
+        "description": "Create an audience; only the name is needed.",
+        "operationId": "create_audience",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudienceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceRead"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "links": {
+              "get_audience": {
+                "operationId": "get_audience",
+                "parameters": {
+                  "audience_id": "$response.body#/id"
+                }
+              },
+              "update_audience": {
+                "operationId": "update_audience",
+                "parameters": {
+                  "audience_id": "$response.body#/id"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Create Audience",
+        "tags": [
+          "audiences"
+        ]
+      }
+    },
+    "/api/v1/audiences/{audience_id}": {
+      "get": {
+        "description": "Return one of the signed-in user's audiences.",
+        "operationId": "get_audience",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "audience_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Audience Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Get Audience",
+        "tags": [
+          "audiences"
+        ]
+      },
+      "patch": {
+        "description": "Change the fields of an audience that are sent.",
+        "operationId": "update_audience",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "audience_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Audience Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AudienceUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Update Audience",
+        "tags": [
+          "audiences"
+        ]
+      }
+    },
+    "/api/v1/audiences/{audience_id}/archive": {
+      "post": {
+        "description": "Archive an audience: hidden from lists, kept for the briefs that use it.",
+        "operationId": "archive_audience",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "audience_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Audience Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Archive Audience",
+        "tags": [
+          "audiences"
+        ]
+      }
+    },
+    "/api/v1/audiences/{audience_id}/restore": {
+      "post": {
+        "description": "Bring an archived audience back.",
+        "operationId": "restore_audience",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "audience_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Audience Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Restore Audience",
+        "tags": [
+          "audiences"
+        ]
+      }
+    },
     "/api/v1/auth/admin-login": {
       "post": {
         "description": "Second sign-in for admins: email, password and secret word.\n\nThe three are checked together and one message covers every failure, so nothing reveals which part was wrong\nor whether the email belongs to an admin.",
@@ -9135,6 +10556,570 @@
         "summary": "Restore Brand",
         "tags": [
           "brands"
+        ]
+      }
+    },
+    "/api/v1/briefs": {
+      "get": {
+        "description": "One page of the signed-in user's briefs, optionally for one product or including archived ones.",
+        "operationId": "list_briefs",
+        "parameters": [
+          {
+            "description": "The `next_cursor` of the page before; none for the first.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 16,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `next_cursor` of the page before; none for the first.",
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2147483647,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Archived",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "List Briefs",
+        "tags": [
+          "briefs"
+        ]
+      },
+      "post": {
+        "description": "Create a brief for a product with a photo and a price; what is left out gets a default.",
+        "operationId": "create_brief",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BriefCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefRead"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "links": {
+              "get_brief": {
+                "operationId": "get_brief",
+                "parameters": {
+                  "brief_id": "$response.body#/id"
+                }
+              },
+              "update_brief": {
+                "operationId": "update_brief",
+                "parameters": {
+                  "brief_id": "$response.body#/id"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Create Brief",
+        "tags": [
+          "briefs"
+        ]
+      }
+    },
+    "/api/v1/briefs/draft": {
+      "post": {
+        "description": "Fill in the form of a brief from the seller's own words; nothing is stored.",
+        "operationId": "draft_brief",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BriefDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefDraftRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Draft Brief",
+        "tags": [
+          "briefs"
+        ]
+      }
+    },
+    "/api/v1/briefs/{brief_id}": {
+      "get": {
+        "description": "Return one of the signed-in user's briefs.",
+        "operationId": "get_brief",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brief_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Brief Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Get Brief",
+        "tags": [
+          "briefs"
+        ]
+      },
+      "patch": {
+        "description": "Change the fields of a brief that are sent.",
+        "operationId": "update_brief",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brief_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Brief Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BriefUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Update Brief",
+        "tags": [
+          "briefs"
+        ]
+      }
+    },
+    "/api/v1/briefs/{brief_id}/archive": {
+      "post": {
+        "description": "Archive a brief: hidden from lists, nothing is lost.",
+        "operationId": "archive_brief",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brief_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Brief Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Archive Brief",
+        "tags": [
+          "briefs"
+        ]
+      }
+    },
+    "/api/v1/briefs/{brief_id}/restore": {
+      "post": {
+        "description": "Bring an archived brief back.",
+        "operationId": "restore_brief",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brief_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Brief Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Restore Brief",
+        "tags": [
+          "briefs"
         ]
       }
     },

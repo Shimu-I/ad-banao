@@ -74,9 +74,13 @@ from app.domain.catalog import (
     Currency,
     FactorKind,
     FileKind,
+    GenderFocus,
     Language,
+    LocationType,
     PostPlatform,
+    ReadingLevel,
     Role,
+    SpendingLevel,
     WordRule,
 )
 from app.domain.events import BY_ADMIN, AdEventKind, SubjectType
@@ -832,6 +836,84 @@ class ProductSpec(Base):
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), primary_key=True)
     key: Mapped[str] = mapped_column(String(SPEC_NAME_LENGTH), primary_key=True)
     value: Mapped[str | float | bool] = mapped_column(JSON_DOCUMENT)  # JSON keeps 5, "5" and true apart
+
+
+class Audience(PublicIdMixin, TimestampMixin, _Archivable, Base):
+    """A group of buyers a seller described, for more than one ad (P5-07, ADR 0047)."""
+
+    __tablename__ = "audiences"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id"),
+        CheckConstraint(
+            "age_min BETWEEN 13 AND 100 AND age_max BETWEEN 13 AND 100 AND age_min <= age_max", name="ages"
+        ),
+        _one_of("gender_focus", GenderFocus),
+        _one_of("location_type", LocationType),
+        _one_of("language", Language),
+        _one_of("reading_level", ReadingLevel),
+        _one_of("spending", SpendingLevel),
+        Index(
+            "ix_audiences_workspace_id_lower_name",
+            "workspace_id",
+            sa_text("lower(name)"),
+            unique=True,
+            postgresql_where=sa_text("archived_at IS NULL"),
+            sqlite_where=sa_text("archived_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[PrimaryKey]
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="RESTRICT"))
+    name: Mapped[str] = mapped_column(String(100))
+    age_min: Mapped[int] = mapped_column(SmallInteger)
+    age_max: Mapped[int] = mapped_column(SmallInteger)
+    gender_focus: Mapped[str] = mapped_column(String(10))
+    location_type: Mapped[str | None] = mapped_column(String(20))  # empty: anywhere
+    language: Mapped[str] = mapped_column(String(2))
+    reading_level: Mapped[str] = mapped_column(String(20))
+    spending: Mapped[str | None] = mapped_column(String(10))  # empty: any
+    interests: Mapped[list[str]] = mapped_column(JSON_DOCUMENT, default=list)  # only read and written as a whole
+
+
+class Brief(PublicIdMixin, TimestampMixin, _Archivable, Base):
+    """What an ad for a product should do and for whom (P5-07, ADR 0047). The planner (P5-10) reads it.
+
+    Goal, segment and occasion are ids of the playbook, whose lists may grow, so the API checks them and not the table.
+    """
+
+    __tablename__ = "briefs"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "product_id"], ["products.workspace_id", "products.id"], ondelete="RESTRICT"
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "audience_id"], ["audiences.workspace_id", "audiences.id"], ondelete="RESTRICT"
+        ),
+        UniqueConstraint("workspace_id", "id"),
+        CheckConstraint("(segment IS NULL) <> (audience_id IS NULL)", name="buyers"),
+        _one_of("language", Language),
+        _one_of("size", AdSize),
+    )
+
+    id: Mapped[PrimaryKey]
+    workspace_id: Mapped[int] = mapped_column(BIG_ID)
+    product_id: Mapped[int] = mapped_column(BIG_ID, index=True)
+    goal: Mapped[str] = mapped_column(String(40))
+    segment: Mapped[str | None] = mapped_column(String(40))  # the buyers: this or an own audience
+    audience_id: Mapped[int | None] = mapped_column(BIG_ID, index=True)
+    occasion: Mapped[str | None] = mapped_column(String(40))
+    offer_text: Mapped[str | None] = mapped_column(String(200))  # an offer that is more than a lower price
+    offer_ends_on: Mapped[date | None] = mapped_column(Date)
+    language: Mapped[str] = mapped_column(String(2))
+    size: Mapped[str] = mapped_column(String(10))
+    notes: Mapped[str | None] = mapped_column(String(500))
+
+    product: Mapped[Product] = relationship(primaryjoin="Product.id == foreign(Brief.product_id)")
+
+    @property
+    def product_name(self) -> str:
+        """The name of its product, which is also what a list calls the brief."""
+        return self.product.name
 
 
 class Ad(PublicIdMixin, TimestampMixin, Base):

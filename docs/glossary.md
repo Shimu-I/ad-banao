@@ -40,6 +40,10 @@ abbreviations except id, url, api, ai, db).
 | Ad status | `draft`, `needs_fix`, `verified`, `approved`; follows from the current version's approval and latest check run |
 | Ad version | An immutable snapshot of an ad: scene, picture, post texts. Every edit adds one; an approval belongs to one |
 | Playbook | The versioned file of marketing and design options that ads are planned from |
+| Audience | A seller's own group of buyers: age, gender focus, place, language, reading level, spending, interests |
+| Segment | One of the playbook's ready-made groups of buyers |
+| Brief | What an ad for a product should do (goal) and for whom (a segment or an audience), with offer, occasion, language and format |
+| Draft of a brief | The brief form filled in from the seller's own words; it is not stored |
 | Segment | A group of buyers in the playbook, such as family shoppers. It steers look and tone |
 | Goal | What an ad has to achieve, such as "sell now" or "get messages" |
 | Archetype | A tested arrangement of an ad's pieces, with a layout for every size |

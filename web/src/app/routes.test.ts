@@ -14,6 +14,7 @@ const ADDRESSES = [
   "/admin/users/$userId",
   "/ads/$adId",
   "/brands",
+  "/briefs",
   "/create",
   "/dashboard",
   "/forgot",

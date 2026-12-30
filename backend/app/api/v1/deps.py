@@ -32,6 +32,7 @@ from app.services.admin import AdminService
 from app.services.admin_stats import AdminStatsService
 from app.services.ads import AdService
 from app.services.auth import AuthService
+from app.services.briefs import BriefService
 from app.services.catalogue import CatalogueService
 from app.services.email_policy import build_email_policy
 from app.services.jobs import JobService
@@ -196,6 +197,14 @@ def get_catalogue_service(
 
 
 Catalogue = Annotated[CatalogueService, Depends(get_catalogue_service)]
+
+
+def get_brief_service(resources: Resources, workspace: Workspace, db: Session = Depends(get_db)) -> BriefService:
+    """The audience and brief use cases on this request's session; events go to the activity log after commit."""
+    return BriefService(request_units(db, activity_log(db), workspace.workspace_id), resources.ai_router)
+
+
+Briefs = Annotated[BriefService, Depends(get_brief_service)]
 
 
 def get_profile_service(

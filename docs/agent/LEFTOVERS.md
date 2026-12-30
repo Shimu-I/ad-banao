@@ -81,6 +81,14 @@ One block per finished task. Remove a line when it is done; name the task that w
 - The API still takes 12 colours in each list (UT-SCH-002); only the form stops at five in all, and ads use the first five.
 - Edited existing tests, allowed by the user (2026-12-30, for P5 to P8): two migration tests assumed that the schema stops at 0053. No expected result changed.
 
+## P5-07 Audiences and briefs (done 2026-12-30)
+- No ad follows a brief yet. Owner: P5-10 (planner) and P5-15 (guided creation). Occasion, notes and an audience's interests are only stored until then.
+- The rules that read a text without an AI know a short list of words. P5-09 measures how much AI and rules find.
+- The last day of an offer is never read from the words; the person picks it.
+- The groups, goals and occasions have the playbook's names in the locale files too; nothing compares the texts.
+- Edited existing tests, allowed by the user (2026-12-30): the new address in API-RATE-001 and UT-WEB-009, and the two tables in test_tenancy.py. No expected
+  result changed for what was there.
+
 ## P5-05 Palette engine (done 2026-12-29)
 - The red of Victory Day becomes light, almost pink, on its green, because red and green are equally dark. Other colours need playbook version 2 (P8-15, point 4).
 - The engine makes sure of colours only. A background picture or photo behind the words is P5-11 (scrim) and P6-02 (sampled pixels).
@@ -477,7 +485,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   with the models. No expected result changed.
 - Nobody can be added to a workspace yet: no task covers inviting, removing or listing members. Until then `X-Workspace` is read but
   not in the OpenAPI document, and the web app does not send it.
-- `files`, `audiences` and `briefs` do not exist yet; their tasks (P3-05 and later) add `workspace_id` from the start.
+- Done: `files` (P3-05), `audiences` and `briefs` (P5-07) have `workspace_id` from the start.
 - A queued job keeps running if its sender is removed from the workspace, or made a viewer, before it starts.
 - IT-DB-002 (a dump of schema 0008 up to head) also asks for ad version 1, so it waits for P3-07.
 - The role table of SEC-AUTHZ-002 (ADR 0026) is confirmed by the user (2026-12-25).

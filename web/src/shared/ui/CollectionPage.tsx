@@ -32,8 +32,8 @@ export interface CollectionPageProps<Row extends CollectionRow> {
   empty: { title: string; description: string };
   /** Something that has to be done before a record can be added: it takes the place of the button. */
   instead?: ReactNode;
-  /** The address of a record's picture; null when it has none. */
-  picture: (row: Row) => string | null;
+  /** The address of a record's picture; null when it has none. Left out for records that never have one. */
+  picture?: (row: Row) => string | null;
   /** What a card says under the name. */
   details: (row: Row) => ReactNode;
   /** The form for a record, or for a new one when it is null. */
@@ -125,7 +125,7 @@ export function CollectionPage<Row extends CollectionRow>({
           <Card
             key={row.id}
             row={row}
-            picture={picture(row)}
+            picture={picture?.(row)}
             restoring={restore.isPending && restore.variables.id === row.id}
             onEdit={() => {
               setOpen({ row });
@@ -172,7 +172,8 @@ export function CollectionPage<Row extends CollectionRow>({
 
 interface CardProps {
   row: CollectionRow;
-  picture: string | null;
+  /** Undefined for records that never have a picture. */
+  picture: string | null | undefined;
   restoring: boolean;
   onEdit: () => void;
   onArchive: () => void;
@@ -189,13 +190,15 @@ function Card({ row, picture, restoring, onEdit, onArchive, onRestore, children 
       className="flex flex-col justify-between gap-3 rounded-card border border-line bg-surface p-4"
     >
       <div className="flex gap-4">
-        <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-control bg-sunken">
-          {picture ? (
-            <img src={picture} alt="" loading="lazy" className="size-full object-contain" />
-          ) : (
-            <ImageOff aria-hidden="true" className="size-6 text-fg-soft" />
-          )}
-        </div>
+        {picture === undefined ? null : (
+          <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-control bg-sunken">
+            {picture ? (
+              <img src={picture} alt="" loading="lazy" className="size-full object-contain" />
+            ) : (
+              <ImageOff aria-hidden="true" className="size-6 text-fg-soft" />
+            )}
+          </div>
+        )}
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="text-lead font-semibold break-words" data-testid="record-name">
             {name}

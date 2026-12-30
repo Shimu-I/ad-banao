@@ -13,6 +13,7 @@ const LINKS = [
   { path: "/brands", label: "brands.title" },
   { path: "/products", label: "products.title" },
   { path: "/create", label: "home.create" },
+  { path: "/briefs", label: "briefs.title" },
 ];
 
 const signOut = async () => {

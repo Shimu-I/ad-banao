@@ -299,6 +299,41 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_briefs.py`
+
+**What it checks:** Audiences and briefs without a database: limits of the forms, what is read from free words, and what is asked.
+
+**Tests:** 17 test functions. **Case IDs:** none yet (proposed: UT-BRIEF-001..006).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_briefs.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_briefs.py::test_goals_segments_and_occasions_are_those_of_the_playbook" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_goals_segments_and_occasions_are_those_of_the_playbook`: Goals segments and occasions are those of the playbook
+- `test_an_audience_needs_only_a_name`: An audience needs only a name
+- `test_an_audience_that_does_not_fit_is_refused`: An audience that does not fit is refused
+- `test_a_change_cannot_empty_what_an_audience_must_have`: A change cannot empty what an audience must have
+- `test_a_brief_that_does_not_fit_is_refused`: A brief that does not fit is refused
+- `test_a_brief_cannot_move_to_another_product`: A brief cannot move to another product
+- `test_rules_read_what_is_plainly_said`: Rules read what is plainly said
+- `test_a_part_of_a_word_says_nothing`: A part of a word says nothing
+- `test_names_are_found_as_whole_words_and_the_longest_wins`: Names are found as whole words and the longest wins
+- `test_choices_and_quotes_of_the_ai_are_kept`: Choices and quotes of the ai are kept
+- `test_facts_that_the_seller_did_not_write_are_dropped`: Facts that the seller did not write are dropped
+- `test_a_price_in_another_currency_is_not_taken`: A price in another currency is not taken
+- `test_the_festival_segment_needs_a_festival`: The festival segment needs a festival
+- `test_the_prompt_quotes_the_words_as_data_and_hides_contacts`: The prompt quotes the words as data and hides contacts
+- `test_only_what_is_missing_is_asked_and_never_more_than_two_things`: Only what is missing is asked and never more than two things
+- `test_what_the_product_already_says_is_not_asked`: What the product already says is not asked
+- `test_an_offer_cannot_end_before_today`: An offer cannot end before today
+
+</details>
+
 #### `backend/tests/unit/test_check_commit_msg.py`
 
 **What it checks:** scripts/check_commit_msg.py: commit subjects must be Conventional Commits with a task id; checks hook, PR title and commit range modes.
@@ -1820,6 +1855,42 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 
 </details>
 
+#### `backend/tests/api/test_api_briefs.py`
+
+**What it checks:** Audiences, briefs and the draft of a brief over HTTP, with and without an AI.
+
+**Tests:** 18 test functions. **Case IDs:** none yet (proposed: API-AUDIENCE-001..002, API-BRIEF-001..005).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_briefs.py -v
+.venv/bin/python -m pytest "backend/tests/api/test_api_briefs.py::test_an_audience_is_saved_changed_and_read_back" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_an_audience_is_saved_changed_and_read_back`: An audience is saved changed and read back
+- `test_refused_audiences`: Refused audiences
+- `test_an_archived_audience_is_hidden_closed_and_comes_back`: An archived audience is hidden closed and comes back
+- `test_a_brief_needs_a_product_and_a_goal_and_the_rest_has_defaults`: A brief needs a product and a goal and the rest has defaults
+- `test_language_and_size_follow_the_buyers`: Language and size follow the buyers
+- `test_a_change_touches_only_what_was_sent`: A change touches only what was sent
+- `test_a_brief_that_says_too_little_or_too_much_is_refused`: A brief that says too little or too much is refused
+- `test_an_offer_is_an_old_price_or_words`: An offer is an old price or words
+- `test_a_product_without_photo_or_price_gets_no_brief`: A product without photo or price gets no brief
+- `test_archived_things_get_no_new_brief`: Archived things get no new brief
+- `test_a_brief_is_archived_and_restored_with_its_product`: A brief is archived and restored with its product
+- `test_somebody_elses_audience_is_not_found`: Somebody elses audience is not found
+- `test_briefs_of_one_product`: Briefs of one product
+- `test_one_ai_call_fills_the_form_and_stores_nothing`: One ai call fills the form and stores nothing
+- `test_a_reply_of_the_wrong_shape_gets_one_repair`: A reply of the wrong shape gets one repair
+- `test_without_an_ai_rules_fill_the_form`: Without an ai rules fill the form
+- `test_the_chosen_product_and_an_own_audience_count`: The chosen product and an own audience count
+- `test_refused_drafts`: Refused drafts
+
+</details>
+
 #### `backend/tests/api/test_api_catalogue.py`
 
 **What it checks:** Brands and products over HTTP: unique brand names, archived brands, logo size, price echo as text, invalid values and rude words refused, photos kept byte for byte, duplicate photos flagged, readiness, and AI or basic ad copy.
@@ -2310,6 +2381,30 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_the_migration_keeps_brands_and_their_rules_both_ways`: The migration keeps brands and their rules both ways
 - `test_a_backup_brings_the_profile_back`: A backup brings the profile back
 - `test_a_damaged_or_older_backup_keeps_what_is_right`: A damaged or older backup keeps what is right
+
+</details>
+
+#### `backend/tests/integration/test_brief_storage.py`
+
+**What it checks:** Audiences and briefs in the database: its rules, migration 0055 both ways, the backup and deleting an account.
+
+**Tests:** 6 test functions. **Case IDs:** none yet (proposed: IT-DB-015..018).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_brief_storage.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_brief_storage.py::test_the_database_refuses_what_makes_no_sense" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_database_refuses_what_makes_no_sense`: The database refuses what makes no sense
+- `test_the_migration_goes_down_and_up_and_keeps_the_audit_log`: The migration goes down and up and keeps the audit log
+- `test_a_backup_brings_audiences_and_briefs_back`: A backup brings audiences and briefs back
+- `test_an_offer_that_is_over_comes_back_too`: An offer that is over comes back too
+- `test_damaged_entries_of_a_backup_are_left_out`: Damaged entries of a backup are left out
+- `test_deleting_the_account_takes_them_along_and_the_log_names_them`: Deleting the account takes them along and the log names them
 
 </details>
 
@@ -3415,6 +3510,65 @@ npx vitest run src/features/brands/profile.test.tsx
 - come from the saved logo, or from the one just chosen
 - are five in all, and a brand without a logo has nothing to take them from
 - %s is as long as the API allows (5 cases)
+
+</details>
+
+#### `web/src/features/briefs/briefs.test.tsx`
+
+**What it checks:** The briefs page: both tabs, the form, and the chips and questions from free words.
+
+**Tests:** 13 test functions. **Case IDs:** none yet (proposed: UT-WEB-051..053).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/briefs/briefs.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- shows what each brief is for
+- sends a person without a product to the products page first
+- makes a brief from three answers and leaves the price alone when it did not change
+- saves a changed price in the product before the brief
+- says that a product without a photo cannot have a brief yet
+- opens a saved brief; its product stays
+- says that the product has to come back before its brief can
+- fills in the form and shows each value it understood as a chip that leads to its box
+- asks at most two things, and takes a question back once it is answered
+- sends the product that is already chosen, and keeps what the words did not say
+- says so when nothing was understood, or when the words were refused
+- shows and makes own audiences
+- works on the Bangla page
+
+</details>
+
+#### `web/src/features/briefs/schemas.test.ts`
+
+**What it checks:** What the brief and audience forms accept and send.
+
+**Tests:** 10 test functions. **Case IDs:** none yet (proposed: UT-WEB-049, UT-WEB-050).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/briefs/schemas.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- needs a product, a price and a goal, and nothing else
+- sends only what was chosen, so the server picks the rest
+- sends the buyers as a group of the playbook or as an own audience
+- asks for the offer and for the festival when the choices need them
+- refuses a last day that is over, unless it was saved so before
+- does not send a last day that did not change
+- %s is as long as the API allows
+- needs only a name; any place and any spending are sent as null
+- refuses ages that cannot be right and too many interests
+- a name is as long as the API allows
 
 </details>
 

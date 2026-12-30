@@ -20,6 +20,8 @@ export const queryKeys = {
   renderSpec: ["render-spec"] as const,
   brands: resourceKeys("brands"),
   products: resourceKeys("products"),
+  audiences: resourceKeys("audiences"),
+  briefs: resourceKeys("briefs"),
   ads: resourceKeys("ads"),
   notifications: resourceKeys("notifications"),
   admin: resourceKeys("admin"),

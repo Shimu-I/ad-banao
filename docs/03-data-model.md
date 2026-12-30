@@ -23,6 +23,7 @@ erDiagram
     ad_versions ||--o| ads : "id, current_version_id (no action)"
     ads ||--o{ ad_events : "ad_id (cascade)"
     ads ||--o{ ad_versions : "workspace_id, ad_id (cascade)"
+    audiences |o--o{ briefs : "workspace_id, audience_id (restrict)"
     brands ||--o{ brand_colors : "brand_id (cascade)"
     brands ||--o{ brand_traits : "brand_id (cascade)"
     brands ||--o{ brand_word_rules : "brand_id (cascade)"
@@ -34,6 +35,7 @@ erDiagram
     files ||--o{ ad_renders : "workspace_id, file_id (restrict)"
     files ||--o{ product_images : "workspace_id, file_id (restrict)"
     products ||--o{ ads : "workspace_id, product_id (restrict)"
+    products ||--o{ briefs : "workspace_id, product_id (restrict)"
     products ||--o{ product_claims : "product_id (cascade)"
     products ||--o{ product_features : "product_id (cascade)"
     products ||--o{ product_images : "workspace_id, product_id (cascade)"
@@ -57,6 +59,7 @@ erDiagram
     verification_runs ||--o{ verification_findings : "run_id (cascade)"
     workspaces |o--o{ audit_events : "workspace_id (set null)"
     workspaces |o--o{ files : "workspace_id (cascade)"
+    workspaces ||--o{ audiences : "workspace_id (restrict)"
     workspaces ||--o{ brands : "workspace_id (restrict)"
     workspaces ||--o{ workspace_members : "workspace_id (cascade)"
     ad_approvals {
@@ -122,6 +125,23 @@ erDiagram
         varchar(20) kind PK
         integer units
     }
+    audiences {
+        bigint id PK
+        bigint workspace_id FK
+        varchar(100) name
+        smallint age_min
+        smallint age_max
+        varchar(10) gender_focus
+        varchar(20) location_type "may be empty"
+        varchar(2) language
+        varchar(20) reading_level
+        varchar(10) spending "may be empty"
+        jsonb interests
+        uuid public_id UK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz archived_at "may be empty"
+    }
     audit_events {
         bigint id PK
         timestamptz occurred_at
@@ -161,6 +181,24 @@ erDiagram
         varchar(16) whatsapp "may be empty"
         varchar(100) page_name "may be empty"
         varchar(200) delivery_area "may be empty"
+        uuid public_id UK
+        timestamptz created_at
+        timestamptz updated_at
+        timestamptz archived_at "may be empty"
+    }
+    briefs {
+        bigint id PK
+        bigint workspace_id FK
+        bigint product_id FK
+        varchar(40) goal
+        varchar(40) segment "may be empty"
+        bigint audience_id FK "may be empty"
+        varchar(40) occasion "may be empty"
+        varchar(200) offer_text "may be empty"
+        date offer_ends_on "may be empty"
+        varchar(2) language
+        varchar(10) size
+        varchar(500) notes "may be empty"
         uuid public_id UK
         timestamptz created_at
         timestamptz updated_at
@@ -386,7 +424,7 @@ erDiagram
 | `admin_factors` | What an admin proves besides the password | `user_id`, `kind` (`secret_word`, CHECK; together the key), `secret_hash` (scrypt), `created_at` |
 | `user_sessions` | Sign-in sessions | `token_hash` (SHA-256 of the cookie token), `expires_at` (14 days), `last_seen_at` (written at most once an hour; 7 idle days end the session), `user_agent`, `ip_hash` (needs the session token, so an address cannot be looked up), `admin_verified_at` (made on the admin sign-in page) |
 | `one_time_codes` | One email that confirms an address or resets a password | `user_id`, `purpose` (`email_verify` or `password_reset`, CHECK), `token_hash` (the link, SHA-256, unique), `code_hash` (the typed code, SHA-256), `attempts`, `sent_at`, `expires_at` (link 30 min; the code works 10 min after `sent_at`), `consumed_at` (single use) |
-| `audit_events` | Who did what to which thing ([ADR 0033](adr/0033-audit-log-and-ad-events.md)) | `occurred_at`, `actor_user_id` (set null), `workspace_id` (set null), `subject_type` (`user`, `brand`, `product`, `ad`, CHECK), `subject_public_id` (no foreign key), `action`, `metadata` (JSON; `detail` is the cleaned text), `request_id`; row-level security on PostgreSQL |
+| `audit_events` | Who did what to which thing ([ADR 0033](adr/0033-audit-log-and-ad-events.md)) | `occurred_at`, `actor_user_id` (set null), `workspace_id` (set null), `subject_type` (`user`, `brand`, `product`, `ad`, `audience`, `brief`, CHECK), `subject_public_id` (no foreign key), `action`, `metadata` (JSON; `detail` is the cleaned text), `request_id`; row-level security on PostgreSQL |
 | `ad_events` | The steps of an ad, for product analytics | `ad_id` (cascade), `ad_version_id` (cascade), `event` (`created`, `edited`, `rewritten`, `background_painted`, `reverted`, `checked`, `approved`, `downloaded`, CHECK), `metadata` (JSON), `created_by` (set null), `occurred_at`; row-level security on PostgreSQL |
 | `workspaces` | The tenant: it owns brands, products and ads | `public_id`, `name`, `slug` (unique, random for now), `phone`, `default_locale`, `created_by` (set null), `archived_at`; row-level security on PostgreSQL |
 | `workspace_members` | Who may work in a workspace | `workspace_id`, `user_id` (together the key), `role` (`owner`, `editor`, `viewer`, CHECK), `joined_at`; row-level security on PostgreSQL |
@@ -401,6 +439,8 @@ erDiagram
 | `product_features` | Selling points | `product_id`, `position` (together the key), `text` |
 | `product_claims` | What ads may say about the product | `product_id`, `text`, `created_by` (set null), `created_at`; listed by `id` |
 | `product_specs` | Facts by name | `product_id`, `key` (together the key), `value` (JSON: text, number or boolean) |
+| `audiences` | A seller's own group of buyers | `workspace_id`, `name` (unique among the active ones of a workspace, in any case), `age_min`, `age_max` (13 to 100, CHECK), `gender_focus`, `location_type`, `language`, `reading_level`, `spending`, `interests`, `archived_at` ([ADR 0047](adr/0047-audiences-and-briefs.md)) |
+| `briefs` | What an ad for a product should do, and for whom | `workspace_id`, `product_id`, `goal`, `segment` or `audience_id` (exactly one, CHECK), `occasion`, `offer_text`, `offer_ends_on`, `language`, `size`, `notes`, `archived_at`. The price is in the product |
 | `ads` | One ad | `workspace_id`, `product_id`, `current_version_id` (required, one of its own versions; checked at commit); its words and status are read from there |
 | `ad_versions` | What an ad was after one change; never updated ([ADR 0011](adr/0011-immutable-ad-versions.md), [ADR 0030](adr/0030-ad-versions-in-practice.md)) | `workspace_id`, `ad_id` (cascade), `version_no` (unique per ad), `parent_version_id` (made from), `design_spec_id` (unused until P5), `scene` (JSON), `scene_schema_version`, `renderer_version`, `content_hash`, `copy_source` (CHECK), `created_by`; row-level security on PostgreSQL, like the next three |
 | `ad_renders` | The finished picture of a version | `ad_version_id`, `size` (together the key), `file_id` (RESTRICT) |
@@ -483,6 +523,7 @@ Made by `make erd` from the first line of each file in `backend/alembic/versions
 | `0052` | Drop the brand and product columns that P3-03 to P3-05 replaced, and the workspace triggers (P3-11, ADR 0037) |
 | `0053` | Drop what ads copied from their versions, the old check reports and the old activity log (P3-11, ADR 0037) |
 | `0054` | What a brand stands for, how its ads look, its font pair, and how buyers reach it (P5-06, ADR 0046) |
+| `0055` | Audiences and briefs: what an ad should do and for whom (P5-07, ADR 0047) |
 
 <!-- migrations:end -->
 

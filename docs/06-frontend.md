@@ -18,6 +18,7 @@ same page without it. The API answers under `/api/`; an unknown address there is
 | `/dashboard` | Every saved ad with its status, filters by status and product |
 | `/ads/<id>` | One ad: checks, approve, download, share, post text, history |
 | `/brands`, `/products` | List, add, change, archive and restore brands and products, with logo and photo |
+| `/briefs` | List, add, change, archive and restore briefs and own audiences, in two tabs; a brief can be filled in from free words |
 | `/create` | Create and edit an ad: words, layout, template, size, background, checks, approve, download |
 | `/profile` | Name, business, language, photo, password, **Your data and account**: export, import, delete ([features/account-data.md](features/account-data.md)) |
 | `/forgot`, `/reset` | Forgot and reset password ([features/password-reset.md](features/password-reset.md)) |
@@ -96,6 +97,12 @@ Decision record: [ADR 0042](adr/0042-editor-reducer.md).
 - The brand form also holds the brand's profile (`BrandProfileFields.tsx`). Only the parts of it that changed are sent. `BrandColors.tsx` can take the colours
   from the logo, also from one that is not saved yet; the person decides with Save.
 - `prepareForUpload` in `shared/lib/photoPrep.ts` makes a picture smaller only when it is over the upload limit.
+
+### Briefs and audiences
+
+- `features/briefs` uses the same `CollectionPage` in two tabs. The price in the brief form belongs to the product: a changed one is saved there first.
+- `BriefWords.tsx` sends the seller's words and shows a chip for each value that was filled in. A chip leads to its box and goes when the value is changed.
+- A person who leaves a list on "Choose for me" sends nothing for it, and the server fills it in.
 
 ### Gallery and ad page
 

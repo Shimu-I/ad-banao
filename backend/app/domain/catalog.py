@@ -135,6 +135,48 @@ class SpendingLevel(StrEnum):
     PREMIUM = "premium"
 
 
+class GenderFocus(StrEnum):
+    """Whom an ad speaks to; it steers the pictures and the words, never what an ad says about people."""
+
+    ANY = "any"
+    WOMEN = "women"
+    MEN = "men"
+
+
+class GoalId(StrEnum):
+    """What an ad can have to achieve; the playbook (app/ai/playbook) says what each one changes."""
+
+    SELL_NOW = "sell_now"
+    OFFER = "offer"
+    LAUNCH = "launch"
+    AWARENESS = "awareness"
+    MESSAGES = "messages"
+    RESTOCK = "restock"
+
+
+class SegmentId(StrEnum):
+    """The groups of buyers of the playbook, for a seller who has no audience of their own."""
+
+    URBAN_GEN_Z = "urban_gen_z"
+    YOUNG_PROFESSIONALS = "young_professionals"
+    FAMILY_SHOPPERS = "family_shoppers"
+    TOWN_AND_RURAL = "town_and_rural"
+    PREMIUM_BUYERS = "premium_buyers"
+    FESTIVE_SHOPPERS = "festive_shoppers"
+    EXPAT_BANGLADESHIS = "expat_bangladeshis"
+
+
+class OccasionId(StrEnum):
+    """The festivals and seasons of the playbook."""
+
+    EID = "eid"
+    POHELA_BOISHAKH = "pohela_boishakh"
+    VICTORY_DAY = "victory_day"
+    WINTER = "winter"
+    WEDDING = "wedding"
+    BACK_TO_SCHOOL = "back_to_school"
+
+
 class FileKind(StrEnum):
     """What a stored picture is for."""
 

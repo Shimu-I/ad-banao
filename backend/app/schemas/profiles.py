@@ -48,7 +48,7 @@ def normalize_hex_color(value: str) -> str:
     return "#" + digits
 
 
-def _clean_texts(values: list[str], *, max_items: int, max_length: int, label: str) -> list[str]:
+def clean_texts(values: list[str], *, max_items: int, max_length: int, label: str) -> list[str]:
     """Strip, drop blanks, remove case-insensitive duplicates, keep order."""
     cleaned: list[str] = []
     seen: set[str] = set()
@@ -151,7 +151,7 @@ class _BrandFields(BaseModel):
     def _fonts(cls, value: list[str] | None) -> list[str]:
         if value is None:
             raise ValueError("cannot be null; send an empty list to clear")
-        return _clean_texts(value, max_items=10, max_length=100, label="font")
+        return clean_texts(value, max_items=10, max_length=100, label="font")
 
     @field_validator("tone_notes", "vision", "style_text", "page_name", "delivery_area")
     @classmethod
@@ -174,7 +174,7 @@ class _BrandFields(BaseModel):
         if value is None:
             raise ValueError("cannot be null; send an empty list to clear")
         in_one_line = [" ".join(phrase.split()) for phrase in value]
-        return _clean_texts(in_one_line, max_items=MAX_PHRASES, max_length=MAX_PHRASE, label="phrase")
+        return clean_texts(in_one_line, max_items=MAX_PHRASES, max_length=MAX_PHRASE, label="phrase")
 
     @field_validator("whatsapp")
     @classmethod
@@ -307,14 +307,14 @@ class _ProductFields(BaseModel):
     def _claims(cls, value: list[str] | None) -> list[str]:
         if value is None:
             raise ValueError("cannot be null; send an empty list to clear")
-        return _clean_texts(value, max_items=50, max_length=300, label="claim")
+        return clean_texts(value, max_items=50, max_length=300, label="claim")
 
     @field_validator("key_features")
     @classmethod
     def _features(cls, value: list[str] | None) -> list[str]:
         if value is None:
             raise ValueError("cannot be null; send an empty list to clear")
-        return _clean_texts(value, max_items=20, max_length=200, label="feature")
+        return clean_texts(value, max_items=20, max_length=200, label="feature")
 
     @model_validator(mode="after")
     def _price_pair(self) -> Self:

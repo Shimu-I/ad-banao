@@ -54,13 +54,15 @@ exception: `BadRequestError` 400, `UnauthorizedError` 401, `ForbiddenError` 403,
 ```
 
 Send `next_cursor` back as `cursor` for the next page; it is null on the last one. Do not build or read a cursor: what is inside
-may change. Rows added or archived in between never repeat or hide another row. Brands and products come in creation order,
+may change. Rows added or archived in between never repeat or hide another row. Brands, products, audiences and briefs come in creation order,
 everything else newest first. An unknown parameter (such as the old `offset`) or a cursor the API did not make answers 422.
 
 | List | Default `limit` | Also takes or answers |
 | --- | --- | --- |
 | `GET /brands` | 50 | `include_archived` |
 | `GET /products` | 50 | `brand_id`, `include_archived` |
+| `GET /audiences` | 50 | `include_archived` |
+| `GET /briefs` | 50 | `product_id`, `include_archived` |
 | `GET /ads` | 50 | `product_id`, `status` (`draft`, `needs_fix`, `verified`, `approved`) |
 | `GET /notifications` | 30 | answers `unread`, counted over all pages |
 | `GET /admin/reports` | 100 | `status` (`open`, `resolved`, `all`); answers `open`, counted over all pages |
@@ -87,6 +89,8 @@ names its `operation_id` (snake_case, unique); the generated web client uses the
 | Reports | `POST /reports` (a problem report; 10 a day) |
 | Brands | `POST`/`GET /brands`, `GET`/`PATCH /brands/{id}`, `POST /brands/{id}/archive`, `/restore`, `GET`/`POST /brands/{id}/logo`, `GET /brands/{id}/logo/colors` and `POST /brands/logo-colors` (up to 5 colours of the saved logo, or of a file that is not stored) |
 | Products | `POST`/`GET /products`, `GET`/`PATCH /products/{id}`, archive, restore, `POST /products/{id}/image`, `GET /products/{id}/photo`, `GET /products/{id}/readiness`, `POST /products/{id}/generate-copy` |
+| Audiences | `POST`/`GET /audiences`, `GET`/`PATCH /audiences/{id}`, `POST /audiences/{id}/archive`, `/restore` |
+| Briefs | `POST`/`GET /briefs`, `GET`/`PATCH /briefs/{id}`, `POST /briefs/{id}/archive`, `/restore`; `POST /briefs/draft` (fills in the form from free words and stores nothing; answers `inferred_fields` and at most two `questions`) |
 | Ads | `POST /products/{id}/ads`, `GET /ads`, `GET`/`PATCH /ads/{id}`, `GET /ads/{id}/image`, `POST /ads/{id}/rewrite` |
 | Render | `GET /render/spec` (sizes, arrangements with their slots in percent, colour sets, backgrounds, fonts, limits; no sign-in; `ETag` and 304), `GET /render/background?key=` (a small copy, for choosing), `POST /render/preview` (`ad_id` and the changes of `PATCH /ads/{id}`: a PNG of at most 600 pixels, nothing is stored; 150 in 5 minutes per person) ([ADR 0041](adr/0041-render-spec-and-server-previews.md)) |
 | AI background | `GET /ai/backgrounds` (moods), `POST /ads/{id}/ai-background`, `GET /ads/{id}/background` |

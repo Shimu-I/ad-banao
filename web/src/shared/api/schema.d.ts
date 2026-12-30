@@ -595,6 +595,94 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/audiences": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Audiences
+     * @description One page of the signed-in user's audiences, optionally including archived ones.
+     */
+    get: operations["list_audiences"];
+    put?: never;
+    /**
+     * Create Audience
+     * @description Create an audience; only the name is needed.
+     */
+    post: operations["create_audience"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/audiences/{audience_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Audience
+     * @description Return one of the signed-in user's audiences.
+     */
+    get: operations["get_audience"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Update Audience
+     * @description Change the fields of an audience that are sent.
+     */
+    patch: operations["update_audience"];
+    trace?: never;
+  };
+  "/api/v1/audiences/{audience_id}/archive": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Archive Audience
+     * @description Archive an audience: hidden from lists, kept for the briefs that use it.
+     */
+    post: operations["archive_audience"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/audiences/{audience_id}/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Restore Audience
+     * @description Bring an archived audience back.
+     */
+    post: operations["restore_audience"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/auth/admin-login": {
     parameters: {
       query?: never;
@@ -968,6 +1056,114 @@ export interface paths {
      * @description Bring an archived brand back.
      */
     post: operations["restore_brand"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/briefs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Briefs
+     * @description One page of the signed-in user's briefs, optionally for one product or including archived ones.
+     */
+    get: operations["list_briefs"];
+    put?: never;
+    /**
+     * Create Brief
+     * @description Create a brief for a product with a photo and a price; what is left out gets a default.
+     */
+    post: operations["create_brief"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/briefs/draft": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Draft Brief
+     * @description Fill in the form of a brief from the seller's own words; nothing is stored.
+     */
+    post: operations["draft_brief"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/briefs/{brief_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Brief
+     * @description Return one of the signed-in user's briefs.
+     */
+    get: operations["get_brief"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Update Brief
+     * @description Change the fields of a brief that are sent.
+     */
+    patch: operations["update_brief"];
+    trace?: never;
+  };
+  "/api/v1/briefs/{brief_id}/archive": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Archive Brief
+     * @description Archive a brief: hidden from lists, nothing is lost.
+     */
+    post: operations["archive_brief"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/briefs/{brief_id}/restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Restore Brief
+     * @description Bring an archived brief back.
+     */
+    post: operations["restore_brief"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2028,6 +2224,99 @@ export interface components {
       };
     };
     /**
+     * AudienceCreate
+     * @description The form of a new audience. Only the name is needed; no place or spending means any.
+     */
+    AudienceCreate: {
+      /**
+       * Age Max
+       * @default 65
+       */
+      age_max: number;
+      /**
+       * Age Min
+       * @default 18
+       */
+      age_min: number;
+      /** @default any */
+      gender_focus: components["schemas"]["GenderFocus"];
+      /** Interests */
+      interests?: string[];
+      /** @default bn */
+      language: components["schemas"]["Language"];
+      location_type?: components["schemas"]["LocationType"] | null;
+      /** Name */
+      name: string;
+      /** @default everyday */
+      reading_level: components["schemas"]["ReadingLevel"];
+      spending?: components["schemas"]["SpendingLevel"] | null;
+    };
+    /**
+     * AudiencePage
+     * @description One page of audiences.
+     */
+    AudiencePage: {
+      /** Items */
+      items: components["schemas"]["AudienceRead"][];
+      /**
+       * Next Cursor
+       * @description Send it as `cursor` for the next page; null on the last one.
+       */
+      next_cursor: string | null;
+    };
+    /**
+     * AudienceRead
+     * @description An audience as the API returns it.
+     */
+    AudienceRead: {
+      /** Age Max */
+      age_max: number;
+      /** Age Min */
+      age_min: number;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      gender_focus: components["schemas"]["GenderFocus"];
+      /** Id */
+      id: number;
+      /** Interests */
+      interests: string[];
+      /** Is Archived */
+      is_archived: boolean;
+      language: components["schemas"]["Language"];
+      location_type: components["schemas"]["LocationType"] | null;
+      /** Name */
+      name: string;
+      reading_level: components["schemas"]["ReadingLevel"];
+      spending: components["schemas"]["SpendingLevel"] | null;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+    };
+    /**
+     * AudienceUpdate
+     * @description Only fields that are sent are changed.
+     */
+    AudienceUpdate: {
+      /** Age Max */
+      age_max?: number | null;
+      /** Age Min */
+      age_min?: number | null;
+      gender_focus?: components["schemas"]["GenderFocus"] | null;
+      /** Interests */
+      interests?: string[] | null;
+      language?: components["schemas"]["Language"] | null;
+      location_type?: components["schemas"]["LocationType"] | null;
+      /** Name */
+      name?: string | null;
+      reading_level?: components["schemas"]["ReadingLevel"] | null;
+      spending?: components["schemas"]["SpendingLevel"] | null;
+    };
+    /**
      * BackgroundSpec
      * @description One picture that can go behind an ad.
      */
@@ -2208,6 +2497,154 @@ export interface components {
       words_always?: string[] | null;
       /** Words Never */
       words_never?: string[] | null;
+    };
+    /**
+     * BriefCreate
+     * @description The form of a new brief. What is left out gets a default that fits the buyers.
+     */
+    BriefCreate: {
+      /** Audience Id */
+      audience_id?: number | null;
+      goal: components["schemas"]["GoalId"];
+      language?: components["schemas"]["Language"] | null;
+      /** Notes */
+      notes?: string | null;
+      occasion?: components["schemas"]["OccasionId"] | null;
+      /** Offer Ends On */
+      offer_ends_on?: string | null;
+      /** Offer Text */
+      offer_text?: string | null;
+      /** Product Id */
+      product_id: number;
+      segment?: components["schemas"]["SegmentId"] | null;
+      size?: components["schemas"]["AdSize"] | null;
+    };
+    /**
+     * BriefDraftRead
+     * @description The form filled in from free words; nothing is stored.
+     *
+     *     Attributes:
+     *         inferred_fields: Every field that was filled in from the words, for the person to look at.
+     *         questions: The fields that are still needed, at most two.
+     *         source: Who read the words: an AI provider, or "basic" for plain rules.
+     */
+    BriefDraftRead: {
+      /** Audience Id */
+      audience_id: number | null;
+      goal: components["schemas"]["GoalId"] | null;
+      /** Inferred Fields */
+      inferred_fields: components["schemas"]["BriefField"][];
+      language: components["schemas"]["Language"] | null;
+      occasion: components["schemas"]["OccasionId"] | null;
+      /** Offer Text */
+      offer_text: string | null;
+      /** Original Price */
+      original_price: string | null;
+      /** Price */
+      price: string | null;
+      /** Product Id */
+      product_id: number | null;
+      /** Questions */
+      questions: components["schemas"]["BriefField"][];
+      segment: components["schemas"]["SegmentId"] | null;
+      size: components["schemas"]["AdSize"] | null;
+      /** Source */
+      source: string;
+    };
+    /**
+     * BriefDraftRequest
+     * @description An ad described in the seller's own words, and the product when it is already chosen.
+     */
+    BriefDraftRequest: {
+      /** Product Id */
+      product_id?: number | null;
+      /** Text */
+      text: string;
+    };
+    /**
+     * BriefField
+     * @description What a draft can fill in, and what can be asked.
+     * @enum {string}
+     */
+    BriefField:
+      | "product_id"
+      | "goal"
+      | "price"
+      | "original_price"
+      | "offer_text"
+      | "segment"
+      | "audience_id"
+      | "occasion"
+      | "language"
+      | "size";
+    /**
+     * BriefPage
+     * @description One page of briefs.
+     */
+    BriefPage: {
+      /** Items */
+      items: components["schemas"]["BriefRead"][];
+      /**
+       * Next Cursor
+       * @description Send it as `cursor` for the next page; null on the last one.
+       */
+      next_cursor: string | null;
+    };
+    /**
+     * BriefRead
+     * @description A brief as the API returns it. The price is not in it: it belongs to the product.
+     */
+    BriefRead: {
+      /** Audience Id */
+      audience_id: number | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      goal: components["schemas"]["GoalId"];
+      /** Id */
+      id: number;
+      /** Is Archived */
+      is_archived: boolean;
+      language: components["schemas"]["Language"];
+      /** Notes */
+      notes: string | null;
+      occasion: components["schemas"]["OccasionId"] | null;
+      /** Offer Ends On */
+      offer_ends_on: string | null;
+      /** Offer Text */
+      offer_text: string | null;
+      /** Product Id */
+      product_id: number;
+      /** Product Name */
+      product_name: string;
+      segment: components["schemas"]["SegmentId"] | null;
+      size: components["schemas"]["AdSize"];
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+    };
+    /**
+     * BriefUpdate
+     * @description Only fields that are sent are changed. The product stays the same.
+     */
+    BriefUpdate: {
+      /** Audience Id */
+      audience_id?: number | null;
+      goal?: components["schemas"]["GoalId"] | null;
+      language?: components["schemas"]["Language"] | null;
+      /** Notes */
+      notes?: string | null;
+      occasion?: components["schemas"]["OccasionId"] | null;
+      /** Offer Ends On */
+      offer_ends_on?: string | null;
+      /** Offer Text */
+      offer_text?: string | null;
+      segment?: components["schemas"]["SegmentId"] | null;
+      size?: components["schemas"]["AdSize"] | null;
     };
     /**
      * CheckRead
@@ -2436,6 +2873,12 @@ export interface components {
       email: string;
     };
     /**
+     * GenderFocus
+     * @description Whom an ad speaks to; it steers the pictures and the words, never what an ad says about people.
+     * @enum {string}
+     */
+    GenderFocus: "any" | "women" | "men";
+    /**
      * GenerateCopyRequest
      * @description Which language to write the ad words in.
      */
@@ -2468,6 +2911,12 @@ export interface components {
       /** Warnings */
       warnings: string[];
     };
+    /**
+     * GoalId
+     * @description What an ad can have to achieve; the playbook (app/ai/playbook) says what each one changes.
+     * @enum {string}
+     */
+    GoalId: "sell_now" | "offer" | "launch" | "awareness" | "messages" | "restock";
     /**
      * GroundingIssueRead
      * @description One place where generated text strays from the facts.
@@ -2601,6 +3050,12 @@ export interface components {
       preview_max_side: number;
     };
     /**
+     * LocationType
+     * @description Where the buyers of an ad live; the language and the delivery line follow it.
+     * @enum {string}
+     */
+    LocationType: "major_city" | "other_city" | "town" | "rural" | "abroad";
+    /**
      * LoginRequest
      * @description The sign-in form.
      */
@@ -2685,6 +3140,12 @@ export interface components {
       /** Sent */
       sent: number;
     };
+    /**
+     * OccasionId
+     * @description The festivals and seasons of the playbook.
+     * @enum {string}
+     */
+    OccasionId: "eid" | "pohela_boishakh" | "victory_day" | "winter" | "wedding" | "back_to_school";
     /**
      * Overview
      * @description The admin dashboard for one period.
@@ -2959,6 +3420,12 @@ export interface components {
       severity: string;
     };
     /**
+     * ReadingLevel
+     * @description How much text, and which words, the buyers of an ad read with ease.
+     * @enum {string}
+     */
+    ReadingLevel: "simple" | "everyday" | "professional";
+    /**
      * RenderSpec
      * @description What the renderer can draw and where it puts things. The first of each list is the default.
      */
@@ -3027,6 +3494,19 @@ export interface components {
      * @enum {string}
      */
     Role: "user" | "admin";
+    /**
+     * SegmentId
+     * @description The groups of buyers of the playbook, for a seller who has no audience of their own.
+     * @enum {string}
+     */
+    SegmentId:
+      | "urban_gen_z"
+      | "young_professionals"
+      | "family_shoppers"
+      | "town_and_rural"
+      | "premium_buyers"
+      | "festive_shoppers"
+      | "expat_bangladeshis";
     /**
      * SentNotification
      * @description One line of what admins sent: when, and to whom with the title.
@@ -3144,6 +3624,12 @@ export interface components {
       price: components["schemas"]["SlotSpec"];
       tagline: components["schemas"]["SlotSpec"];
     };
+    /**
+     * SpendingLevel
+     * @description What the buyers of an ad usually spend; a lower level makes the discount louder.
+     * @enum {string}
+     */
+    SpendingLevel: "budget" | "mid" | "premium";
     /**
      * Stat
      * @description One dashboard number and its change against the previous period.
@@ -4731,6 +5217,267 @@ export interface operations {
       };
     };
   };
+  list_audiences: {
+    parameters: {
+      query?: {
+        /** @description The `next_cursor` of the page before; none for the first. */
+        cursor?: string | null;
+        limit?: number;
+        include_archived?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AudiencePage"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  create_audience: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AudienceCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AudienceRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  get_audience: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        audience_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AudienceRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  update_audience: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        audience_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AudienceUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AudienceRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  archive_audience: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        audience_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AudienceRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  restore_audience: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        audience_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AudienceRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   sign_in_admin: {
     parameters: {
       query?: never;
@@ -5616,6 +6363,312 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["BrandRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  list_briefs: {
+    parameters: {
+      query?: {
+        /** @description The `next_cursor` of the page before; none for the first. */
+        cursor?: string | null;
+        limit?: number;
+        product_id?: number | null;
+        include_archived?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BriefPage"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  create_brief: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BriefCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BriefRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  draft_brief: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BriefDraftRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BriefDraftRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  get_brief: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        brief_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BriefRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  update_brief: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        brief_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BriefUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BriefRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  archive_brief: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        brief_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BriefRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  restore_brief: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        brief_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BriefRead"];
         };
       };
       /** @description The request is not valid; `error.details` names the problems. */

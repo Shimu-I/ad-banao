@@ -16,9 +16,28 @@ from app.api.registry import VERSIONED_ROUTERS
 from app.api.v1.deps import get_workspace
 from app.cli import openapi_document
 from app.core.errors import BadRequestError
-from app.db.models import Ad, Brand, Job, Notification, Product, User, VerificationRun, Workspace, WorkspaceMember
+from app.db.models import (
+    Ad,
+    Audience,
+    Brand,
+    Brief,
+    Job,
+    Notification,
+    Product,
+    User,
+    VerificationRun,
+    Workspace,
+    WorkspaceMember,
+)
 from app.domain.workspaces import MAY_CHANGE
-from app.repositories import AdRepository, BrandRepository, ProductRepository, WorkspaceRepository
+from app.repositories import (
+    AdRepository,
+    AudienceRepository,
+    BrandRepository,
+    BriefRepository,
+    ProductRepository,
+    WorkspaceRepository,
+)
 from app.repositories.base import TenantRepository
 from app.services.ad_versions import VersionContent, add_version
 from app.services.uow import request_units
@@ -49,6 +68,10 @@ BODIES = {
     "upload_brand_logo": {"files": {"file": ("l.jpg", photo_bytes(), "image/jpeg")}},
     "find_logo_colors": {"files": {"file": ("l.jpg", photo_bytes(), "image/jpeg")}},
     "upload_product_image": {"files": {"file": ("p.jpg", photo_bytes(), "image/jpeg")}},
+    "create_audience": {"json": {"name": "Another audience"}},
+    "update_audience": {"json": {"interests": ["home"]}},
+    "update_brief": {"json": {"notes": "Bright"}},
+    "draft_brief": {"json": {"text": "An ad for our oil"}},
     "restore_from_backup": {"files": {"file": ("b.zip", b"no zip", "application/zip")}},
 }
 # About the person themselves, not about a workspace: any role may use them.
@@ -99,12 +122,15 @@ def shop(user_a, api_app, db_session):  # noqa: F811
     assert client.post(f"/api/v1/ads/{ad_id}/verify").status_code == 200
     queued = client.patch(f"/api/v1/ads/{ad_id}", json={"tagline": "Pure"}, headers={"Prefer": "respond-async"})
     assert client.post(f"/api/v1/ads/{ad_id}/verify").status_code == 200
+    audience_id = client.post("/api/v1/audiences", json={"name": "Mothers"}).json()["id"]
+    brief = {"product_id": product_id, "goal": "sell_now", "audience_id": audience_id}
+    brief_id = client.post("/api/v1/briefs", json=brief).json()["id"]
     note = Notification(user_id=user_a.user["id"], title="Hello")
     db_session.add(note)
     db_session.commit()
     return {
         "brand_id": brand_id, "product_id": product_id, "ad_id": ad_id, "job_id": queued.json()["job_id"],
-        "notification_id": note.id, "version_no": 1,
+        "notification_id": note.id, "version_no": 1, "audience_id": audience_id, "brief_id": brief_id,
     }  # fmt: skip
 
 
@@ -113,6 +139,8 @@ def _call(client, route, ids, **headers):
     kwargs = dict(BODIES.get(operation, {}))
     if operation == "create_product":
         kwargs = {"json": {"brand_id": ids["brand_id"], "name": "Another product"}}
+    if operation == "create_brief":
+        kwargs = {"json": {"product_id": ids["product_id"], "goal": "sell_now"}}
     if operation == "preview_ad":
         kwargs = {"json": {"ad_id": ids["ad_id"]}}
     return client.request(method.upper(), path.format(**ids), headers=headers, **kwargs)
@@ -123,7 +151,7 @@ def _content(session):
     session.expire_all()
     return {
         model.__name__: session.execute(select(*model.__table__.columns).order_by(model.id)).all()
-        for model in (Brand, Product, Ad)
+        for model in (Brand, Product, Ad, Audience, Brief)
     }
 
 
@@ -305,7 +333,7 @@ def test_an_archived_workspace_is_not_found(user_a, user_b, db_session):  # noqa
 # --- repositories -------------------------------------------------------------------------------------------------
 
 
-def _asked_for_the_ids_of(ad):
+def _asked_for_the_ids_of(ad, audience, brief):
     """Arguments that find A's rows, for every method of every tenant repository."""
     product, brand = ad.product, ad.product.brand
     page = {"limit": 10}
@@ -328,6 +356,17 @@ def _asked_for_the_ids_of(ad):
             "version": ((ad.id, 1), {}),
             "versions": ((ad.id,), {**page, "before": None}),
         },
+        AudienceRepository: {
+            "get": ((audience.id,), {}),
+            "list_page": ((), {**page, "include_archived": True, "after": None}),
+            "name_taken": ((audience.name,), {}),
+            "names": ((), {}),
+        },
+        BriefRepository: {
+            "get": ((brief.id,), {}),
+            "list_page": ((), {**page, "product_id": product.id, "include_archived": True, "after": None}),
+            "product_names": ((), {}),
+        },
     }
 
 
@@ -336,9 +375,14 @@ def test_no_repository_method_finds_a_row_of_another_workspace(db_session, model
     product = model_factories.ProductFactory.create_sync(image_sha256="a" * 64)
     ad = model_factories.AdFactory.create_sync(product=product)
     ad.current_version.runs.append(VerificationRun(ruleset_version=1, outcome="verified"))
+    ages = {"age_min": 18, "age_max": 65, "gender_focus": "any", "reading_level": "simple"}
+    audience = AudienceRepository(db_session).add(ad.workspace_id, Audience(name="Mothers", language="bn", **ages))
+    db_session.flush()
+    wanted = Brief(product=product, goal="sell_now", audience_id=audience.id, language="bn", size="fb")
+    brief = BriefRepository(db_session).add(ad.workspace_id, wanted)
     db_session.commit()
     empty = WorkspaceRepository(db_session).open(model_factories.UserFactory.create_sync())
-    calls = _asked_for_the_ids_of(ad)
+    calls = _asked_for_the_ids_of(ad, audience, brief)
 
     assert set(TenantRepository.__subclasses__()) == set(calls)
     for repository, methods in calls.items():
@@ -358,6 +402,10 @@ def test_the_database_refuses_a_parent_from_another_workspace(db_session, model_
     rows = [
         (ProductRepository, Product(brand_id=ad.product.brand_id, name="Stolen", currency="BDT")),
         (AdRepository, Ad(product_id=ad.product_id)),
+        (
+            BriefRepository,
+            Brief(product_id=ad.product_id, goal="offer", segment="family_shoppers", language="bn", size="fb"),
+        ),
     ]
 
     def save(repository, row):

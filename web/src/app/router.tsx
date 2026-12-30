@@ -4,6 +4,7 @@ import { adminRoutes } from "@/features/admin";
 import { adsRoutes } from "@/features/ads";
 import { authRoutes, guards, redirectOldLinks } from "@/features/auth";
 import { brandsRoutes } from "@/features/brands";
+import { briefsRoutes } from "@/features/briefs";
 import { editorRoutes } from "@/features/editor";
 import { homeRoutes } from "@/features/home";
 import { productsRoutes } from "@/features/products";
@@ -37,6 +38,7 @@ const pages = [
   ...authRoutes,
   ...brandsRoutes,
   ...productsRoutes,
+  ...briefsRoutes,
   ...adsRoutes,
   ...editorRoutes,
   ...profileRoutes,
@@ -53,6 +55,7 @@ const DEPTH: Record<string, number> = {
   "/dashboard": 1,
   "/brands": 2,
   "/products": 2,
+  "/briefs": 2,
   "/ads": 2, // the page of one ad, /ads/7
   "/create": 2,
   "/profile": 2,

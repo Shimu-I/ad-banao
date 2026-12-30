@@ -63,6 +63,36 @@ web/src/features/brands/profile.test.tsx, which are in the baseline until the ro
 | UT-WEB-047 | Profile in the brand form | P5 | fill in everything; change three parts; a fourth trait; number refused by the server; word in both lists; a box cleared after only the logo was refused; texts one longer than the API allows; axe | all sent; only the changed parts sent; not possible; the box is marked; not sent; the clearing is sent; refused; 0 axe violations | P1 |
 | UT-WEB-048 | Colours in the brand form | P5 | take them from the saved logo, from a chosen file, from a clear one, when the server fails; five colours; no logo | they replace the old ones; a sentence says why not and the colours stay; no sixth; no button | P1 |
 
+## To approve: P5-07
+
+The tests are in backend/tests/unit/test_briefs.py, backend/tests/api/test_api_briefs.py, backend/tests/integration/test_brief_storage.py and
+web/src/features/briefs (briefs.test.tsx, schemas.test.ts), which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-BRIEF-001 | Lists of the playbook | P5 | compare goals, segments and occasions of the API with the playbook | identical | P1 |
+| UT-BRIEF-002 | Audience and brief input | P5 | name only; ages 12, 101 and mixed up; 11 interests; both kinds of buyers; an offer that ended yesterday; product in a change | defaults; refused | P1 |
+| UT-BRIEF-003 | Rules read a text | P5 | English and Bangla sentences with goal, prices, offer, festival, format; words inside other words; two names that fit | only what is plainly said; nothing; the longest name | P1 |
+| UT-BRIEF-004 | Facts of an AI reply | P5 | a price, old price or offer that is not in the text; dollars for a product in taka; festival group without a festival | dropped; the choices stay | P1 |
+| UT-BRIEF-005 | Prompt | P5 | a text with phone number, email, link and an instruction | contacts replaced; the text is quoted as data | P1 |
+| UT-BRIEF-006 | Questions | P5 | each mix of known and missing values; a product that has a price | at most two, product and goal first; not asked | P1 |
+| API-AUDIENCE-001 | Own audiences | P5 | POST name only, PATCH, GET, list; wrong ages, name in use, rude word | defaults and changes; 422, 409, 422 | P1 |
+| API-AUDIENCE-002 | Archive and restore an audience | P5 | archive, list, change, restore; the name taken meanwhile | hidden; 409; back; 409 | P1 |
+| API-BRIEF-001 | Save and change a brief | P5 | product and goal; other buyers; PATCH | defaults that fit the buyers; only the sent fields change | P1 |
+| API-BRIEF-002 | Refused briefs | P5 | offer without an offer; festival group without an occasion; product without photo or price; archived product or audience | 422; 422; 422 with the issues; 409 | P1 |
+| API-BRIEF-003 | Briefs of others | P5 | another person's product, audience and brief; filter by product | 404; only those of the product | P1 |
+| API-BRIEF-004 | Draft with an AI | P5 | one reply; a reply of the wrong shape; the chosen product; an own audience by name | one call, nothing stored; one repair; not in inferred_fields; used in place of a segment | P1 |
+| API-BRIEF-005 | Draft without an AI, refused drafts | P5 | no provider, failing providers; empty, 1001 characters, rude, another person's product | 200 with source basic; 422, 422, 422, 404 | P1 |
+| IT-DB-015 | Rules of the tables | P5 | both or no buyers, ages mixed up, unknown values | refused by the database | P1 |
+| IT-DB-016 | Migration 0055 | P5 | down and up with audit events of both kinds | tables gone and back; the log stays | P1 |
+| IT-DB-017 | Backup | P5 | export and restore in another account; an offer that is over; damaged entries | everything back; back; left out | P1 |
+| IT-DB-018 | Deleting the account | P5 | delete an account with an audience and a brief | both gone; the log names them | P1 |
+| UT-WEB-049 | Brief form | P5 | empty; offer without an offer; festival group; a day that is over; texts one longer than the API allows | asks for product, price, goal; asks for the offer; for the occasion; refused; refused | P1 |
+| UT-WEB-050 | Audience form | P5 | name only; ages 12 and 40 to 30; 11 interests; name of 101 | sent with the usual choices; refused | P1 |
+| UT-WEB-051 | Briefs page | P5 | no product; three answers; another price; product without a photo; change the buyers; restore with an archived product; axe | link to products; brief saved; price saved in the product first; not sent; sent; says why not; 0 violations | P1 |
+| UT-WEB-052 | Free words | P5 | words that give five values; two questions; nothing understood; 429 | a chip for each that leads to its box and goes when it is changed; two at most, gone when answered; a sentence; the server's reason | P1 |
+| UT-WEB-053 | Audiences tab | P5 | list, make one, Bangla page; axe | ages and place on the card; saved; Bangla digits; 0 violations | P1 |
+
 ## Approved: change of UT-IMG-006, done with its code in P5-18
 
 | ID | Field | Current | Approved | Why |

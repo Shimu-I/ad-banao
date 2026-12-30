@@ -25,6 +25,7 @@ class AiTask(StrEnum):
     """What an AI is asked to do. Each task has its own list of providers."""
 
     COPY = "copy"
+    BRIEF = "brief"
     VISION = "vision"
 
 

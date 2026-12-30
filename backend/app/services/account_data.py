@@ -1,8 +1,8 @@
 """AccountDataService: a person's own data as a backup to download or restore, and removing the whole account.
 
-The backup is a ZIP with ``adbanao-backup.json`` (profile, brands, products, ads) and ``files/<key>`` for every picture
-the account uses. Picture keys are made from the picture's own SHA-256, so putting the same files back in later gives
-the same keys and the JSON still points at them.
+The backup is a ZIP with ``adbanao-backup.json`` (profile, brands, products, ads, audiences, briefs) and
+``files/<key>`` for every picture the account uses. Picture keys are made from the picture's own SHA-256, so putting
+the same files back in later gives the same keys and the JSON still points at them.
 """
 
 import hashlib
@@ -12,7 +12,7 @@ import re
 import zipfile
 from collections.abc import Callable
 from contextlib import suppress
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import ROUND_DOWN, Decimal, InvalidOperation
 from functools import partial
 from typing import Any
@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import BadRequestError, ConflictError, NotFoundError
 from app.db.catalogue_values import SPEC_NAME_LENGTH
-from app.db.models import Ad, Brand, File, Product, User
+from app.db.models import Ad, Audience, Brand, Brief, File, Product, User
 from app.domain import events
 from app.domain.ads import scene_text
 from app.domain.catalog import Currency, Language, Role
@@ -34,6 +34,7 @@ from app.domain.normalize import price_pair_problem
 from app.domain.security import DUMMY_HASH, verify_password
 from app.repositories import (
     AccountDataRepository,
+    AudienceRepository,
     BrandRepository,
     FileRepository,
     OwnedRows,
@@ -41,8 +42,10 @@ from app.repositories import (
     UserRepository,
     WorkspaceRepository,
 )
+from app.schemas.briefs import AudienceCreate, BriefCreate
 from app.schemas.profiles import BrandUpdate, normalize_hex_color
 from app.services.ad_versions import VersionContent, add_version
+from app.services.briefs import with_defaults
 from app.services.files import KIND_OF_FOLDER, StorageService, StoredImage, register
 from app.services.uow import UnitOfWork
 from app.services.uploads import Picture
@@ -66,6 +69,9 @@ BRAND_PROFILE = (
     "delivery_area",
 )
 """Fields of a brand that go into the backup as they are and come back through the checks of its form."""
+AUDIENCE_FIELDS = tuple(AudienceCreate.model_fields)
+BRIEF_FIELDS = tuple(BriefCreate.model_fields)
+"""The same for all fields of an audience and of a brief."""
 
 
 def _scene_files(scene: dict[str, Any] | None) -> list[str]:
@@ -152,12 +158,25 @@ def backup_document(owned: OwnedRows) -> dict[str, Any]:
             }
             for a in owned.ads
         ],
+        "audiences": [
+            {"id": a.id, **{name: getattr(a, name) for name in AUDIENCE_FIELDS}, "is_archived": a.is_archived}
+            for a in owned.audiences
+        ],
+        "briefs": [
+            {
+                **{name: getattr(b, name) for name in BRIEF_FIELDS},
+                "offer_ends_on": b.offer_ends_on and b.offer_ends_on.isoformat(),
+                "is_archived": b.is_archived,
+            }
+            for b in owned.briefs
+        ],
     }
 
 
 _README = (
     "AdBanao backup\n\n"
-    "adbanao-backup.json holds your brands, products and ads. The folder files/ holds their pictures.\n"
+    "adbanao-backup.json holds your brands, products, ads, audiences and briefs. "
+    "The folder files/ holds their pictures.\n"
     "To use it again, sign in to AdBanao, open Profile and choose 'Restore from a backup', then pick this ZIP file.\n"
     "Your password is never part of a backup.\n"
 )
@@ -405,7 +424,49 @@ def _add_contents(
         session.add(ad)
         add_version(ad, user_id, VersionContent(scene, None, pictures.file(item.get("rendered_image_key")), None))
         added_ads += 1
+    _add_briefs(session, workspace_id, doc, product_map)
     return {"brands": len(brand_map), "products": len(product_map), "ads": added_ads}
+
+
+def _day(value: object) -> date | None:
+    """A day as the backup writes it. An offer that is over by now keeps its day, which the form would refuse."""
+    with suppress(ValueError, TypeError):
+        return date.fromisoformat(value) if isinstance(value, str) else None
+    return None
+
+
+def _add_briefs(session: Session, workspace_id: int, doc: dict[str, Any], product_map: dict[Any, int]) -> None:
+    """Add the document's audiences and briefs that their forms would accept. An older backup has none.
+
+    A brief whose audience did not come back is for the default buyers; one whose product did not is left out.
+    """
+    audiences = AudienceRepository(session)
+    free_name = _FreeNames(100, partial(audiences.name_taken, workspace_id))
+    known: dict[Any, Audience] = {}
+    for item in [i for i in doc.get("audiences") or [] if isinstance(i, dict)]:
+        try:
+            form = AudienceCreate.model_validate({name: item[name] for name in AUDIENCE_FIELDS if name in item})
+        except ValidationError:
+            continue
+        audience = audiences.add(workspace_id, Audience(**form.model_dump(), is_archived=bool(item.get("is_archived"))))
+        if not audience.is_archived:
+            audience.name = free_name(form.name)
+        session.flush()
+        known[item.get("id")] = audience
+    for item in [i for i in doc.get("briefs") or [] if isinstance(i, dict)]:
+        buyers = known.get(item.get("audience_id"))
+        links = {
+            "product_id": product_map.get(item.get("product_id")),
+            "audience_id": buyers and buyers.id,
+            "offer_ends_on": None,
+        }
+        try:
+            brief = BriefCreate.model_validate({name: item[name] for name in BRIEF_FIELDS if name in item} | links)
+        except ValidationError:
+            continue
+        fields = with_defaults(brief.model_dump(), buyers) | {"offer_ends_on": _day(item.get("offer_ends_on"))}
+        session.add(Brief(workspace_id=workspace_id, **fields, is_archived=bool(item.get("is_archived"))))
+    session.flush()
 
 
 class AccountDataService:

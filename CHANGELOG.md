@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P5-07)
+- A page for briefs: what an ad for a product should do, and for whom. Product, price and goal are enough. Ads do not follow a brief yet.
+- The form can be filled in from the seller's own words. Every value that was understood is shown for checking, and at most two questions are asked.
+- Own audiences: age, gender focus, place, language, reading level, spending and interests. Audiences and briefs are part of the backup.
+
 ### Added (P5-06)
 - A brand has a profile: what it stands for, up to three traits, how its ads should look, a font pair, words to use and to avoid, WhatsApp number, page name and delivery area. It is part of the backup. Ads do not follow the look and the words yet.
 - The brand form can take up to five colours from the logo.

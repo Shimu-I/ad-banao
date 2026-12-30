@@ -81,7 +81,8 @@ export interface PictureRemark {
 export interface SaveCalls<Row, Body> {
   create: (body: Body) => Promise<Row>;
   update: (id: number, body: Body) => Promise<Row>;
-  upload: (id: number, picture: File) => Promise<{ row: Row; warnings: PictureRemark[] }>;
+  /** Left out for records without a picture. */
+  upload?: (id: number, picture: File) => Promise<{ row: Row; warnings: PictureRemark[] }>;
 }
 
 /**
@@ -102,7 +103,7 @@ export function useSave<Row extends Archivable, Body>(
       const saved = id.current === null ? await create(body) : await update(id.current, body);
       id.current = saved.id;
       changed(listKey, saved);
-      if (!picture) return [];
+      if (!picture || !upload) return [];
       try {
         const { row, warnings } = await upload(saved.id, picture);
         changed(listKey, row);

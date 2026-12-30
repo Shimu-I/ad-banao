@@ -51,7 +51,7 @@ At start-up the app asks each service that has a key for its list of models (`ap
 
 ## AI router
 
-`app/ai/router.py` decides which provider answers a task (ad words, photo check) and `app/ai/setup.py` builds it from the
+`app/ai/router.py` decides which provider answers a task (ad words, brief, photo check) and `app/ai/setup.py` builds it from the
 settings. Decision record: [ADR 0021](adr/0021-ai-router-with-daily-budgets-and-health.md).
 
 - **Order:** the task's chain, from left to right; a provider without a key is left out.
@@ -63,7 +63,7 @@ settings. Decision record: [ADR 0021](adr/0021-ai-router-with-daily-budgets-and-
 
 | Setting | Default | Note |
 | --- | --- | --- |
-| `AI_COPY_CHAIN` | `gemini,groq,openrouter,cloudflare` | Ad words |
+| `AI_COPY_CHAIN` | `gemini,groq,openrouter,cloudflare` | Ad words, and reading a brief |
 | `AI_VISION_CHAIN` | `cloudflare,gemini` | Photo check. Empty turns it off |
 | `AI_GEMINI_DAILY_BUDGET` | `500` | A guess: Google shows the project's real limit only in AI Studio |
 | `AI_GROQ_DAILY_BUDGET` | `100` | Groq's free limit for `gpt-oss-120b` (checked 2026-12-25) |
@@ -80,6 +80,14 @@ Decision record: [ADR 0044](adr/0044-playbook-as-versioned-data.md).
 - **To change it:** copy the file to `v2.json`, set its `version`, raise `PLAYBOOK_VERSION`, and add the fingerprint that the failing test shows to
   `backend/tests/goldens/versions.json`. A recorded version never changes, because stored designs name it.
 - After a change of the models, write `schema.json` again: `python -m app.ai.playbook.loader` in backend/.
+
+## Brief from free words
+
+`POST /briefs/draft` reads what a seller wrote about an ad and fills in the form; nothing is stored. Decision record: [ADR 0047](adr/0047-audiences-and-briefs.md).
+
+- One call of the router (task `BRIEF`, schema `BriefReply`). `app/ai/briefs.py` writes the prompt; phone numbers, emails and links are taken out first.
+- `checked_draft` in `app/domain/briefs.py` keeps choices, but drops prices and offer words that are not in the text.
+- Without an AI, `basic_draft` looks for plain words and prices. `source` says who read the text.
 
 ## Palette engine
 
