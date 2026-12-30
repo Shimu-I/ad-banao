@@ -10,6 +10,9 @@ Done also needs every CI check on the task's pull request to succeed on GitHub (
 phase file).
 Work branch (2026-12-24, CLAUDE.md HARD RULE): after every meaningful change the agent commits and pushes to `agent/work`;
 its one draft PR to `step-01-repo-setup` must show every CI check green before the next change or a `done` status. The user merges.
+Temporary (2026-12-30, the user's decision): tasks are committed locally and pushed once per phase (P5 to P8), when the user says so. In P5-P7 CI is
+not awaited and does not hold up `done`; what fails is listed in LEFTOVERS.md, "CI to settle", and all of it is settled before P8 starts or
+PR #203 is merged. The local checks of each task stay as they are.
 
 Order (2026-12-28, the user's rule): from P5 on, the numbers are the order of the work, and a task depends only on lower numbers. A new task goes to the end
 of its phase; one that others need goes to its place, and the open ones behind it move up. `backend/tests/unit/test_task_ledger.py` holds this. Old and
@@ -113,7 +116,7 @@ new numbers: end of P5.md.
 | P5-06 | done | P3-04,P4-08,P5-02,P5-04 | Brand profile: vision, traits, palette, fonts, word rules, contact | API + UI tests |
 | P5-07 | done | P5-04,P5-06 | Audiences and briefs; free-text extraction; inferred chips | brief tests |
 | P5-08 | done | P3-09 | AI router: calls per provider and day in the database | budget survives restart test |
-| P5-09 | todo | P5-07 | Evaluation harness, first part: 50 briefs and the script that measures validity and latency | harness runs with fakes in the gate |
+| P5-09 | done | P5-07 | Evaluation harness, first part: 50 briefs and the script that measures validity and latency | harness runs with fakes in the gate |
 | P5-10 | todo | P2-11,P5-02,P5-05,P5-07,P5-09 | Planner: one structured call -> DesignSpec; repair; rules fallback | 50-brief harness valid >= 95% |
 | P5-11 | todo | P4-06,P5-03,P5-04,P5-05 | Layout archetypes (8 per size), auto-fit, scrim, shadow, feather | golden images |
 | P5-12 | todo | P5-03,P5-10 | Post text per platform from spec; one price formatter | tests |

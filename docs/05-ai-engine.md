@@ -89,6 +89,7 @@ Decision record: [ADR 0044](adr/0044-playbook-as-versioned-data.md).
 - One call of the router (task `BRIEF`, schema `BriefReply`). `app/ai/briefs.py` writes the prompt; phone numbers, emails and links are taken out first.
 - `checked_draft` in `app/domain/briefs.py` keeps choices, but drops prices and offer words that are not in the text.
 - Without an AI, `basic_draft` looks for plain words and prices. `source` says who read the text.
+- `make evaluate` measures how much of 50 briefs the rules and the AI read correctly ([Evaluation](08-testing.md#evaluation)).
 
 ## Palette engine
 

@@ -8,25 +8,20 @@ from collections.abc import Callable
 from dataclasses import asdict, replace
 from typing import Any
 
-from app.ai.briefs import draft_prompt
+from app.ai.briefs import read_words
 from app.ai.playbook.loader import load_playbook
-from app.ai.router import AiRequest, AiRouter, AiTask
-from app.ai.schemas import BriefReply
+from app.ai.router import AiRouter
 from app.core.errors import ConflictError, NotFoundError, ValidationFailedError
 from app.db.models import Audience, Brief, Product
 from app.domain import events
 from app.domain.briefs import (
-    BriefDraft,
     BriefField,
-    basic_draft,
     brief_problem,
-    checked_draft,
     mentioned,
     questions_for,
 )
-from app.domain.catalog import CopySource, Currency
+from app.domain.catalog import Currency
 from app.domain.events import DomainEvent, Subject, SubjectType
-from app.domain.generation import ProviderError
 from app.domain.pagination import cut_page
 from app.domain.profile_checks import check_product
 from app.repositories import AudienceRepository, BriefRepository
@@ -224,7 +219,7 @@ class BriefService:
             product = owned_product(uow, workspace_id, product_id) if product_id else None
             audience_id = mentioned(text, AudienceRepository(uow.session).names(workspace_id))
             currency, has_price, has_discount = _prices(product)
-        draft, source = self._read(text, currency)
+        draft, source = read_words(self._ai_router, text, currency)
         draft = replace(
             draft,
             product_id=product_id,
@@ -238,14 +233,6 @@ class BriefService:
             questions=questions_for(draft, product_has_price=has_price, product_has_discount=has_discount),
             source=source,
         )
-
-    def _read(self, text: str, currency: str) -> tuple[BriefDraft, str]:
-        try:
-            reply = self._ai_router.run(AiTask.BRIEF, AiRequest(draft_prompt(text)), BriefReply)
-        except ProviderError as exc:
-            logger.warning("No AI read the brief, plain rules did: %s", exc)
-            return basic_draft(text, currency), CopySource.BASIC
-        return checked_draft(reply.value.model_dump(), text, currency), reply.provider
 
 
 def with_defaults(fields: dict[str, Any], audience: Audience | None) -> dict[str, Any]:

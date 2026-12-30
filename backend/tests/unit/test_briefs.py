@@ -125,6 +125,24 @@ def test_rules_read_what_is_plainly_said(text, expected):
     assert found == expected
 
 
+@pytest.mark.tc("REG-042")
+@pytest.mark.parametrize(
+    ("text", "price"),
+    [
+        ("price 15% lower, now 340 taka", 340),
+        ("price 15 percent lower, now 340 taka", 340),
+        ("দাম ১৫% কমে এখন ৩৪০ টাকা", 340),
+        ("দাম ১৫ ভাগ কমে এখন ৩৪০ টাকা", 340),
+        ("দাম ১৫ শতাংশ কম", None),
+        ("price 12.5% lower", None),
+    ],
+)
+def test_a_percentage_is_no_price(text, price):
+    draft = basic_draft(text)
+
+    assert (draft.price, draft.original_price) == (price, None)
+
+
 @pytest.mark.parametrize("text", ["renewed hope", "salesman wanted", "the weekend", "I sell offerings"])
 def test_a_part_of_a_word_says_nothing(text):
     assert basic_draft(text).goal in (None, GoalId.SELL_NOW)

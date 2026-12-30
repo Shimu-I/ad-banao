@@ -105,6 +105,19 @@ The tests are in backend/tests/integration/test_ai_provider_usage.py, which is i
 | IT-QUOTA-005 | Counting and the call | P5 | look into the database during a call; a database that cannot count | already counted, no transaction open; provider not asked, basic text | P1 |
 | IT-DB-019 | Table ai_provider_usage | P5 | migration 0056 up, down, up; a negative count | table there, gone, there; refused | P1 |
 
+## To approve: P5-09
+
+The tests are in backend/tests/unit/test_evaluate.py, which is in the baseline until the rows are approved. The briefs are in backend/tests/evaluation/.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-EVAL-001 | The set of briefs | P5 | read briefs.jsonl; put each brief into the form; look for the expected facts in the words | 50, half of them Bangla; all buyers, goals, festivals and formats; all fit; every fact is in the words | P1 |
+| UT-EVAL-002 | What counts as valid | P5 | valid reply at once; after one, two and no more replies; a silent service; a second service | first, repaired, later, basic, no_reply; valid = first or repaired, over the briefs with a reply; unknown without one | P1 |
+| UT-EVAL-003 | Health and budget of a run | P5 | two briefs with bad replies, then a good one; a budget of 1 for two briefs | the third is asked; the second gets no reply | P1 |
+| UT-EVAL-004 | Reading compared with the words | P5 | right, missing, wrong and unsaid values | counted by field; the language of the words is no mistake | P1 |
+| UT-EVAL-005 | Times and targets | P5 | 95th percentile; targets with a real AI, the stand-in and no number | a measured time; met or not met; "cannot say" for the other two | P1 |
+| UT-EVAL-006 | A whole run | P5 | all briefs with the stand-in; a broken photo; a stopped run; a real run without keys | every ad drawn; exit 1; results so far are kept; exit 2 and no report | P1 |
+
 ## Approved: change of UT-IMG-006, done with its code in P5-18
 
 | ID | Field | Current | Approved | Why |

@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P5-09)
+- `make evaluate` sends 50 briefs, in English and Bangla, through the steps that make an ad and writes how many AI replies were valid and how long it took.
+
+### Fixed (P5-09)
+- Filling in a brief from the seller's words without an AI no longer takes a percentage ("15% lower", "১৫ ভাগ কমে") for a price.
+
 ### Changed (P5-08)
 - The daily budgets of the AI services are counted in the database: a restart no longer resets them, and they hold for several copies of the app together.
 

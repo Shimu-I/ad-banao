@@ -303,7 +303,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** Audiences and briefs without a database: limits of the forms, what is read from free words, and what is asked.
 
-**Tests:** 17 test functions. **Case IDs:** none yet (proposed: UT-BRIEF-001..006).
+**Tests:** 18 test functions. **Case IDs:** REG-042; the others none yet (proposed: UT-BRIEF-001..006).
 
 **Run it by hand:**
 
@@ -321,6 +321,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_a_brief_that_does_not_fit_is_refused`: A brief that does not fit is refused
 - `test_a_brief_cannot_move_to_another_product`: A brief cannot move to another product
 - `test_rules_read_what_is_plainly_said`: Rules read what is plainly said
+- `test_a_percentage_is_no_price`: A percentage is no price (REG-042)
 - `test_a_part_of_a_word_says_nothing`: A part of a word says nothing
 - `test_names_are_found_as_whole_words_and_the_longest_wins`: Names are found as whole words and the longest wins
 - `test_choices_and_quotes_of_the_ai_are_kept`: Choices and quotes of the ai are kept
@@ -498,6 +499,38 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_adbanao_test_allowed_outside_production_without_dns`: Adbanao test allowed outside production without dns (UT-EMAIL-009)
 - `test_reserved_invalid_domain_is_undeliverable_without_dns`: Reserved invalid domain is undeliverable without dns (UT-EMAIL-005)
 - `test_plus_addressing_accepted_with_gmail_canonical_form`: Plus addressing accepted with gmail canonical form (UT-EMAIL-010)
+
+</details>
+
+#### `backend/tests/unit/test_evaluate.py`
+
+**What it checks:** The 50 briefs and `scripts/evaluate.py`: every brief fits the form, what counts as a valid reply, times and targets, and a whole run with a stand-in AI.
+
+**Tests:** 14 test functions. **Case IDs:** none yet (proposed: UT-EVAL-001..006).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_evaluate.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_evaluate.py::test_the_set_has_fifty_briefs_over_all_groups_goals_festivals_and_formats" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_set_has_fifty_briefs_over_all_groups_goals_festivals_and_formats`: The set has fifty briefs over all groups goals festivals and formats
+- `test_each_brief_fits_the_form_and_its_expected_reading_fits_its_words`: Each brief fits the form and its expected reading fits its words
+- `test_the_outcome_says_how_many_replies_it_took`: The outcome says how many replies it took
+- `test_a_second_service_after_a_bad_one_counts_as_later_but_after_a_silent_one_as_first`: A second service after a bad one counts as later but after a silent one as first
+- `test_a_service_with_two_bad_briefs_is_still_asked_for_the_third`: A service with two bad briefs is still asked for the third
+- `test_the_daily_budget_holds_over_the_whole_run`: The daily budget holds over the whole run
+- `test_the_rate_leaves_out_unanswered_briefs_and_is_unknown_without_answers`: The rate leaves out unanswered briefs and is unknown without answers
+- `test_a_reading_is_compared_field_by_field`: A reading is compared field by field
+- `test_the_95th_percentile_is_a_measured_time`: The 95th percentile is a measured time
+- `test_a_target_is_never_met_by_the_stand_in_or_without_a_number`: A target is never met by the stand in or without a number
+- `test_a_run_over_all_briefs_with_the_stand_in_draws_every_ad`: A run over all briefs with the stand in draws every ad
+- `test_a_picture_that_cannot_be_drawn_fails_the_run`: A picture that cannot be drawn fails the run
+- `test_what_was_measured_is_kept_when_the_run_is_stopped`: What was measured is kept when the run is stopped
+- `test_a_real_run_without_keys_is_refused_and_writes_nothing`: A real run without keys is refused and writes nothing
 
 </details>
 

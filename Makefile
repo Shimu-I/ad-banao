@@ -17,7 +17,7 @@ LYCHEE_VERSION := 0.24.2
 
 .PHONY: sonar-up sonar-token sonar
 # Targets CI calls (P1-09: every CI job runs a make target, so local and CI runs are the same commands).
-.PHONY: backup restore openapi erd blocklist s3-test-server image-check lock-check start-scripts-check commit-messages web-build page-shots
+.PHONY: evaluate backup restore openapi erd blocklist s3-test-server image-check lock-check start-scripts-check commit-messages web-build page-shots
 .PHONY: help setup test test-pg lint fix run db-up db-viewer admin admin-secret seed db-down clean demo-tests coverage lock renovate-check docs-links traceability verify-fast verify verify-e2e verify-security security-tools evidence evidence-site evidence-tools mutation goldens-review goldens-approve
 
 help:  ## Show this list
@@ -109,6 +109,9 @@ goldens-review:  ## List changed golden images and write reports/goldens/review.
 
 goldens-approve:  ## Make the reviewed candidates the golden images: make goldens-approve REASON="why they changed"
 	$(PY) scripts/approve_goldens.py --approve --reason "$(REASON)"
+
+evaluate:  ## The 50 briefs through the ad steps with a stand-in AI: reports/evaluation/. Real AI services: make evaluate ARGS=--real
+	$(PY) scripts/evaluate.py $(ARGS)
 
 demo-tests:  ## Evaluator mode: unit, API, Newman, Selenium (visible), then reports/index.html. On Windows: .venv/Scripts/python scripts/verify.py demo
 	$(PY) scripts/verify.py demo $(ARGS)

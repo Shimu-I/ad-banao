@@ -10,6 +10,14 @@ One block per finished task. Remove a line when it is done; name the task that w
 - Still open for a human: the REG row for the email-verification test order, and REG-001 (live call: P8-07). The other wording was decided on 2026-12-29 (P8-15).
 - Everything else below is owned by a later task, or is a note.
 
+## CI to settle (before P8 starts, or before PR #203 is merged if that is sooner)
+From 2026-12-30 work is pushed once per phase, and the agent does not wait for CI while P5-P7 are built (the user's decision). Failed or stuck checks are listed here.
+- `osv-scanner` on 3ed2ea4 (P5-08) stays "queued": GitHub answered "Unknown Error" for the uploaded report. The scan itself passed
+  in the `security` job, and the 18 other checks finished without a failure. It needs a run on a later commit, not a code change.
+- blocklist.yml and backup.yml are not valid YAML: line 31 has `:all:` in a `run:` command without quotes. GitHub shows a failed run of
+  0 seconds for each on every push, and neither the blocklist refresh nor the backup can start. Fix before go-live (P8-11).
+- `verify` takes 20 to 22 minutes per database on GitHub: see whether it can be split.
+
 ## General (not tied to one task)
 - Render settings (GROQ_MODEL, GEMINI_MODEL, keys): P8-04. The keys in `.env` were seen in chat on 2026-12-16; rotate them
   (P8-03 at the latest). Optional any time: setting GROQ_MODEL=openai/gpt-oss-120b on Render fixes the old live site's AI
@@ -83,7 +91,7 @@ One block per finished task. Remove a line when it is done; name the task that w
 
 ## P5-07 Audiences and briefs (done 2026-12-30)
 - No ad follows a brief yet. Owner: P5-10 (planner) and P5-15 (guided creation). Occasion, notes and an audience's interests are only stored until then.
-- The rules that read a text without an AI know a short list of words. P5-09 measures how much AI and rules find.
+- The rules that read a text without an AI know a short list of words; the numbers are under P5-09.
 - The last day of an offer is never read from the words; the person picks it.
 - The groups, goals and occasions have the playbook's names in the locale files too; nothing compares the texts.
 - Edited existing tests, allowed by the user (2026-12-30): the new address in API-RATE-001 and UT-WEB-009, and the two tables in test_tenancy.py. No expected
@@ -93,6 +101,13 @@ One block per finished task. Remove a line when it is done; name the task that w
 - Backgrounds are not in the Cloudflare count, only the router's calls are. P5-14 has to leave room for them when it spends what is left.
 - No page shows the counts. `AiRouter.used_today` reads them.
 - Old days are never deleted: at most four small rows a day.
+
+## P5-09 Evaluation harness, first part (done 2026-12-31)
+- Not run with real AI services yet, so there are no numbers for a real AI: `make evaluate ARGS=--real`, by hand (it uses the free daily quota).
+- On the 50 briefs the plain rules read 128 facts correctly, miss 55 and get 8 wrong. Wrong ones: "cover" of a phone, laptop or video is taken for the banner
+  format, "for the family at home" for family buyers, "new mums" for a new product. No task owns better rules; a person sees every value before it is saved.
+- P5-10 adds the planner as a step of `scripts/evaluate.py`, P5-11 draws with the archetypes, P6-10 adds the rules, the fixes and the rating sheet.
+- Today's copy step does not use the goal, the buyers or the offer words of a brief (P5-10).
 
 ## P5-05 Palette engine (done 2026-12-29)
 - The red of Victory Day becomes light, almost pink, on its green, because red and green are equally dark. Other colours need playbook version 2 (P8-15, point 4).
@@ -557,7 +572,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The view `v_ad_state`, CHECK rules and indexes are not in it.
 
 ## P3-13 Genuine email policy
-- The workflow blocklist.yml has never run on GitHub: it starts once it is on the default branch, and the owner must first allow Actions to create
+- The workflow blocklist.yml has never run on GitHub: its YAML must be fixed first ("CI to settle"); then it starts once it is on the default branch, and the owner must first allow Actions to create
   pull requests (docs/07-operations.md).
 - The rules apply at sign-up only. There is no email change and no OAuth sign-up (cut by the owner); either one must call `EmailPolicy` when it is built.
 
@@ -576,7 +591,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 
 ## P7-04 Backups
 - The drill used the S3 test server moto, not MinIO (ADR 0035), and test data. Production is P8-05; the first nightly backup restored is P8-11.
-- backup.yml has never run on GitHub: it starts once it is on the default branch and BACKUP_ENABLED is true.
+- backup.yml has never run on GitHub: its YAML must be fixed first ("CI to settle"); then it starts once it is on the default branch and BACKUP_ENABLED is true.
 - Pictures in the bucket have no second copy. Decide in P8-04 whether they need one.
 - A dump with the photos in it can pass the 50 MB limit of a free Supabase bucket: P8-05 and P8-06 use BACKUP_DIR.
 
