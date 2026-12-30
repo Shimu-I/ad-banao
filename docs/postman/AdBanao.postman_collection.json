@@ -146,7 +146,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 409', function () { pm.response.to.have.status(409); });",
-                  "pm.test('message says it exists', function () { pm.expect(pm.response.json().detail).to.include('already exists'); });"
+                  "pm.test('message says it exists', function () { pm.expect(pm.response.json().error.message).to.include('already exists'); });"
                 ]
               }
             }
@@ -849,7 +849,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 401', function () { pm.response.to.have.status(401); });",
-                  "pm.test('message is clear', function () { pm.expect(pm.response.json().detail).to.include('Incorrect'); });"
+                  "pm.test('message is clear', function () { pm.expect(pm.response.json().error.message).to.include('Incorrect'); });"
                 ]
               }
             }

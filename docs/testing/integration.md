@@ -24,8 +24,17 @@ Real PostgreSQL (Docker locally, service container in CI). Each test runs in a t
 | IT-STOR-002 | File GC | P3 | referenced, unreferenced-old, unreferenced-new objects | only unreferenced-old deleted | P1 |
 | IT-QUOTA-001 | Atomic consume | P3 | 20 parallel consumes, limit 5 | exactly 5 succeed | P1 |
 | IT-RATE-001 | Bucket upsert | P2 | parallel hits | count exact | P2 |
-| IT-OAUTH-001 | Fake IdP full exchange | P3 | real HTTP to local fake IdP (JWKS, token endpoint) | tokens verified; account created | P1 |
+| IT-OAUTH-001 | Fake IdP full exchange | P8 | real HTTP to local fake IdP (JWKS, token endpoint) | tokens verified; account created | P1 |
 | IT-MAIL-001 | Mail provider adapter | P3 | Brevo/Mailjet adapter against a recorded HTTP mock (respx) | correct payload; errors mapped to MailError | P1 |
+| IT-ADMIN-001 | Bootstrap admin from settings | P1 | run bootstrap with ADMIN settings; again; for an existing user; with missing/short settings | admin created; updated, not duplicated; existing user promoted; nothing done | P1 |
+| IT-BKP-001 | Restore gives the same database | P3 | back up, restore into an empty database | same rows, indexes, views and bytes; a filled target or a damaged backup is refused | P1 |
+| IT-BKP-002 | Backup retention | P3 | 90 nightly backups | 7 days and 4 weeks stay; nothing else in the bucket is touched | P1 |
+| IT-DB-010 | Model rules | P1 | new ad; delete a product with ads; approve then change content_hash; delete an ad with reports; metadata | draft/en defaults; IntegrityError; approval_is_valid false after change and for unapproved; reports and checks deleted; core tables registered | P1 |
+| IT-DB-011 | Contract | P3 | database at 0050 with one of everything -> head -> 0050 -> head; then with a password, version or words missing | only the listed columns and tables go; the downgrade gives the same schema; refused with nothing dropped | P1 |
+| IT-DEMO-001 | Demo seed | P1 | run the seed; again; with an existing account; with an old public demo admin | three users and one suspended, no admin; nothing added; history present; account untouched; old admin switched off | P1 |
+| IT-STOR-003 | Local storage writes atomically | P1 | LocalStorage.put | only the final file exists, no temp files | P1 |
+| IT-STOR-004 | Copy to the bucket | P3 | copy twice; a damaged row; a wrong object in the bucket | copied once, verified, reported, nothing deleted | P1 |
+| IT-WEB-001 | Serving the web app | P1 | with a build: page routes, assets, old addresses under /next/, server addresses that do not exist, repository files; without a build | index.html for page routes; missing asset 404; old addresses redirect to the same page of this site, keeping the query; the API wins and its unknown addresses are errors; other files are not served; no pages and no redirects without a build | P1 |
 
 ## INFRA: test infrastructure (P1-13)
 Fixtures and fakes the other suites build on (`backend/tests/conftest.py`, `backend/tests/support/`).

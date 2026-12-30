@@ -1,19 +1,24 @@
 """The ad journeys: first ad, editing on the ad, verify-approve-download, edits cancel approval, price change
-(E2E-AD-001..005)."""
+(E2E-AD-001..006), and an ad in Bangla.
+"""
 
 import hashlib
+import io
 
 import httpx
 import pytest
 from pages import CreatePage
+from PIL import Image
 from selenium.webdriver.support.ui import WebDriverWait
 from support.stack import SESSION_COOKIE
+
+from tests.support.ocr import READABLE, likeness, needs_tesseract
 
 RECORD_CREATED_AD = """
 const realFetch = window.fetch;
 window.fetch = (input, init) => realFetch(input, init).then(r => {
-  const createsAd = init && init.method === 'POST' && /\\/products\\/\\d+\\/ads$/.test(String(input));
-  if (createsAd) r.clone().json().then(a => { window.__createdAd = a; });
+  const readsAd = (!init || !init.method || init.method === 'GET') && /\\/ads\\/\\d+$/.test(String(input));
+  if (readsAd && r.ok) r.clone().json().then(a => { window.__createdAd ??= a; });
   return r;
 });
 """
@@ -21,7 +26,7 @@ window.fetch = (input, init) => realFetch(input, init).then(r => {
 
 def _first_ad(driver, base_url, photo, steps) -> CreatePage:
     create = CreatePage(driver, base_url).open()
-    driver.execute_script(RECORD_CREATED_AD)  # keeps the server's answer to "create ad", before the page checks it
+    driver.execute_script(RECORD_CREATED_AD)  # keeps the ad its job made, as first read, before the page checks it
     steps.shot("create page")
     create.fill_product("Shonar Gram", "Mustard Oil", "285", photo)
     steps.shot("product filled in")
@@ -53,6 +58,8 @@ def test_first_ad(driver, base_url, user, photo, steps):
     assert "written by AI" in create.ai_note()
     created = WebDriverWait(driver, 10).until(lambda d: d.execute_script("return window.__createdAd"))
     assert created["status"] == "draft"
+    create.wait_check_result("verified")
+    assert not create.is_enabled("download")  # checked is not approved
     steps.shot("ad with AI text")
 
 
@@ -156,3 +163,28 @@ def test_a_price_change_is_found_by_the_checks(driver, base_url, seller, steps):
     price_row = create.check_text("price")
     assert "300" in price_row
     assert "Create the ad again" in price_row  # the suggestion
+
+
+@needs_tesseract
+@pytest.mark.tc("E2E-AD-006")
+def test_a_bangla_ad_has_readable_bangla_on_the_picture(driver, base_url, user, photo, steps):
+    name = "বিশুদ্ধ সরিষার তেল"
+    create = CreatePage(driver, base_url).open()
+    create.fill_product("Shonar Gram", name, "285", photo)
+    create.choose_language("bn")
+    steps.shot("product in Bangla")
+    create.create_ad()
+    create.wait_check_result("verified")
+    steps.shot("Bangla ad")
+    assert "empty boxes" not in create.visible_text()
+    create.approve()
+
+    picture = Image.open(io.BytesIO(_download_bytes(driver, base_url, create.ad_id()))).convert("RGB")
+
+    headline = create.piece_text("headline")
+    assert headline == name
+    width, height = picture.size
+    left, top = create.piece_position("headline")
+    _, below = create.piece_position("tagline")
+    box = (left / 100 * width - 10, top / 100 * height - 10, width, below / 100 * height)
+    assert likeness(picture.crop(tuple(map(round, box))), headline) >= READABLE

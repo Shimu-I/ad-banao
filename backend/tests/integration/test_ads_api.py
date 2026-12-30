@@ -15,9 +15,14 @@ except ImportError:
 
 from fastapi.testclient import TestClient
 from PIL import Image
+from sqlalchemy import select
 
-from app.db.session import Base, engine
-from app.main import app
+from app.db.session import Base, make_sessionmaker
+from tests.support.plugin import make_app, shared_engine, use_ai_providers
+
+app = make_app()
+engine = shared_engine()
+SessionLocal = make_sessionmaker(engine)
 
 
 def _sign_up(name):
@@ -32,7 +37,7 @@ def _sign_up(name):
 
 @pytest.fixture
 def people(monkeypatch):
-    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [])  # basic text, no AI calls
+    use_ai_providers(app, monkeypatch, [])  # basic text, no AI calls
     Base.metadata.create_all(bind=engine)
     with TestClient(app):
         rina, karim = _sign_up("rina"), _sign_up("karim")
@@ -92,9 +97,9 @@ def test_an_ad_is_saved_as_a_draft_with_text_and_a_picture(people):
     assert ad["background"] is None
     assert _size(rina, ad)[0] == (1200, 630)
     # it shows up in the owner's list and can be fetched again (this is what the dashboard reads)
-    assert [a["id"] for a in rina.get("/api/v1/ads").json()] == [ad["id"]]
+    assert [a["id"] for a in rina.get("/api/v1/ads").json()["items"]] == [ad["id"]]
     assert rina.get(f"/api/v1/ads/{ad['id']}").json()["headline"] == ad["headline"]
-    assert [a["id"] for a in rina.get(f"/api/v1/ads?product_id={product['id']}").json()] == [ad["id"]]
+    assert [a["id"] for a in rina.get(f"/api/v1/ads?product_id={product['id']}").json()["items"]] == [ad["id"]]
 
 
 @pytest.mark.tc("API-AD-001")
@@ -135,7 +140,7 @@ def test_bad_choices_are_refused(people, body):
     rina, _ = people
     product = _product(rina)
     assert rina.post(f"/api/v1/products/{product['id']}/ads", json=body).status_code == 422
-    assert rina.get("/api/v1/ads").json() == []
+    assert rina.get("/api/v1/ads").json()["items"] == []
 
 
 @pytest.mark.tc("API-AD-002")
@@ -144,9 +149,10 @@ def test_a_product_without_a_photo_cannot_make_an_ad(people):
     product = _product(rina, photo=False)
     r = rina.post(f"/api/v1/products/{product['id']}/ads", json={})
     assert r.status_code == 422
-    assert "issues" in r.json()["detail"] or "issues" in str(r.json())
+    assert "issues" in r.json()["error"]["details"] or "issues" in str(r.json())
 
 
+@pytest.mark.tc("API-AD-010")
 def test_editing_draws_the_ad_again_and_changes_the_hash(people):
     rina, _ = people
     product = _product(rina)
@@ -204,6 +210,7 @@ def test_the_users_own_layout_is_saved_and_drawn(people):
         assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"layout": bad}).status_code == 422
 
 
+@pytest.mark.tc("API-AD-011")
 def test_the_post_text_is_saved_with_the_ad(people):
     rina, _ = people
     product = _product(rina)
@@ -219,14 +226,13 @@ def test_the_post_text_is_saved_with_the_ad(people):
 @pytest.mark.tc("API-AD-004")
 def test_an_edit_cancels_an_approval(people):
     rina, _ = people
-    from app.db.models import Ad, AdStatus
-    from app.db.session import SessionLocal
+    from app.db.models import Ad, AdApproval, AdStatus
 
     product = _product(rina)
     ad = rina.post(f"/api/v1/products/{product['id']}/ads", json={}).json()
     with SessionLocal() as db:  # approval is built in a later step; here it is set directly
         row = db.get(Ad, ad["id"])
-        row.status, row.approved_content_hash = AdStatus.APPROVED, row.content_hash
+        row.status, row.current_version.approval = AdStatus.APPROVED, AdApproval()
         db.commit()
     assert rina.get(f"/api/v1/ads/{ad['id']}").json()["approved"] is True
     edited = rina.patch(f"/api/v1/ads/{ad['id']}", json={"tagline": "Changed after approval"}).json()
@@ -239,7 +245,7 @@ def test_nobody_else_can_see_or_change_the_ad(people):
     rina, karim = people
     product = _product(rina)
     ad = rina.post(f"/api/v1/products/{product['id']}/ads", json={}).json()
-    assert karim.get("/api/v1/ads").json() == []
+    assert karim.get("/api/v1/ads").json()["items"] == []
     assert karim.get(f"/api/v1/ads/{ad['id']}").status_code == 404
     assert karim.get(ad["image_url"]).status_code == 404
     assert karim.patch(f"/api/v1/ads/{ad['id']}", json={"headline": "x"}).status_code == 404
@@ -247,6 +253,7 @@ def test_nobody_else_can_see_or_change_the_ad(people):
     assert rina.get(f"/api/v1/ads/{ad['id']}").status_code == 200
 
 
+@pytest.mark.tc("API-AUTH-014")
 def test_signed_out_visitors_are_turned_away(people):
     anonymous = TestClient(app)
     for method, path in (("get", "/api/v1/ads"), ("get", "/api/v1/ads/1"), ("get", "/api/v1/ads/1/image")):
@@ -289,7 +296,7 @@ def test_rewrite_says_so_when_no_ai_is_available_and_changes_nothing(people):
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
     r = rina.post(f"/api/v1/ads/{ad['id']}/rewrite", json={"field": "headline"})
     assert r.status_code == 409
-    assert "unchanged" in r.json()["detail"]
+    assert "unchanged" in r.json()["error"]["message"]
     assert rina.get(f"/api/v1/ads/{ad['id']}").json()["headline"] == ad["headline"]
 
 
@@ -297,7 +304,7 @@ def test_rewrite_says_so_when_no_ai_is_available_and_changes_nothing(people):
 def test_rewrite_replaces_one_text_labels_it_and_cancels_approval(people, monkeypatch):
     rina, karim = people
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
-    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [_FakeAI()])
+    use_ai_providers(app, monkeypatch, [_FakeAI()])
     r = rina.post(f"/api/v1/ads/{ad['id']}/rewrite", json={"field": "headline"})
     assert r.status_code == 200, r.text
     new = r.json()
@@ -311,6 +318,7 @@ def test_rewrite_replaces_one_text_labels_it_and_cancels_approval(people, monkey
     assert rina.post(f"/api/v1/ads/{ad['id']}/rewrite", json={"field": "price"}).status_code == 422
 
 
+@pytest.mark.tc("API-AD-010")
 def test_resending_the_same_words_does_not_make_them_edited_by_you(people):
     rina, _ = people
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
@@ -340,6 +348,7 @@ def test_a_clean_ad_is_verified_and_an_edit_makes_the_report_old(people):
     assert karim.post(f"/api/v1/ads/{ad['id']}/verify").status_code == 404
 
 
+@pytest.mark.tc("API-VER-004")
 def test_an_ad_with_an_unsupported_claim_needs_a_fix(people):
     rina, _ = people
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={"headline": "The best oil, guaranteed"}).json()
@@ -367,14 +376,14 @@ def _fake_painting():
     return buf.getvalue()
 
 
+@pytest.mark.tc("API-AD-012")
 def test_an_ai_background_is_painted_used_and_private(people, monkeypatch):
-    from app.domain import ai_background
+    from app.providers import backgrounds
 
     rina, karim = people
-    monkeypatch.setattr(ai_background, "available", lambda: True)
+    monkeypatch.setattr(backgrounds, "available", lambda settings: True)
     prompts = []
-    monkeypatch.setattr(ai_background, "generate", lambda prompt: prompts.append(prompt) or _fake_painting())
-    ai_background._used.clear()
+    monkeypatch.setattr(backgrounds, "generate", lambda settings, prompt: prompts.append(prompt) or _fake_painting())
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
 
     options = rina.get("/api/v1/ai/backgrounds").json()
@@ -399,18 +408,18 @@ def test_an_ai_background_is_painted_used_and_private(people, monkeypatch):
 
 @pytest.mark.tc("API-QUOTA-001")
 def test_ai_backgrounds_are_off_without_keys_and_limited_per_day(people, monkeypatch):
-    from app.domain import ai_background
+    from app.core.config import get_settings
+    from app.providers import backgrounds
 
     rina, _ = people
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
-    monkeypatch.setattr(ai_background, "available", lambda: False)
+    monkeypatch.setattr(backgrounds, "available", lambda settings: False)
     assert rina.get("/api/v1/ai/backgrounds").json()["available"] is False
     assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "festive"}).status_code == 503
 
-    monkeypatch.setattr(ai_background, "available", lambda: True)
-    monkeypatch.setattr(ai_background, "generate", lambda prompt: _fake_painting())
-    ai_background._used.clear()
-    limit = ai_background.get_settings().ai_background_daily_limit
+    monkeypatch.setattr(backgrounds, "available", lambda settings: True)
+    monkeypatch.setattr(backgrounds, "generate", lambda settings, prompt: _fake_painting())
+    limit = get_settings().ai_background_daily_limit
     for _ in range(limit):
         assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "nature"}).status_code == 200
     assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "nature"}).status_code == 429
@@ -419,19 +428,21 @@ def test_ai_backgrounds_are_off_without_keys_and_limited_per_day(people, monkeyp
 
 @pytest.mark.tc("API-QUOTA-001")
 def test_a_failed_ai_try_does_not_use_up_the_daily_limit(people, monkeypatch):
+    from app.db.models import AiUsage
     from app.domain import ai_background
+    from app.providers import backgrounds
 
     rina, _ = people
     ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
-    monkeypatch.setattr(ai_background, "available", lambda: True)
-    ai_background._used.clear()
+    monkeypatch.setattr(backgrounds, "available", lambda settings: True)
 
-    def broken(prompt):
+    def broken(settings, prompt):
         raise ai_background.AiBackgroundError("The AI picture service did not answer. Please try again.")
 
-    monkeypatch.setattr(ai_background, "generate", broken)
+    monkeypatch.setattr(backgrounds, "generate", broken)
     assert rina.post(f"/api/v1/ads/{ad['id']}/ai-background", json={"mood": "luxury"}).status_code == 502
-    assert sum(ai_background._used.values()) == 0
+    with SessionLocal() as session:
+        assert session.scalars(select(AiUsage.units)).all() == [0]
 
 
 # ---- rude words and unsuitable photos ----
@@ -442,25 +453,26 @@ def test_rude_words_are_refused_in_product_brand_and_ad_text(people):
     rina, _ = people
     r = rina.post("/api/v1/brands", json={"name": "Shit Shop"})
     assert r.status_code == 422
-    assert r.json()["detail"]["code"] == "inappropriate_text"
+    assert r.json()["error"]["code"] == "inappropriate_text"
     brand = rina.post("/api/v1/brands", json={"name": "Clean Shop"}).json()
     r = rina.post(
         "/api/v1/products", json={"brand_id": brand["id"], "name": "Oil", "description": "this is f*cking good"}
     )
     assert r.status_code == 422
-    assert "f*cking" in r.json()["detail"]["message"]
+    assert "f*cking" in r.json()["error"]["message"]
     product = _product(rina)
     r = rina.patch(f"/api/v1/products/{product['id']}", json={"key_features": ["nice", "tumi magi"]})
     assert r.status_code == 422
     r = rina.post(f"/api/v1/products/{product['id']}/ads", json={"headline": "What the f*ck"})
     assert r.status_code == 422
-    assert r.json()["detail"]["code"] == "inappropriate_text"
+    assert r.json()["error"]["code"] == "inappropriate_text"
     ad = rina.post(f"/api/v1/products/{product['id']}/ads", json={}).json()
     assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"tagline": "bullshit price"}).status_code == 422
     assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"post": {"texts": {"facebook": "damn good"}}}).status_code == 422
     assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"tagline": "Fresh and pure"}).status_code == 200
 
 
+@pytest.mark.tc("API-PROD-011")
 def test_an_unsuitable_photo_is_refused_and_not_saved(people, monkeypatch):
     from app.providers import vision
 
@@ -469,13 +481,14 @@ def test_an_unsuitable_photo_is_refused_and_not_saved(people, monkeypatch):
     monkeypatch.setattr(vision, "judge_photo", lambda settings, data: vision.BLOCKED)
     r = rina.post(f"/api/v1/products/{product['id']}/image", files={"file": ("p.png", _png(), "image/png")})
     assert r.status_code == 422
-    assert r.json()["detail"]["code"] == "inappropriate_image"
+    assert r.json()["error"]["code"] == "inappropriate_image"
     assert rina.get(f"/api/v1/products/{product['id']}").json()["image_path"] is None
     brand_id = product["brand_id"]
     r = rina.post(f"/api/v1/brands/{brand_id}/logo", files={"file": ("l.png", _png(), "image/png")})
     assert r.status_code == 422
 
 
+@pytest.mark.tc("API-PROD-011")
 def test_a_photo_that_could_not_be_checked_is_saved_with_a_note(people, monkeypatch):
     from app.providers import vision
 
@@ -503,7 +516,7 @@ def test_approve_needs_a_current_verified_check(people):
     ad = _new_ad(rina)
     r = rina.post(f"/api/v1/ads/{ad['id']}/approve")
     assert r.status_code == 409, r.text
-    assert r.json()["code"] == "not_verified"
+    assert r.json()["error"]["code"] == "not_verified"
     assert rina.post(f"/api/v1/ads/{ad['id']}/verify").json()["result"] == "verified"
     r = rina.post(f"/api/v1/ads/{ad['id']}/approve")
     assert r.status_code == 200, r.text
@@ -512,13 +525,12 @@ def test_approve_needs_a_current_verified_check(people):
     assert body["status"] == "approved"
 
     from app.db import models
-    from app.db.session import SessionLocal
 
     with SessionLocal() as db:
         row = db.get(models.Ad, ad["id"])
         assert row.approved_content_hash == row.content_hash
         assert row.approved_at is not None
-        events = [e.event_type for e in db.query(models.ActivityEvent).all()]
+        events = [e.action for e in db.query(models.AuditEvent).all()]
     assert "ad_approved" in events
 
 
@@ -529,7 +541,7 @@ def test_an_ad_whose_check_found_a_problem_cannot_be_approved(people):
     assert rina.post(f"/api/v1/ads/{ad['id']}/verify").json()["result"] == "issue_found"
     r = rina.post(f"/api/v1/ads/{ad['id']}/approve")
     assert r.status_code == 409
-    assert r.json()["code"] == "not_verified"
+    assert r.json()["error"]["code"] == "not_verified"
 
 
 @pytest.mark.tc("API-AD-004")
@@ -550,7 +562,7 @@ def test_download_is_allowed_only_after_approval(people):
     ad = _new_ad(rina)
     r = rina.get(f"/api/v1/ads/{ad['id']}/download")
     assert r.status_code == 409
-    assert r.json()["code"] == "not_approved"
+    assert r.json()["error"]["code"] == "not_approved"
     rina.post(f"/api/v1/ads/{ad['id']}/verify")
     rina.post(f"/api/v1/ads/{ad['id']}/approve")
     r = rina.get(f"/api/v1/ads/{ad['id']}/download")
@@ -561,13 +573,12 @@ def test_download_is_allowed_only_after_approval(people):
     rina.patch(f"/api/v1/ads/{ad['id']}", json={"tagline": "Changed after approval"})
     r = rina.get(f"/api/v1/ads/{ad['id']}/download")
     assert r.status_code == 409
-    assert r.json()["code"] == "not_approved"
+    assert r.json()["error"]["code"] == "not_approved"
 
 
 @pytest.mark.tc("API-APPR-002")
 def test_a_download_is_written_to_the_activity_log(people):
     from app.db import models
-    from app.db.session import SessionLocal
 
     rina, _ = people
     ad = _new_ad(rina)
@@ -575,9 +586,9 @@ def test_a_download_is_written_to_the_activity_log(people):
     rina.post(f"/api/v1/ads/{ad['id']}/approve")
     assert rina.get(f"/api/v1/ads/{ad['id']}/download").status_code == 200
     with SessionLocal() as db:
-        rows = db.query(models.ActivityEvent).filter_by(event_type="ad_downloaded").all()
+        rows = db.query(models.AuditEvent).filter_by(action="ad_downloaded").all()
     assert len(rows) == 1
-    assert rows[0].user_id == rina.get("/api/v1/users/me").json()["id"]
+    assert rows[0].actor_user_id == rina.get("/api/v1/users/me").json()["id"]
 
 
 @pytest.mark.tc("SEC-AUTHZ-004", "REG-002")

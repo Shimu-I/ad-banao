@@ -2,7 +2,7 @@
 
 Target: OWASP ASVS 4.0.3 Level 2 for authentication, session and access control; Level 1 elsewhere. OWASP Top 10 (2021) and
 API Security Top 10 (2023) mapped in the last column. No tool can prove that no vulnerability exists; the release rule is
-**zero known high or critical findings, every case below passing, and a manual review (P7-10) signed off.**
+**zero known high or critical findings, every case below passing, and a manual review (P7-11) signed off.**
 
 ## Scanners (run by `make verify-security`; CI on every PR, DAST nightly and before release)
 | ID | Tool | Scope | Gate |
@@ -18,7 +18,8 @@ API Security Top 10 (2023) mapped in the last column. No tool can prove that no 
 | SEC-SCAN-009 | Schemathesis negative/fuzz (API-FUZZ-001) | API | 0 server errors |
 | SEC-SCAN-010 | Hadolint + Dockerfile checks (non-root, pinned base digest, no secrets in layers) | Dockerfile | 0 errors |
 ## Accepted exceptions
-Must be empty at release. `scripts/security_gate.py` skips a finding only while a row here covers it, fails the build once
+At release a row may stay only when the flaw cannot be reached through the app, and the row has an expiry date and an owner
+(the team, 2026-12-29). `scripts/security_gate.py` skips a finding only while a row here covers it, fails the build once
 the row's Expires date has passed, and fails when a row matches no finding any more (the table may only shrink). The Finding
 cell starts with a key in backticks, `<scanner>:<ids>@<where>`: semgrep (rule name, path), dep (advisory id, package;
 pip-audit and osv-scanner), trivy (CVE, package), zap (plugin id, URL prefix); `*` means any place.
@@ -30,8 +31,6 @@ pip-audit and osv-scanner), trivy (CVE, package), zap (plugin id, URL prefix); `
 | SEC-SCAN-003 | `dep:GHSA-qxc2-j82w-r537@@faker-js/faker` faker 5.5.3 under newman in web/package-lock.json | Dev-only: newman's postman-collection needs the faker 5 API (an override to 10 breaks it); used only for Postman dynamic variables our collection does not use; not shipped | 2027-03-17 | project owner, 2026-12-17 (P1-17) |
 | SEC-SCAN-003 | `dep:CVE-2026-137940,GHSA-rr9w-vmjp-9cg9@pillow` pillow 13.0.0 in requirements.txt and requirements-dev.txt | Pillow 13.0.0 is the latest release and has no fix yet. The bug is in ImageMath (integer division and modulo), which AdBanao never calls; pictures are only checked, resized and saved. Upgrade when a fixed Pillow is released (the weekly exception-watch run flags it) | 2027-03-31 | project owner (Jasmin), 2026-12-22 |
 | SEC-SCAN-003 | `dep:GHSA-5fhc-4v76-7q52@wcmatch` wcmatch 8.5.2 in requirements-dev.txt | wcmatch is only used by the Semgrep scan in CI (it matches our own file paths), never by the app or the image. The fix is wcmatch 9.0, but Semgrep requires wcmatch 8.x, so it cannot be upgraded yet. Upgrade when Semgrep allows 9.0 (the weekly exception-watch run flags it) | 2027-03-31 | project owner (Jasmin), 2026-12-23 |
-| SEC-SCAN-007 | `zap:90003@*` Subresource Integrity missing on the old pages' CDN scripts and fonts | The Tailwind play script and Google Fonts go with the P4 React rewrite; Google Fonts CSS cannot be pinned | 2027-03-31 | project owner, 2026-12-17 (P1-17) |
-| SEC-SCAN-008 | `zap:90003@*` Subresource Integrity missing on the page's Google Fonts stylesheet | Google Fonts CSS cannot be pinned with an integrity hash; same as the SEC-SCAN-007 row above | 2027-03-31 | project owner (Jasmin), 2026-12-21 |
 | SEC-SCAN-007 | `zap:10055@*` CSP allows inline styles (style-src 'unsafe-inline') | The React pages set inline style attributes and the legacy pages carry inline style blocks; scripts are not allowed inline, only styles. Removing it means rewriting every inline style | 2027-03-31 | project owner (Jasmin), 2026-12-21 |
 | SEC-SCAN-008 | `zap:10055@*` CSP allows inline styles (style-src 'unsafe-inline') | Same reason as the SEC-SCAN-007 row for 10055 | 2027-03-31 | project owner (Jasmin), 2026-12-21 |
 
@@ -71,9 +70,9 @@ pip-audit and osv-scanner), trivy (CVE, package), zap (plugin id, URL prefix); `
 | SEC-LOG-001 | No secrets in logs | P1 | run full suite with log capture; grep for passwords, tokens, codes, API keys, cookie values | 0 matches | IT | A09 |
 | SEC-LOG-002 | Security events audited | P2 | login fail/success, password change, role change, suspend, approval | audit_events row each with actor and request_id | IT | A09 |
 | SEC-SSRF-001 | No user-controlled outbound URLs | P1 | static check: providers call only configured hosts; OAuth redirect_uri from settings only | allow-list test passes | UT | A10 |
-| SEC-OAUTH-001 | Redirect URI exact match | P3 | callback with altered redirect_uri / open redirect `next=https://evil` | rejected; `next` only relative paths | API | A01 |
-| SEC-OAUTH-002 | state/nonce/PKCE enforced | P3 | missing or wrong each | 400; no session | API | RFC 9700 |
-| SEC-OAUTH-003 | Account takeover via unverified provider email | P3 | IdP returns email of victim with email_verified false | no link, no sign-in to victim account | API | A07 |
+| SEC-OAUTH-001 | Redirect URI exact match | P8 | callback with altered redirect_uri / open redirect `next=https://evil` | rejected; `next` only relative paths | API | A01 |
+| SEC-OAUTH-002 | state/nonce/PKCE enforced | P8 | missing or wrong each | 400; no session | API | RFC 9700 |
+| SEC-OAUTH-003 | Account takeover via unverified provider email | P8 | IdP returns email of victim with email_verified false | no link, no sign-in to victim account | API | A07 |
 | SEC-EMAIL-001 | Code brute force | P3 | guess codes | locked after 5 attempts; new code required; rate limited per account and IP | API | A07 |
 | SEC-EMAIL-002 | Disposable and undeliverable domains | P3 | blocklist and DNS fixtures | refused (API-EMAIL-001/002) | API | abuse |
 | SEC-EMAIL-003 | Reset token single use and expiry | P3 | reuse; after 30 min | 400 | API | ASVS 2.5 |

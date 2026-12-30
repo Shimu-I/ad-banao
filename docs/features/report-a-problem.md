@@ -19,7 +19,7 @@ moved to the right and recoloured in #190. Task P4-12.
 | Table | `issue_reports` (`user_id` set null on delete, `message`, `page`, `status` open/resolved, `reply`, `created_at`, `resolved_at`), migration `0013` | `backend/app/db/models.py` |
 | Routes | `POST /reports` (limit 10 a day per person); admin: `GET /admin/reports?status=open|resolved|all`, `POST /admin/reports/{id}/resolve` | `backend/app/api/v1/reports.py`, `admin.py` |
 | Activity log | `issue_reported`, `admin_resolved_report` | `backend/app/domain/events.py` |
-| Web | `ReportIssue.tsx` (button and form), `AdminReports.tsx` (page) | `web/src/components/`, `web/src/pages/` |
+| Web | `ReportIssue.tsx` (button and form), `ReportsPage.tsx` (page) | `web/src/features/editor/components/`, `web/src/features/admin/routes/` |
 
 ## Decisions
 
@@ -31,5 +31,5 @@ moved to the right and recoloured in #190. Task P4-12.
 
 ## Tests
 
-`ReportIssue.test.tsx`, `AdminReports.test.tsx`, and the API cases for sending, the daily limit, admin listing,
+`ReportIssue.test.tsx`, `features/admin/log.test.tsx`, and the API cases for sending, the daily limit, admin listing,
 resolving with a reply and the notice to the reporter (`test_admin_api.py`).

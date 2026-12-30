@@ -96,7 +96,7 @@ def test_unverified_user_blocked_from_creating(anonymous, old_account, mail_sink
     response = anonymous.post("/api/v1/brands", json={"name": "Mita Crafts"})
 
     assert response.status_code == 403
-    assert "Confirm your email first" in response.json()["detail"]
+    assert "Confirm your email first" in response.json()["error"]["message"]
 
 
 @pytest.mark.tc("API-EMAIL-005")
@@ -141,7 +141,7 @@ def test_five_wrong_codes_then_the_right_one_needs_a_new_code(anonymous, old_acc
 
     assert wrong == [400] * 5
     assert sixth.status_code == 429
-    assert "new code" in sixth.json()["detail"]
+    assert "new code" in sixth.json()["error"]["message"]
 
 
 @pytest.mark.tc("API-EMAIL-008", "SEC-EMAIL-001")
@@ -178,7 +178,7 @@ def test_expired_code(anonymous, old_account, mail_sink, clock):
     response = anonymous.post(VERIFY, json={"code": code})
 
     assert response.status_code == 400
-    assert "expired" in response.json()["detail"]
+    assert "expired" in response.json()["error"]["message"]
 
 
 @pytest.mark.tc("API-EMAIL-010")
@@ -228,4 +228,4 @@ def test_reset_link_expires_after_thirty_minutes(anonymous, mail_sink, clock, db
     response = anonymous.post(RESET, json={"token": token, "new_password": NEW_PASSWORD})
 
     assert response.status_code == 400
-    assert db_session.scalar(select(OneTimeCode.used_at).where(OneTimeCode.purpose == "password_reset")) is None
+    assert db_session.scalar(select(OneTimeCode.consumed_at).where(OneTimeCode.purpose == "password_reset")) is None

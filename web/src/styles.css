@@ -1,6 +1,50 @@
 @import "tailwindcss";
+@import "./shared/ui/tokens.css";
 
-/* Everything else comes from src/legacy/home.css (the old home page styles, copied unchanged). */
+/* Every page starts from this.
+   --z is the zoom of big screens: rules that use the window height divide by it, as in calc(100svh / var(--z)). */
+html {
+  --z: 1;
+  scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
+}
+@media (min-width: 1400px) and (min-height: 740px) {
+  html {
+    --z: 1.1;
+    zoom: 1.1;
+  }
+}
+@media (min-width: 1700px) and (min-height: 920px) {
+  html {
+    --z: 1.25;
+    zoom: 1.25;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+body {
+  background: var(--ui-canvas);
+  color: var(--ui-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important; /* an endless animation this short would flicker */
+    scroll-behavior: auto !important;
+    transition-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 
 /* Page changes. The router starts a view transition for every change (router.tsx) and names its direction:
    "forward" (deeper into the app), "back" (up again) or "level" (a sibling page). The old page eases out and the new one
@@ -71,20 +115,20 @@
   }
 }
 
-/* The real cards rise in one after the other when a list arrives. */
-.grid:not(.sk-grid) > * {
+/* The real cards rise in one after the other when a list arrives. Not the fields of a form: a person types there. */
+.grid:not(.sk-grid, form *) > * {
   animation: card-in 260ms ease-out both;
 }
-.grid:not(.sk-grid) > *:nth-child(2) {
+.grid:not(.sk-grid, form *) > *:nth-child(2) {
   animation-delay: 40ms;
 }
-.grid:not(.sk-grid) > *:nth-child(3) {
+.grid:not(.sk-grid, form *) > *:nth-child(3) {
   animation-delay: 80ms;
 }
-.grid:not(.sk-grid) > *:nth-child(4) {
+.grid:not(.sk-grid, form *) > *:nth-child(4) {
   animation-delay: 120ms;
 }
-.grid:not(.sk-grid) > *:nth-child(n + 5) {
+.grid:not(.sk-grid, form *) > *:nth-child(n + 5) {
   animation-delay: 160ms;
 }
 @keyframes card-in {
@@ -95,7 +139,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sk-card,
-  .grid:not(.sk-grid) > * {
+  .grid:not(.sk-grid, form *) > * {
     animation: none !important;
   }
 }

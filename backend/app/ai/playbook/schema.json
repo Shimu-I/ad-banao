@@ -1,0 +1,832 @@
+{
+  "$defs": {
+    "AdSize": {
+      "description": "Where the ad will be posted; each size has its own picture dimensions and layout (app/rendering/scene.py).",
+      "enum": [
+        "fb",
+        "ig",
+        "story",
+        "banner"
+      ],
+      "title": "AdSize",
+      "type": "string"
+    },
+    "Align": {
+      "description": "Where the lines of a layout's texts start.",
+      "enum": [
+        "left",
+        "center"
+      ],
+      "title": "Align",
+      "type": "string"
+    },
+    "Archetype": {
+      "additionalProperties": false,
+      "description": "A tested arrangement of the pieces, with a layout for every ad size.\n\nAttributes:\n    id: Its name.\n    label: Its name for people.\n    goals: The goals it suits.\n    align: Where the lines of its texts start.\n    decoration: What is drawn around the pieces.\n    layouts: The place of every slot, for each ad size.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/Words"
+        },
+        "goals": {
+          "items": {
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Goals",
+          "type": "array"
+        },
+        "align": {
+          "$ref": "#/$defs/Align"
+        },
+        "decoration": {
+          "$ref": "#/$defs/Decoration"
+        },
+        "layouts": {
+          "additionalProperties": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Box"
+            },
+            "propertyNames": {
+              "$ref": "#/$defs/Slot"
+            },
+            "type": "object"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/AdSize"
+          },
+          "title": "Layouts",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "goals",
+        "align",
+        "decoration",
+        "layouts"
+      ],
+      "title": "Archetype",
+      "type": "object"
+    },
+    "BannedClaims": {
+      "additionalProperties": false,
+      "description": "Claims that may only be made when the seller's own facts contain them.",
+      "properties": {
+        "en": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "En",
+          "type": "array"
+        },
+        "bn": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Bn",
+          "type": "array"
+        }
+      },
+      "required": [
+        "en",
+        "bn"
+      ],
+      "title": "BannedClaims",
+      "type": "object"
+    },
+    "Box": {
+      "additionalProperties": false,
+      "description": "The place of one piece, in percent of the picture; the font size is in percent of its width.",
+      "properties": {
+        "x": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Y",
+          "type": "number"
+        },
+        "w": {
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "W",
+          "type": "number"
+        },
+        "h": {
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "H",
+          "type": "number"
+        },
+        "font_size": {
+          "anyOf": [
+            {
+              "maximum": 12,
+              "minimum": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Font Size"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "title": "Box",
+      "type": "object"
+    },
+    "BrandTrait": {
+      "description": "A word for a brand's character; the ad's words and look follow it (P5-06).",
+      "enum": [
+        "friendly",
+        "premium",
+        "playful",
+        "trustworthy",
+        "traditional",
+        "modern",
+        "bold",
+        "calm"
+      ],
+      "title": "BrandTrait",
+      "type": "string"
+    },
+    "CopyRules": {
+      "additionalProperties": false,
+      "description": "The limits for an ad's words.",
+      "properties": {
+        "max_characters": {
+          "patternProperties": {
+            "^[a-z][a-z0-9_]*$": {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 40
+          },
+          "title": "Max Characters",
+          "type": "object"
+        },
+        "banned_claims": {
+          "$ref": "#/$defs/BannedClaims"
+        },
+        "reading_levels": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ReadingRule"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/ReadingLevel"
+          },
+          "title": "Reading Levels",
+          "type": "object"
+        }
+      },
+      "required": [
+        "max_characters",
+        "banned_claims",
+        "reading_levels"
+      ],
+      "title": "CopyRules",
+      "type": "object"
+    },
+    "Decoration": {
+      "description": "What is drawn around the pieces of an ad.",
+      "enum": [
+        "none",
+        "frame",
+        "festival_frame"
+      ],
+      "title": "Decoration",
+      "type": "string"
+    },
+    "Defaults": {
+      "additionalProperties": false,
+      "description": "What is used when the seller says nothing.",
+      "properties": {
+        "segment": {
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Segment",
+          "type": "string"
+        },
+        "goal": {
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Goal",
+          "type": "string"
+        }
+      },
+      "required": [
+        "segment",
+        "goal"
+      ],
+      "title": "Defaults",
+      "type": "object"
+    },
+    "FontChoice": {
+      "additionalProperties": false,
+      "description": "The fonts of one kind of text, by their ids in app.rendering.fonts, and how bold it is.",
+      "properties": {
+        "latin": {
+          "title": "Latin",
+          "type": "string"
+        },
+        "bangla": {
+          "title": "Bangla",
+          "type": "string"
+        },
+        "weight": {
+          "title": "Weight",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "latin",
+        "bangla",
+        "weight"
+      ],
+      "title": "FontChoice",
+      "type": "object"
+    },
+    "Goal": {
+      "additionalProperties": false,
+      "description": "What an ad has to achieve.\n\nAttributes:\n    id: Its name.\n    label: Its name for people.\n    hierarchy: The slots the ad uses, the most important one first. The others stay empty.\n    optional: The slots of the hierarchy that go when there is no content for them or too much text.\n    copy_frame: How the words make their point.\n    cta: Texts for the button; the first one is the default.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/Words"
+        },
+        "hierarchy": {
+          "items": {
+            "$ref": "#/$defs/Slot"
+          },
+          "minItems": 1,
+          "title": "Hierarchy",
+          "type": "array"
+        },
+        "optional": {
+          "items": {
+            "$ref": "#/$defs/Slot"
+          },
+          "title": "Optional",
+          "type": "array"
+        },
+        "copy_frame": {
+          "minLength": 1,
+          "title": "Copy Frame",
+          "type": "string"
+        },
+        "cta": {
+          "items": {
+            "$ref": "#/$defs/Words"
+          },
+          "minItems": 1,
+          "title": "Cta",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "hierarchy",
+        "optional",
+        "copy_frame",
+        "cta"
+      ],
+      "title": "Goal",
+      "type": "object"
+    },
+    "Language": {
+      "description": "The language of the interface and of an ad's words.",
+      "enum": [
+        "en",
+        "bn"
+      ],
+      "title": "Language",
+      "type": "string"
+    },
+    "LocationType": {
+      "description": "Where the buyers of an ad live; the language and the delivery line follow it.",
+      "enum": [
+        "major_city",
+        "other_city",
+        "town",
+        "rural",
+        "abroad"
+      ],
+      "title": "LocationType",
+      "type": "string"
+    },
+    "Look": {
+      "additionalProperties": false,
+      "description": "An overall style: colours for a brand that has none of its own, and the font pairs that fit.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/Words"
+        },
+        "swatches": {
+          "items": {
+            "pattern": "^#[0-9a-f]{6}$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Swatches",
+          "type": "array"
+        },
+        "type_pairs": {
+          "items": {
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Type Pairs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "swatches",
+        "type_pairs"
+      ],
+      "title": "Look",
+      "type": "object"
+    },
+    "Occasion": {
+      "additionalProperties": false,
+      "description": "A festival or season with its colours, the most typical one first.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/Words"
+        },
+        "swatches": {
+          "items": {
+            "pattern": "^#[0-9a-f]{6}$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Swatches",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "swatches"
+      ],
+      "title": "Occasion",
+      "type": "object"
+    },
+    "PaletteRules": {
+      "additionalProperties": false,
+      "description": "How colours are derived from swatches.\n\nAttributes:\n    body_contrast: The lowest contrast of normal text with what is behind it (WCAG).\n    large_contrast: The same for large text.\n    occasion_share: How much of the accent colour comes from the occasion; the rest is the brand's.",
+      "properties": {
+        "body_contrast": {
+          "maximum": 21,
+          "minimum": 4.5,
+          "title": "Body Contrast",
+          "type": "number"
+        },
+        "large_contrast": {
+          "maximum": 21,
+          "minimum": 3,
+          "title": "Large Contrast",
+          "type": "number"
+        },
+        "occasion_share": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Occasion Share",
+          "type": "number"
+        }
+      },
+      "required": [
+        "body_contrast",
+        "large_contrast",
+        "occasion_share"
+      ],
+      "title": "PaletteRules",
+      "type": "object"
+    },
+    "ReadingLevel": {
+      "description": "How much text, and which words, the buyers of an ad read with ease.",
+      "enum": [
+        "simple",
+        "everyday",
+        "professional"
+      ],
+      "title": "ReadingLevel",
+      "type": "string"
+    },
+    "ReadingRule": {
+      "additionalProperties": false,
+      "description": "How much text a reading level allows.\n\nAttributes:\n    headline_words: The most words in the headline.\n    tagline_words: The most words in the tagline.\n    text_pieces: The most pieces with words on the ad, price and button included.\n    style: Which words to use.",
+      "properties": {
+        "headline_words": {
+          "exclusiveMinimum": 0,
+          "title": "Headline Words",
+          "type": "integer"
+        },
+        "tagline_words": {
+          "exclusiveMinimum": 0,
+          "title": "Tagline Words",
+          "type": "integer"
+        },
+        "text_pieces": {
+          "exclusiveMinimum": 0,
+          "title": "Text Pieces",
+          "type": "integer"
+        },
+        "style": {
+          "minLength": 1,
+          "title": "Style",
+          "type": "string"
+        }
+      },
+      "required": [
+        "headline_words",
+        "tagline_words",
+        "text_pieces",
+        "style"
+      ],
+      "title": "ReadingRule",
+      "type": "object"
+    },
+    "SafeZone": {
+      "additionalProperties": false,
+      "description": "The edges that words and logo stay out of, because the platform covers or cuts them. In percent.",
+      "properties": {
+        "top": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Top",
+          "type": "number"
+        },
+        "right": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Right",
+          "type": "number"
+        },
+        "bottom": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Bottom",
+          "type": "number"
+        },
+        "left": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Left",
+          "type": "number"
+        }
+      },
+      "required": [
+        "top",
+        "right",
+        "bottom",
+        "left"
+      ],
+      "title": "SafeZone",
+      "type": "object"
+    },
+    "Segment": {
+      "additionalProperties": false,
+      "description": "A group of buyers. It steers how an ad looks and speaks, never what the ad says about people.\n\nAttributes:\n    id: Its name.\n    label: Its name for people.\n    age_min: The youngest buyers it means.\n    age_max: The oldest buyers it means.\n    locations: Where they live.\n    spending: What they usually spend.\n    interests: Words that point to this group.\n    occasion_only: Whether it is only for ads with an occasion, such as Eid.\n    reading_level: How much text they read with ease.\n    languages: The languages for the words, the best one first.\n    looks: The looks that fit, the best one first.\n    archetypes: The arrangements that fit, the best one first.\n    sizes: The ad sizes, the most useful one first.\n    copy_style: How the words should sound.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/Words"
+        },
+        "age_min": {
+          "maximum": 100,
+          "minimum": 13,
+          "title": "Age Min",
+          "type": "integer"
+        },
+        "age_max": {
+          "maximum": 100,
+          "minimum": 13,
+          "title": "Age Max",
+          "type": "integer"
+        },
+        "locations": {
+          "items": {
+            "$ref": "#/$defs/LocationType"
+          },
+          "minItems": 1,
+          "title": "Locations",
+          "type": "array"
+        },
+        "spending": {
+          "items": {
+            "$ref": "#/$defs/SpendingLevel"
+          },
+          "minItems": 1,
+          "title": "Spending",
+          "type": "array"
+        },
+        "interests": {
+          "items": {
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "type": "string"
+          },
+          "title": "Interests",
+          "type": "array"
+        },
+        "occasion_only": {
+          "title": "Occasion Only",
+          "type": "boolean"
+        },
+        "reading_level": {
+          "$ref": "#/$defs/ReadingLevel"
+        },
+        "languages": {
+          "items": {
+            "$ref": "#/$defs/Language"
+          },
+          "minItems": 1,
+          "title": "Languages",
+          "type": "array"
+        },
+        "looks": {
+          "items": {
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Looks",
+          "type": "array"
+        },
+        "archetypes": {
+          "items": {
+            "maxLength": 40,
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Archetypes",
+          "type": "array"
+        },
+        "sizes": {
+          "items": {
+            "$ref": "#/$defs/AdSize"
+          },
+          "minItems": 1,
+          "title": "Sizes",
+          "type": "array"
+        },
+        "copy_style": {
+          "minLength": 1,
+          "title": "Copy Style",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "age_min",
+        "age_max",
+        "locations",
+        "spending",
+        "interests",
+        "occasion_only",
+        "reading_level",
+        "languages",
+        "looks",
+        "archetypes",
+        "sizes",
+        "copy_style"
+      ],
+      "title": "Segment",
+      "type": "object"
+    },
+    "Slot": {
+      "description": "A piece of an ad that has a place in every layout.",
+      "enum": [
+        "photo",
+        "logo",
+        "badge",
+        "headline",
+        "tagline",
+        "price",
+        "button",
+        "contact"
+      ],
+      "title": "Slot",
+      "type": "string"
+    },
+    "SpendingLevel": {
+      "description": "What the buyers of an ad usually spend; a lower level makes the discount louder.",
+      "enum": [
+        "budget",
+        "mid",
+        "premium"
+      ],
+      "title": "SpendingLevel",
+      "type": "string"
+    },
+    "TypePair": {
+      "additionalProperties": false,
+      "description": "Fonts for the headline and for all other text, with the brand traits they express.",
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "$ref": "#/$defs/Words"
+        },
+        "headline": {
+          "$ref": "#/$defs/FontChoice"
+        },
+        "body": {
+          "$ref": "#/$defs/FontChoice"
+        },
+        "traits": {
+          "items": {
+            "$ref": "#/$defs/BrandTrait"
+          },
+          "minItems": 1,
+          "title": "Traits",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "headline",
+        "body",
+        "traits"
+      ],
+      "title": "TypePair",
+      "type": "object"
+    },
+    "Words": {
+      "additionalProperties": false,
+      "description": "One text in both languages.",
+      "properties": {
+        "en": {
+          "minLength": 1,
+          "title": "En",
+          "type": "string"
+        },
+        "bn": {
+          "minLength": 1,
+          "title": "Bn",
+          "type": "string"
+        }
+      },
+      "required": [
+        "en",
+        "bn"
+      ],
+      "title": "Words",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One version of the whole playbook, with every reference between its entries checked.",
+  "properties": {
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "defaults": {
+      "$ref": "#/$defs/Defaults"
+    },
+    "segments": {
+      "items": {
+        "$ref": "#/$defs/Segment"
+      },
+      "minItems": 1,
+      "title": "Segments",
+      "type": "array"
+    },
+    "goals": {
+      "items": {
+        "$ref": "#/$defs/Goal"
+      },
+      "minItems": 1,
+      "title": "Goals",
+      "type": "array"
+    },
+    "looks": {
+      "items": {
+        "$ref": "#/$defs/Look"
+      },
+      "minItems": 1,
+      "title": "Looks",
+      "type": "array"
+    },
+    "occasions": {
+      "items": {
+        "$ref": "#/$defs/Occasion"
+      },
+      "minItems": 1,
+      "title": "Occasions",
+      "type": "array"
+    },
+    "type_pairs": {
+      "items": {
+        "$ref": "#/$defs/TypePair"
+      },
+      "minItems": 1,
+      "title": "Type Pairs",
+      "type": "array"
+    },
+    "palette_rules": {
+      "$ref": "#/$defs/PaletteRules"
+    },
+    "copy_rules": {
+      "$ref": "#/$defs/CopyRules"
+    },
+    "safe_zones": {
+      "additionalProperties": {
+        "$ref": "#/$defs/SafeZone"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/AdSize"
+      },
+      "title": "Safe Zones",
+      "type": "object"
+    },
+    "archetypes": {
+      "items": {
+        "$ref": "#/$defs/Archetype"
+      },
+      "minItems": 1,
+      "title": "Archetypes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "version",
+    "defaults",
+    "segments",
+    "goals",
+    "looks",
+    "occasions",
+    "type_pairs",
+    "palette_rules",
+    "copy_rules",
+    "safe_zones",
+    "archetypes"
+  ],
+  "title": "Playbook",
+  "type": "object"
+}

@@ -15,8 +15,11 @@ except ImportError:
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from app.db.session import Base, engine
-from app.main import app
+from app.db.session import Base
+from tests.support.plugin import make_app, shared_engine, use_ai_providers
+
+app = make_app()
+engine = shared_engine()
 
 
 @pytest.fixture
@@ -65,6 +68,7 @@ def test_brand_create_normalizes_colors(client):
     assert brand["is_archived"] is False
 
 
+@pytest.mark.tc("API-BRAND-005")
 def test_brand_validation_error_is_422(client):
     response = client.post("/api/v1/brands", json={"name": "X", "primary_colors": ["blue"]})
     assert response.status_code == 422
@@ -76,6 +80,7 @@ def test_duplicate_brand_name_is_rejected_case_insensitively(client):
     assert client.post("/api/v1/brands", json={"name": "demo brand"}).status_code == 409
 
 
+@pytest.mark.tc("API-BRAND-005")
 def test_brand_update_and_get(client):
     brand = make_brand(client)
     response = client.patch(f"/api/v1/brands/{brand['id']}", json={"tone_notes": "Friendly"})
@@ -91,13 +96,14 @@ def test_brand_archive_hides_from_list_and_blocks_edits_until_restored(client):
     brand = make_brand(client)
     bid = brand["id"]
     assert client.post(f"/api/v1/brands/{bid}/archive").json()["is_archived"] is True
-    assert client.get("/api/v1/brands").json() == []
-    assert [b["id"] for b in client.get("/api/v1/brands?include_archived=true").json()] == [bid]
+    assert client.get("/api/v1/brands").json()["items"] == []
+    assert [b["id"] for b in client.get("/api/v1/brands?include_archived=true").json()["items"]] == [bid]
     assert client.patch(f"/api/v1/brands/{bid}", json={"name": "New"}).status_code == 409
     assert client.post(f"/api/v1/brands/{bid}/restore").json()["is_archived"] is False
     assert client.patch(f"/api/v1/brands/{bid}", json={"name": "New"}).status_code == 200
 
 
+@pytest.mark.tc("API-BRAND-005")
 def test_brand_cannot_be_deleted(client):
     brand = make_brand(client)
     assert client.delete(f"/api/v1/brands/{brand['id']}").status_code == 405
@@ -118,7 +124,7 @@ def test_logo_upload_rejects_non_images(client):
     brand = make_brand(client)
     response = upload(client, f"/api/v1/brands/{brand['id']}/logo", b"not an image", "logo.png")
     assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "not_an_image"
+    assert response.json()["error"]["code"] == "not_an_image"
 
 
 # ---------------------------------------------------------------- products
@@ -151,6 +157,7 @@ def test_product_rejects_ambiguous_or_inexact_price(client, price):
     assert response.status_code == 422
 
 
+@pytest.mark.tc("API-PROD-009")
 def test_incomplete_product_can_be_saved(client):
     brand = make_brand(client)
     product = make_product(client, brand["id"])
@@ -158,6 +165,7 @@ def test_incomplete_product_can_be_saved(client):
     assert product["image_path"] is None
 
 
+@pytest.mark.tc("API-PROD-009")
 def test_product_needs_an_existing_active_brand(client):
     assert client.post("/api/v1/products", json={"brand_id": 999, "name": "X"}).status_code == 404
     brand = make_brand(client)
@@ -165,6 +173,7 @@ def test_product_needs_an_existing_active_brand(client):
     assert client.post("/api/v1/products", json={"brand_id": brand["id"], "name": "X"}).status_code == 409
 
 
+@pytest.mark.tc("API-PROD-009")
 def test_duplicate_product_name_within_a_brand_is_rejected(client):
     brand = make_brand(client)
     other = make_brand(client, "Other Brand")
@@ -173,6 +182,7 @@ def test_duplicate_product_name_within_a_brand_is_rejected(client):
     make_product(client, other["id"], "Green Tea")  # same name under another brand is fine
 
 
+@pytest.mark.tc("API-PROD-009")
 def test_product_update_changes_only_sent_fields(client):
     brand = make_brand(client)
     product = make_product(client, brand["id"], price="450", description="Fresh")
@@ -192,13 +202,14 @@ def test_product_cannot_change_brand_or_be_deleted(client):
     assert client.delete(f"/api/v1/products/{product['id']}").status_code == 405
 
 
+@pytest.mark.tc("API-PROD-009")
 def test_product_archive_and_restore(client):
     brand = make_brand(client)
     product = make_product(client, brand["id"])
     pid = product["id"]
     client.post(f"/api/v1/products/{pid}/archive")
-    assert client.get(f"/api/v1/products?brand_id={brand['id']}").json() == []
-    assert len(client.get("/api/v1/products?include_archived=true").json()) == 1
+    assert client.get(f"/api/v1/products?brand_id={brand['id']}").json()["items"] == []
+    assert len(client.get("/api/v1/products?include_archived=true").json()["items"]) == 1
     assert client.patch(f"/api/v1/products/{pid}", json={"name": "New"}).status_code == 409
     assert client.post(f"/api/v1/products/{pid}/restore").status_code == 200
 
@@ -239,7 +250,7 @@ def test_bad_uploads_are_rejected(client):
     for data, code in [(b"", "empty"), (b"hello", "not_an_image")]:
         response = upload(client, url, data)
         assert response.status_code == 422
-        assert response.json()["detail"]["code"] == code
+        assert response.json()["error"]["code"] == code
     assert client.get(f"/api/v1/products/{product['id']}").json()["image_path"] is None
 
 
@@ -298,6 +309,7 @@ def test_readiness_blocks_when_brand_is_archived(client):
     assert "archived_brand" in [i["code"] for i in body["issues"]]
 
 
+@pytest.mark.tc("API-PROD-009")
 def test_readiness_for_unknown_product_is_404(client):
     assert client.get("/api/v1/products/999/readiness").status_code == 404
 
@@ -330,7 +342,7 @@ def test_key_features_round_trip(client):
 
 @pytest.mark.tc("API-PROD-008")
 def test_generate_copy_falls_back_to_basic_text_without_api_keys(client, monkeypatch):
-    monkeypatch.setattr("app.api.v1.products.providers_from_settings", lambda settings: [])
+    use_ai_providers(app, monkeypatch, [])
     product = ready_product(client)
     response = client.post(f"/api/v1/products/{product['id']}/generate-copy", json={})
     assert response.status_code == 200, response.text
@@ -346,7 +358,7 @@ def test_generate_copy_uses_a_provider_when_the_text_is_grounded(client, monkeyp
         '{"description": "Loose leaf tea from Sylhet for \u09f3450.", '
         '"headline": "Green Tea", "tagline": "From Sylhet", "cta": "Shop now"}'
     )
-    monkeypatch.setattr("app.api.v1.products.providers_from_settings", lambda settings: [_FakeProvider(reply)])
+    use_ai_providers(app, monkeypatch, [_FakeProvider(reply)])
     product = ready_product(client)
     body = client.post(f"/api/v1/products/{product['id']}/generate-copy", json={"language": "en"}).json()
     assert body["source"] == "fake"
@@ -358,21 +370,23 @@ def test_generate_copy_rejects_invented_price_and_falls_back(client, monkeypatch
     reply = (
         '{"description": "Best tea, only \u09f3199.", "headline": "Green Tea", "tagline": "Cheapest tea", "cta": "Buy"}'
     )
-    monkeypatch.setattr("app.api.v1.products.providers_from_settings", lambda settings: [_FakeProvider(reply)])
+    use_ai_providers(app, monkeypatch, [_FakeProvider(reply)])
     product = ready_product(client)
     body = client.post(f"/api/v1/products/{product['id']}/generate-copy", json={}).json()
     assert body["source"] == "basic"
     assert {i["code"] for i in body["issues"]} >= {"invented_number", "risky_claim"}
 
 
+@pytest.mark.tc("API-PROD-010")
 def test_generate_copy_is_blocked_when_the_product_is_not_ready(client):
     brand = make_brand(client)
     product = make_product(client, brand["id"])  # no price
     response = client.post(f"/api/v1/products/{product['id']}/generate-copy", json={})
     assert response.status_code == 422
-    assert response.json()["detail"]["issues"][0]["code"] == "missing_price"
+    assert response.json()["error"]["details"]["issues"][0]["code"] == "missing_price"
 
 
+@pytest.mark.tc("API-PROD-010")
 def test_generate_copy_rejects_unknown_language_and_unknown_product(client):
     assert client.post("/api/v1/products/999/generate-copy", json={}).status_code == 404
     product = ready_product(client)
@@ -413,8 +427,9 @@ def test_a_bad_profile_photo_is_refused(client):
 @pytest.mark.tc("API-PROD-007")
 def test_generate_copy_with_the_fake_ai_is_grounded_and_saves_nothing(client, monkeypatch):
     from app.core.config import Settings
+    from app.providers.llm import providers_from_settings
 
-    monkeypatch.setattr("app.api.v1.products.get_settings", lambda: Settings(_env_file=None, ai_fake=True))
+    use_ai_providers(app, monkeypatch, providers_from_settings(Settings(_env_file=None, ai_fake=True)))
     product = ready_product(client)
     response = client.post(f"/api/v1/products/{product['id']}/generate-copy", json={"language": "en"})
     assert response.status_code == 200, response.text
@@ -422,4 +437,4 @@ def test_generate_copy_with_the_fake_ai_is_grounded_and_saves_nothing(client, mo
     assert body["source"] == "fake"
     assert body["issues"] == []
     assert client.get(f"/api/v1/products/{product['id']}").json()["updated_at"] == product["updated_at"]
-    assert client.get("/api/v1/ads").json() == []
+    assert client.get("/api/v1/ads").json()["items"] == []

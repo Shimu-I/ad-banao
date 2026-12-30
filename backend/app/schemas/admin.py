@@ -1,9 +1,8 @@
 """Shapes returned and accepted by the admin routes. Never includes password hashes."""
 
-from typing import Literal
-
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.catalog import Role
 from app.schemas.types import UtcDateTime
 
 
@@ -119,7 +118,7 @@ class AdminUserDetail(AdminUserRow):
 class AdminUserUpdate(BaseModel):
     """Only the fields that are sent change. Unknown fields are ignored."""
 
-    role: Literal["user", "admin"] | None = None
+    role: Role | None = None
     is_active: bool | None = None
     # The admin's note on why, kept with a suspension (shown only to admins). Ignored when reactivating.
     reason: str | None = Field(default=None, max_length=300)

@@ -11,9 +11,11 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import ActivityEvent, User
+from app.db import activity
+from app.db.models import User
 from app.domain import events
-from app.domain.roles import ROLE_ADMIN
+from app.domain.catalog import Language, Role
+from app.domain.events import DomainEvent
 from app.domain.security import PASSWORD_MIN, hash_password
 
 
@@ -28,21 +30,17 @@ def ensure_admin(db: Session, email: str, password: str, secret_word: str) -> st
         user = User(
             email=email,
             display_name="Admin",
-            language="en",
+            language=Language.EN,
             password_hash=hash_password(password),
             email_verified_at=datetime.now(UTC),
         )  # set by the site owner, so trusted
         db.add(user)
         state = "created"
-    user.role = ROLE_ADMIN
+    user.role = Role.ADMIN
     user.is_active = True
     user.password_hash = hash_password(password)
     user.admin_secret_hash = hash_password(secret_word)
     db.flush()
-    db.add(
-        ActivityEvent(
-            user_id=user.id, event_type=events.ADMIN_ROLE_CHANGED, detail=f"admin {state} from server settings"
-        )
-    )
+    activity.record(db, DomainEvent(events.ADMIN_ROLE_CHANGED, user.id, f"admin {state} from server settings"))
     db.commit()
     return state

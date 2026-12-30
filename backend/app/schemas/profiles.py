@@ -1,8 +1,9 @@
 """Request and response schemas for brands and products.
 
-Only depends on pydantic and app.domain.normalize, so it can be tested without a database.
+Only depends on pydantic and app.domain, so it can be tested without a database.
 Input is normalized on the way in: hex colors, prices ("৳1,299" -> 1299.00 BDT) and
-units ("0.5kg" -> "500 g"). Ambiguous input is rejected with a clear message.
+units ("0.5kg" -> "500 g") and WhatsApp numbers ("01711-223344" -> "+8801711223344").
+Ambiguous input is rejected with a clear message.
 """
 
 import re
@@ -11,7 +12,9 @@ from typing import Any, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.domain.normalize import NormalizationError, parse_price, parse_unit, price_pair_problem
+from app.domain.catalog import BrandTrait, TypePairId
+from app.domain.normalize import NormalizationError, parse_price, parse_unit, parse_whatsapp, price_pair_problem
+from app.schemas.pagination import CursorPage, CursorQuery
 from app.schemas.types import DbId, UtcDateTime
 
 SUPPORTED_CURRENCIES = ("BDT", "USD", "EUR", "GBP", "INR")
@@ -22,6 +25,9 @@ _HEX_COLOR = re.compile(r"^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 _SHORT_HEX_DIGITS = 3
 MAX_BRAND_NAME = 200
 MAX_COLORS = 12
+MAX_TRAITS = 3
+MAX_PHRASES = 20
+MAX_PHRASE = 100
 MAX_PRODUCT_NAME = 300
 MAX_SPECS = 50
 MAX_SPEC_NAME = 100
@@ -42,7 +48,7 @@ def normalize_hex_color(value: str) -> str:
     return "#" + digits
 
 
-def _clean_texts(values: list[str], *, max_items: int, max_length: int, label: str) -> list[str]:
+def clean_texts(values: list[str], *, max_items: int, max_length: int, label: str) -> list[str]:
     """Strip, drop blanks, remove case-insensitive duplicates, keep order."""
     cleaned: list[str] = []
     seen: set[str] = set()
@@ -110,6 +116,15 @@ class _BrandFields(BaseModel):
     secondary_colors: list[str] | None = None
     fonts: list[str] | None = None
     tone_notes: str | None = Field(default=None, max_length=2000)
+    vision: str | None = Field(default=None, max_length=300)
+    style_text: str | None = Field(default=None, max_length=500)
+    traits: list[BrandTrait] | None = None
+    type_pair: TypePairId | None = None
+    words_always: list[str] | None = None
+    words_never: list[str] | None = None
+    whatsapp: str | None = Field(default=None, max_length=40)
+    page_name: str | None = Field(default=None, max_length=100)
+    delivery_area: str | None = Field(default=None, max_length=200)
 
     @field_validator("name")
     @classmethod
@@ -136,12 +151,40 @@ class _BrandFields(BaseModel):
     def _fonts(cls, value: list[str] | None) -> list[str]:
         if value is None:
             raise ValueError("cannot be null; send an empty list to clear")
-        return _clean_texts(value, max_items=10, max_length=100, label="font")
+        return clean_texts(value, max_items=10, max_length=100, label="font")
 
-    @field_validator("tone_notes")
+    @field_validator("tone_notes", "vision", "style_text", "page_name", "delivery_area")
     @classmethod
-    def _tone(cls, value: str | None) -> str | None:
+    def _free_text(cls, value: str | None) -> str | None:
         return (value.strip() or None) if value is not None else None
+
+    @field_validator("traits")
+    @classmethod
+    def _traits(cls, value: list[BrandTrait] | None) -> list[BrandTrait]:
+        if value is None:
+            raise ValueError("cannot be null; send an empty list to clear")
+        traits = list(dict.fromkeys(value))
+        if len(traits) > MAX_TRAITS:
+            raise ValueError(f"at most {MAX_TRAITS} traits are allowed")
+        return traits
+
+    @field_validator("words_always", "words_never")
+    @classmethod
+    def _phrases(cls, value: list[str] | None) -> list[str]:
+        if value is None:
+            raise ValueError("cannot be null; send an empty list to clear")
+        in_one_line = [" ".join(phrase.split()) for phrase in value]
+        return clean_texts(in_one_line, max_items=MAX_PHRASES, max_length=MAX_PHRASE, label="phrase")
+
+    @field_validator("whatsapp")
+    @classmethod
+    def _whatsapp(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        try:
+            return parse_whatsapp(value)
+        except NormalizationError as exc:
+            raise ValueError(str(exc)) from exc
 
 
 class BrandCreate(_BrandFields):
@@ -151,6 +194,9 @@ class BrandCreate(_BrandFields):
     primary_colors: list[str] = Field(default_factory=list)
     secondary_colors: list[str] = Field(default_factory=list)
     fonts: list[str] = Field(default_factory=list)
+    traits: list[BrandTrait] = Field(default_factory=list)
+    words_always: list[str] = Field(default_factory=list)
+    words_never: list[str] = Field(default_factory=list)
 
 
 class BrandUpdate(_BrandFields):
@@ -158,7 +204,7 @@ class BrandUpdate(_BrandFields):
 
 
 class BrandRead(BaseModel):
-    """A brand as the API returns it."""
+    """A brand as the API returns it; `palette` is made from its colours: the first five, the main ones first."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -166,9 +212,19 @@ class BrandRead(BaseModel):
     name: str
     primary_colors: list[str]
     secondary_colors: list[str]
+    palette: list[str]
     fonts: list[str]
+    type_pair: TypePairId | None
     logo_path: str | None
     tone_notes: str | None
+    vision: str | None
+    style_text: str | None
+    traits: list[BrandTrait]
+    words_always: list[str]
+    words_never: list[str]
+    whatsapp: str | None
+    page_name: str | None
+    delivery_area: str | None
     is_archived: bool
     created_at: UtcDateTime
     updated_at: UtcDateTime
@@ -251,14 +307,14 @@ class _ProductFields(BaseModel):
     def _claims(cls, value: list[str] | None) -> list[str]:
         if value is None:
             raise ValueError("cannot be null; send an empty list to clear")
-        return _clean_texts(value, max_items=50, max_length=300, label="claim")
+        return clean_texts(value, max_items=50, max_length=300, label="claim")
 
     @field_validator("key_features")
     @classmethod
     def _features(cls, value: list[str] | None) -> list[str]:
         if value is None:
             raise ValueError("cannot be null; send an empty list to clear")
-        return _clean_texts(value, max_items=20, max_length=200, label="feature")
+        return clean_texts(value, max_items=20, max_length=200, label="feature")
 
     @model_validator(mode="after")
     def _price_pair(self) -> Self:
@@ -343,6 +399,12 @@ class BrandLogoResult(BaseModel):
     warnings: list[ImageWarningRead]
 
 
+class LogoColorsRead(BaseModel):
+    """The colours found in a logo, the most common first; empty when all of it is transparent."""
+
+    colors: list[str]
+
+
 class ReadinessIssue(BaseModel):
     """One missing or doubtful fact."""
 
@@ -396,3 +458,24 @@ class GenerateCopyRequest(BaseModel):
         if value not in ("en", "bn"):
             raise ValueError("language must be en or bn")
         return value
+
+
+class BrandListQuery(CursorQuery):
+    """Which of the user's brands to list."""
+
+    include_archived: bool = False
+
+
+class BrandPage(CursorPage[BrandRead]):
+    """One page of the user's brands, in creation order."""
+
+
+class ProductListQuery(CursorQuery):
+    """Which of the user's products to list."""
+
+    brand_id: DbId | None = None
+    include_archived: bool = False
+
+
+class ProductPage(CursorPage[ProductRead]):
+    """One page of the user's products, in creation order."""

@@ -35,20 +35,17 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SIZES = [(1920, 935), (1536, 730), (1366, 650), (390, 844)]
 # name, path, who is signed in, must fit one window on a desktop screen
 PAGES = [
-    ("home", "/next/", None, True),
-    ("signin", "/next/#signin", None, True),
-    ("signup", "/next/#signup", None, True),
-    ("profile", "/next/profile", "rina@demo.adbanao.test", False),
-    ("dashboard", "/next/dashboard", "rina@demo.adbanao.test", False),
-    ("create", "/next/create", "rina@demo.adbanao.test", False),
-    ("admin-login", "/next/admin-login", None, True),
-    ("admin", "/next/admin", "admin", False),
+    ("home", "/", None, True),
+    ("signin", "/signin", None, True),
+    ("signup", "/signup", None, True),
+    ("profile", "/profile", "rina@demo.adbanao.test", False),
+    ("dashboard", "/dashboard", "rina@demo.adbanao.test", False),
+    ("create", "/create", "rina@demo.adbanao.test", False),
+    ("admin-login", "/admin-login", None, True),
+    ("admin", "/admin", "admin", False),
 ]
-# how far the page (or the sign-in frame) scrolls beyond the window, in screen pixels
-MEASURE = """const d = document.documentElement; const f = document.getElementById('authFrame');
-const inner = f && !f.closest('[hidden]') && f.contentDocument ? f.contentDocument.documentElement : null;
-const frame = inner ? inner.scrollHeight - inner.clientHeight : 0;
-return {page: d.getBoundingClientRect().height, win: innerHeight, frame};"""
+# the height of the page and of the window, in screen pixels
+MEASURE = "return {page: document.documentElement.getBoundingClientRect().height, win: innerHeight};"
 SETTLED = "const done = arguments[arguments.length - 1]; document.fonts.ready.then(() => done(true));"
 
 
@@ -87,10 +84,8 @@ def shoot(width: int, height: int, page: tuple[str, str, str | None, bool]) -> l
         driver.execute_async_script(SETTLED)
         info = driver.execute_script(MEASURE)
         errors = [entry["message"][:120] for entry in driver.get_log("browser") if entry["source"] == "javascript"]
-        over = round(info["page"] - info["win"]) if must_fit and name == "admin-login" else 0
+        over = round(info["page"] - info["win"]) if must_fit and name != "home" else 0
         note = []
-        if name in ("signin", "signup") and info["frame"] > 2:
-            note.append(f"form scrolls inside its frame by {info['frame']}px")
         if over > 2 and width >= 1366:
             note.append(f"taller than the window by {over}px")
         if errors:
@@ -123,6 +118,7 @@ def start_api(base: str) -> subprocess.Popen[bytes] | None:
         **os.environ,
         "DATABASE_URL": f"sqlite:///{database.as_posix()}",
         "APP_ENV": "development",
+        "APP_RATE_LIMITS": "false",  # one address signs in many times
         "SEED_DEMO": "true",
         "UPLOAD_DIR": str(folder / "uploads"),
         "ADMIN_BOOTSTRAP_EMAIL": email,

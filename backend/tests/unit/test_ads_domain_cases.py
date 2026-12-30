@@ -7,8 +7,9 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
-from app.domain.ads import SceneError, build_scene, check_choices, content_hash, render_scene, store_png
+from app.domain.ads import SceneError, build_scene, content_hash, store_png
 from app.rendering.backgrounds import BACKGROUNDS
+from app.rendering.drawing import check_choices, render_scene
 from app.rendering.scene import SIZES, TEMPLATES
 
 

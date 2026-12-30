@@ -8,11 +8,11 @@ from app.providers.dns import disposable_domains, system_resolver
 def build_email_policy(settings: Settings, resolver: DnsResolver | None = None) -> EmailPolicy:
     """The policy for this deployment. `resolver` replaces the system DNS (tests pass a fake one)."""
     blocklist, allowlist = disposable_domains()
-    if resolver is None and settings.email_dns_check:
+    if resolver is None and settings.auth.email_dns_check:
         resolver = system_resolver()
     return EmailPolicy(
         blocklist=blocklist,
         allowlist=allowlist,
         resolver=resolver,
-        allow_special_use=settings.app_env != "production",
+        allow_special_use=settings.app.env != "production",
     )

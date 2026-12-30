@@ -14,7 +14,7 @@ in [testing/all-tests.md](testing/all-tests.md).
 
 | Suite | Tool | Where | Run with |
 | --- | --- | --- | --- |
-| Static (LINT) | Ruff, mypy strict, import-linter; tsc, Oxlint, Prettier | `pyproject.toml`, `web/` | `make lint`; `cd web && npm run typecheck && npm run lint && npm run format:check` |
+| Static (LINT) | Ruff, mypy strict, import-linter; tsc, ESLint, Oxlint, Prettier | `pyproject.toml`, `web/` | `make lint`; `cd web && npm run typecheck && npm run lint && npm run format:check` |
 | Unit (UT) | pytest; Vitest + Testing Library | `backend/tests/unit/`; `web/src/**/*.test.ts(x)` | `make test`; `cd web && npm test` |
 | Integration and API (IT, API) | pytest + FastAPI test client, SQLite and PostgreSQL | `backend/tests/integration/` | `make test`, `make test-pg` |
 | Browser (E2E) | Selenium 4 + pytest, page objects, desktop and mobile profiles, axe-core, Allure | `tests/e2e/` | `make verify-e2e`, `make demo-tests` |
@@ -43,7 +43,7 @@ prepares data for its folder and is not a test. A malformed `tc` marker (no ID, 
   every phase up to P1 were done. It writes `reports/traceability.html` (the matrix: case, tests, last JUnit result from
   `reports/`), `reports/traceability.json` and a `traceability:` line in `reports/summary.md`.
 - Tests written before the catalogue are listed, per file, in `tests/traceability-baseline.txt`, each tagged with the task
-  that clears it (P1-25). The gate fails on an entry whose file has no untagged test left, so the list only shrinks;
+  that clears it (P8-16). The gate fails on an entry whose file has no untagged test left, so the list only shrinks;
   a new test file must carry IDs from the start.
 
 ## Gates
@@ -106,15 +106,16 @@ exist only when `APP_ENV=test`.
   product with a photo; `.client`, `.user`, `.brand`, `.product`), `admin` (signed in on the admin page with the secret
   word), `new_client()` for more clients, `no_ai`. Requests go in-process through `db_session`, so nothing is kept.
 - Every response is checked against the OpenAPI document: the status must be documented for the operation (errors are
-  documented as `422` and `default`, body `ErrorBody` = `{detail, code, request_id}`), and the body and media type must
+  documented as `422` and `default`, body `ErrorBody` = `{error: {code, message, details, request_id}}`), and the body and media type must
   match it. A test fails on an undocumented status even when its own assertion would pass.
 - `pytest backend/tests/api --base-url https://host` runs only the tests marked `readonly` against that server (with its
   own OpenAPI document); every other test is skipped there because it writes data.
 - `test_api_fuzz.py` (API-FUZZ-001, marker `fuzz`): Schemathesis generates requests for every operation in-process, with a
-  new admin-verified session per example and email on (mail sink); checks `not_a_server_error`,
+  new admin-verified session and its CSRF token per example and email on (mail sink); checks `not_a_server_error`,
   `status_code_conformance`, `content_type_conformance` and `response_schema_conformance`. It is the `schemathesis` step
   of `make verify` and `make verify-security` (JUnit in `reports/junit/schemathesis.xml`); the other backend steps run
-  with `-m "not fuzz"`.
+  with `-m "not fuzz"`. API-FUZZ-002 in the same file follows the OpenAPI links of a new brand and a new product to read
+  and change it, and fails when no link was followed.
 
 ## One runner: make verify
 
@@ -122,12 +123,16 @@ Every check goes through `scripts/verify.py` (wrapped by make), so a local run a
 
 | Command | Stage | What runs | Target time |
 | --- | --- | --- | --- |
-| `make verify-fast` | fast | Ruff format and lint, mypy, import contracts, `TODO` tags, tsc, Oxlint; the backend tests the diff affects (pytest-testmon) and the changed web tests (`vitest --changed`) | < 60 s |
+| `make verify-fast` | fast | Ruff format and lint, mypy, import contracts, `TODO` tags, tsc, ESLint, Oxlint; the backend tests the diff affects (pytest-testmon) and the changed web tests (`vitest --changed`) | < 60 s |
 | `make verify` | full | the static steps, all backend tests with coverage and the coverage gates, all web tests with coverage, traceability, Schemathesis, Semgrep, pip-audit, npm audit and the exceptions table | < 6 min |
 | `make verify-e2e` | e2e | Newman and Selenium (headless) (desktop, then the mobile profile): Newman against `--base-url` (:8000), Selenium against `--selenium-url` (:8001). Stacks that already answer are used; otherwise `docker compose -f compose.test.yml up` when Docker runs, else throw-away local APIs with fake AI; whatever was started is stopped | < 8 min |
 | `make verify-security` | security | SEC-SCAN-001..010: Ruff `S`, Semgrep, pip-audit, osv-scanner, npm audit, gitleaks, Trivy, ZAP baseline and API scan, Schemathesis, Hadolint (needs `make security-tools` and Docker) | < 10 min |
 | `make evidence` | evidence | full + e2e, then the evidence site in `reports/site/` (section [Evidence for evaluators](#evidence-for-evaluators)); `make evidence-site` rebuilds only the site from the reports on disk | < 20 min |
 | `make demo-tests` | demo | evaluator mode, `scripts/demo_tests.py` (visible browser, slow-mo) | live |
+
+The backend tests compare the API with `tests/contract/openapi.json` (LINT-API-014). After an intended API change, run
+`make openapi`, then `cd web && npm run gen:api` (Linux with a Windows `node_modules`: `sh scripts/web_linux.sh gen:api`), and
+commit both files with the change. `npm test` fails when `web/src/shared/api/schema.d.ts` is stale (LINT-API-015).
 
 - Read `reports/summary.md` (under 40 lines): one row per step, then the first 10 failures as `ID | file:line | reason`,
   where ID is the failing test's case or the gate's LINT/SEC case. Full output per step is in `reports/logs/`, JUnit XML
@@ -153,10 +158,11 @@ Every check goes through `scripts/verify.py` (wrapped by make), so a local run a
 - **Evidence:** every step saves `reports/e2e/<case>[-mobile]/NN-step.png`, a failure adds `failure.png`; both are
   attached to Allure (`--alluredir reports/allure-results`).
 - **Accessibility:** axe-core (`web/node_modules/axe-core`, or `--axe-js`) runs once per page and writes `axe-NN-*.json`
-  next to the screenshots and a summary in `reports/e2e/axe-summary.json`. It reports only; `--a11y-gate` fails a test on
-  a serious or critical finding (SEC-A11Y-001, due in P4).
+  next to the screenshots and a summary in `reports/e2e/axe-summary.json`. `--a11y-gate`, which `make verify-e2e`
+  uses, fails a test on a serious or critical finding (SEC-A11Y-001). `test_accessibility.py` visits every page in
+  English and light and in Bangla and dark. A scan first waits for entrance animations to end.
 - **Stacks:** `compose.test.yml` brings up PostgreSQL, the Newman API on :8000 (email off) and the Selenium API on :8001
-  (`APP_ENV=test`, email written to a mail sink served by `GET /test/mail/latest`, the e2e admin from `ADMIN_EMAILS`).
+  (which also answers PM-AUTH-004; `APP_ENV=test`, email written to a mail sink served by `GET /test/mail/latest`, the e2e admin from `ADMIN_EMAILS`).
   The API serves the built web app, so there is no separate web container. All AI is fake.
 - **One case:** `pytest tests/e2e --tc AD-005 --base-url http://localhost:8001` (add `--device mobile --headed` to watch it).
 
@@ -171,7 +177,10 @@ Every check goes through `scripts/verify.py` (wrapped by make), so a local run a
   the API's OpenAPI by `python scripts/postman_schemas.py`. After changing a response model, run it again;
   `--check` reports drift without writing.
 - **CSRF:** the collection keeps the newest `csrf_token` cookie and sends it as `X-CSRF-Token` on every POST, PATCH and
-  DELETE, so the collection keeps working when CSRF protection arrives (PM-SEC-004, P2).
+  DELETE; PM-SEC-004 removes it and expects 403.
+- **Confirming an email:** PM-AUTH-004 runs at `mail_url` (:8001 in `local` and `ci`), the stack that keeps its emails for
+  `GET /test/mail/latest`; every other request runs at `base_url`, where email is off. With only :8000 running, pass
+  `--env-var mail_url=` to skip it.
 - **Environments:** `local` (:8000, the e2e admin of the test stacks), `ci` (:8000, the seeded demo admin) and `live`
   (Smoke folder only; the smoke account is passed with `--env-var`, never saved). The Admin folder skips itself when the
   environment has no admin.
@@ -241,8 +250,8 @@ look in each browser. The animation is covered by a unit test of its direction r
 
 REG-001..007: REG-001 (UT-GEN-014) and REG-002 (API-APPR-001/002, SEC-AUTHZ-004) are fixed and tagged; REG-003 is
 `backend/tests/integration/test_regressions.py` (16 MP photo, 5 edits, RSS growth < 150 MB; Linux and Windows);
-REG-004 is a Selenium journey (`tests/e2e/test_regressions.py`, xfail P5-12); REG-005 (P3-09), REG-006 (P3-04) and
-REG-007 (P2-04) are strict xfails in `test_regressions.py`.
+REG-004 is a Selenium journey (`tests/e2e/test_regressions.py`, xfail P5-12); REG-005,
+REG-006 and REG-007 in `test_regressions.py` are fixed.
 
 **Flaky tests (LINT-ALL-022).** Every pytest step of `scripts/verify.py` records its failures
 (`--failed-ids-out`, plugin `tests.support.rerun`, loaded from pytest.ini). When the step fails, its failed tests (at
@@ -256,6 +265,11 @@ changed picture fails and leaves a candidate and a diff in `reports/goldens/`. A
 (side-by-side page `reports/goldens/review.html`), then `make goldens-approve REASON="..."`, which copies the
 candidates and adds a row (date, approver, pictures, scores, reason) to `backend/tests/goldens/APPROVALS.md`. Never
 copy a golden by hand.
+
+**Version numbers.** Ad versions and check runs keep `RENDERER_VERSION` and `RULESET_VERSION`.
+`backend/tests/unit/test_version_numbers.py` fails when the golden pictures, the layout tables or the decisions of the
+checks change and the number does not: raise it and add the line the test prints to
+`backend/tests/goldens/versions.json`. Lines of earlier versions stay as they are.
 
 **Mutation testing (LINT-ALL-023).** `make mutation` runs mutmut on `backend/app/domain` (settings in
 `backend/setup.cfg`, run from backend/ so mutants are named `app.domain.*` as the tests import them; tooling tests are left out) and fails when fewer than 80% of mutants are
@@ -291,8 +305,7 @@ and coverage. Once: Docker running; on Linux `sudo sysctl -w vm.max_map_count=52
 `make sonar-token` (writes the admin password and SONAR_TOKEN to `.env` only). Each scan: `make sonar` measures backend
 (`coverage.xml`) and web (`lcov.info`) coverage, scans, and writes `reports/sonar/summary.json`, which the SonarQube section
 of `reports/index.html` reads. Dashboard: http://localhost:9000/dashboard?id=adbanao. Web coverage there is measured on all
-of `src/` for the dashboard; the 80% gate still covers `features/` and `shared/`. `web/src/legacy` is
-excluded from coverage and duplication.
+of `src/` for the dashboard; the 80% gate still covers `features/` and `shared/`.
 
 ### Live demo
 `make demo-tests` (Windows: `.venv\Scripts\python scripts\demo_tests.py`) runs the unit tests, the API tests with

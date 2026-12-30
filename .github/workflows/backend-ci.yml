@@ -55,6 +55,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install --require-hashes -r backend/requirements-dev.txt
           npm --prefix web ci
+      - name: Tesseract with Bangla (reads the words of drawn ads back)
+        run: sh scripts/install_tesseract.sh
+      - name: PostgreSQL 19 client tools (the backup tests need a pg_dump as new as the server)
+        if: matrix.database == 'postgres'
+        run: sh scripts/install_pg_client.sh
       - name: Local S3 server (moto) with the test bucket
         run: make s3-test-server PY=python
       - name: make verify (static checks, all tests with coverage gates, Schemathesis, audits, traceability)
@@ -102,6 +107,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install --require-hashes -r backend/requirements-dev.txt
           npm --prefix web ci
+      - name: Tesseract with Bangla (reads the words of drawn ads back)
+        run: sh scripts/install_tesseract.sh
       - name: make verify-e2e
         run: make verify-e2e PY=python
       - name: Summary

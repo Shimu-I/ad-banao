@@ -7,7 +7,10 @@ pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient
 
-from app.main import app
+from tests.support.plugin import make_app
+
+app = make_app()
+
 
 GOOD = {"email": "Rina@Example.com", "password": "blue-River-42", "display_name": "Rina"}
 
@@ -70,8 +73,8 @@ def test_login_logout_cycle(client):
     unknown = client.post("/api/v1/auth/login", json={"email": "ghost@example.com", "password": "x"})
     assert unknown.status_code == 401
     # does not reveal which emails exist (only the request id may differ)
-    assert {k: v for k, v in bad.json().items() if k != "request_id"} == {
-        k: v for k, v in unknown.json().items() if k != "request_id"
+    assert {k: v for k, v in bad.json()["error"].items() if k != "request_id"} == {
+        k: v for k, v in unknown.json()["error"].items() if k != "request_id"
     }
 
     ok = client.post("/api/v1/auth/login", json={"email": " CYCLE@example.com", "password": GOOD["password"]})
@@ -138,6 +141,7 @@ def test_profile_rejects_bad_values(client):
     assert client.get("/api/v1/users/me").json()["email"] == "bad@example.com"
 
 
+@pytest.mark.tc("API-AUTH-014")
 def test_profile_needs_sign_in(client):
     client.cookies.clear()
     assert client.get("/api/v1/users/me").status_code == 401
@@ -170,6 +174,7 @@ def test_change_password(client):
     )
 
 
+@pytest.mark.tc("API-AUTH-015")
 def test_users_cannot_see_each_other(client):
     _signup(client, email="a1@example.com", display_name="A")
     client.post("/api/v1/auth/logout")

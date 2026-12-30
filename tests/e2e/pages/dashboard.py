@@ -1,4 +1,4 @@
-"""The dashboard at /next/dashboard: the user's ads, products and brands, the account menu, the email-code box."""
+"""The dashboard at /dashboard: the gallery of saved ads, its filters, the account menu."""
 
 from __future__ import annotations
 
@@ -12,11 +12,11 @@ class DashboardPage(Page):
 
     def open(self) -> DashboardPage:
         """Go to the dashboard."""
-        self.driver.get(f"{self.base_url}/next/dashboard")
+        self.driver.get(f"{self.base_url}/dashboard")
         return self
 
     def wait_loaded(self) -> DashboardPage:
-        """Wait until the lists are shown."""
+        """Wait until the page is shown."""
         self.visible("dashboard")
         return self
 
@@ -31,20 +31,23 @@ class DashboardPage(Page):
         if not self.driver.find_element(*tid("sign-out")).is_displayed():
             self.click("avatar")
         self.click("sign-out")
-        self.wait().until(lambda d: "/next/dashboard" not in d.current_url)
+        self.wait().until(lambda d: "/dashboard" not in d.current_url)
 
     def open_latest_ad(self) -> None:
-        """Open the newest ad in the editor."""
+        """Open the newest ad in the editor, through its own page."""
         self.click("ad-card")
-        self.wait().until(ec.url_contains("/next/create?ad="))
+        self.click("edit-ad")
+        self.wait().until(ec.url_contains("/create?ad="))
 
-    def confirm_email(self, code: str) -> None:
-        """Type the emailed code into the box that asks for it, and send it."""
-        self.visible("email-gate")
-        self.type("email-code", code)
-        self.click("email-confirm")
+    def wait_cards(self, count: int) -> None:
+        """Wait until this many ads are listed."""
+        self.wait().until(lambda d: len(self.shown("ad-card")) == count)
 
-    def show_tab(self, tab: str) -> None:
-        """Show the ads, prods or brands list."""
-        self.click(f"tab-{tab}")
-        self.wait().until(lambda d: d.find_element(*tid(f"tab-{tab}")).get_attribute("aria-selected") == "true")
+    def filter(self, status: str) -> None:
+        """Show the ads in one status: all, draft, needs_fix, verified or approved."""
+        self.click(f"filter-{status}")
+        self.wait_filter(status)
+
+    def wait_filter(self, status: str) -> None:
+        """Wait until this status is the chosen one."""
+        self.wait().until(lambda d: d.find_element(*tid(f"filter-{status}")).get_attribute("aria-current") == "true")

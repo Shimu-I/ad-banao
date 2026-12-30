@@ -64,7 +64,7 @@ by name.
 | backend tests with coverage | `make coverage` (85% total, 95% for `app/domain`) |
 | the Schemathesis fuzz test only | `.venv/bin/python -m pytest backend/tests/api -m fuzz -v` |
 | read-only API tests against a live server | `.venv/bin/python -m pytest backend/tests/api --base-url https://adbanao.onrender.com` |
-| one web file | `cd web && npx vitest run src/lib/csrf.test.ts` |
+| one web file | `cd web && npx vitest run src/shared/api/csrf.test.ts` |
 | web tests by name | `cd web && npx vitest run -t "CSRF"` |
 | web tests in watch mode while you edit | `cd web && npx vitest` |
 | one Selenium file | `.venv/bin/python -m pytest tests/e2e/test_auth.py -v` (stack at :8001, see 4.6) |
@@ -94,7 +94,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** Admin rules without a database: date ranges and presets, percent change, admin email list and secret words, role and status safeguards, CSV formula defusing, and activity groups.
 
-**Tests:** 14 test functions, 14 runs with parameters. **Case IDs:** UT-CSV-001, SEC-INJ-003.
+**Tests:** 14 test functions, 14 runs with parameters. **Case IDs:** UT-ADMIN-001, UT-ADMIN-002, UT-ADMIN-004, UT-ADMIN-003, UT-CSV-001, SEC-INJ-003.
 
 **Run it by hand:**
 
@@ -105,20 +105,20 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 <details><summary>Every test in this file</summary>
 
-- `test_presets`: Presets
-- `test_custom_range_rules`: Custom range rules
-- `test_previous_range_same_length_and_adjacent`: Previous range same length and adjacent
-- `test_pct_change`: Pct change
-- `test_fill_days_has_every_day`: Fill days has every day
-- `test_admin_email_list`: Admin email list
-- `test_admin_list_with_secret_words`: Admin list with secret words
-- `test_secret_word_rules`: Secret word rules
-- `test_demo_email`: Demo email
-- `test_role_safeguards`: Role safeguards
-- `test_status_safeguards`: Status safeguards
+- `test_presets`: Presets (UT-ADMIN-001)
+- `test_custom_range_rules`: Custom range rules (UT-ADMIN-001)
+- `test_previous_range_same_length_and_adjacent`: Previous range same length and adjacent (UT-ADMIN-001)
+- `test_pct_change`: Pct change (UT-ADMIN-001)
+- `test_fill_days_has_every_day`: Fill days has every day (UT-ADMIN-001)
+- `test_admin_email_list`: Admin email list (UT-ADMIN-002)
+- `test_admin_list_with_secret_words`: Admin list with secret words (UT-ADMIN-002)
+- `test_secret_word_rules`: Secret word rules (UT-ADMIN-002)
+- `test_demo_email`: Demo email (UT-ADMIN-004)
+- `test_role_safeguards`: Role safeguards (UT-ADMIN-003)
+- `test_status_safeguards`: Status safeguards (UT-ADMIN-003)
 - `test_csv_cells_cannot_run_as_formulas`: Csv cells cannot run as formulas (UT-CSV-001, SEC-INJ-003)
-- `test_event_groups_are_known_and_activity_excludes_failures`: Event groups are known and activity excludes failures
-- `test_clean_detail`: Clean detail
+- `test_event_groups_are_known_and_activity_excludes_failures`: Event groups are known and activity excludes failures (UT-ADMIN-004)
+- `test_clean_detail`: Clean detail (UT-ADMIN-004)
 
 </details>
 
@@ -126,7 +126,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** Drawing a saved ad again: the scene keeps prices as text, sizes, backgrounds, missing photos, and the content hash and storage key.
 
-**Tests:** 8 test functions, 11 runs with parameters. **Case IDs:** UT-AD-001, UT-AD-002, UT-AD-003, UT-AD-004, SEC-AUTHZ-003.
+**Tests:** 8 test functions, 11 runs with parameters. **Case IDs:** UT-AD-001, UT-RND-007, UT-RND-015, UT-AD-002, UT-RND-010, UT-AD-003, UT-AD-004, SEC-AUTHZ-003, UT-AD-005.
 
 **Run it by hand:**
 
@@ -138,13 +138,13 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 <details><summary>Every test in this file</summary>
 
 - `test_the_scene_keeps_the_price_as_text_and_the_photo_key`: The scene keeps the price as text and the photo key (UT-AD-001)
-- `test_a_scene_is_drawn_at_the_chosen_size`: A scene is drawn at the chosen size
-- `test_every_listed_background_exists_and_can_be_drawn`: Every listed background exists and can be drawn (4 cases)
+- `test_a_scene_is_drawn_at_the_chosen_size`: A scene is drawn at the chosen size (UT-RND-007)
+- `test_every_listed_background_exists_and_can_be_drawn`: Every listed background exists and can be drawn (4 cases; UT-RND-015)
 - `test_an_unknown_background_is_refused_and_cannot_name_a_path`: An unknown background is refused and cannot name a path (UT-AD-002)
-- `test_a_missing_photo_is_a_clear_error`: A missing photo is a clear error
+- `test_a_missing_photo_is_a_clear_error`: A missing photo is a clear error (UT-RND-010)
 - `test_the_hash_changes_when_the_words_or_the_picture_change`: The hash changes when the words or the picture change (UT-AD-003)
 - `test_the_picture_is_stored_under_a_key_made_from_its_own_hash`: The picture is stored under a key made from its own hash (UT-AD-004)
-- `test_blank_text_means_not_given_and_unknown_fields_are_refused`: Blank text means not given and unknown fields are refused (SEC-AUTHZ-003)
+- `test_blank_text_means_not_given_and_unknown_fields_are_refused`: Blank text means not given and unknown fields are refused (SEC-AUTHZ-003, UT-AD-005)
 
 </details>
 
@@ -240,11 +240,105 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_bangla_rendering.py`
+
+**What it checks:** Bangla on an ad: joined letters against golden pictures, the taka sign, which font each part of a text uses, shortening, and reading the words back with Tesseract (skipped without its Bangla data, never in CI).
+
+**Tests:** 9 test functions, 32 runs with parameters. **Case IDs:** UT-RND-005, UT-RND-001.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_bangla_rendering.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_bangla_rendering.py::test_raqm_is_active" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_raqm_is_active`: Raqm is active (UT-RND-005)
+- `test_conjuncts_match_their_golden`: Conjuncts match their golden (10 cases; UT-RND-005)
+- `test_a_conjunct_is_one_shape_and_not_letters_in_a_row`: A conjunct is one shape and not letters in a row (4 cases; UT-RND-005)
+- `test_a_bangla_ad_matches_its_golden`: A Bangla ad matches its golden (UT-RND-005)
+- `test_the_taka_sign_is_drawn_as_a_sign`: The taka sign is drawn as a sign (6 cases; UT-RND-005)
+- `test_each_part_of_a_text_uses_the_font_that_has_its_letters`: Each part of a text uses the font that has its letters (UT-RND-005)
+- `test_a_long_bangla_text_is_not_cut_inside_a_letter`: A long Bangla text is not cut inside a letter (UT-RND-005, UT-RND-001)
+- `test_tesseract_reads_the_words_back`: Tesseract reads the words back (5 cases; UT-RND-005)
+- `test_words_drawn_without_shaping_are_not_read_back`: Words drawn without shaping are not read back (3 cases; UT-RND-005)
+
+</details>
+
+#### `backend/tests/unit/test_brand_profile.py`
+
+**What it checks:** The brand profile without a database: WhatsApp numbers, limits of the form, font pairs, contacts as facts, and the colours of a logo.
+
+**Tests:** 14 test functions. **Case IDs:** none yet (proposed: UT-BRAND-001..005).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_brand_profile.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_brand_profile.py::test_every_way_to_write_a_mobile_number_gives_the_same_number" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_every_way_to_write_a_mobile_number_gives_the_same_number`: Every way to write a mobile number gives the same number
+- `test_a_number_of_another_country_needs_its_code`: A number of another country needs its code
+- `test_a_number_that_is_not_whole_is_refused`: A number that is not whole is refused
+- `test_the_form_cleans_what_is_typed`: The form cleans what is typed
+- `test_the_form_refuses_what_does_not_fit`: The form refuses what does not fit
+- `test_the_font_pairs_are_those_of_the_playbook`: The font pairs are those of the playbook
+- `test_words_may_repeat_the_contacts_of_the_brand`: Words may repeat the contacts of the brand
+- `test_other_contacts_and_promises_are_still_refused`: Other contacts and promises are still refused
+- `test_the_colours_come_with_the_most_common_first`: The colours come with the most common first
+- `test_a_clear_ground_is_no_colour`: A clear ground is no colour
+- `test_there_are_at_most_five_and_no_two_look_alike`: There are at most five and no two look alike
+- `test_a_photo_like_logo_gives_a_few_colours_too`: A photo like logo gives a few colours too
+- `test_every_kind_of_accepted_picture_can_be_read`: Every kind of accepted picture can be read
+- `test_the_colours_of_a_cmyk_jpeg_are_read`: The colours of a cmyk jpeg are read
+
+</details>
+
+#### `backend/tests/unit/test_briefs.py`
+
+**What it checks:** Audiences and briefs without a database: limits of the forms, what is read from free words, and what is asked.
+
+**Tests:** 17 test functions. **Case IDs:** none yet (proposed: UT-BRIEF-001..006).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_briefs.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_briefs.py::test_goals_segments_and_occasions_are_those_of_the_playbook" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_goals_segments_and_occasions_are_those_of_the_playbook`: Goals segments and occasions are those of the playbook
+- `test_an_audience_needs_only_a_name`: An audience needs only a name
+- `test_an_audience_that_does_not_fit_is_refused`: An audience that does not fit is refused
+- `test_a_change_cannot_empty_what_an_audience_must_have`: A change cannot empty what an audience must have
+- `test_a_brief_that_does_not_fit_is_refused`: A brief that does not fit is refused
+- `test_a_brief_cannot_move_to_another_product`: A brief cannot move to another product
+- `test_rules_read_what_is_plainly_said`: Rules read what is plainly said
+- `test_a_part_of_a_word_says_nothing`: A part of a word says nothing
+- `test_names_are_found_as_whole_words_and_the_longest_wins`: Names are found as whole words and the longest wins
+- `test_choices_and_quotes_of_the_ai_are_kept`: Choices and quotes of the ai are kept
+- `test_facts_that_the_seller_did_not_write_are_dropped`: Facts that the seller did not write are dropped
+- `test_a_price_in_another_currency_is_not_taken`: A price in another currency is not taken
+- `test_the_festival_segment_needs_a_festival`: The festival segment needs a festival
+- `test_the_prompt_quotes_the_words_as_data_and_hides_contacts`: The prompt quotes the words as data and hides contacts
+- `test_only_what_is_missing_is_asked_and_never_more_than_two_things`: Only what is missing is asked and never more than two things
+- `test_what_the_product_already_says_is_not_asked`: What the product already says is not asked
+- `test_an_offer_cannot_end_before_today`: An offer cannot end before today
+
+</details>
+
 #### `backend/tests/unit/test_check_commit_msg.py`
 
 **What it checks:** scripts/check_commit_msg.py: commit subjects must be Conventional Commits with a task id; checks hook, PR title and commit range modes.
 
-**Tests:** 9 test functions, 26 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 9 test functions, 26 runs with parameters. **Case IDs:** LINT-ALL-024.
 
 **Run it by hand:**
 
@@ -255,15 +349,15 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 <details><summary>Every test in this file</summary>
 
-- `test_valid_subjects_pass`: Valid subjects pass (6 cases)
-- `test_invalid_subjects_are_rejected_with_a_reason`: Invalid subjects are rejected with a reason (10 cases)
-- `test_subjects_git_writes_itself_are_accepted`: Subjects git writes itself are accepted (4 cases)
-- `test_comments_and_verbose_diff_are_ignored`: Comments and verbose diff are ignored
-- `test_body_needs_a_blank_line_after_the_subject`: Body needs a blank line after the subject
-- `test_empty_message_is_rejected`: Empty message is rejected
-- `test_hook_mode_exit_codes`: Hook mode exit codes
-- `test_text_mode_checks_a_pull_request_title`: Text mode checks a pull request title
-- `test_range_mode_checks_each_non_merge_commit`: Range mode checks each non merge commit
+- `test_valid_subjects_pass`: Valid subjects pass (6 cases; LINT-ALL-024)
+- `test_invalid_subjects_are_rejected_with_a_reason`: Invalid subjects are rejected with a reason (10 cases; LINT-ALL-024)
+- `test_subjects_git_writes_itself_are_accepted`: Subjects git writes itself are accepted (4 cases; LINT-ALL-024)
+- `test_comments_and_verbose_diff_are_ignored`: Comments and verbose diff are ignored (LINT-ALL-024)
+- `test_body_needs_a_blank_line_after_the_subject`: Body needs a blank line after the subject (LINT-ALL-024)
+- `test_empty_message_is_rejected`: Empty message is rejected (LINT-ALL-024)
+- `test_hook_mode_exit_codes`: Hook mode exit codes (LINT-ALL-024)
+- `test_text_mode_checks_a_pull_request_title`: Text mode checks a pull request title (LINT-ALL-024)
+- `test_range_mode_checks_each_non_merge_commit`: Range mode checks each non merge commit (LINT-ALL-024)
 
 </details>
 
@@ -292,7 +386,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** The .env file is read from the repository root.
 
-**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** UT-CFG-001.
 
 **Run it by hand:**
 
@@ -303,7 +397,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 <details><summary>Every test in this file</summary>
 
-- `test_env_file_is_in_the_repository_root`: Env file is in the repository root
+- `test_env_file_is_in_the_repository_root`: Env file is in the repository root (UT-CFG-001)
 
 </details>
 
@@ -331,7 +425,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** Database URLs get the right driver (psycopg for PostgreSQL), old postgres:// URLs are rewritten, SQLite is detected.
 
-**Tests:** 6 test functions, 6 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 6 test functions, 6 runs with parameters. **Case IDs:** UT-DB-001.
 
 **Run it by hand:**
 
@@ -342,12 +436,12 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 <details><summary>Every test in this file</summary>
 
-- `test_postgresql_url_gets_psycopg_driver`: Postgresql url gets psycopg driver
-- `test_legacy_postgres_scheme_is_rewritten`: Legacy postgres scheme is rewritten
-- `test_explicit_driver_is_left_alone`: Explicit driver is left alone
-- `test_sqlite_url_is_left_alone`: Sqlite url is left alone
-- `test_surrounding_whitespace_is_stripped`: Surrounding whitespace is stripped
-- `test_sqlite_detection`: Sqlite detection
+- `test_postgresql_url_gets_psycopg_driver`: Postgresql url gets psycopg driver (UT-DB-001)
+- `test_legacy_postgres_scheme_is_rewritten`: Legacy postgres scheme is rewritten (UT-DB-001)
+- `test_explicit_driver_is_left_alone`: Explicit driver is left alone (UT-DB-001)
+- `test_sqlite_url_is_left_alone`: Sqlite url is left alone (UT-DB-001)
+- `test_surrounding_whitespace_is_stripped`: Surrounding whitespace is stripped (UT-DB-001)
+- `test_sqlite_detection`: Sqlite detection (UT-DB-001)
 
 </details>
 
@@ -355,7 +449,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** scripts/demo_tests.py reads JUnit results and builds reports/index.html and reports/summary.md.
 
-**Tests:** 6 test functions, 6 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 6 test functions, 6 runs with parameters. **Case IDs:** LINT-ALL-025.
 
 **Run it by hand:**
 
@@ -366,12 +460,12 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 <details><summary>Every test in this file</summary>
 
-- `test_junit_counts`: Junit counts
-- `test_missing_junit_means_not_run`: Missing junit means not run
-- `test_index_links_every_report_with_commit_and_date`: Index links every report with commit and date
-- `test_summary_lists_suites_and_first_failures`: Summary lists suites and first failures
-- `test_index_without_a_sonar_scan_says_how_to_run_one`: Index without a sonar scan says how to run one
-- `test_index_shows_the_last_sonar_scan`: Index shows the last sonar scan
+- `test_junit_counts`: Junit counts (LINT-ALL-025)
+- `test_missing_junit_means_not_run`: Missing junit means not run (LINT-ALL-025)
+- `test_index_links_every_report_with_commit_and_date`: Index links every report with commit and date (LINT-ALL-025)
+- `test_summary_lists_suites_and_first_failures`: Summary lists suites and first failures (LINT-ALL-025)
+- `test_index_without_a_sonar_scan_says_how_to_run_one`: Index without a sonar scan says how to run one (LINT-ALL-025)
+- `test_index_shows_the_last_sonar_scan`: Index shows the last sonar scan (LINT-ALL-025)
 
 </details>
 
@@ -465,7 +559,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** AI ad text: money formatting, the prompt, reading replies, length limits, provider order (Gemini then Groq), retry on invented prices, basic text when AI fails, and fake AI refused in production.
 
-**Tests:** 18 test functions, 22 runs with parameters. **Case IDs:** UT-FMT-001, UT-FMT-002, UT-GEN-001, UT-GEN-002, UT-GEN-003, UT-GEN-004, UT-GEN-008, UT-GEN-005, UT-GEN-007, UT-GEN-006, UT-GEN-009, UT-GEN-010, UT-GEN-014, SEC-CFG-001.
+**Tests:** 18 test functions, 22 runs with parameters. **Case IDs:** UT-FMT-001, UT-FMT-002, UT-GEN-001, UT-GEN-002, UT-GEN-003, UT-GEN-004, UT-GEN-008, UT-GEN-005, UT-GEN-007, UT-GEN-006, UT-GEN-009, UT-GEN-010, UT-GEN-014, UT-GEN-015, UT-GEN-016, SEC-CFG-001.
 
 **Run it by hand:**
 
@@ -489,10 +583,10 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_basic_copy_passes_its_own_grounding_check`: Basic copy passes its own grounding check (UT-GEN-010)
 - `test_basic_copy_mentions_discount`: Basic copy mentions discount (UT-GEN-010)
 - `test_default_models_are_live_models`: Default models are live models (UT-GEN-014)
-- `test_providers_are_tried_gemini_then_groq`: Providers are tried gemini then groq
+- `test_providers_are_tried_gemini_then_groq`: Providers are tried gemini then groq (UT-GEN-015)
 - `test_parse_reply_ignores_a_reasoning_field`: Parse reply ignores a reasoning field (UT-GEN-002)
-- `test_groq_reply_with_reasoning_uses_the_content_and_asks_for_json`: Groq reply with reasoning uses the content and asks for json
-- `test_ai_fake_writes_grounded_text_from_the_facts_only`: Ai fake writes grounded text from the facts only
+- `test_groq_reply_with_reasoning_uses_the_content_and_asks_for_json`: Groq reply with reasoning uses the content and asks for json (UT-GEN-016)
+- `test_ai_fake_writes_grounded_text_from_the_facts_only`: Ai fake writes grounded text from the facts only (UT-GEN-015)
 - `test_ai_fake_is_refused_in_production`: Ai fake is refused in production (SEC-CFG-001)
 
 </details>
@@ -590,7 +684,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** Grounding: AI text may not invent prices, numbers, currencies, contacts or risky claims that the user's facts do not support.
 
-**Tests:** 12 test functions, 12 runs with parameters. **Case IDs:** UT-GRD-001, UT-GRD-009, UT-GRD-002, UT-GRD-003, UT-GRD-007, UT-GRD-004, UT-GRD-006, UT-GRD-005.
+**Tests:** 12 test functions, 12 runs with parameters. **Case IDs:** UT-GRD-001, UT-GRD-009, UT-GRD-002, UT-GRD-003, UT-GRD-007, UT-GRD-004, UT-GRD-006, UT-GRD-005, UT-GRD-011.
 
 **Run it by hand:**
 
@@ -612,7 +706,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_risky_claims_need_support_in_user_text`: Risky claims need support in user text (UT-GRD-006, UT-GRD-007)
 - `test_contacts_are_flagged`: Contacts are flagged (UT-GRD-005)
 - `test_empty_fields_are_ignored`: Empty fields are ignored (UT-GRD-009)
-- `test_facts_from_product_object`: Facts from product object
+- `test_facts_from_product_object`: Facts from product object (UT-GRD-011)
 
 </details>
 
@@ -620,7 +714,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** The UT-GRD catalogue cases for grounding, plus the rude-word check.
 
-**Tests:** 10 test functions, 83 runs with parameters. **Case IDs:** UT-GRD-001, UT-GRD-002, UT-GRD-003, UT-GRD-004, UT-GRD-005, UT-GRD-006, UT-GRD-007, UT-GRD-008, UT-GRD-009, UT-MOD-001.
+**Tests:** 18 test functions, 128 runs with parameters. **Case IDs:** UT-GRD-001, UT-GRD-002, UT-GRD-003, UT-GRD-004, UT-GRD-005, UT-GRD-006, UT-GRD-007, UT-GRD-008, UT-GRD-009, UT-GRD-010, UT-GRD-012, REG-030, UT-MOD-001.
 
 **Run it by hand:**
 
@@ -640,6 +734,12 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_a_claim_in_the_facts_is_supported`: A claim in the facts is supported (UT-GRD-007)
 - `test_rude_words_are_inappropriate_language`: Rude words are inappropriate language (UT-GRD-008)
 - `test_clean_text_has_no_issues`: Clean text has no issues (UT-GRD-009)
+- `test_a_contact_in_the_facts_may_be_repeated`: A contact in the facts may be repeated (20 cases; UT-GRD-012)
+- `test_a_contact_that_is_not_in_the_facts_is_still_flagged`: A contact that is not in the facts is still flagged (14 cases; UT-GRD-012)
+- `test_an_entered_number_with_another_country_code_is_refused`: An entered number with another country code is refused (UT-GRD-012)
+- `test_other_forms_of_entered_contacts`: Other forms of entered contacts (UT-GRD-012)
+- `test_the_digits_of_a_phone_number_are_no_price`: The digits of a phone number are no price (UT-GRD-012, UT-GRD-003)
+- `test_numbers_in_a_row_in_the_facts_stay_numbers`: Numbers in a row in the facts stay numbers (UT-GRD-012, REG-030)
 - `test_every_listed_word_is_found_in_any_case`: Every listed word is found in any case (74 cases; UT-MOD-001)
 
 </details>
@@ -648,7 +748,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** Upload inspection: allowed formats, warnings (small, transparent, CMYK, rotated, animated), rejections (empty, not an image, too big, too many pixels, truncated), and saving by hash.
 
-**Tests:** 19 test functions, 19 runs with parameters. **Case IDs:** UT-IMG-008, UT-IMG-004, UT-IMG-007, UT-IMG-009, UT-IMG-001, UT-IMG-003, UT-IMG-002, UT-IMG-005.
+**Tests:** 19 test functions, 19 runs with parameters. **Case IDs:** UT-IMG-008, UT-IMG-004, UT-IMG-010, UT-IMG-007, UT-IMG-009, UT-IMG-001, UT-IMG-003, UT-IMG-002, UT-IMG-005, UT-IMG-011.
 
 **Run it by hand:**
 
@@ -661,20 +761,20 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 - `test_good_jpeg_is_accepted_without_warnings`: Good jpeg is accepted without warnings (UT-IMG-008)
 - `test_good_png_and_webp_are_accepted`: Good png and webp are accepted (UT-IMG-004)
-- `test_low_resolution_warns_but_is_accepted`: Low resolution warns but is accepted
-- `test_min_side_is_configurable_for_logos`: Min side is configurable for logos
-- `test_transparent_png_warns`: Transparent png warns
-- `test_palette_png_with_transparency_warns`: Palette png with transparency warns
-- `test_cmyk_jpeg_warns`: Cmyk jpeg warns
+- `test_low_resolution_warns_but_is_accepted`: Low resolution warns but is accepted (UT-IMG-010)
+- `test_min_side_is_configurable_for_logos`: Min side is configurable for logos (UT-IMG-010)
+- `test_transparent_png_warns`: Transparent png warns (UT-IMG-010)
+- `test_palette_png_with_transparency_warns`: Palette png with transparency warns (UT-IMG-010)
+- `test_cmyk_jpeg_warns`: Cmyk jpeg warns (UT-IMG-010)
 - `test_extreme_aspect_ratio_warns`: Extreme aspect ratio warns (UT-IMG-007)
 - `test_exif_rotation_flag_warns`: Exif rotation flag warns (UT-IMG-009)
-- `test_animated_png_warns`: Animated png warns
+- `test_animated_png_warns`: Animated png warns (UT-IMG-010)
 - `test_empty_upload_is_rejected`: Empty upload is rejected (UT-IMG-001)
 - `test_non_image_is_rejected`: Non image is rejected (UT-IMG-003)
 - `test_oversized_upload_is_rejected_before_decoding`: Oversized upload is rejected before decoding (UT-IMG-002)
 - `test_unsupported_format_is_rejected`: Unsupported format is rejected (UT-IMG-004)
 - `test_too_many_pixels_is_rejected_without_decoding`: Too many pixels is rejected without decoding (UT-IMG-005)
-- `test_truncated_file_is_rejected_as_corrupt`: Truncated file is rejected as corrupt
+- `test_truncated_file_is_rejected_as_corrupt`: Truncated file is rejected as corrupt (UT-IMG-011)
 - `test_save_image_writes_the_original_bytes_under_the_hash_name`: Save image writes the original bytes under the hash name (UT-IMG-008)
 - `test_save_image_is_idempotent_and_leaves_no_temp_files`: Save image is idempotent and leaves no temp files (UT-IMG-008)
 - `test_different_images_get_different_files`: Different images get different files (UT-IMG-008)
@@ -825,11 +925,23 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_model_lists.py`
+
+**What it checks:** At start-up the log says whether each AI service still offers the configured models: a retired model or an unreadable list is a warning without secrets, nobody is asked without a key, and the start does not wait.
+
+**Tests:** 7 test functions. **Case IDs:** REG-001.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_model_lists.py -v
+```
+
 #### `backend/tests/unit/test_moderation.py`
 
 **What it checks:** The rude-word list (English, Banglish, Bangla script, simple disguises) and reading the photo check verdict.
 
-**Tests:** 9 test functions, 9 runs with parameters. **Case IDs:** UT-MOD-001.
+**Tests:** 9 test functions, 9 runs with parameters. **Case IDs:** UT-MOD-001, UT-MOD-002, UT-MOD-003, UT-MOD-004, UT-MOD-005.
 
 **Run it by hand:**
 
@@ -845,10 +957,10 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_banglish_and_bangla_script_are_found`: Banglish and bangla script are found (UT-MOD-001)
 - `test_normal_ad_words_are_not_flagged`: Normal ad words are not flagged (UT-MOD-001)
 - `test_nothing_to_check_is_fine`: Nothing to check is fine (UT-MOD-001)
-- `test_message_names_the_words`: Message names the words
-- `test_photo_verdict_reads_the_models_json`: Photo verdict reads the models json
-- `test_an_unreadable_verdict_is_never_a_pass`: An unreadable verdict is never a pass
-- `test_no_gemini_key_means_the_check_is_off`: No gemini key means the check is off
+- `test_message_names_the_words`: Message names the words (UT-MOD-002)
+- `test_photo_verdict_reads_the_models_json`: Photo verdict reads the models json (UT-MOD-003)
+- `test_an_unreadable_verdict_is_never_a_pass`: An unreadable verdict is never a pass (UT-MOD-004)
+- `test_no_gemini_key_means_the_check_is_off`: No gemini key means the check is off (UT-MOD-005)
 
 </details>
 
@@ -878,7 +990,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** Price, percent, discount and unit parsing, including Indian grouping, Bangla digits and wrong discount claims.
 
-**Tests:** 21 test functions, 119 runs with parameters. **Case IDs:** UT-NORM-001, UT-NORM-002, UT-NORM-003, UT-NORM-007, UT-NORM-009, UT-NORM-004, UT-NORM-005, UT-NORM-006, UT-NORM-008, UT-NORM-010, UT-NORM-011, UT-NORM-012, UT-NORM-013, UT-NORM-014, UT-NORM-015.
+**Tests:** 21 test functions, 119 runs with parameters. **Case IDs:** UT-NORM-001, UT-NORM-002, UT-NORM-003, UT-NORM-007, UT-NORM-009, UT-NORM-004, UT-NORM-005, UT-NORM-006, UT-NORM-008, UT-NORM-017, UT-NORM-010, UT-NORM-011, UT-NORM-012, UT-NORM-013, UT-NORM-014, UT-NORM-018, UT-NORM-015.
 
 **Run it by hand:**
 
@@ -894,7 +1006,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_parse_price_numbers`: Parse price numbers (4 cases; UT-NORM-009)
 - `test_parse_price_rejects_unreadable_or_ambiguous`: Parse price rejects unreadable or ambiguous (18 cases; UT-NORM-004, UT-NORM-005, UT-NORM-006, UT-NORM-008)
 - `test_decimal_comma_error_explains_the_fix`: Decimal comma error explains the fix (UT-NORM-004)
-- `test_errors_are_value_errors`: Errors are value errors
+- `test_errors_are_value_errors`: Errors are value errors (UT-NORM-017)
 - `test_equivalent_formats_give_the_same_amount`: Equivalent formats give the same amount (UT-NORM-002, UT-NORM-003)
 - `test_parse_percent`: Parse percent (7 cases; UT-NORM-010)
 - `test_parse_percent_rejects`: Parse percent rejects (8 cases; UT-NORM-011)
@@ -907,7 +1019,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_zero_original_price_is_inconsistent`: Zero original price is inconsistent (UT-NORM-013)
 - `test_equivalent_units_are_equal`: Equivalent units are equal (11 cases; UT-NORM-014)
 - `test_different_units_are_not_equal`: Different units are not equal (5 cases; UT-NORM-014)
-- `test_canonical_unit_text`: Canonical unit text (12 cases)
+- `test_canonical_unit_text`: Canonical unit text (12 cases; UT-NORM-018)
 - `test_parse_unit_rejects`: Parse unit rejects (15 cases; UT-NORM-015)
 - `test_unparseable_unit_raises_instead_of_returning_false`: Unparseable unit raises instead of returning false (UT-NORM-015)
 
@@ -971,6 +1083,73 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_palette.py`
+
+**What it checks:** The palette engine: colour maths against published values, readable colours from any swatches (property-based), and how an occasion blends with a brand.
+
+**Tests:** 18 test functions, 27 runs with parameters. **Case IDs:** none yet (proposed: UT-PAL-001..005).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_palette.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_palette.py::test_contrast_is_the_one_of_wcag" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_contrast_is_the_one_of_wcag`: Contrast is the one of wcag (4 cases)
+- `test_oklch_has_the_known_values`: Oklch has the known values (3 cases)
+- `test_a_colour_survives_the_way_there_and_back`: A colour survives the way there and back
+- `test_a_colour_no_screen_can_show_loses_chroma_and_keeps_its_hue`: A colour no screen can show loses chroma and keeps its hue
+- `test_every_pair_is_readable_whatever_the_swatches`: Every pair is readable whatever the swatches
+- `test_every_grey_alone_gives_a_readable_palette`: Every grey alone gives a readable palette
+- `test_the_whole_playbook_gives_readable_palettes`: The whole playbook gives readable palettes
+- `test_swatches_that_are_readable_already_are_used_as_they_are`: Swatches that are readable already are used as they are
+- `test_one_strong_colour_becomes_the_accent_on_a_light_tint`: One strong colour becomes the accent on a light tint
+- `test_an_accent_that_is_too_close_changes_its_lightness_and_not_its_hue`: An accent that is too close changes its lightness and not its hue
+- `test_an_occasion_gives_the_ground_and_shares_the_accent_with_the_brand`: An occasion gives the ground and shares the accent with the brand
+- `test_the_share_of_the_occasion_is_the_one_of_the_rules`: The share of the occasion is the one of the rules
+- `test_a_brand_never_turns_an_occasion_into_a_strange_colour`: A brand never turns an occasion into a strange colour
+- `test_a_grey_has_no_hue_to_blend`: A grey has no hue to blend
+- `test_capitals_and_repeated_swatches_change_nothing`: Capitals and repeated swatches change nothing
+- `test_wrong_swatches_are_refused`: Wrong swatches are refused (5 cases)
+- `test_a_contrast_that_some_colours_cannot_reach_is_refused`: A contrast that some colours cannot reach is refused
+- `test_a_palette_has_the_five_roles`: A palette has the five roles
+
+</details>
+
+#### `backend/tests/unit/test_playbook.py`
+
+**What it checks:** The playbook: the shipped file fits its schema, every reference in it leads somewhere, the 32 layouts are usable, a recorded version never changes, and the app does not start with a broken one.
+
+**Tests:** 13 test functions, 33 runs with parameters. **Case IDs:** none yet (proposed: UT-PLAY-001..007).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_playbook.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_playbook.py::test_every_version_fits_the_json_schema" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_every_version_fits_the_json_schema`: Every version fits the json schema
+- `test_the_schema_file_is_the_one_of_the_models`: The schema file is the one of the models
+- `test_a_version_never_changes_once_it_is_recorded`: A version never changes once it is recorded
+- `test_it_has_the_content_of_the_plan`: It has the content of the plan
+- `test_every_goal_leaves_a_choice_of_three_archetypes_that_suit_it`: Every goal leaves a choice of three archetypes that suit it
+- `test_the_words_pass_our_own_checks_without_any_facts`: The words pass our own checks without any facts
+- `test_no_two_pieces_of_a_layout_cover_each_other`: No two pieces of a layout cover each other
+- `test_every_text_has_room_for_a_line_and_the_photo_is_large`: Every text has room for a line and the photo is large
+- `test_a_broken_playbook_is_refused_and_the_message_names_the_mistake`: A broken playbook is refused and the message names the mistake (21 cases)
+- `test_the_number_in_the_file_is_the_one_in_its_name`: The number in the file is the one in its name
+- `test_an_unknown_version_is_refused`: An unknown version is refused
+- `test_it_is_read_once`: It is read once
+- `test_the_app_does_not_start_with_a_broken_playbook`: The app does not start with a broken playbook
+
+</details>
+
 #### `backend/tests/unit/test_production_settings.py`
 
 **What it checks:** Unsafe production settings stop the app; development is never blocked.
@@ -996,7 +1175,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** Product and brand readiness: what blocks text generation or drawing, warnings, and prompt-injection phrases in the user's text.
 
-**Tests:** 14 test functions, 28 runs with parameters. **Case IDs:** UT-PROF-001, UT-PROF-002.
+**Tests:** 14 test functions, 28 runs with parameters. **Case IDs:** UT-PROF-001, UT-PROF-003, UT-PROF-002, UT-PROF-004.
 
 **Run it by hand:**
 
@@ -1010,17 +1189,17 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_complete_profile_has_no_issues`: Complete profile has no issues (UT-PROF-001)
 - `test_problems_that_block_generation`: Problems that block generation (5 cases; UT-PROF-001)
 - `test_missing_image_blocks_rendering_but_not_text_generation`: Missing image blocks rendering but not text generation (UT-PROF-001)
-- `test_no_discount_is_a_warning_not_a_block`: No discount is a warning not a block
-- `test_missing_optional_data_gives_non_blocking_notes`: Missing optional data gives non blocking notes
-- `test_missing_key_features_is_a_warning`: Missing key features is a warning
+- `test_no_discount_is_a_warning_not_a_block`: No discount is a warning not a block (UT-PROF-003)
+- `test_missing_optional_data_gives_non_blocking_notes`: Missing optional data gives non blocking notes (UT-PROF-003)
+- `test_missing_key_features_is_a_warning`: Missing key features is a warning (UT-PROF-003)
 - `test_prompt_injection_in_key_features_is_detected`: Prompt injection in key features is detected (UT-PROF-002)
-- `test_incomplete_brand`: Incomplete brand
+- `test_incomplete_brand`: Incomplete brand (UT-PROF-003)
 - `test_archived_or_missing_brand_blocks_generation`: Archived or missing brand blocks generation (UT-PROF-001)
-- `test_long_description_warns`: Long description warns
+- `test_long_description_warns`: Long description warns (UT-PROF-003)
 - `test_prompt_injection_is_detected`: Prompt injection is detected (7 cases; UT-PROF-002)
 - `test_normal_text_is_not_flagged`: Normal text is not flagged (5 cases; UT-PROF-002)
 - `test_injection_in_claims_and_name_is_found`: Injection in claims and name is found (UT-PROF-002)
-- `test_unknown_stage_is_an_error`: Unknown stage is an error
+- `test_unknown_stage_is_an_error`: Unknown stage is an error (UT-PROF-004)
 
 </details>
 
@@ -1055,9 +1234,9 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 #### `backend/tests/unit/test_render.py`
 
-**What it checks:** The ad renderer: sizes, colours, photo placement and crop, long headlines, repeatable output, the taka sign, backgrounds and layouts.
+**What it checks:** The ad renderer: sizes, colours, photo placement and crop, long headlines, repeatable output, backgrounds and layouts.
 
-**Tests:** 20 test functions, 27 runs with parameters. **Case IDs:** UT-RND-001, UT-RND-002, UT-RND-003.
+**Tests:** 19 test functions, 26 runs with parameters. **Case IDs:** UT-RND-007, UT-RND-008, UT-RND-009, UT-RND-010, UT-RND-001, UT-RND-011, UT-RND-013, UT-RND-014, UT-RND-015, UT-RND-002, UT-RND-003, UT-RND-016.
 
 **Run it by hand:**
 
@@ -1068,26 +1247,72 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 <details><summary>Every test in this file</summary>
 
-- `test_each_size_has_the_right_dimensions`: Each size has the right dimensions (4 cases)
-- `test_template_background_color`: Template background color (5 cases)
-- `test_the_photo_is_placed_in_its_box_and_not_changed`: The photo is placed in its box and not changed
-- `test_no_photo_draws_a_placeholder`: No photo draws a placeholder
-- `test_a_broken_photo_does_not_stop_the_ad`: A broken photo does not stop the ad
+- `test_each_size_has_the_right_dimensions`: Each size has the right dimensions (4 cases; UT-RND-007)
+- `test_template_background_color`: Template background color (5 cases; UT-RND-008)
+- `test_the_photo_is_placed_in_its_box_and_not_changed`: The photo is placed in its box and not changed (UT-RND-009)
+- `test_no_photo_draws_a_placeholder`: No photo draws a placeholder (UT-RND-010)
+- `test_a_broken_photo_does_not_stop_the_ad`: A broken photo does not stop the ad (UT-RND-010)
 - `test_a_very_long_headline_stays_inside_the_picture`: A very long headline stays inside the picture (UT-RND-001)
-- `test_same_input_gives_the_same_bytes`: Same input gives the same bytes
-- `test_the_taka_sign_is_written_as_text_the_font_can_draw`: The taka sign is written as text the font can draw
-- `test_unknown_size_or_template_is_refused`: Unknown size or template is refused
-- `test_the_crop_keeps_the_busy_part_of_the_photo`: The crop keeps the busy part of the photo
-- `test_a_photo_that_already_fits_is_not_shifted`: A photo that already fits is not shifted
-- `test_a_background_image_shows_behind_the_ad_and_the_words_get_a_panel`: A background image shows behind the ad and the words get a panel
-- `test_no_background_keeps_the_plain_template_colour`: No background keeps the plain template colour
+- `test_same_input_gives_the_same_bytes`: Same input gives the same bytes (UT-RND-011)
+- `test_unknown_size_or_template_is_refused`: Unknown size or template is refused (UT-RND-013)
+- `test_the_crop_keeps_the_busy_part_of_the_photo`: The crop keeps the busy part of the photo (UT-RND-014)
+- `test_a_photo_that_already_fits_is_not_shifted`: A photo that already fits is not shifted (UT-RND-014)
+- `test_a_background_image_shows_behind_the_ad_and_the_words_get_a_panel`: A background image shows behind the ad and the words get a panel (UT-RND-015)
+- `test_no_background_keeps_the_plain_template_colour`: No background keeps the plain template colour (UT-RND-008)
 - `test_a_layout_changes_the_picture_and_a_bad_one_changes_nothing`: A layout changes the picture and a bad one changes nothing (UT-RND-002)
 - `test_every_piece_can_be_hidden_without_breaking_the_picture`: Every piece can be hidden without breaking the picture (UT-RND-003)
-- `test_the_photo_can_fill_the_whole_ad`: The photo can fill the whole ad
-- `test_the_brand_logo_is_drawn_and_without_one_no_tag_is_drawn`: The brand logo is drawn and without one no tag is drawn
-- `test_the_user_can_choose_which_part_of_the_photo_shows`: The user can choose which part of the photo shows
-- `test_a_very_large_jpeg_is_still_cut_to_the_box_size`: A very large jpeg is still cut to the box size
-- `test_the_user_can_colour_the_badge_the_button_and_the_ad`: The user can colour the badge the button and the ad
+- `test_the_photo_can_fill_the_whole_ad`: The photo can fill the whole ad (UT-RND-014)
+- `test_the_brand_logo_is_drawn_and_without_one_no_tag_is_drawn`: The brand logo is drawn and without one no tag is drawn (UT-RND-016)
+- `test_the_user_can_choose_which_part_of_the_photo_shows`: The user can choose which part of the photo shows (UT-RND-014)
+- `test_a_very_large_jpeg_is_still_cut_to_the_box_size`: A very large jpeg is still cut to the box size (UT-RND-014)
+- `test_the_user_can_colour_the_badge_the_button_and_the_ad`: The user can colour the badge the button and the ad (UT-RND-008)
+
+</details>
+
+#### `backend/tests/unit/test_render_preview.py`
+
+**What it checks:** A preview is the finished picture made smaller: compared with every golden picture, with long words and moved pieces.
+
+**Tests:** 4 test functions. **Case IDs:** UT-RND-017.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_render_preview.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_render_preview.py::test_a_preview_is_its_golden_picture_made_smaller" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_preview_is_its_golden_picture_made_smaller`: A preview is its golden picture made smaller (UT-RND-017)
+- `test_shortened_words_and_moved_pieces_are_the_same_in_the_preview`: Shortened words and moved pieces are the same in the preview (UT-RND-017)
+- `test_no_side_of_a_preview_is_longer_than_the_limit`: No side of a preview is longer than the limit (UT-RND-017)
+- `test_a_limit_above_the_real_size_does_not_enlarge_the_picture`: A limit above the real size does not enlarge the picture (UT-RND-017)
+
+</details>
+
+#### `backend/tests/unit/test_render_spec.py`
+
+**What it checks:** The render spec equals the renderer's own sizes, slots, colours, limits, fonts and backgrounds, and its version follows its content.
+
+**Tests:** 7 test functions. **Case IDs:** UT-RND-018.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_render_spec.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_render_spec.py::test_sizes_and_colour_sets_are_the_renderers_own" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_sizes_and_colour_sets_are_the_renderers_own`: Sizes and colour sets are the renderers own (UT-RND-018)
+- `test_every_slot_is_where_the_renderer_puts_the_piece`: Every slot is where the renderer puts the piece (UT-RND-018)
+- `test_the_limits_are_where_the_renderer_stops`: The limits are where the renderer stops (UT-RND-018)
+- `test_the_fonts_say_which_languages_they_can_draw`: The fonts say which languages they can draw (UT-RND-018)
+- `test_the_version_follows_the_content`: The version follows the content (UT-RND-018)
+- `test_every_background_has_a_small_picture`: Every background has a small picture (UT-RND-018)
+- `test_a_background_that_is_not_listed_is_not_found`: A background that is not listed is not found (UT-RND-018)
 
 </details>
 
@@ -1136,7 +1361,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** backend/requirements.txt pins every third-party package the app imports.
 
-**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** REG-018.
+**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** REG-018, REG-029, SEC-LOG-001.
 
 **Run it by hand:**
 
@@ -1155,7 +1380,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** Request schemas: colour and price normalisation, currency rules, limits, unknown fields refused, and partial updates.
 
-**Tests:** 30 test functions, 48 runs with parameters. **Case IDs:** SEC-AUTHZ-003, API-PROD-002, REG-015.
+**Tests:** 30 test functions, 48 runs with parameters. **Case IDs:** UT-SCH-001, UT-SCH-002, SEC-AUTHZ-003, UT-SCH-005, UT-SCH-003, API-PROD-002, UT-SCH-004, UT-SCH-006, REG-015.
 
 **Run it by hand:**
 
@@ -1166,36 +1391,61 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 <details><summary>Every test in this file</summary>
 
-- `test_hex_colors_are_normalized`: Hex colors are normalized (4 cases)
-- `test_bad_hex_colors_are_rejected`: Bad hex colors are rejected (6 cases)
-- `test_brand_create_cleans_input`: Brand create cleans input
-- `test_brand_requires_a_real_name`: Brand requires a real name
+- `test_hex_colors_are_normalized`: Hex colors are normalized (4 cases; UT-SCH-001)
+- `test_bad_hex_colors_are_rejected`: Bad hex colors are rejected (6 cases; UT-SCH-001)
+- `test_brand_create_cleans_input`: Brand create cleans input (UT-SCH-002)
+- `test_brand_requires_a_real_name`: Brand requires a real name (UT-SCH-002)
 - `test_brand_rejects_bad_color_and_unknown_fields`: Brand rejects bad color and unknown fields (SEC-AUTHZ-003)
-- `test_brand_update_only_contains_sent_fields`: Brand update only contains sent fields
-- `test_brand_limits`: Brand limits
-- `test_price_text_is_normalized_and_currency_detected`: Price text is normalized and currency detected
-- `test_currency_symbol_sets_currency`: Currency symbol sets currency
-- `test_default_currency_is_bdt_when_nothing_says_otherwise`: Default currency is bdt when nothing says otherwise
-- `test_explicit_currency_is_used_for_a_plain_number`: Explicit currency is used for a plain number
-- `test_currency_conflicts_are_rejected`: Currency conflicts are rejected
+- `test_brand_update_only_contains_sent_fields`: Brand update only contains sent fields (UT-SCH-005)
+- `test_brand_limits`: Brand limits (UT-SCH-002)
+- `test_price_text_is_normalized_and_currency_detected`: Price text is normalized and currency detected (UT-SCH-003)
+- `test_currency_symbol_sets_currency`: Currency symbol sets currency (UT-SCH-003)
+- `test_default_currency_is_bdt_when_nothing_says_otherwise`: Default currency is bdt when nothing says otherwise (UT-SCH-003)
+- `test_explicit_currency_is_used_for_a_plain_number`: Explicit currency is used for a plain number (UT-SCH-003)
+- `test_currency_conflicts_are_rejected`: Currency conflicts are rejected (UT-SCH-003)
 - `test_unsupported_currency_is_rejected`: Unsupported currency is rejected (API-PROD-002)
-- `test_inexact_prices_cannot_be_stored`: Inexact prices cannot be stored (3 cases)
+- `test_inexact_prices_cannot_be_stored`: Inexact prices cannot be stored (3 cases; UT-SCH-003)
 - `test_bad_prices_are_rejected`: Bad prices are rejected (7 cases; API-PROD-002)
-- `test_price_can_be_left_out_so_incomplete_profiles_can_be_saved`: Price can be left out so incomplete profiles can be saved
-- `test_bad_unit_is_rejected_with_a_helpful_message`: Bad unit is rejected with a helpful message
-- `test_blank_unit_becomes_none`: Blank unit becomes none
-- `test_claims_are_cleaned`: Claims are cleaned
-- `test_key_features_are_cleaned_and_limited`: Key features are cleaned and limited
-- `test_generate_request_accepts_only_known_languages`: Generate request accepts only known languages
-- `test_name_and_description_are_trimmed`: Name and description are trimmed
+- `test_price_can_be_left_out_so_incomplete_profiles_can_be_saved`: Price can be left out so incomplete profiles can be saved (UT-SCH-004)
+- `test_bad_unit_is_rejected_with_a_helpful_message`: Bad unit is rejected with a helpful message (UT-SCH-004)
+- `test_blank_unit_becomes_none`: Blank unit becomes none (UT-SCH-004)
+- `test_claims_are_cleaned`: Claims are cleaned (UT-SCH-004)
+- `test_key_features_are_cleaned_and_limited`: Key features are cleaned and limited (UT-SCH-004)
+- `test_generate_request_accepts_only_known_languages`: Generate request accepts only known languages (UT-SCH-006)
+- `test_name_and_description_are_trimmed`: Name and description are trimmed (UT-SCH-004)
 - `test_product_requires_brand_and_name_and_forbids_unknown_fields`: Product requires brand and name and forbids unknown fields (API-PROD-002, SEC-AUTHZ-003)
-- `test_specs_limits`: Specs limits
-- `test_product_update_only_contains_sent_fields`: Product update only contains sent fields
-- `test_product_update_price_with_symbol_also_sets_currency`: Product update price with symbol also sets currency
-- `test_product_update_plain_price_leaves_currency_alone`: Product update plain price leaves currency alone
-- `test_product_update_can_clear_price_but_not_name_or_currency`: Product update can clear price but not name or currency
+- `test_specs_limits`: Specs limits (UT-SCH-004)
+- `test_product_update_only_contains_sent_fields`: Product update only contains sent fields (UT-SCH-005)
+- `test_product_update_price_with_symbol_also_sets_currency`: Product update price with symbol also sets currency (UT-SCH-005)
+- `test_product_update_plain_price_leaves_currency_alone`: Product update plain price leaves currency alone (UT-SCH-005)
+- `test_product_update_can_clear_price_but_not_name_or_currency`: Product update can clear price but not name or currency (UT-SCH-005)
 - `test_product_update_cannot_move_a_product_to_another_brand`: Product update cannot move a product to another brand (SEC-AUTHZ-003)
 - `test_a_currency_that_is_not_text_is_a_validation_error`: A currency that is not text is a validation error (3 cases; REG-015)
+
+</details>
+
+#### `backend/tests/api/test_api_ad_gallery.py`
+
+**What it checks:** Ads by status and the picture of an earlier version.
+
+**Tests:** 8 test functions. **Case IDs:** API-AD-009, IT-DB-007, API-AD-013, SEC-AUTHZ-001, API-APPR-003, API-APPR-005, IT-STOR-001.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_ad_gallery.py -v
+```
+
+<details><summary>Every test in this file</summary>
+
+- test_each_status_lists_its_own_ads
+- test_an_edit_moves_an_approved_ad_to_the_drafts
+- test_the_ads_of_one_status_come_in_pages
+- test_an_unknown_status_is_refused
+- test_a_status_shows_only_your_own_ads
+- test_an_earlier_version_keeps_its_picture
+- test_a_version_or_picture_that_is_not_there_is_a_404
+- test_with_a_bucket_the_picture_is_a_short_lived_address
 
 </details>
 
@@ -1269,7 +1519,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** Every storage backend (local folder and S3) behaves the same: put, get, delete, unsafe keys refused, production needs a bucket.
 
-**Tests:** 8 test functions, 21 runs with parameters. **Case IDs:** IT-STOR-001, SEC-INJ-005, SEC-CFG-001.
+**Tests:** 8 test functions, 21 runs with parameters. **Case IDs:** IT-STOR-001, IT-STOR-003, SEC-INJ-005, UT-CFG-001, SEC-CFG-001, API-HEALTH-001, IT-STOR-002.
 
 **Run it by hand:**
 
@@ -1283,10 +1533,10 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_put_then_get_returns_the_same_bytes`: Put then get returns the same bytes (3 cases; IT-STOR-001)
 - `test_missing_key_is_absent_not_an_error`: Missing key is absent not an error (3 cases; IT-STOR-001)
 - `test_delete_removes_and_is_repeatable`: Delete removes and is repeatable (3 cases; IT-STOR-001)
-- `test_local_storage_leaves_no_temp_files`: Local storage leaves no temp files
+- `test_local_storage_leaves_no_temp_files`: Local storage leaves no temp files (IT-STOR-003)
 - `test_unsafe_keys_are_refused`: Unsafe keys are refused (6 cases; SEC-INJ-005)
 - `test_putting_the_same_key_again_replaces_the_bytes`: Putting the same key again replaces the bytes (3 cases; IT-STOR-001)
-- `test_settings_choose_the_backend`: Settings choose the backend
+- `test_settings_choose_the_backend`: Settings choose the backend (UT-CFG-001)
 - `test_production_requires_a_bucket`: Production requires a bucket (SEC-CFG-001)
 
 </details>
@@ -1314,7 +1564,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** The test tools: model factories, frozen clock, scripted AI, fake DNS, no outside network, and the same random seed every run.
 
-**Tests:** 12 test functions, 20 runs with parameters. **Case IDs:** UT-INFRA-001, UT-INFRA-003, UT-INFRA-004, UT-INFRA-006, UT-INFRA-008, REG-017.
+**Tests:** 12 test functions, 20 runs with parameters. **Case IDs:** UT-INFRA-001, REG-037, UT-INFRA-003, UT-INFRA-004, UT-INFRA-006, UT-INFRA-008, REG-017.
 
 **Run it by hand:**
 
@@ -1339,6 +1589,18 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_dev_lock_pins_greenlet_for_the_sqlalchemy_factories`: Dev lock pins greenlet for the sqlalchemy factories (REG-017, UT-INFRA-001)
 
 </details>
+
+#### `backend/tests/unit/test_task_ledger.py`
+
+**What it checks:** The numbers from P5 on are the order of the work: no open task needs a later phase, a row below it, its own phase, or a skipped or unknown task, and each open task is described in its phase file. Each proposed test case has a free ID.
+
+**Tests:** 5 test functions. **Case IDs:** LINT-ALL-028.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_task_ledger.py -v
+```
 
 #### `backend/tests/unit/test_traceability.py`
 
@@ -1376,7 +1638,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** The ad check: a matching ad is verified; changed prices, invented numbers or claims, renamed brands and new or missing photos are caught.
 
-**Tests:** 6 test functions, 6 runs with parameters. **Case IDs:** UT-VER-004, UT-VER-001, UT-VER-003, UT-VER-002.
+**Tests:** 6 test functions, 6 runs with parameters. **Case IDs:** UT-VER-004, UT-VER-001, UT-VER-005, UT-VER-003, UT-VER-002.
 
 **Run it by hand:**
 
@@ -1389,8 +1651,8 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 - `test_a_matching_ad_is_verified_on_every_check`: A matching ad is verified on every check (UT-VER-004)
 - `test_a_changed_price_is_an_issue`: A changed price is an issue (UT-VER-001)
-- `test_an_invented_number_or_claim_in_the_words_is_an_issue`: An invented number or claim in the words is an issue
-- `test_a_claim_the_user_allowed_is_fine`: A claim the user allowed is fine
+- `test_an_invented_number_or_claim_in_the_words_is_an_issue`: An invented number or claim in the words is an issue (UT-VER-005)
+- `test_a_claim_the_user_allowed_is_fine`: A claim the user allowed is fine (UT-VER-005)
 - `test_a_renamed_brand_a_new_photo_and_a_missing_photo_are_caught`: A renamed brand a new photo and a missing photo are caught (UT-VER-003)
 - `test_no_price_or_no_photo_means_cannot_verify_not_verified`: No price or no photo means cannot verify not verified (UT-VER-002, UT-VER-004)
 
@@ -1459,6 +1721,18 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_version_numbers.py`
+
+**What it checks:** RENDERER_VERSION and RULESET_VERSION rise when the golden pictures, the layout tables or the decisions of the checks change.
+
+**Tests:** 3 test functions. **Case IDs:** LINT-ALL-029.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_version_numbers.py -v
+```
+
 ### 4.2 Backend API tests (`backend/tests/api/`)
 
 Real HTTP calls to the app in-process; every answer is also checked against the OpenAPI document.
@@ -1489,7 +1763,7 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 
 **What it checks:** The ad endpoints end to end over HTTP: making a draft with its picture, sizes, editing text and layout, AI rewrite, list paging, the check (verify) report, and that approval and download wait for a current, passing check.
 
-**Tests:** 14 test functions, 14 runs with parameters. **Case IDs:** API-AD-001, API-AD-002, API-AD-003, API-AD-004, API-AD-005, API-AD-006, API-AD-007, API-AD-008, API-AD-009, API-VER-001, API-VER-002, API-VER-003, API-APPR-001, API-APPR-002.
+**Tests:** 14 test functions, 14 runs with parameters. **Case IDs:** API-AD-001, API-AD-002, API-AD-003, API-AD-004, API-AD-005, API-AD-006, API-AD-007, API-AD-008, API-AD-009, API-VER-001, API-VER-002, API-VER-003, API-APPR-001, API-APPR-002, UT-VER-003.
 
 **Run it by hand:**
 
@@ -1521,7 +1795,7 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 
 **What it checks:** Sign-up, sign-in, sign-out, session cookies (flags, expiry), password change, profile and avatar, suspended users, and the admin sign-in with the secret word.
 
-**Tests:** 16 test functions, 18 runs with parameters. **Case IDs:** API-AUTH-001, API-AUTH-002, API-AUTH-003, API-AUTH-004, API-AUTH-005, API-AUTH-006, API-AUTH-007, API-AUTH-008, API-AUTH-009, API-AUTH-010, API-AUTH-011, API-AUTH-012, API-AUTH-013, API-FUZZ-001.
+**Tests:** 17 test functions, 19 runs with parameters. **Case IDs:** API-AUTH-001, API-AUTH-002, API-AUTH-003, API-AUTH-004, API-AUTH-005, API-AUTH-006, API-AUTH-007, API-AUTH-008, API-AUTH-009, API-AUTH-010, API-AUTH-011, API-AUTH-012, API-AUTH-013, API-ADMIN-006, API-FUZZ-001.
 
 **Run it by hand:**
 
@@ -1541,13 +1815,79 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 - `test_a_suspended_user_is_refused`: A suspended user is refused (API-AUTH-006)
 - `test_sign_out_ends_the_session_and_clears_the_cookie`: Sign out ends the session and clears the cookie (API-AUTH-007)
 - `test_an_expired_session_is_refused_and_deleted`: An expired session is refused and deleted (API-AUTH-008)
-- `test_changing_the_password_retires_the_old_one`: Changing the password retires the old one (API-AUTH-009)
+- `test_changing_the_password_retires_the_old_one`: Changing the password retires the old one and signs out the other browsers (API-AUTH-009)
 - `test_profile_update_saves_name_and_language`: Profile update saves name and language (API-AUTH-010)
 - `test_avatar_upload_get_and_delete`: Avatar upload get and delete (API-AUTH-011)
 - `test_admin_sign_in_needs_the_secret_word`: Admin sign in needs the secret word (API-AUTH-012)
 - `test_admin_routes_need_an_admin_verified_session`: Admin routes need an admin verified session (API-AUTH-013)
+- `test_the_admin_session_route_says_who_may_use_the_console`: The admin session route says who may use the console (API-AUTH-013, API-ADMIN-006)
 - `test_admin_routes_refuse_an_anonymous_caller`: Admin routes refuse an anonymous caller (API-AUTH-013)
 - `test_an_email_with_a_nul_character_is_refused_not_a_server_error`: An email with a nul character is refused not a server error (3 cases; API-FUZZ-001)
+
+</details>
+
+#### `backend/tests/api/test_api_brand_profile.py`
+
+**What it checks:** The brand profile over HTTP: saved, changed and refused values, the palette, and the colours of a logo.
+
+**Tests:** 11 test functions. **Case IDs:** none yet (proposed: API-BRAND-006..009).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_brand_profile.py -v
+.venv/bin/python -m pytest "backend/tests/api/test_api_brand_profile.py::test_a_profile_is_saved_and_read_back" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_profile_is_saved_and_read_back`: A profile is saved and read back
+- `test_a_brand_without_a_profile_has_an_empty_one`: A brand without a profile has an empty one
+- `test_a_change_touches_only_what_was_sent`: A change touches only what was sent
+- `test_the_palette_is_the_first_five_colours`: The palette is the first five colours
+- `test_a_phrase_cannot_be_wanted_and_forbidden`: A phrase cannot be wanted and forbidden
+- `test_rude_words_are_refused`: Rude words are refused
+- `test_a_brand_may_forbid_a_rude_word`: A brand may forbid a rude word
+- `test_a_wrong_number_names_its_field`: A wrong number names its field
+- `test_the_colours_of_a_logo_before_and_after_it_is_saved`: The colours of a logo before and after it is saved
+- `test_a_file_that_is_no_logo_has_no_colours`: A file that is no logo has no colours
+- `test_another_persons_logo_is_not_found`: Another persons logo is not found
+
+</details>
+
+#### `backend/tests/api/test_api_briefs.py`
+
+**What it checks:** Audiences, briefs and the draft of a brief over HTTP, with and without an AI.
+
+**Tests:** 18 test functions. **Case IDs:** none yet (proposed: API-AUDIENCE-001..002, API-BRIEF-001..005).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_briefs.py -v
+.venv/bin/python -m pytest "backend/tests/api/test_api_briefs.py::test_an_audience_is_saved_changed_and_read_back" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_an_audience_is_saved_changed_and_read_back`: An audience is saved changed and read back
+- `test_refused_audiences`: Refused audiences
+- `test_an_archived_audience_is_hidden_closed_and_comes_back`: An archived audience is hidden closed and comes back
+- `test_a_brief_needs_a_product_and_a_goal_and_the_rest_has_defaults`: A brief needs a product and a goal and the rest has defaults
+- `test_language_and_size_follow_the_buyers`: Language and size follow the buyers
+- `test_a_change_touches_only_what_was_sent`: A change touches only what was sent
+- `test_a_brief_that_says_too_little_or_too_much_is_refused`: A brief that says too little or too much is refused
+- `test_an_offer_is_an_old_price_or_words`: An offer is an old price or words
+- `test_a_product_without_photo_or_price_gets_no_brief`: A product without photo or price gets no brief
+- `test_archived_things_get_no_new_brief`: Archived things get no new brief
+- `test_a_brief_is_archived_and_restored_with_its_product`: A brief is archived and restored with its product
+- `test_somebody_elses_audience_is_not_found`: Somebody elses audience is not found
+- `test_briefs_of_one_product`: Briefs of one product
+- `test_one_ai_call_fills_the_form_and_stores_nothing`: One ai call fills the form and stores nothing
+- `test_a_reply_of_the_wrong_shape_gets_one_repair`: A reply of the wrong shape gets one repair
+- `test_without_an_ai_rules_fill_the_form`: Without an ai rules fill the form
+- `test_the_chosen_product_and_an_own_audience_count`: The chosen product and an own audience count
+- `test_refused_drafts`: Refused drafts
 
 </details>
 
@@ -1636,7 +1976,7 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 
 **What it checks:** Schemathesis generates many random requests for every API operation and checks each answer is documented, has the right content type and schema, and is never a server error.
 
-**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** API-FUZZ-001.
+**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** API-FUZZ-002.
 
 **Run it by hand:**
 
@@ -1707,6 +2047,34 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 
 </details>
 
+#### `backend/tests/api/test_api_render.py`
+
+**What it checks:** The render spec with its cache headers, the background pictures, and previews: what they show, refuse, limit and never store.
+
+**Tests:** 10 test functions. **Case IDs:** API-RND-001, API-RND-002.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_render.py -v
+.venv/bin/python -m pytest "backend/tests/api/test_api_render.py::test_the_spec_is_kept_by_the_browser_and_asked_for_again_by_its_version" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_spec_is_kept_by_the_browser_and_asked_for_again_by_its_version`: The spec is kept by the browser and asked for again by its version (API-RND-001)
+- `test_every_background_of_the_spec_has_its_picture`: Every background of the spec has its picture (API-RND-001)
+- `test_a_preview_shows_the_change_and_saves_nothing`: A preview shows the change and saves nothing (API-RND-002)
+- `test_a_preview_is_what_saving_the_same_change_draws`: A preview is what saving the same change draws (API-RND-002)
+- `test_a_preview_without_changes_shows_the_saved_ad`: A preview without changes shows the saved ad (API-RND-002)
+- `test_an_approval_survives_a_preview`: An approval survives a preview (API-RND-002)
+- `test_a_change_that_cannot_be_saved_has_no_preview`: A change that cannot be saved has no preview (API-RND-002)
+- `test_words_that_cannot_be_saved_have_no_preview`: Words that cannot be saved have no preview (API-RND-002)
+- `test_a_preview_needs_the_ads_own_workspace`: A preview needs the ads own workspace (API-RND-002)
+- `test_previews_have_a_limit_of_their_own`: Previews have a limit of their own (API-RND-002)
+
+</details>
+
 #### `backend/tests/api/test_api_security.py`
 
 **What it checks:** Security at the API: only scrypt password hashes are stored, production cookie flags, new token on sign-in, hashed session tokens, price tampering, SQL and prompt injection, crafted images, decompression bombs and 50 MB uploads.
@@ -1772,7 +2140,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** The admin console API: secret-word sign-in, who may enter, logging of admin sign-ins and actions, overview numbers, user search and paging, suspend and restore, promote and demote safeguards, sign-out everywhere, CSV exports, and what a user made.
 
-**Tests:** 36 test functions, 36 runs with parameters. **Case IDs:** API-AUTH-012, API-AUTH-013, SEC-AUTHN-003, SEC-AUTHN-005, SEC-LOG-002, REG-011, SEC-AUTHZ-003, API-ADMIN-001, SEC-LOG-001, API-ADMIN-002, SEC-SESS-004, API-ADMIN-003, SEC-INJ-003.
+**Tests:** 36 test functions, 36 runs with parameters. **Case IDs:** API-AUTH-012, API-AUTH-013, SEC-AUTHN-003, SEC-AUTHN-005, SEC-LOG-002, REG-011, API-AUTH-015, SEC-AUTHZ-003, API-ADMIN-004, API-ADMIN-001, API-ADMIN-005, SEC-LOG-001, API-ADMIN-002, SEC-SESS-004, API-ADMIN-003, SEC-INJ-003, API-NOTIF-001, API-NOTIF-002, API-NOTIF-003, API-NOTIF-004, API-REPORT-001, API-REPORT-002.
 
 **Run it by hand:**
 
@@ -1792,16 +2160,16 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_failed_and_successful_admin_sign_ins_are_logged`: Failed and successful admin sign ins are logged (SEC-LOG-002)
 - `test_suspended_admin_cannot_sign_in_on_the_admin_page`: Suspended admin cannot sign in on the admin page (REG-011)
 - `test_demoted_admin_loses_the_secret_word`: Demoted admin loses the secret word (SEC-AUTHN-005)
-- `test_role_is_in_users_me`: Role is in users me
+- `test_role_is_in_users_me`: Role is in users me (API-AUTH-015)
 - `test_user_cannot_make_themselves_admin`: User cannot make themselves admin (SEC-AUTHZ-003)
 - `test_signup_cannot_choose_a_role`: Signup cannot choose a role (SEC-AUTHZ-003)
-- `test_overview_shape`: Overview shape
-- `test_overview_custom_range_validation`: Overview custom range validation
+- `test_overview_shape`: Overview shape (API-ADMIN-004)
+- `test_overview_custom_range_validation`: Overview custom range validation (API-ADMIN-004)
 - `test_users_list_search_filter_sort_paging`: Users list search filter sort paging (API-ADMIN-001)
-- `test_user_detail_and_unknown_user`: User detail and unknown user
+- `test_user_detail_and_unknown_user`: User detail and unknown user (API-ADMIN-005)
 - `test_actions_are_logged`: Actions are logged (SEC-LOG-002)
 - `test_failed_login_for_unknown_email_is_logged_without_the_email`: Failed login for unknown email is logged without the email (SEC-LOG-001, SEC-LOG-002)
-- `test_activity_filters`: Activity filters
+- `test_activity_filters`: Activity filters (API-ADMIN-004)
 - `test_suspend_blocks_login_ends_sessions_and_can_be_undone`: Suspend blocks login ends sessions and can be undone (REG-011)
 - `test_promote_and_demote`: Promote and demote (SEC-AUTHN-005)
 - `test_safeguards`: Safeguards (API-ADMIN-002)
@@ -1811,11 +2179,11 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_users_list_counts_each_users_ads_and_sorts_by_them`: Users list counts each users ads and sorts by them (API-ADMIN-001)
 - `test_suspension_keeps_the_admins_note_and_reactivation_clears_it`: Suspension keeps the admins note and reactivation clears it (REG-011)
 - `test_analytics_counts_accounts_ads_engagement_and_hours`: Analytics counts accounts ads engagement and hours (API-ADMIN-001)
-- `test_an_admin_message_reaches_one_user_or_everyone_and_the_bell_reads_it`: An admin message reaches one user or everyone and the bell reads it (API-ADMIN-001)
-- `test_only_admins_send_messages_and_nobody_reads_someone_elses`: Only admins send messages and nobody reads someone elses (API-ADMIN-001)
-- `test_admins_are_told_about_a_new_sign_up`: Admins are told about a new sign up (API-ADMIN-001)
-- `test_a_problem_report_reaches_the_admin_who_answers_and_the_person_is_told`: A problem report reaches the admin who answers and the person is told (API-ADMIN-001)
-- `test_reports_are_for_signed_in_people_and_only_admins_read_them`: Reports are for signed in people and only admins read them (API-ADMIN-001)
+- `test_an_admin_message_reaches_one_user_or_everyone_and_the_bell_reads_it`: An admin message reaches one user or everyone and the bell reads it (API-NOTIF-001, API-NOTIF-003)
+- `test_only_admins_send_messages_and_nobody_reads_someone_elses`: Only admins send messages and nobody reads someone elses (API-NOTIF-003, API-NOTIF-002)
+- `test_admins_are_told_about_a_new_sign_up`: Admins are told about a new sign up (API-NOTIF-004)
+- `test_a_problem_report_reaches_the_admin_who_answers_and_the_person_is_told`: A problem report reaches the admin who answers and the person is told (API-REPORT-001)
+- `test_reports_are_for_signed_in_people_and_only_admins_read_them`: Reports are for signed in people and only admins read them (API-REPORT-002)
 - `test_a_person_can_download_a_backup_of_their_own_data`: A person can download a backup of their own data (API-ADMIN-001)
 - `test_deleting_your_account_removes_everything_but_keeps_pictures_others_still_use`: Deleting your account removes everything but keeps pictures others still use (API-ADMIN-001)
 - `test_a_backup_can_be_restored_into_another_account`: A backup can be restored into another account (API-ADMIN-001)
@@ -1826,7 +2194,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** Ads saved to the account: drafts with text and picture, user choices, edits redraw and change the hash, approval cancelled by edits, privacy between users, AI rewrite and AI backgrounds (with daily limits), and the check report.
 
-**Tests:** 29 test functions, 33 runs with parameters. **Case IDs:** API-AD-001, API-AD-003, API-AD-002, API-AD-006, API-AD-004, SEC-AUTHZ-001, API-AD-008, API-AD-007, API-VER-001, API-VER-003, API-VER-002, API-QUOTA-001, API-PROD-003, API-APPR-001, REG-002, API-APPR-002, SEC-AUTHZ-004.
+**Tests:** 29 test functions, 33 runs with parameters. **Case IDs:** API-AD-001, API-AD-003, API-AD-002, API-AD-010, API-AD-006, API-AD-011, API-AD-004, SEC-AUTHZ-001, API-AUTH-014, API-AD-008, API-AD-007, API-VER-001, API-VER-003, API-VER-004, API-VER-002, API-AD-012, API-QUOTA-001, API-PROD-003, API-PROD-011, API-APPR-001, REG-002, API-APPR-002, SEC-AUTHZ-004.
 
 **Run it by hand:**
 
@@ -1841,25 +2209,25 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_the_user_can_choose_the_size_colours_background_and_words`: The user can choose the size colours background and words (API-AD-001)
 - `test_bad_choices_are_refused`: Bad choices are refused (5 cases; API-AD-003)
 - `test_a_product_without_a_photo_cannot_make_an_ad`: A product without a photo cannot make an ad (API-AD-002)
-- `test_editing_draws_the_ad_again_and_changes_the_hash`: Editing draws the ad again and changes the hash
+- `test_editing_draws_the_ad_again_and_changes_the_hash`: Editing draws the ad again and changes the hash (API-AD-010)
 - `test_the_users_own_layout_is_saved_and_drawn`: The users own layout is saved and drawn (API-AD-006)
-- `test_the_post_text_is_saved_with_the_ad`: The post text is saved with the ad
+- `test_the_post_text_is_saved_with_the_ad`: The post text is saved with the ad (API-AD-011)
 - `test_an_edit_cancels_an_approval`: An edit cancels an approval (API-AD-004)
 - `test_nobody_else_can_see_or_change_the_ad`: Nobody else can see or change the ad (SEC-AUTHZ-001)
-- `test_signed_out_visitors_are_turned_away`: Signed out visitors are turned away
+- `test_signed_out_visitors_are_turned_away`: Signed out visitors are turned away (API-AUTH-014)
 - `test_the_original_photo_can_be_fetched_by_its_owner_only`: The original photo can be fetched by its owner only (SEC-AUTHZ-001)
 - `test_rewrite_says_so_when_no_ai_is_available_and_changes_nothing`: Rewrite says so when no ai is available and changes nothing (API-AD-008)
 - `test_rewrite_replaces_one_text_labels_it_and_cancels_approval`: Rewrite replaces one text labels it and cancels approval (API-AD-007, API-AD-004)
-- `test_resending_the_same_words_does_not_make_them_edited_by_you`: Resending the same words does not make them edited by you
+- `test_resending_the_same_words_does_not_make_them_edited_by_you`: Resending the same words does not make them edited by you (API-AD-010)
 - `test_a_clean_ad_is_verified_and_an_edit_makes_the_report_old`: A clean ad is verified and an edit makes the report old (API-VER-001, API-VER-003)
-- `test_an_ad_with_an_unsupported_claim_needs_a_fix`: An ad with an unsupported claim needs a fix
+- `test_an_ad_with_an_unsupported_claim_needs_a_fix`: An ad with an unsupported claim needs a fix (API-VER-004)
 - `test_a_price_changed_after_the_ad_was_made_is_caught`: A price changed after the ad was made is caught (API-VER-002)
-- `test_an_ai_background_is_painted_used_and_private`: An ai background is painted used and private
+- `test_an_ai_background_is_painted_used_and_private`: An ai background is painted used and private (API-AD-012)
 - `test_ai_backgrounds_are_off_without_keys_and_limited_per_day`: Ai backgrounds are off without keys and limited per day (API-QUOTA-001)
 - `test_a_failed_ai_try_does_not_use_up_the_daily_limit`: A failed ai try does not use up the daily limit (API-QUOTA-001)
 - `test_rude_words_are_refused_in_product_brand_and_ad_text`: Rude words are refused in product brand and ad text (API-PROD-003)
-- `test_an_unsuitable_photo_is_refused_and_not_saved`: An unsuitable photo is refused and not saved
-- `test_a_photo_that_could_not_be_checked_is_saved_with_a_note`: A photo that could not be checked is saved with a note
+- `test_an_unsuitable_photo_is_refused_and_not_saved`: An unsuitable photo is refused and not saved (API-PROD-011)
+- `test_a_photo_that_could_not_be_checked_is_saved_with_a_note`: A photo that could not be checked is saved with a note (API-PROD-011)
 - `test_approve_needs_a_current_verified_check`: Approve needs a current verified check (API-APPR-001, REG-002)
 - `test_an_ad_whose_check_found_a_problem_cannot_be_approved`: An ad whose check found a problem cannot be approved (API-APPR-001)
 - `test_an_edit_after_approval_resets_it`: An edit after approval resets it (API-AD-004)
@@ -1873,7 +2241,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** The scripts/ai_smoke.py live check: it passes when AI wrote the text, fails on basic text or a wrong password, and tidies up what it made.
 
-**Tests:** 4 test functions, 4 runs with parameters. **Case IDs:** REG-001.
+**Tests:** 4 test functions, 4 runs with parameters. **Case IDs:** REG-001, LINT-ALL-027.
 
 **Run it by hand:**
 
@@ -1887,7 +2255,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_ai_text_passes_and_tidies_up`: Ai text passes and tidies up (REG-001)
 - `test_ai_text_that_names_the_brand_passes`: Ai text that names the brand passes (REG-001)
 - `test_basic_text_fails`: Basic text fails (REG-001)
-- `test_wrong_password_fails_without_creating_anything`: Wrong password fails without creating anything
+- `test_wrong_password_fails_without_creating_anything`: Wrong password fails without creating anything (LINT-ALL-027)
 
 </details>
 
@@ -1895,7 +2263,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** Request ids on every answer, one error format for every error, hidden causes for unexpected errors, JSON log lines, and AI model names from settings.
 
-**Tests:** 10 test functions, 10 runs with parameters. **Case IDs:** SEC-ERR-001, API-HEALTH-002.
+**Tests:** 10 test functions, 10 runs with parameters. **Case IDs:** API-BASE-001, API-BASE-002, SEC-ERR-001, API-BASE-003, UT-GEN-015, API-HEALTH-002.
 
 **Run it by hand:**
 
@@ -1906,15 +2274,15 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 <details><summary>Every test in this file</summary>
 
-- `test_every_answer_has_a_request_id`: Every answer has a request id
-- `test_a_safe_id_from_the_caller_is_kept_and_an_unsafe_one_replaced`: A safe id from the caller is kept and an unsafe one replaced
-- `test_not_found_uses_the_error_format`: Not found uses the error format
-- `test_signed_out_and_conflict_keep_their_detail_and_get_a_code`: Signed out and conflict keep their detail and get a code
-- `test_validation_errors_are_listed_with_a_code`: Validation errors are listed with a code
-- `test_a_route_that_names_its_problem_keeps_that_code`: A route that names its problem keeps that code
+- `test_every_answer_has_a_request_id`: Every answer has a request id (API-BASE-001)
+- `test_a_safe_id_from_the_caller_is_kept_and_an_unsafe_one_replaced`: A safe id from the caller is kept and an unsafe one replaced (API-BASE-001)
+- `test_not_found_uses_the_error_format`: Not found uses the error format (API-BASE-002)
+- `test_signed_out_and_conflict_keep_their_detail_and_get_a_code`: Signed out and conflict keep their detail and get a code (API-BASE-002)
+- `test_validation_errors_are_listed_with_a_code`: Validation errors are listed with a code (API-BASE-002)
+- `test_a_route_that_names_its_problem_keeps_that_code`: A route that names its problem keeps that code (API-BASE-002)
 - `test_unexpected_error_hides_the_cause_and_is_logged_with_the_id`: Unexpected error hides the cause and is logged with the id (SEC-ERR-001)
-- `test_json_log_line_is_valid_json_with_the_request_id`: Json log line is valid json with the request id
-- `test_model_names_come_from_settings`: Model names come from settings
+- `test_json_log_line_is_valid_json_with_the_request_id`: Json log line is valid json with the request id (API-BASE-003)
+- `test_model_names_come_from_settings`: Model names come from settings (UT-GEN-015)
 - `test_provider_health_lists_models_but_never_keys`: Provider health lists models but never keys (API-HEALTH-002)
 
 </details>
@@ -1923,7 +2291,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** Older auth tests: sign-up normalises the email, duplicates refused, sign-in/out cycle, old tokens stop working, profile updates, password change, user isolation, and CORS for the web app.
 
-**Tests:** 13 test functions, 16 runs with parameters. **Case IDs:** API-AUTH-001, API-AUTH-002, API-AUTH-003, API-AUTH-004, API-AUTH-005, API-AUTH-007, SEC-AUTHN-003, API-AUTH-010, SEC-AUTHZ-003, API-AUTH-009, SEC-HDR-002.
+**Tests:** 13 test functions, 16 runs with parameters. **Case IDs:** API-AUTH-001, API-AUTH-002, API-AUTH-003, API-AUTH-004, API-AUTH-005, API-AUTH-007, SEC-AUTHN-003, API-AUTH-010, SEC-AUTHZ-003, API-AUTH-014, API-AUTH-009, API-AUTH-015, SEC-HDR-002.
 
 **Run it by hand:**
 
@@ -1943,9 +2311,9 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_profile_update_persists_in_database`: Profile update persists in database (API-AUTH-010)
 - `test_profile_partial_update_and_clear`: Profile partial update and clear (API-AUTH-010)
 - `test_profile_rejects_bad_values`: Profile rejects bad values (API-AUTH-010, SEC-AUTHZ-003)
-- `test_profile_needs_sign_in`: Profile needs sign in
+- `test_profile_needs_sign_in`: Profile needs sign in (API-AUTH-014)
 - `test_change_password`: Change password (API-AUTH-009)
-- `test_users_cannot_see_each_other`: Users cannot see each other
+- `test_users_cannot_see_each_other`: Users cannot see each other (API-AUTH-015)
 - `test_cors_allows_the_frontend_with_cookies`: Cors allows the frontend with cookies (SEC-HDR-002)
 
 </details>
@@ -1954,7 +2322,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** The scripts/big_photo_check.py live check: a 16 MP photo is uploaded, an ad made and edited 5 times, and a failed step stops the script.
 
-**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** REG-003.
+**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** REG-003, LINT-ALL-027.
 
 **Run it by hand:**
 
@@ -1967,7 +2335,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 - `test_the_photo_is_a_16_megapixel_jpeg_of_several_mb`: The photo is a 16 megapixel jpeg of several mb (REG-003)
 - `test_a_big_photo_survives_upload_create_and_five_edits`: A big photo survives upload create and five edits (REG-003)
-- `test_a_failed_step_stops_and_fails`: A failed step stops and fails
+- `test_a_failed_step_stops_and_fails`: A failed step stops and fails (LINT-ALL-027)
 
 </details>
 
@@ -1975,7 +2343,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** The first admin comes from private settings: created once, updated on re-run, can promote an existing user, and nothing happens when settings are missing.
 
-**Tests:** 4 test functions, 6 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 4 test functions, 6 runs with parameters. **Case IDs:** IT-ADMIN-001.
 
 **Run it by hand:**
 
@@ -1986,10 +2354,84 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 <details><summary>Every test in this file</summary>
 
-- `test_creates_an_admin`: Creates an admin
-- `test_running_again_updates_and_does_not_duplicate`: Running again updates and does not duplicate
-- `test_promotes_an_existing_user`: Promotes an existing user
-- `test_missing_or_short_settings_do_nothing`: Missing or short settings do nothing (3 cases)
+- `test_creates_an_admin`: Creates an admin (IT-ADMIN-001)
+- `test_running_again_updates_and_does_not_duplicate`: Running again updates and does not duplicate (IT-ADMIN-001)
+- `test_promotes_an_existing_user`: Promotes an existing user (IT-ADMIN-001)
+- `test_missing_or_short_settings_do_nothing`: Missing or short settings do nothing (3 cases; IT-ADMIN-001)
+
+</details>
+
+#### `backend/tests/integration/test_ai_provider_usage.py`
+
+**What it checks:** The AI router's daily budgets in the database: after a restart, with parallel calls, and when they cannot be counted.
+
+**Tests:** 9 test functions. **Case IDs:** none yet (proposed: IT-QUOTA-002..005, IT-DB-019).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_ai_provider_usage.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_ai_provider_usage.py::test_a_budget_survives_a_restart" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_budget_survives_a_restart`: A budget survives a restart
+- `test_the_app_builds_its_router_on_the_database`: The app builds its router on the database
+- `test_twenty_calls_from_two_copies_get_exactly_the_five_there_are`: Twenty calls from two copies get exactly the five there are
+- `test_each_day_and_each_provider_has_its_own_count`: Each day and each provider has its own count
+- `test_a_budget_of_nothing_counts_nothing`: A budget of nothing counts nothing
+- `test_a_call_is_counted_before_it_is_made_and_holds_no_transaction`: A call is counted before it is made and holds no transaction
+- `test_when_calls_cannot_be_counted_no_ai_is_asked_and_the_basic_text_is_used`: When calls cannot be counted no ai is asked and the basic text is used
+- `test_the_database_refuses_a_count_below_zero`: The database refuses a count below zero
+- `test_the_table_comes_goes_and_comes_back`: The table comes goes and comes back
+
+</details>
+
+#### `backend/tests/integration/test_brand_profile_storage.py`
+
+**What it checks:** The brand profile in the database: its rules, migration 0054 both ways, and the profile in a backup.
+
+**Tests:** 5 test functions. **Case IDs:** none yet (proposed: IT-DB-012..014).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_brand_profile_storage.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_brand_profile_storage.py::test_the_database_refuses_a_number_that_is_not_international" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_database_refuses_a_number_that_is_not_international`: The database refuses a number that is not international
+- `test_a_changed_list_is_a_change_of_the_brand`: A changed list is a change of the brand
+- `test_the_migration_keeps_brands_and_their_rules_both_ways`: The migration keeps brands and their rules both ways
+- `test_a_backup_brings_the_profile_back`: A backup brings the profile back
+- `test_a_damaged_or_older_backup_keeps_what_is_right`: A damaged or older backup keeps what is right
+
+</details>
+
+#### `backend/tests/integration/test_brief_storage.py`
+
+**What it checks:** Audiences and briefs in the database: its rules, migration 0055 both ways, the backup and deleting an account.
+
+**Tests:** 6 test functions. **Case IDs:** none yet (proposed: IT-DB-015..018).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_brief_storage.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_brief_storage.py::test_the_database_refuses_what_makes_no_sense" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_database_refuses_what_makes_no_sense`: The database refuses what makes no sense
+- `test_the_migration_goes_down_and_up_and_keeps_the_audit_log`: The migration goes down and up and keeps the audit log
+- `test_a_backup_brings_audiences_and_briefs_back`: A backup brings audiences and briefs back
+- `test_an_offer_that_is_over_comes_back_too`: An offer that is over comes back too
+- `test_damaged_entries_of_a_backup_are_left_out`: Damaged entries of a backup are left out
+- `test_deleting_the_account_takes_them_along_and_the_log_names_them`: Deleting the account takes them along and the log names them
 
 </details>
 
@@ -1997,7 +2439,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** The public demo accounts: three users and a suspended one, history to show, safe to run again, no public demo admin.
 
-**Tests:** 5 test functions, 5 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 5 test functions, 5 runs with parameters. **Case IDs:** IT-DEMO-001.
 
 **Run it by hand:**
 
@@ -2008,11 +2450,11 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 <details><summary>Every test in this file</summary>
 
-- `test_creates_three_users_and_a_suspended_user_but_no_admin`: Creates three users and a suspended user but no admin
-- `test_running_it_again_adds_nothing`: Running it again adds nothing
-- `test_there_is_history_to_show`: There is history to show
-- `test_an_existing_account_is_left_alone`: An existing account is left alone
-- `test_an_old_public_demo_admin_is_switched_off`: An old public demo admin is switched off
+- `test_creates_three_users_and_a_suspended_user_but_no_admin`: Creates three users and a suspended user but no admin (IT-DEMO-001)
+- `test_running_it_again_adds_nothing`: Running it again adds nothing (IT-DEMO-001)
+- `test_there_is_history_to_show`: There is history to show (IT-DEMO-001)
+- `test_an_existing_account_is_left_alone`: An existing account is left alone (IT-DEMO-001)
+- `test_an_old_public_demo_admin_is_switched_off`: An old public demo admin is switched off (IT-DEMO-001)
 
 </details>
 
@@ -2020,7 +2462,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** The older email-code flow for signed-in users: no confirmation without email set up, wrong codes and lockout, expiry, resend wait, and sign-up still works when the email cannot be sent.
 
-**Tests:** 6 test functions, 6 runs with parameters. **Case IDs:** API-EMAIL-003, API-EMAIL-005, API-EMAIL-007, SEC-EMAIL-001, API-EMAIL-008, API-EMAIL-009.
+**Tests:** 6 test functions, 6 runs with parameters. **Case IDs:** API-EMAIL-012, API-EMAIL-003, API-EMAIL-005, API-EMAIL-007, SEC-EMAIL-001, API-EMAIL-008, API-EMAIL-009.
 
 **Run it by hand:**
 
@@ -2031,12 +2473,12 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 <details><summary>Every test in this file</summary>
 
-- `test_without_email_set_up_nobody_is_asked_to_confirm`: Without email set up nobody is asked to confirm
+- `test_without_email_set_up_nobody_is_asked_to_confirm`: Without email set up nobody is asked to confirm (API-EMAIL-012)
 - `test_signup_emails_a_code_and_the_right_code_confirms`: Signup emails a code and the right code confirms (API-EMAIL-003, API-EMAIL-005)
 - `test_a_wrong_code_is_refused_and_five_wrong_tries_kill_the_code`: A wrong code is refused and five wrong tries kill the code (API-EMAIL-007, SEC-EMAIL-001)
 - `test_the_code_expires_and_resends_wait_a_minute`: The code expires and resends wait a minute (API-EMAIL-008, API-EMAIL-009)
 - `test_a_code_must_be_six_digits_and_you_must_be_signed_in`: A code must be six digits and you must be signed in (API-EMAIL-005)
-- `test_if_the_email_cannot_be_sent_sign_up_still_works_and_send_again_says_so`: If the email cannot be sent sign up still works and send again says so
+- `test_if_the_email_cannot_be_sent_sign_up_still_works_and_send_again_says_so`: If the email cannot be sent sign up still works and send again says so (API-EMAIL-012)
 
 </details>
 
@@ -2115,7 +2557,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** The database models: ad defaults and links, products with ads cannot be hard-deleted, approval invalidated by changes, and check-report rules (worst result wins).
 
-**Tests:** 8 test functions, 8 runs with parameters. **Case IDs:** UT-VER-004.
+**Tests:** 8 test functions, 8 runs with parameters. **Case IDs:** IT-DB-010, UT-VER-004.
 
 **Run it by hand:**
 
@@ -2126,14 +2568,14 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 <details><summary>Every test in this file</summary>
 
-- `test_ad_defaults_and_relationships`: Ad defaults and relationships
-- `test_product_with_ads_cannot_be_hard_deleted`: Product with ads cannot be hard deleted
-- `test_approval_is_invalidated_when_ad_changes`: Approval is invalidated when ad changes
-- `test_unapproved_ad_has_no_valid_approval`: Unapproved ad has no valid approval
+- `test_ad_defaults_and_relationships`: Ad defaults and relationships (IT-DB-010)
+- `test_product_with_ads_cannot_be_hard_deleted`: Product with ads cannot be hard deleted (IT-DB-010)
+- `test_approval_is_invalidated_when_ad_changes`: Approval is invalidated when ad changes (IT-DB-010)
+- `test_unapproved_ad_has_no_valid_approval`: Unapproved ad has no valid approval (IT-DB-010)
 - `test_report_with_no_checks_is_cannot_verify`: Report with no checks is cannot verify (UT-VER-004)
 - `test_overall_result_worst_wins`: Overall result worst wins (UT-VER-004)
 - `test_deleting_ad_deletes_its_reports_and_checks`: Deleting ad deletes its reports and checks
-- `test_all_tables_registered`: All tables registered
+- `test_all_tables_registered`: All tables registered (IT-DB-010)
 
 </details>
 
@@ -2141,7 +2583,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** One user can never see or change another user's brands and products.
 
-**Tests:** 8 test functions, 13 runs with parameters. **Case IDs:** SEC-AUTHZ-001, SEC-AUTHZ-003, API-BRAND-002, API-AUTH-007.
+**Tests:** 8 test functions, 13 runs with parameters. **Case IDs:** API-AUTH-014, SEC-AUTHZ-001, SEC-AUTHZ-003, API-BRAND-002, API-AUTH-007.
 
 **Run it by hand:**
 
@@ -2152,7 +2594,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 <details><summary>Every test in this file</summary>
 
-- `test_everything_needs_sign_in`: Everything needs sign in (6 cases)
+- `test_everything_needs_sign_in`: Everything needs sign in (6 cases; API-AUTH-014)
 - `test_lists_only_show_your_own_data`: Lists only show your own data (SEC-AUTHZ-001)
 - `test_other_users_brand_is_not_found`: Other users brand is not found (SEC-AUTHZ-001)
 - `test_other_users_product_is_not_found`: Other users product is not found (SEC-AUTHZ-001)
@@ -2167,7 +2609,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** Brands and products in detail: colour and price normalisation, validation, archive and restore, logo and product photo uploads, duplicate photos, readiness, and AI copy generation.
 
-**Tests:** 34 test functions, 36 runs with parameters. **Case IDs:** API-BRAND-001, API-BRAND-002, API-BRAND-003, API-BRAND-004, SEC-UPL-001, API-PROD-001, API-PROD-002, SEC-AUTHZ-003, API-PROD-004, API-PROD-005, API-PROD-006, API-PROD-008, API-PROD-007, API-AUTH-011.
+**Tests:** 34 test functions, 36 runs with parameters. **Case IDs:** API-BRAND-001, API-BRAND-005, API-BRAND-002, API-BRAND-003, API-BRAND-004, SEC-UPL-001, API-PROD-001, API-PROD-002, API-PROD-009, SEC-AUTHZ-003, API-PROD-004, API-PROD-005, API-PROD-006, API-PROD-008, API-PROD-007, API-PROD-010, API-AUTH-011.
 
 **Run it by hand:**
 
@@ -2179,22 +2621,22 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 <details><summary>Every test in this file</summary>
 
 - `test_brand_create_normalizes_colors`: Brand create normalizes colors (API-BRAND-001)
-- `test_brand_validation_error_is_422`: Brand validation error is 422
+- `test_brand_validation_error_is_422`: Brand validation error is 422 (API-BRAND-005)
 - `test_duplicate_brand_name_is_rejected_case_insensitively`: Duplicate brand name is rejected case insensitively (API-BRAND-002)
-- `test_brand_update_and_get`: Brand update and get
+- `test_brand_update_and_get`: Brand update and get (API-BRAND-005)
 - `test_brand_archive_hides_from_list_and_blocks_edits_until_restored`: Brand archive hides from list and blocks edits until restored (API-BRAND-003)
-- `test_brand_cannot_be_deleted`: Brand cannot be deleted
+- `test_brand_cannot_be_deleted`: Brand cannot be deleted (API-BRAND-005)
 - `test_logo_upload_stores_original_and_accepts_small_logos`: Logo upload stores original and accepts small logos (API-BRAND-004)
 - `test_logo_upload_rejects_non_images`: Logo upload rejects non images (SEC-UPL-001)
 - `test_product_price_and_unit_are_normalized`: Product price and unit are normalized (API-PROD-001)
 - `test_product_currency_conflict_is_422`: Product currency conflict is 422 (API-PROD-002)
 - `test_product_rejects_ambiguous_or_inexact_price`: Product rejects ambiguous or inexact price (3 cases; API-PROD-002)
-- `test_incomplete_product_can_be_saved`: Incomplete product can be saved
-- `test_product_needs_an_existing_active_brand`: Product needs an existing active brand
-- `test_duplicate_product_name_within_a_brand_is_rejected`: Duplicate product name within a brand is rejected
-- `test_product_update_changes_only_sent_fields`: Product update changes only sent fields
+- `test_incomplete_product_can_be_saved`: Incomplete product can be saved (API-PROD-009)
+- `test_product_needs_an_existing_active_brand`: Product needs an existing active brand (API-PROD-009)
+- `test_duplicate_product_name_within_a_brand_is_rejected`: Duplicate product name within a brand is rejected (API-PROD-009)
+- `test_product_update_changes_only_sent_fields`: Product update changes only sent fields (API-PROD-009)
 - `test_product_cannot_change_brand_or_be_deleted`: Product cannot change brand or be deleted (SEC-AUTHZ-003)
-- `test_product_archive_and_restore`: Product archive and restore
+- `test_product_archive_and_restore`: Product archive and restore (API-PROD-009)
 - `test_product_image_upload_keeps_original_and_hash`: Product image upload keeps original and hash (API-PROD-004)
 - `test_small_product_image_is_accepted_with_a_warning`: Small product image is accepted with a warning
 - `test_bad_uploads_are_rejected`: Bad uploads are rejected (SEC-UPL-001)
@@ -2202,13 +2644,13 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_readiness_reports_what_blocks_generation_and_rendering`: Readiness reports what blocks generation and rendering (API-PROD-006)
 - `test_readiness_flags_prompt_injection_in_description`: Readiness flags prompt injection in description (API-PROD-006)
 - `test_readiness_blocks_when_brand_is_archived`: Readiness blocks when brand is archived (API-PROD-006)
-- `test_readiness_for_unknown_product_is_404`: Readiness for unknown product is 404
+- `test_readiness_for_unknown_product_is_404`: Readiness for unknown product is 404 (API-PROD-009)
 - `test_key_features_round_trip`: Key features round trip (API-PROD-001)
 - `test_generate_copy_falls_back_to_basic_text_without_api_keys`: Generate copy falls back to basic text without api keys (API-PROD-008)
 - `test_generate_copy_uses_a_provider_when_the_text_is_grounded`: Generate copy uses a provider when the text is grounded (API-PROD-007)
 - `test_generate_copy_rejects_invented_price_and_falls_back`: Generate copy rejects invented price and falls back (API-PROD-007)
-- `test_generate_copy_is_blocked_when_the_product_is_not_ready`: Generate copy is blocked when the product is not ready
-- `test_generate_copy_rejects_unknown_language_and_unknown_product`: Generate copy rejects unknown language and unknown product
+- `test_generate_copy_is_blocked_when_the_product_is_not_ready`: Generate copy is blocked when the product is not ready (API-PROD-010)
+- `test_generate_copy_rejects_unknown_language_and_unknown_product`: Generate copy rejects unknown language and unknown product (API-PROD-010)
 - `test_a_profile_photo_is_saved_shown_and_removed`: A profile photo is saved shown and removed (API-AUTH-011)
 - `test_a_bad_profile_photo_is_refused`: A bad profile photo is refused (API-AUTH-011)
 - `test_generate_copy_with_the_fake_ai_is_grounded_and_saves_nothing`: Generate copy with the fake ai is grounded and saves nothing (API-PROD-007)
@@ -2241,7 +2683,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** API routes win over pages, unknown paths get the standard error body, and other repository files are never served.
 
-**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** IT-WEB-001, API-BASE-002.
 
 **Run it by hand:**
 
@@ -2252,37 +2694,39 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 <details><summary>Every test in this file</summary>
 
-- `test_api_routes_still_win_over_the_pages`: Api routes still win over the pages
-- `test_an_unknown_path_still_gets_the_standard_error_body`: An unknown path still gets the standard error body
-- `test_other_files_in_the_repository_are_not_served`: Other files in the repository are not served
+- `test_api_routes_still_win_over_the_pages`: Api routes still win over the pages (IT-WEB-001)
+- `test_an_unknown_path_still_gets_the_standard_error_body`: An unknown path still gets the standard error body (API-BASE-002)
+- `test_other_files_in_the_repository_are_not_served`: Other files in the repository are not served (IT-WEB-001)
 
 </details>
 
 #### `backend/tests/integration/test_serving_web.py`
 
-**What it checks:** The built React app is served under /next/, page routes get index.html, old page addresses redirect to it, assets are cached for a year, big answers are compressed, and every picture the app points at exists.
+**What it checks:** The built React app is served at /, page routes get index.html, addresses under /next/ from before the app moved lead to the same page of this site and never to another one, assets are cached for a year, big answers are compressed, and every picture the app points at exists.
 
-**Tests:** 10 test functions, 16 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 12 test functions. **Case IDs:** IT-WEB-001.
 
 **Run it by hand:**
 
 ```bash
 .venv/bin/python -m pytest backend/tests/integration/test_serving_web.py -v
-.venv/bin/python -m pytest "backend/tests/integration/test_serving_web.py::test_the_app_is_served_at_next" -v   # one test
+.venv/bin/python -m pytest "backend/tests/integration/test_serving_web.py::test_the_app_is_served_at_the_root" -v   # one test
 ```
 
 <details><summary>Every test in this file</summary>
 
-- `test_the_app_is_served_at_next`: The app is served at next
-- `test_a_page_route_gets_index_html_so_the_router_can_handle_it`: A page route gets index html so the router can handle it
-- `test_assets_are_served_and_missing_assets_are_404`: Assets are served and missing assets are 404
-- `test_the_old_page_addresses_lead_to_the_react_app`: The old page addresses lead to the react app (7 cases)
-- `test_a_redirect_keeps_the_query`: A redirect keeps the query
-- `test_the_api_still_works_beside_the_app`: The api still works beside the app
-- `test_without_a_build_there_is_no_next_route_and_no_redirects`: Without a build there is no next route and no redirects
-- `test_hashed_assets_are_cached_for_a_year_and_the_page_is_always_checked`: Hashed assets are cached for a year and the page is always checked
-- `test_big_text_answers_are_compressed`: Big text answers are compressed
-- `test_every_picture_the_app_points_at_is_in_the_public_folder`: Every picture the app points at is in the public folder
+- `test_the_app_is_served_at_the_root`: The app is served at the root (IT-WEB-001)
+- `test_a_page_route_gets_index_html_so_the_router_can_handle_it`: A page route gets index html so the router can handle it (IT-WEB-001)
+- `test_assets_are_served_and_missing_assets_are_404`: Assets are served and missing assets are 404 (IT-WEB-001)
+- `test_an_address_from_before_the_app_moved_leads_to_the_same_page_of_this_site`: An address from before the app moved leads to the same page of this site (IT-WEB-001)
+- `test_an_address_from_before_the_app_moved_never_leads_to_another_site`: An address from before the app moved never leads to another site (IT-WEB-001)
+- `test_an_address_the_server_does_not_have_is_an_error_not_a_page`: An address the server does not have is an error not a page (IT-WEB-001)
+- `test_the_api_still_works_beside_the_app`: The api still works beside the app (IT-WEB-001)
+- `test_without_a_build_there_are_no_pages_and_no_redirects`: Without a build there are no pages and no redirects (IT-WEB-001)
+- `test_hashed_assets_are_cached_for_a_year_and_the_page_is_always_checked`: Hashed assets are cached for a year and the page is always checked (IT-WEB-001)
+- `test_big_text_answers_are_compressed`: Big text answers are compressed (IT-WEB-001)
+- `test_every_picture_the_app_points_at_is_in_the_public_folder`: Every picture the app points at is in the public folder (IT-WEB-001)
+- `test_the_manifest_has_its_own_type_so_browsers_offer_to_install_the_app`: The manifest has its own type so browsers offer to install the app (IT-WEB-001)
 
 </details>
 
@@ -2294,7 +2738,7 @@ Checks on the local start-up helpers.
 
 **What it checks:** The local admin login is made randomly once and never written into the repository.
 
-**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** LINT-ALL-026.
 
 **Run it by hand:**
 
@@ -2305,9 +2749,9 @@ Checks on the local start-up helpers.
 
 <details><summary>Every test in this file</summary>
 
-- `test_ensure_makes_random_values_once`: Ensure makes random values once
-- `test_old_published_login_is_replaced`: Old published login is replaced
-- `test_old_login_text_is_not_in_the_repository`: Old login text is not in the repository
+- `test_ensure_makes_random_values_once`: Ensure makes random values once (LINT-ALL-026)
+- `test_old_published_login_is_replaced`: Old published login is replaced (LINT-ALL-026)
+- `test_old_login_text_is_not_in_the_repository`: Old login text is not in the repository (LINT-ALL-026)
 
 </details>
 
@@ -2315,7 +2759,7 @@ Checks on the local start-up helpers.
 
 **What it checks:** scripts/free_port.py stops only AdBanao's own servers and leaves other programs running.
 
-**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** LINT-ALL-026.
 
 **Run it by hand:**
 
@@ -2326,9 +2770,9 @@ Checks on the local start-up helpers.
 
 <details><summary>Every test in this file</summary>
 
-- `test_recognises_our_servers_only`: Recognises our servers only
-- `test_a_foreign_program_is_left_running`: A foreign program is left running
-- `test_our_own_server_is_stopped`: Our own server is stopped
+- `test_recognises_our_servers_only`: Recognises our servers only (LINT-ALL-026)
+- `test_a_foreign_program_is_left_running`: A foreign program is left running (LINT-ALL-026)
+- `test_our_own_server_is_stopped`: Our own server is stopped (LINT-ALL-026)
 
 </details>
 
@@ -2336,32 +2780,32 @@ Checks on the local start-up helpers.
 
 React components and browser-side helpers, run in jsdom. Install once with `cd web && npm ci`.
 
-#### `web/src/api/client.test.ts`
+#### `web/src/shared/api/client.test.ts`
 
 **What it checks:** The web API client: calls under /api/v1, JSON bodies, 204 answers, and error bodies turned into ApiError with the request id.
 
-**Tests:** 6. **Case IDs:** UT-WEB-002.
+**Tests:** 6. **Case IDs:** UT-WEB-040, UT-WEB-002.
 
 **Run it by hand:**
 
 ```bash
 cd web
-npx vitest run src/api/client.test.ts
-npx vitest run src/api/client.test.ts -t "calls the API under /api/v1 and returns "   # tests whose name contains this text
+npx vitest run src/shared/api/client.test.ts
+npx vitest run src/shared/api/client.test.ts -t "calls the API under /api/v1 and returns "   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
 
-- api: calls the API under /api/v1 and returns the JSON body
-- api: sends JSON bodies with a JSON content type
-- api: returns undefined for 204 No Content
+- api: [UT-WEB-040] calls the API under /api/v1 and returns the JSON body
+- api: [UT-WEB-040] sends JSON bodies with a JSON content type
+- api: [UT-WEB-040] returns undefined for 204 No Content
 - api: [UT-WEB-002] turns the standard error body into an ApiError with the request id
 - api: [UT-WEB-002] reads the message from an error detail object
 - api: [UT-WEB-002] still gives an error when the body is not JSON
 
 </details>
 
-#### `web/src/components/AccountData.test.tsx`
+#### `web/src/features/profile/components/AccountData.test.tsx`
 
 **What it checks:** Your data on the Profile page: deleting the account needs the password and a tick, the backup downloads, and a chosen backup file is restored or its refusal explained.
 
@@ -2371,8 +2815,8 @@ npx vitest run src/api/client.test.ts -t "calls the API under /api/v1 and return
 
 ```bash
 cd web
-npx vitest run src/components/AccountData.test.tsx
-npx vitest run src/components/AccountData.test.tsx -t "asks for the password and a tick before "   # tests whose name contains this text
+npx vitest run src/features/profile/components/AccountData.test.tsx
+npx vitest run src/features/profile/components/AccountData.test.tsx -t "asks for the password and a tick before "   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2384,79 +2828,51 @@ npx vitest run src/components/AccountData.test.tsx -t "asks for the password and
 
 </details>
 
-#### `web/src/components/EmailGate.test.tsx`
-
-**What it checks:** The 6-digit email code box: digits only, focus, send again with its wait message, sign out, and the confirmed notice.
-
-**Tests:** 9. **Case IDs:** UT-WEB-002.
-
-**Run it by hand:**
-
-```bash
-cd web
-npx vitest run src/components/EmailGate.test.tsx
-npx vitest run src/components/EmailGate.test.tsx -t "shows the address, keeps only digits, se"   # tests whose name contains this text
-```
-
-<details><summary>Every test in this file</summary>
-
-- email code box (React): shows the address, keeps only digits, sends the 6 digits and closes
-- email code box (React): has the focus on the code box when it opens
-- email code box (React): does not call the server for a code that is not 6 digits
-- email code box (React): shows the server's reason for a wrong code and stays open
-- email code box (React): send again asks for a new code and shows the wait message when asked too soon
-- email code box (React): Sign out calls the page's sign-out
-- email code box (React): sets the confirmed notice once the code is accepted, and reads it only once
-- email code box (React): does not set the notice when the code is refused
-- makePost: [UT-WEB-002] sends cookies and JSON, and turns an error reply into ApiError
-
-</details>
-
-#### `web/src/components/NotificationBell.test.tsx`
+#### `web/src/features/profile/components/NotificationBell.test.tsx`
 
 **What it checks:** The notification bell: unread count, messages shown as plain text with icons, the full announcement in an overlay, mark one or all read, and quiet when the server is down.
 
-**Tests:** 4. **Case IDs:** UT-WEB-003.
+**Tests:** 4. **Case IDs:** UT-WEB-045, UT-WEB-003.
 
 **Run it by hand:**
 
 ```bash
 cd web
-npx vitest run src/components/NotificationBell.test.tsx
-npx vitest run src/components/NotificationBell.test.tsx -t "shows the unread count, lists the messag"   # tests whose name contains this text
+npx vitest run src/features/profile/components/NotificationBell.test.tsx
+npx vitest run src/features/profile/components/NotificationBell.test.tsx -t "shows the unread count, lists the messag"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
 
-- the notification bell: [UT-WEB-003] shows the unread count, lists the messages with an icon, as plain text and marks one read
-- the notification bell: [UT-WEB-003] opens the whole announcement in an overlay and closes it
-- the notification bell: [UT-WEB-003] marks everything read and hides the count
-- the notification bell: [UT-WEB-003] stays quiet when the server cannot be reached
+- the notification bell: [UT-WEB-045, UT-WEB-003] shows the unread count, lists the messages with an icon, as plain text and marks one read
+- the notification bell: [UT-WEB-045, UT-WEB-003] opens the whole announcement in an overlay and closes it
+- the notification bell: [UT-WEB-045, UT-WEB-003] marks everything read and hides the count
+- the notification bell: [UT-WEB-045, UT-WEB-003] stays quiet when the server cannot be reached
 
 </details>
 
-#### `web/src/components/ReportIssue.test.tsx`
+#### `web/src/features/editor/components/ReportIssue.test.tsx`
 
 **What it checks:** Report a problem: the form asks for a few words, sends the report, says thank you, and shows the server's message on a refusal.
 
-**Tests:** 2. **Case IDs:** UT-WEB-003.
+**Tests:** 2. **Case IDs:** UT-WEB-046, UT-WEB-003.
 
 **Run it by hand:**
 
 ```bash
 cd web
-npx vitest run src/components/ReportIssue.test.tsx
-npx vitest run src/components/ReportIssue.test.tsx -t "opens a form, asks for a few words, send"   # tests whose name contains this text
+npx vitest run src/features/editor/components/ReportIssue.test.tsx
+npx vitest run src/features/editor/components/ReportIssue.test.tsx -t "opens a form, asks for a few words, send"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
 
-- report a problem: [UT-WEB-003] opens a form, asks for a few words, sends the report and says thank you
-- report a problem: [UT-WEB-003] shows the server's reason when the report is refused
+- report a problem: [UT-WEB-046, UT-WEB-003] opens a form, asks for a few words, sends the report and says thank you
+- report a problem: [UT-WEB-046, UT-WEB-003] shows the server's reason when the report is refused
 
 </details>
 
-#### `web/src/legacy/pages/adsApi.test.ts`
+#### `web/src/features/editor/adsApi.test.ts`
 
 **What it checks:** Brand, product and ad calls from the Create page: reuse a brand by name, update a product instead of duplicating, send only changed fields, and friendly error messages.
 
@@ -2466,8 +2882,8 @@ npx vitest run src/components/ReportIssue.test.tsx -t "opens a form, asks for a 
 
 ```bash
 cd web
-npx vitest run src/legacy/pages/adsApi.test.ts
-npx vitest run src/legacy/pages/adsApi.test.ts -t "reuses a brand with the same name in any"   # tests whose name contains this text
+npx vitest run src/features/editor/adsApi.test.ts
+npx vitest run src/features/editor/adsApi.test.ts -t "reuses a brand with the same name in any"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2496,7 +2912,7 @@ npx vitest run src/legacy/pages/adsApi.test.ts -t "reuses a brand with the same 
 
 </details>
 
-#### `web/src/legacy/pages/avatarCrop.test.ts`
+#### `web/src/features/profile/avatarCrop.test.ts`
 
 **What it checks:** Profile photo crop: zoom, dragging the focus, and the frame style.
 
@@ -2506,8 +2922,8 @@ npx vitest run src/legacy/pages/adsApi.test.ts -t "reuses a brand with the same 
 
 ```bash
 cd web
-npx vitest run src/legacy/pages/avatarCrop.test.ts
-npx vitest run src/legacy/pages/avatarCrop.test.ts -t "shows the whole short side at zoom 1"   # tests whose name contains this text
+npx vitest run src/features/profile/avatarCrop.test.ts
+npx vitest run src/features/profile/avatarCrop.test.ts -t "shows the whole short side at zoom 1"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2521,18 +2937,18 @@ npx vitest run src/legacy/pages/avatarCrop.test.ts -t "shows the whole short sid
 
 </details>
 
-#### `web/src/legacy/pages/cutout.test.ts`
+#### `web/src/features/editor/cutout.test.ts`
 
 **What it checks:** Remove background: applying the mask, scaling, and the VITE_FEATURE_CUTOUT flag that keeps it off by default.
 
-**Tests:** 7. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 7. **Case IDs:** UT-WEB-043, UT-WEB-044.
 
 **Run it by hand:**
 
 ```bash
 cd web
-npx vitest run src/legacy/pages/cutout.test.ts
-npx vitest run src/legacy/pages/cutout.test.ts -t "writes the mask into the alpha channel a"   # tests whose name contains this text
+npx vitest run src/features/editor/cutout.test.ts
+npx vitest run src/features/editor/cutout.test.ts -t "writes the mask into the alpha channel a"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2541,13 +2957,13 @@ npx vitest run src/legacy/pages/cutout.test.ts -t "writes the mask into the alph
 - applyMask: refuses a mask of the wrong size
 - fitWithin: scales a big photo down and keeps its shape
 - fitWithin: never scales a small photo up
-- the VITE_FEATURE_CUTOUT flag: is off unless it is exactly "true"
-- the VITE_FEATURE_CUTOUT flag: is off by default and on when the build sets it
-- the VITE_FEATURE_CUTOUT flag: when off, removeBackground refuses before loading the library or the model
+- the VITE_FEATURE_CUTOUT flag: [UT-WEB-043] is off unless it is exactly "true"
+- the VITE_FEATURE_CUTOUT flag: [UT-WEB-043] is off by default and on when the build sets it
+- the VITE_FEATURE_CUTOUT flag: [UT-WEB-044] when off, removeBackground refuses before loading the library or the model
 
 </details>
 
-#### `web/src/legacy/pages/photoPrep.test.ts`
+#### `web/src/shared/lib/photoPrep.test.ts`
 
 **What it checks:** Photos are shrunk before upload only when they are too big, keep their shape, and fall back to the original if unreadable.
 
@@ -2557,8 +2973,8 @@ npx vitest run src/legacy/pages/cutout.test.ts -t "writes the mask into the alph
 
 ```bash
 cd web
-npx vitest run src/legacy/pages/photoPrep.test.ts
-npx vitest run src/legacy/pages/photoPrep.test.ts -t "sends a photo that already fits exactly "   # tests whose name contains this text
+npx vitest run src/shared/lib/photoPrep.test.ts
+npx vitest run src/shared/lib/photoPrep.test.ts -t "sends a photo that already fits exactly "   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2573,7 +2989,7 @@ npx vitest run src/legacy/pages/photoPrep.test.ts -t "sends a photo that already
 
 </details>
 
-#### `web/src/legacy/pages/postText.test.ts`
+#### `web/src/features/ads/postText.test.ts`
 
 **What it checks:** Social post text for Facebook, WhatsApp, Reels and Instagram, hashtags, and Bangla labels.
 
@@ -2583,8 +2999,8 @@ npx vitest run src/legacy/pages/photoPrep.test.ts -t "sends a photo that already
 
 ```bash
 cd web
-npx vitest run src/legacy/pages/postText.test.ts
-npx vitest run src/legacy/pages/postText.test.ts -t "joins words and drops symbols"   # tests whose name contains this text
+npx vitest run src/features/ads/postText.test.ts
+npx vitest run src/features/ads/postText.test.ts -t "joins words and drops symbols"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2601,7 +3017,7 @@ npx vitest run src/legacy/pages/postText.test.ts -t "joins words and drops symbo
 
 </details>
 
-#### `web/src/lib/csrf.test.ts`
+#### `web/src/shared/api/csrf.test.ts`
 
 **What it checks:** The web side of CSRF: reading the token cookie and adding the header only to changes sent to our own API.
 
@@ -2611,8 +3027,8 @@ npx vitest run src/legacy/pages/postText.test.ts -t "joins words and drops symbo
 
 ```bash
 cd web
-npx vitest run src/lib/csrf.test.ts
-npx vitest run src/lib/csrf.test.ts -t "finds the token among other cookies"   # tests whose name contains this text
+npx vitest run src/shared/api/csrf.test.ts
+npx vitest run src/shared/api/csrf.test.ts -t "finds the token among other cookies"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2629,7 +3045,7 @@ npx vitest run src/lib/csrf.test.ts -t "finds the token among other cookies"   #
 
 </details>
 
-#### `web/src/lib/nav.test.ts`
+#### `web/src/shared/lib/nav.test.ts`
 
 **What it checks:** In-app navigation without page reloads, while new-tab, download and outside links are left to the browser.
 
@@ -2639,8 +3055,8 @@ npx vitest run src/lib/csrf.test.ts -t "finds the token among other cookies"   #
 
 ```bash
 cd web
-npx vitest run src/lib/nav.test.ts
-npx vitest run src/lib/nav.test.ts -t "takes a link to another page of the app"   # tests whose name contains this text
+npx vitest run src/shared/lib/nav.test.ts
+npx vitest run src/shared/lib/nav.test.ts -t "takes a link to another page of the app"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2651,136 +3067,50 @@ npx vitest run src/lib/nav.test.ts -t "takes a link to another page of the app" 
 
 </details>
 
-#### `web/src/lib/utils.test.ts`
+#### `web/src/shared/lib/utils.test.ts`
 
 **What it checks:** The cn() class-name helper.
 
-**Tests:** 2. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 2. **Case IDs:** UT-WEB-042.
 
 **Run it by hand:**
 
 ```bash
 cd web
-npx vitest run src/lib/utils.test.ts
-npx vitest run src/lib/utils.test.ts -t "joins class names and drops falsy ones"   # tests whose name contains this text
+npx vitest run src/shared/lib/utils.test.ts
+npx vitest run src/shared/lib/utils.test.ts -t "joins class names and drops falsy ones"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
 
-- cn: joins class names and drops falsy ones
-- cn: lets a later Tailwind class win over an earlier one
+- cn: [UT-WEB-042] joins class names and drops falsy ones
+- cn: [UT-WEB-042] lets a later Tailwind class win over an earlier one
 
 </details>
 
-#### `web/src/locales/locales.test.ts`
+#### `web/src/shared/i18n/locales/locales.test.ts`
 
 **What it checks:** English and Bangla have the same keys, no empty text, and Bangla text really is Bangla.
 
-**Tests:** 3. **Case IDs:** UT-WEB-003.
+**Tests:** 3. **Case IDs:** UT-WEB-003, UT-WEB-041.
 
 **Run it by hand:**
 
 ```bash
 cd web
-npx vitest run src/locales/locales.test.ts
-npx vitest run src/locales/locales.test.ts -t "English and Bangla have the same keys"   # tests whose name contains this text
+npx vitest run src/shared/i18n/locales/locales.test.ts
+npx vitest run src/shared/i18n/locales/locales.test.ts -t "English and Bangla have the same keys"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
 
 - locales: [UT-WEB-003] English and Bangla have the same keys
-- locales: no text is empty
-- locales: Bangla text is really Bangla, apart from names and symbols
+- locales: [UT-WEB-041] no text is empty
+- locales: [UT-WEB-041] Bangla text is really Bangla, apart from names and symbols
 
 </details>
 
-#### `web/src/pages/AdminAnalytics.test.tsx`
-
-**What it checks:** The admin analytics page: hours shown in the admin's time zone, the numbers it is given, and empty states.
-
-**Tests:** 3. **Case IDs:** UT-WEB-003.
-
-**Run it by hand:**
-
-```bash
-cd web
-npx vitest run src/pages/AdminAnalytics.test.tsx
-npx vitest run src/pages/AdminAnalytics.test.tsx -t "moves UTC hours into the admin's time zo"   # tests whose name contains this text
-```
-
-<details><summary>Every test in this file</summary>
-
-- AdminAnalytics: [UT-WEB-003] moves UTC hours into the admin's time zone
-- AdminAnalytics: [UT-WEB-003] shows the database numbers it is given
-- AdminAnalytics: [UT-WEB-003] says so when no ads were made and nobody was active
-
-</details>
-
-#### `web/src/pages/AdminContent.test.tsx`
-
-**What it checks:** The admin's view of what a user made: ads, products and brands, and an error message when it cannot load.
-
-**Tests:** 2. **Case IDs:** UT-WEB-003.
-
-**Run it by hand:**
-
-```bash
-cd web
-npx vitest run src/pages/AdminContent.test.tsx
-npx vitest run src/pages/AdminContent.test.tsx -t "lists ads, products and brands, links th"   # tests whose name contains this text
-```
-
-<details><summary>Every test in this file</summary>
-
-- admin: what a user made: [UT-WEB-003] lists ads, products and brands, links the ad picture and says when more exist
-- admin: what a user made: [UT-WEB-003] says so when the list cannot be loaded
-
-</details>
-
-#### `web/src/pages/AdminNotify.test.tsx`
-
-**What it checks:** Admin notifications: send to everyone, find one person by email, and a title is required.
-
-**Tests:** 3. **Case IDs:** UT-WEB-003.
-
-**Run it by hand:**
-
-```bash
-cd web
-npx vitest run src/pages/AdminNotify.test.tsx
-npx vitest run src/pages/AdminNotify.test.tsx -t "sends to everyone and clears the form"   # tests whose name contains this text
-```
-
-<details><summary>Every test in this file</summary>
-
-- admin: send a notification: [UT-WEB-003] sends to everyone and clears the form
-- admin: send a notification: [UT-WEB-003] finds one person by email and says so when nobody has it
-- admin: send a notification: [UT-WEB-003] asks for a title before sending
-
-</details>
-
-#### `web/src/pages/AdminReports.test.tsx`
-
-**What it checks:** Admin problem reports: listed as plain text, closed with an answer, and an empty state.
-
-**Tests:** 2. **Case IDs:** UT-WEB-003.
-
-**Run it by hand:**
-
-```bash
-cd web
-npx vitest run src/pages/AdminReports.test.tsx
-npx vitest run src/pages/AdminReports.test.tsx -t "lists the reports as text and closes one"   # tests whose name contains this text
-```
-
-<details><summary>Every test in this file</summary>
-
-- admin: problem reports: [UT-WEB-003] lists the reports as text and closes one with an answer
-- admin: problem reports: [UT-WEB-003] says so when there is nothing to show
-
-</details>
-
-#### `web/src/pages/Create.test.tsx`
+#### `web/src/features/editor/routes/Create.test.tsx`
 
 **What it checks:** The React Create page keeps every data-testid of the old page and starts at step 1 with Approve and Download off.
 
@@ -2790,8 +3120,8 @@ npx vitest run src/pages/AdminReports.test.tsx -t "lists the reports as text and
 
 ```bash
 cd web
-npx vitest run src/pages/Create.test.tsx
-npx vitest run src/pages/Create.test.tsx -t "keeps every data-testid of the old page,"   # tests whose name contains this text
+npx vitest run src/features/editor/routes/Create.test.tsx
+npx vitest run src/features/editor/routes/Create.test.tsx -t "keeps every data-testid of the old page,"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2801,32 +3131,7 @@ npx vitest run src/pages/Create.test.tsx -t "keeps every data-testid of the old 
 
 </details>
 
-#### `web/src/pages/Home.test.tsx`
-
-**What it checks:** The React Home page keeps every data-testid, opens sign-in for #signin, and sign-up finishes only with the right emailed code.
-
-**Tests:** 6. **Case IDs:** UT-WEB-003.
-
-**Run it by hand:**
-
-```bash
-cd web
-npx vitest run src/pages/Home.test.tsx
-npx vitest run src/pages/Home.test.tsx -t "keeps every data-testid of the old page,"   # tests whose name contains this text
-```
-
-<details><summary>Every test in this file</summary>
-
-- Home page in React: keeps every data-testid of the old page, so the browser tests still find each part
-- Home page in React: marks the emphasised words of the headline in both languages, so both get the curved line
-- Home page in React: opens the sign-in screen for #signin and hides the page under it
-- Home page in React: renders every data-testid of the old sign-in frame inside the frame
-- Home page in React: sign-up waits for the emailed code: the code step shows, and only the right code finishes
-- Home page in React: [UT-WEB-003] shows the notification bell in the top bar only when signed in
-
-</details>
-
-#### `web/src/pages/Legal.test.tsx`
+#### `web/src/features/home/routes/Legal.test.tsx`
 
 **What it checks:** The Terms and Privacy pages can be read in Bangla and switched back to English.
 
@@ -2836,8 +3141,8 @@ npx vitest run src/pages/Home.test.tsx -t "keeps every data-testid of the old pa
 
 ```bash
 cd web
-npx vitest run src/pages/Legal.test.tsx
-npx vitest run src/pages/Legal.test.tsx -t "… can be read in Bangla and switched bac"   # tests whose name contains this text
+npx vitest run src/features/home/routes/Legal.test.tsx
+npx vitest run src/features/home/routes/Legal.test.tsx -t "… can be read in Bangla and switched bac"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2846,39 +3151,18 @@ npx vitest run src/pages/Legal.test.tsx -t "… can be read in Bangla and switch
 
 </details>
 
-#### `web/src/pages/PasswordReset.test.tsx`
-
-**What it checks:** Forgot password sends the address and says to check the inbox; reset password checks the length, can show the password, and confirms when saved.
-
-**Tests:** 2. **Case IDs:** UT-WEB-003.
-
-**Run it by hand:**
-
-```bash
-cd web
-npx vitest run src/pages/PasswordReset.test.tsx
-npx vitest run src/pages/PasswordReset.test.tsx -t "sends the address, then asks the person "   # tests whose name contains this text
-```
-
-<details><summary>Every test in this file</summary>
-
-- forgot password: [UT-WEB-003] sends the address, then asks the person to check the inbox
-- reset password: [UT-WEB-003] checks the length, can show the password, and confirms when saved
-
-</details>
-
-#### `web/src/pages/Privacy.test.tsx`
+#### `web/src/features/home/routes/Privacy.test.tsx`
 
 **What it checks:** The privacy notice says what is kept, which AI and email services are used, and that photos are not sent to an AI.
 
-**Tests:** 1. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 1. **Case IDs:** UT-WEB-007.
 
 **Run it by hand:**
 
 ```bash
 cd web
-npx vitest run src/pages/Privacy.test.tsx
-npx vitest run src/pages/Privacy.test.tsx -t "says what is kept, the AI and email serv"   # tests whose name contains this text
+npx vitest run src/features/home/routes/Privacy.test.tsx
+npx vitest run src/features/home/routes/Privacy.test.tsx -t "says what is kept, the AI and email serv"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2887,7 +3171,7 @@ npx vitest run src/pages/Privacy.test.tsx -t "says what is kept, the AI and emai
 
 </details>
 
-#### `web/src/pages/Terms.test.tsx`
+#### `web/src/features/home/routes/Terms.test.tsx`
 
 **What it checks:** The terms say what the site is, who is responsible for ads, and link to the privacy notice.
 
@@ -2897,8 +3181,8 @@ npx vitest run src/pages/Privacy.test.tsx -t "says what is kept, the AI and emai
 
 ```bash
 cd web
-npx vitest run src/pages/Terms.test.tsx
-npx vitest run src/pages/Terms.test.tsx -t "says what the site is, who is responsibl"   # tests whose name contains this text
+npx vitest run src/features/home/routes/Terms.test.tsx
+npx vitest run src/features/home/routes/Terms.test.tsx -t "says what the site is, who is responsibl"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2907,7 +3191,30 @@ npx vitest run src/pages/Terms.test.tsx -t "says what the site is, who is respon
 
 </details>
 
-#### `web/src/pages/create/model.test.ts`
+#### `web/src/features/editor/routes/picture.test.tsx`
+
+**What it checks:** The picture on the create page: saved first, preview after a change, saved again when a preview is refused.
+
+**Tests:** 5. **Case IDs:** UT-WEB-021.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/routes/picture.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- the picture on the create page: [UT-WEB-021] shows the saved picture first, and the server's preview after a change
+- the picture on the create page: [UT-WEB-021] puts a handle over each piece where the spec says
+- the picture on the create page: [UT-WEB-021] warns about Bangla letters on the ad, not about those in the description, which is no part of it
+- the picture on the create page: [UT-WEB-021] never stretches a picture of another size
+- the picture on the create page: [UT-WEB-021] goes back to the saved picture when a preview is refused
+
+</details>
+
+#### `web/src/features/editor/model.test.ts`
 
 **What it checks:** The ad editor model: saved layouts round-trip, hidden extra texts are not saved, risky claims found and fixed, Bangla digits.
 
@@ -2917,8 +3224,8 @@ npx vitest run src/pages/Terms.test.tsx -t "says what the site is, who is respon
 
 ```bash
 cd web
-npx vitest run src/pages/create/model.test.ts
-npx vitest run src/pages/create/model.test.ts -t "a saved layout comes back as the same pi"   # tests whose name contains this text
+npx vitest run src/features/editor/model.test.ts
+npx vitest run src/features/editor/model.test.ts -t "a saved layout comes back as the same pi"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2930,7 +3237,111 @@ npx vitest run src/pages/create/model.test.ts -t "a saved layout comes back as t
 
 </details>
 
-#### `web/src/router.test.ts`
+#### `web/src/features/editor/reducer.test.ts`
+
+**What it checks:** Every change that can be made to an ad, and the 50 undo steps.
+
+**Tests:** 19. **Case IDs:** UT-WEB-001 (others proposed as UT-WEB-024).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/reducer.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- the editor's reducer: [UT-WEB-001] moves, resizes, goes back twice and forward once
+- the editor's reducer: [UT-WEB-024] keeps the last 50 steps
+- the editor's reducer: [UT-WEB-024] makes one step of a change made in many small parts
+- the editor's reducer: [UT-WEB-024] knows whether there is a way back or forward
+- the editor's reducer: [UT-WEB-024] cannot resize words whose size on the screen is not known
+- the editor's reducer: [UT-WEB-024] does not make a step when nothing changed
+- the editor's reducer: [UT-WEB-024] keeps a moved piece on the ad
+- the editor's reducer: [UT-WEB-024] keeps the whole photo on the ad when it is moved
+- the editor's reducer: [UT-WEB-024] takes a photo without a size for one that fills the ad
+- the editor's reducer: [UT-WEB-024] resizes from each corner, and keeps the opposite one in its place
+- the editor's reducer: [UT-WEB-024] keeps the letters inside the sizes the server draws
+- the editor's reducer: [UT-WEB-024] changes words and colours, and goes back to the standard colours
+- the editor's reducer: [UT-WEB-024] hides a piece, forgets that it was picked, and shows it again
+- the editor's reducer: [UT-WEB-024] adds a text, hides it or removes it, and gives it back
+- the editor's reducer: [UT-WEB-024] adds no more texts than the server draws
+- the editor's reducer: [UT-WEB-024] points and zooms the photo, and puts it back
+- the editor's reducer: [UT-WEB-024] changes the look of the whole ad
+- the editor's reducer: [UT-WEB-024] forgets a picked piece that is no longer there after going back
+- the editor's reducer: [UT-WEB-024] opens another ad with a history of its own
+
+</details>
+
+#### `web/src/features/editor/routes/adFlow.test.tsx`
+
+**What it checks:** The create page from an empty form to the download, a saved ad, help from the AI, and what the page says when the server refuses.
+
+**Tests:** 15. **Case IDs:** UT-WEB-025.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/routes/adFlow.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- making an ad: [UT-WEB-025] asks for the photo, the name and the price, one at a time
+- making an ad: [UT-WEB-025] makes the ad from what was typed, then checks, approves and downloads it
+- making an ad: [UT-WEB-025] says why an ad could not be made, and keeps what was typed
+- a saved ad: [UT-WEB-025] opens as it was left: places, colours, added texts, background and post
+- a saved ad: [UT-WEB-025] says when it cannot be opened
+- a saved ad: [UT-WEB-025] shows what is wrong and cannot be approved
+- a saved ad: [UT-WEB-025] finds a risky claim at once and takes it out when asked
+- a saved ad: [UT-WEB-025] says when a change is not saved, and when a check, approval or download is refused
+- a saved ad: [UT-WEB-025] refuses a download the server no longer allows
+- help from the AI: [UT-WEB-025] writes one text again, and says when it cannot
+- help from the AI: [UT-WEB-025] paints a background in the chosen mood, which can be taken back
+- the photo, the logo and the post: [UT-WEB-025] shows the photo without its background only when the person keeps it
+- the photo, the logo and the post: [UT-WEB-025] saves a logo for the brand, or says why not
+- the photo, the logo and the post: [UT-WEB-025] copies the text for the chosen platform
+- the photo, the logo and the post: [UT-WEB-025] keeps the language of an ad that is written, and says how to change it
+
+</details>
+
+#### `web/src/features/editor/routes/editing.test.tsx`
+
+**What it checks:** Keys, dragging, typing on the ad, the cards beside it, the first-visit guide and saving on the create page.
+
+**Tests:** 16. **Case IDs:** UT-WEB-023.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/routes/editing.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- editing on the ad: [UT-WEB-023] moves a piece with the arrow keys, by 1 or with Shift by 10 percent
+- editing on the ad: [UT-WEB-023] goes back and forward with the keyboard; a held arrow key is one step
+- editing on the ad: [UT-WEB-023] leaves Ctrl+Z in a text box to the box
+- editing on the ad: [UT-WEB-023] hides a piece with Delete and leaves the keyboard on its Show button
+- editing on the ad: [UT-WEB-023] drags a piece as one step, cancels the approval and saves once after the pause
+- editing on the ad: [UT-WEB-023] resizes with a corner
+- editing on the ad: [UT-WEB-023] does not take a trembling finger for a drag, and puts a piece back when the touch is taken away
+- editing on the ad: [UT-WEB-023] keeps what was typed just before a drag that is interrupted
+- editing on the ad: [UT-WEB-023] gives the old words back on Escape, also to the server
+- editing on the ad: [UT-WEB-023] saves the last change when the page is left before the pause is over
+- the guide on a first visit: [UT-WEB-023] opens with the keyboard on Start, keeps Tab inside and closes with Escape
+- the guide on a first visit: [UT-WEB-023] closes with a click outside, and stays away when the person asked for it
+- the cards beside the ad: [UT-WEB-023] takes a photo that is dropped on the form
+- the cards beside the ad: [UT-WEB-023] changes colours, sizes, the photo and the background, each as one step
+- the cards beside the ad: [UT-WEB-023] adds a text, ready to be typed over, and removes it again
+- the cards beside the ad: [UT-WEB-023] writes the post again from the details
+
+</details>
+
+#### `web/src/app/router.test.ts`
 
 **What it checks:** Which way the page slides on a page change: forward when going deeper, back when going up, a gentle rise between pages of the same level.
 
@@ -2940,8 +3351,8 @@ npx vitest run src/pages/create/model.test.ts -t "a saved layout comes back as t
 
 ```bash
 cd web
-npx vitest run src/router.test.ts
-npx vitest run src/router.test.ts -t "goes forward when the next page is deepe"   # tests whose name contains this text
+npx vitest run src/app/router.test.ts
+npx vitest run src/app/router.test.ts -t "goes forward when the next page is deepe"   # tests whose name contains this text
 ```
 
 <details><summary>Every test in this file</summary>
@@ -2952,11 +3363,674 @@ npx vitest run src/router.test.ts -t "goes forward when the next page is deepe" 
 
 </details>
 
+#### `web/src/app/guards.test.tsx`
+
+**What it checks:** Which page opens for a visitor, an unconfirmed and a confirmed person, the older links to sign-in, and the email-confirmed message.
+
+**Case IDs:** UT-WEB-016, UT-WEB-036.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/app/guards.test.tsx
+```
+
+#### `web/src/features/editor/preview.test.ts`
+
+**What it checks:** When the editor asks for a new picture: after 300 ms, one at a time, newest state only, and what happens on failure.
+
+**Tests:** 5. **Case IDs:** UT-WEB-021.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/preview.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- the preview of the ad: [UT-WEB-021] asks 300 ms after the last change, once, with the newest state
+- the preview of the ad: [UT-WEB-021] draws one picture at a time, and then only the newest state
+- the preview of the ad: [UT-WEB-021] does not ask again for a state that is already in the picture, or when there is no ad
+- the preview of the ad: [UT-WEB-021] tells the editor about a failure and tries again with the next change
+- the preview of the ad: [UT-WEB-021] forgets answers and changes from before it was dropped
+
+</details>
+
+#### `web/src/features/editor/renderSpec.test.tsx`
+
+**What it checks:** Loading the render spec, the preview request, and the notice about Bangla letters.
+
+**Tests:** 7. **Case IDs:** UT-WEB-022.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/renderSpec.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- the render spec: [UT-WEB-022] opens the editor when it has arrived
+- the render spec: [UT-WEB-022] says when it could not be loaded, and tries again on request
+- drawPreview: [UT-WEB-022] sends the ad with its changes and gives back the picture
+- the notice about missing letters: a Bangla ad
+- the notice about missing letters: Bangla words on an English ad
+- the notice about missing letters: an English ad with the taka sign
+- the notice about missing letters: a renderer that has the letters
+
+</details>
+
+#### `web/src/features/home/adDemo.test.ts`
+
+**What it checks:** The sample ad: prices in both kinds of digits, box and slider together, and what counts as a problem.
+
+**Tests:** 5. **Case IDs:** UT-WEB-019.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/home/adDemo.test.ts
+npx vitest run src/features/home/adDemo.test.ts -t "reads a price as people type it, in both kinds of digits"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the sample ad: [UT-WEB-019] reads a price as people type it, in both kinds of digits
+- the sample ad: [UT-WEB-019] keeps the price box, the slider and the price tag together
+- the sample ad: [UT-WEB-019] does not guess a price it cannot read
+- the sample ad: [UT-WEB-019] finds a wrong price, a risky claim and a common typo
+- the sample ad: [UT-WEB-019] follows the steps of the workflow, and every change asks for a new check
+
+</details>
+
+#### `web/src/features/home/home.test.tsx`
+
+**What it checks:** The home page: words, links, account menu, sample ad, feature cards, examples and motion.
+
+**Tests:** 20. **Case IDs:** UT-WEB-020, UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/home/home.test.tsx
+npx vitest run src/features/home/home.test.tsx -t "has its words in both languages, with the emphasised words of the headline marked"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the home page: [UT-WEB-020] has its words in both languages, with the emphasised words of the headline marked
+- the home page: [UT-WEB-020] has no accessibility problems, for a visitor and for a signed-in person
+- the home page: [UT-WEB-020] leads visitors to sign-in, sign-up, the notices and every section
+- the top bar: [UT-WEB-003] shows the notification bell in the top bar only when signed in
+- the top bar: [UT-WEB-020] shows the account, and the visitor's links again after signing out
+- the top bar: [UT-WEB-020] shows the photo and the admin link to those who have them
+- the top bar: [UT-WEB-020] closes the small-screen menu after a choice, a click beside it and Escape
+- the sample ad on the page: [UT-WEB-020] shows what is typed in the form on the ad, and what is typed on the ad in the form
+- the sample ad on the page: [UT-WEB-020] generates only with complete details, and moves the workflow on
+- the sample ad on the page: [UT-WEB-020] leads from a workflow step to its place in the sample, and plays the tour once
+- the feature cards: [UT-WEB-020] types the new price over the end of the old one
+- the feature cards: [UT-WEB-020] plays a card while it holds the focus, and stops when a finger touches something else
+- the feature cards: [UT-WEB-020] shows the result at once to people who asked for less motion
+- the feature cards: [UT-WEB-020] lets the visitor pick a file format and a language
+- the examples: [UT-WEB-020] changes with a click and the arrow keys, and goes round at the end
+- the examples: [UT-WEB-020] puts the example on the sample ad
+- the examples: [UT-WEB-020] writes the numbers in Bangla digits on the Bangla page
+- the motion of the page: [UT-WEB-020] lets each part rise in once, when it comes into view, and turns the card
+- the motion of the page: [UT-WEB-020] holds still for people who asked for less motion
+- the motion of the page: [UT-WEB-020] moves the shield with the mouse only
+
+</details>
+
+#### `web/src/features/brands/brands.test.tsx`
+
+**What it checks:** The brands page: list, add, change, archive and restore, and what happens when the server refuses.
+
+**Tests:** 9 test functions. **Case IDs:** UT-WEB-026.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/brands/brands.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- lists the brands, and archived ones only when asked
+- says what to do first, and offers a new try when the list does not load
+- makes a brand with colours and a logo
+- asks for a name before anything is sent
+- changes a brand without touching its fonts, which the form does not show
+- does not make the brand twice when only its logo was refused
+- hides an archived brand at once, and brings it back when the server refuses
+- restores a brand, unless another one took its name
+- %s is as long as the API allows
+
+</details>
+
+#### `web/src/features/brands/profile.test.tsx`
+
+**What it checks:** The brand profile in the form: what is sent, what is refused, and the colours taken from the logo.
+
+**Tests:** 8 test functions. **Case IDs:** none yet (proposed: UT-WEB-047, UT-WEB-048).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/brands/profile.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- saves everything that was filled in
+- shows what is saved, and sends only the parts of the profile that changed
+- clears a box that was saved while the logo was refused
+- lets a person choose three traits and no more
+- marks the number the server refused, and a word that is in both lists
+- come from the saved logo, or from the one just chosen
+- are five in all, and a brand without a logo has nothing to take them from
+- %s is as long as the API allows (5 cases)
+
+</details>
+
+#### `web/src/features/briefs/briefs.test.tsx`
+
+**What it checks:** The briefs page: both tabs, the form, and the chips and questions from free words.
+
+**Tests:** 13 test functions. **Case IDs:** none yet (proposed: UT-WEB-051..053).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/briefs/briefs.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- shows what each brief is for
+- sends a person without a product to the products page first
+- makes a brief from three answers and leaves the price alone when it did not change
+- saves a changed price in the product before the brief
+- says that a product without a photo cannot have a brief yet
+- opens a saved brief; its product stays
+- says that the product has to come back before its brief can
+- fills in the form and shows each value it understood as a chip that leads to its box
+- asks at most two things, and takes a question back once it is answered
+- sends the product that is already chosen, and keeps what the words did not say
+- says so when nothing was understood, or when the words were refused
+- shows and makes own audiences
+- works on the Bangla page
+
+</details>
+
+#### `web/src/features/briefs/schemas.test.ts`
+
+**What it checks:** What the brief and audience forms accept and send.
+
+**Tests:** 10 test functions. **Case IDs:** none yet (proposed: UT-WEB-049, UT-WEB-050).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/briefs/schemas.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- needs a product, a price and a goal, and nothing else
+- sends only what was chosen, so the server picks the rest
+- sends the buyers as a group of the playbook or as an own audience
+- asks for the offer and for the festival when the choices need them
+- refuses a last day that is over, unless it was saved so before
+- does not send a last day that did not change
+- %s is as long as the API allows
+- needs only a name; any place and any spending are sent as null
+- refuses ages that cannot be right and too many interests
+- a name is as long as the API allows
+
+</details>
+
+#### `web/src/features/products/products.test.tsx`
+
+**What it checks:** The products page, its form and photo, in both languages.
+
+**Tests:** 6 test functions. **Case IDs:** UT-WEB-027.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/products/products.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- shows each product with its photo, brand, price and unit
+- writes the price in Bangla digits on the Bangla page
+- sends a person without a brand to the brands page first
+- makes a product under an active brand, with its photo
+- opens a product as it was saved, and names the box the server refused
+- says that the brand has to come back before its product can
+
+</details>
+
+#### `web/src/features/products/schemas.test.ts`
+
+**What it checks:** The rules of the product form, and that its limits are the API's.
+
+**Tests:** 7 test functions. **Case IDs:** UT-WEB-028.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/products/schemas.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- reads %s
+- does not guess what %j means
+- sends the price as it was typed, one entry per line, and null for what is empty
+- needs a brand and a name; the price can wait
+- refuses prices that cannot be right
+- refuses lists that are too long
+- %s.%s is as long as the API allows
+
+</details>
+
+#### `web/src/app/AppFrame.test.tsx`
+
+**What it checks:** The top bar of the signed-in pages: links, language, sign out.
+
+**Tests:** 1 test functions. **Case IDs:** UT-WEB-029.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/app/AppFrame.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- links the pages, follows the language and signs out to the home page
+
+</details>
+
+#### `web/src/features/ads/gallery.test.tsx`
+
+**What it checks:** The dashboard: ads with their status, filters, pages.
+
+**Tests:** 8 test functions. **Case IDs:** UT-WEB-030.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/ads/gallery.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- shows each ad with its picture and its status in words
+- speaks Bangla, dates included
+- asks the server for the status and the product in the address
+- leaves out a filter that makes no sense
+- loads the next page when asked, and only while there is one
+- says how to start when there is no ad, and how to go on when none matches
+- keeps the filters while none matches
+- offers another try when the list cannot be loaded
+
+</details>
+
+#### `web/src/features/ads/adPage.test.tsx`
+
+**What it checks:** The page of one ad: checks, approve, download, share, history.
+
+**Tests:** 22 test functions. **Case IDs:** UT-WEB-031.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/ads/adPage.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- checks the ad when it opens and shows each result
+- allows approving only after the checks passed, and leaving the app only after approving
+- explains a problem and does not offer to approve
+- does not call an empty run or an unknown result passed
+- takes the approval back when the check finds a new problem
+- says so when the check fails, and tries again
+- checks again when the server does not accept the approval
+- saves the picture under the product's name
+- asks for the ad again when the server refuses the download
+- shares the file with the text of the chosen platform
+- asks for one more click when the browser wants a fresh one, without loading the picture twice
+- saves the picture and copies the text when the browser keeps refusing
+- says nothing when the person closes the share window
+- saves the picture and copies the text where nothing can be shared
+- copies the text alone, or selects it when that is not allowed
+- shares the picture alone when the product's facts cannot be loaded
+- shows the versions with their pictures, older ones when asked
+- goes back to an earlier version, which is checked again
+- says why going back was refused
+- speaks Bangla, but keeps the language of the ad in its post text
+- says that %s is not here
+- offers another try when the ad cannot be loaded
+
+</details>
+
+#### `web/src/features/ads/post.test.ts`
+
+**What it checks:** Which text goes with a shared ad.
+
+**Tests:** 3 test functions. **Case IDs:** UT-WEB-032.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/ads/post.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- is the person's own text for the platform they wrote it for, and ours for the others
+- uses the ad's description only when it says more than the facts
+- follows the language of the ad
+
+</details>
+
+#### `web/src/shared/lib/saveFile.test.ts`
+
+**What it checks:** The file name of a saved picture.
+
+**Tests:** 1 test functions. **Case IDs:** UT-WEB-032.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/shared/lib/saveFile.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- names a saved picture after the product, with nothing a file name cannot hold
+
+</details>
+
+#### `web/src/features/admin/address.test.ts`
+
+**What it checks:** Filters in the address of the admin pages, how long ago something was, and hours in the admin's time zone.
+
+**Tests:** 7. **Case IDs:** UT-WEB-033, UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/admin/address.test.ts
+npx vitest run src/features/admin/address.test.ts -t "come back as they were written"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the filters in an address: [UT-WEB-033] come back as they were written
+- the filters in an address: [UT-WEB-033] are left out when they change nothing
+- the filters in an address: [UT-WEB-033] are ignored when they make no sense
+- the filters in an address: [UT-WEB-033] take a first and a last day at most 366 days apart
+- numbers and times: [UT-WEB-003] moves UTC hours into the admin's time zone
+- numbers and times: [UT-WEB-033] says how long ago something was, and after a week when
+- numbers and times: [UT-WEB-033] ends the scale of a chart at a round number
+
+</details>
+
+#### `web/src/features/admin/numbers.test.tsx`
+
+**What it checks:** The overview and the analytics: the numbers they are given, periods, charts and their tables, Bangla digits, empty and failed loads, accessibility.
+
+**Tests:** 9. **Case IDs:** UT-WEB-033, UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/admin/numbers.test.tsx
+npx vitest run src/features/admin/numbers.test.tsx -t "shows each number with its change, the s"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the overview: [UT-WEB-033] shows each number with its change, the suspended accounts and the top users
+- the overview: [UT-WEB-033] draws the counts per day, and lists them in a table when asked
+- the overview: [UT-WEB-033] asks for the period in the address and offers the others
+- the overview: [UT-WEB-033] takes a first and a last day, and says what is wrong with them
+- the overview: [UT-WEB-033] speaks Bangla, numbers and days included
+- the overview: [UT-WEB-033] offers another try when the numbers cannot be loaded
+- the analytics: [UT-WEB-033] names the hours in Bangla digits on the Bangla page
+- the analytics: [UT-WEB-003] shows the database numbers it is given
+- the analytics: [UT-WEB-003] says so when no ads were made and nobody was active
+
+</details>
+
+#### `web/src/features/admin/users.test.tsx`
+
+**What it checks:** The user list and the page of one user: search, filters, order, pages, CSV, suspend, reactivate, roles, signing out, what the user made, accessibility.
+
+**Tests:** 14. **Case IDs:** UT-WEB-034, UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/admin/users.test.tsx
+npx vitest run src/features/admin/users.test.tsx -t "shows each user and leads to their page,"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the user list: [UT-WEB-034] shows each user and leads to their page, which can come back to the same list
+- the user list: [UT-WEB-034] searches while the person types, and filters and sorts on the server
+- the user list: [UT-WEB-034] empties the search box when the address loses the search
+- the user list: [UT-WEB-034] downloads the users that match, and says why when it cannot
+- the page of one user: [UT-WEB-034] shows who they are and how they use the app
+- the page of one user: [UT-WEB-003] lists ads, products and brands, links the ad picture and says when more exist
+- the page of one user: [UT-WEB-003] says so when what they made cannot be loaded
+- the page of one user: [UT-WEB-034] suspends after asking, with the reason, and shows it
+- the page of one user: [UT-WEB-034] does nothing when the admin changes their mind
+- the page of one user: [UT-WEB-034] gives and takes admin access, reactivates and signs out everywhere
+- the page of one user: [UT-WEB-034] tells the server's reason in the dialog when it refuses
+- the page of one user: [UT-WEB-034] does not let admins suspend or demote themselves
+- the page of one user: [UT-WEB-034] says when nobody has this number
+- the page of one user: [UT-WEB-034] does not ask the server about an address without a number
+
+</details>
+
+#### `web/src/features/admin/log.test.tsx`
+
+**What it checks:** The activity log, messages to one person or everyone, and problem reports, with their empty states, refusals and accessibility.
+
+**Tests:** 12. **Case IDs:** UT-WEB-035, UT-WEB-003.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/admin/log.test.tsx
+npx vitest run src/features/admin/log.test.tsx -t "says who did what, and which admin did i"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the activity log: [UT-WEB-035] says who did what, and which admin did it to them
+- the activity log: [UT-WEB-035] filters by period, kind and person, and downloads the same lines
+- the activity log: [UT-WEB-035] says so when nothing matches
+- messages to users: [UT-WEB-003] sends to everyone, clears the form and lists the message
+- messages to users: [UT-WEB-003] finds one person by email and says so when nobody has it
+- messages to users: [UT-WEB-003] asks for a title before sending
+- messages to users: [UT-WEB-035] keeps the message when the server refuses it
+- messages to users: [UT-WEB-035] has the limits of the API
+- problem reports: [UT-WEB-003] lists the reports as text and closes one with an answer
+- problem reports: [UT-WEB-035] shows the answered ones when asked, also of a deleted account
+- problem reports: [UT-WEB-003] says so when there is nothing to show
+- problem reports: [UT-WEB-035] keeps the answer when the server refuses it
+
+</details>
+
+#### `web/src/features/auth/signIn.test.tsx`
+
+**What it checks:** Sign-in and admin sign-in: missing input, one answer for a wrong password, why the page opened, Bangla, the theme, and the page opened afterwards.
+
+**Case IDs:** UT-WEB-015.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/auth/signIn.test.tsx
+```
+
+#### `web/src/features/auth/signUp.test.tsx`
+
+**What it checks:** Sign-up: the emailed code (digits only, wrong, resend, too old), refused addresses, the domain suggestion, the terms.
+
+**Case IDs:** UT-WEB-015.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/auth/signUp.test.tsx
+```
+
+#### `web/src/features/auth/passwordAndEmail.test.tsx`
+
+**What it checks:** Forgot and reset password, and confirming an email address: input checks, the server's reasons, resend, sign out.
+
+**Case IDs:** UT-WEB-003, UT-WEB-015.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/auth/passwordAndEmail.test.tsx
+```
+
+#### `web/src/features/auth/returnPath.test.ts`
+
+**What it checks:** The page to open after signing in is always inside the app, never another site.
+
+**Case IDs:** UT-WEB-017.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/auth/returnPath.test.ts
+```
+
+#### `web/src/features/auth/watchSession.test.ts`
+
+**What it checks:** A 401 or a suspended account ends the session once and empties the cache; a wrong password does not.
+
+**Case IDs:** UT-WEB-016.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/auth/watchSession.test.ts
+```
+
+#### `web/src/features/profile/routes/profile.test.tsx`
+
+**What it checks:** The profile page: details, password and photo are checked, saved, and a refusal is told.
+
+**Tests:** 6. **Case IDs:** UT-WEB-039.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/profile/routes/profile.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- shows who is signed in, and saves the details with an emptied field as nothing
+- asks for a name before it sends anything, and shows why the server refused
+- changes the password and empties the boxes, but keeps them after a refusal
+- cuts the photo as it was dragged and zoomed, saves it and can remove it again
+- keeps the photo dialog open when saving fails, and refuses what is not a picture
+- offers another try when the profile cannot be loaded
+
+</details>
+
+#### `web/src/features/profile/account.test.ts`
+
+**What it checks:** Saving the profile, changing the password, and the message when a backup fails.
+
+**Case IDs:** UT-WEB-018.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/profile/account.test.ts
+```
+
+#### `web/src/shared/api/errorSentence.test.ts`
+
+**What it checks:** The sentence a person sees for each kind of failure.
+
+**Case IDs:** UT-WEB-018.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/shared/api/errorSentence.test.ts
+```
+
+#### `web/src/test/unsafe-dom.test.ts`
+
+**What it checks:** No page writes HTML strings into the document: the lint rules refuse every way to do it, and no source file does.
+
+**Tests:** 2. **Case IDs:** LINT-WEB-011.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/test/unsafe-dom.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- HTML strings: [LINT-WEB-011] the lint rules refuse every way to write one
+- HTML strings: [LINT-WEB-011] no source file uses one
+
+</details>
+
 #### `web/src/test/static-checks.test.ts`
 
-**What it checks:** The web static gates run inside npm test: TypeScript, Oxlint and Prettier.
+**What it checks:** The web static gates run inside npm test: TypeScript, Oxlint, ESLint and Prettier.
 
-**Tests:** 3. **Case IDs:** LINT-WEB-008, LINT-WEB-009, LINT-WEB-010.
+**Tests:** 4. **Case IDs:** LINT-API-015, LINT-WEB-008, LINT-WEB-009, LINT-WEB-010.
 
 **Run it by hand:**
 
@@ -2970,13 +4044,14 @@ npx vitest run src/test/static-checks.test.ts -t "the TypeScript type check has 
 
 - web static checks: [LINT-WEB-008] the TypeScript type check has no errors
 - web static checks: [LINT-WEB-009] the linter reports no errors and no warnings
+- web static checks: [LINT-WEB-009] ESLint reports no errors and no warnings
 - web static checks: [LINT-WEB-010] every source file is formatted by Prettier
 
 </details>
 
 ### 4.6 Browser end-to-end tests (Selenium, `tests/e2e/`)
 
-Real Chrome against a running stack: the API serving the built web app at `/next/`, with `APP_ENV=test`, a mail sink
+Real Chrome against a running stack: the API serving the built web app at `/`, with `APP_ENV=test`, a mail sink
 (so the emailed code can be read back) and fake AI. Every step saves a screenshot to
 `reports/e2e/<case id>/<nn>-<step>.png`, and axe-core scans each new page for accessibility problems.
 
@@ -3017,9 +4092,9 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 
 #### `tests/e2e/test_ads.py`
 
-**What it checks:** In a real Chrome: the first ad, editing on the ad, verify then approve then download, an edit cancels approval, and a price change is found by the checks.
+**What it checks:** In a real Chrome: the first ad, editing on the ad, verify then approve then download, an edit cancels approval, a price change is found by the checks, and a Bangla ad has readable Bangla on its picture (needs Tesseract with its Bangla data).
 
-**Tests:** 5 test functions, 5 runs with parameters. **Case IDs:** E2E-AD-001, E2E-AD-002, E2E-AD-003, E2E-AD-004, E2E-AD-005, REG-016.
+**Tests:** 6 test functions, 6 runs with parameters. **Case IDs:** E2E-AD-001, E2E-AD-002, E2E-AD-003, E2E-AD-004, E2E-AD-005, E2E-AD-006, REG-016.
 
 **Run it by hand:**
 
@@ -3036,6 +4111,7 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 - `test_verify_approve_download`: Verify approve download (E2E-AD-003)
 - `test_edit_cancels_approval`: Edit cancels approval (E2E-AD-004)
 - `test_a_price_change_is_found_by_the_checks`: A price change is found by the checks (E2E-AD-005, REG-016)
+- `test_a_bangla_ad_has_readable_bangla_on_the_picture`: A Bangla ad has readable Bangla on the picture (E2E-AD-006)
 
 </details>
 
@@ -3062,6 +4138,55 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 - `test_password_reset`: Password reset (E2E-AUTH-006)
 
 </details>
+
+#### `tests/e2e/test_ad_page.py`
+
+**What it checks:** Approve, download and share from the gallery; an edit and going back need a new approval.
+
+**Tests:** 2 test functions. **Case IDs:** E2E-AD-009.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_ad_page.py -v   # stack must answer at http://localhost:8001
+```
+
+<details><summary>Every test in this file</summary>
+
+- test_approve_download_and_share_from_the_gallery
+- test_an_edit_and_going_back_both_need_a_new_approval
+
+</details>
+
+#### `tests/e2e/test_mobile.py`
+
+**What it checks:** The whole journey at 390x844: every control reachable, no sideways scroll.
+
+**Tests:** 1 test functions. **Case IDs:** E2E-MOB-001.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_mobile.py -v   # stack must answer at http://localhost:8001
+```
+
+<details><summary>Every test in this file</summary>
+
+- test_the_whole_journey_on_a_phone
+
+</details>
+
+#### `tests/e2e/test_catalogue.py`
+
+**What it checks:** A brand and a product are made with a picture, renamed, archived and restored on their own pages, on a computer and a phone.
+
+**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** E2E-CAT-001.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_catalogue.py -v                    # stack must answer at http://localhost:8001
+```
 
 #### `tests/e2e/test_i18n.py`
 
@@ -3124,6 +4249,18 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 
 </details>
 
+#### `tests/e2e/test_session.py`
+
+**What it checks:** When the session has ended, a page asks to sign in and opens again afterwards.
+
+**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** none (E2E-AUTH-007 is proposed).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_session.py -v                    # stack must answer at http://localhost:8001
+```
+
 #### `tests/e2e/test_smoke.py`
 
 **What it checks:** After a deploy, against the live site: sign in with the smoke account and see the pages work. Needs SMOKE_EMAIL and SMOKE_PASSWORD.
@@ -3155,7 +4292,7 @@ Run it by hand:
 
 ```bash
 make run                                   # API at http://localhost:8000, in another terminal
-cd web && npm run test:api                 # whole collection; reports in reports/newman/index.html
+cd web && npm run test:api -- --env-var mail_url=   # whole collection without PM-AUTH-004, which needs the stack at :8001
 cd web && npx newman run ../tests/postman/AdBanao.postman_collection.json \
   -e ../tests/postman/local.postman_environment.json --folder Ads      # one folder
 ```
@@ -3174,6 +4311,10 @@ smoke_password=...` (the smoke account lives only in your environment, never in 
 | PM-AUTH-003 Sign in wrong password | `POST /api/v1/auth/login` | status 401; schema ErrorBody; body has no stack trace or SQL |
 | PM-AUTH-005 Sign out | `POST /api/v1/auth/logout` | status 204 |
 | PM-AUTH-005 Me after sign out | `GET /api/v1/users/me` | status 401; schema ErrorBody |
+| Setup: start a sign-up that emails a code (Auth) | `POST /api/v1/auth/signup` at `mail_url` | status 202 |
+| PM-AUTH-004 Read the emailed code | `GET /test/mail/latest` at `mail_url` | status 200; the email holds a 6-digit code |
+| PM-AUTH-004 Verify email | `POST /api/v1/auth/signup/verify` at `mail_url` | the code is accepted (201); schema UserRead |
+| PM-AUTH-004 Me after verifying | `GET /api/v1/users/me` at `mail_url` | status 200; verified true; email equals variable |
 
 #### Folder "Email policy"
 
@@ -3266,8 +4407,6 @@ demo users on a running API.
 | `scripts/e2e_admin.py` | The admin console against a running API: secret-word sign-in, overview, users, suspend one throw-away user | start the API with `ADMIN_EMAILS=admin@demo.adbanao.test=banao-demo-secret`, run `python scripts/seed_demo.py`, then `python scripts/e2e_admin.py http://localhost:8000` | `make verify-e2e` |
 | `scripts/seed_demo.py` | The demo accounts can be created, and a second run changes nothing | `python scripts/seed_demo.py http://localhost:8000` (twice) | `make verify-e2e` |
 | `scripts/page_shots.py` | Opens every React page at several window sizes as the demo users: fits the window, no script errors; saves a picture of each | `make page-shots` (admin pages need `SHOTS_ADMIN_EMAIL`, `SHOTS_ADMIN_PASSWORD`, `SHOTS_ADMIN_SECRET`) | `page-shots` |
-| `scripts/selenium_auth.py` | The real sign-up, sign-in and sign-out screens in Chrome | `python scripts/selenium_auth.py http://localhost:8000 --show` | older check, kept for demos |
-| `scripts/e2e_ad.py` | The core feature in a real browser: make an ad, edit the headline on the page, see it saved, download the PNG | `python scripts/e2e_ad.py http://localhost:8000` (needs Playwright) | older check, kept for demos |
 | `scripts/ai_smoke.py` | The deployed site writes ad text with AI, not the basic template | `python scripts/ai_smoke.py https://adbanao.onrender.com <email>` (asks for the password) | by hand after a deploy |
 | `scripts/big_photo_check.py` | A 16-megapixel phone photo does not crash the server: upload, make an ad, edit it 5 times; watch Render's memory graph (goal under 450 MB) | `python scripts/big_photo_check.py https://adbanao.onrender.com <email>` | by hand after a deploy |
 | `scripts/image_runtime_check.py` | The API Docker image with production settings against a throw-away PostgreSQL: migrations, pages, health, request ids, not root, demo accounts, uploads, unsafe settings refused | `make image-check` (Docker) | `backend-ci` docker-image |

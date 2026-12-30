@@ -26,12 +26,12 @@ person approves the ad before it can be downloaded. Everything runs on free tier
 | --- | --- |
 | Accounts | Sign up with email and password, email verification by code, profile with photo, change password |
 | Brands and products | Create, edit, archive and restore; logo and product photo upload with content checks |
-| Ad words | Written by Gemini or Groq from the entered facts only, checked by the fact checker; labelled basic text when no AI is available |
+| Ad words | Written by Gemini, Groq, OpenRouter or Cloudflare from the entered facts only, checked by the fact checker; labelled basic text when no AI is available |
 | Ad image | Server-rendered in four sizes (Facebook post, Instagram square, story, banner) and five colour templates; the user can move and resize the parts |
 | AI background | Optional painted backdrop (Cloudflare FLUX), off until its key is set, limited per person per day |
 | Checks | Price, claims, brand and photo integrity, each with a reason. Reading the words back out of the image (OCR) is not built |
 | Approval and download | A person approves; download is refused unless the approval matches the current content |
-| Safety | Rude-word filter on names, descriptions and ad text; uploaded photos checked by Gemini vision when a key is set |
+| Safety | Rude-word filter on names, descriptions and ad text; uploaded photos checked by a vision model (Cloudflare or Gemini) when a key is set |
 | Admin | Separate sign-in with a secret word, user list, suspend, roles, activity log, CSV export |
 
 What is planned, in order, is the task ledger (`docs/agent/TASKS.md`, kept with the agent files). The old 37-goal
@@ -99,7 +99,7 @@ The evaluation plan (30 to 50 test ads with injected errors, reporting catches, 
 | --- | --- |
 | Free AI services change limits, models or terms | Provider interface, model names as settings, fallback chain, basic text |
 | Bangla quality in free AI writing | Label results honestly, bundle Bangla fonts, review sample ads by hand |
-| Pillow shapes Bangla wrongly without the Raqm layout engine | Raqm check and golden images (task P5-05) |
+| Pillow shapes Bangla wrongly without the Raqm layout engine | Raqm check in `/health/ready`, golden images and reading the words back (P5-03) |
 | Free hosting sleeps, first request is slow | Waking-up message, health ping |
 | People read "verified" as a guarantee | Wording "no issues detected", approval always by a person |
 | Uploaded images the user does not own | Planned: ownership confirmation, terms, restricted-product warning |

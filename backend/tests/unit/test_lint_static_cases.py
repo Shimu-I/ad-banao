@@ -18,6 +18,7 @@ BARE_BROAD_EXCEPT = re.compile(r"except Exception:\s*$|except:\s*$")
 ALLOWED_HOSTS = {
     "generativelanguage.googleapis.com",  # Gemini text and photo check
     "api.groq.com",
+    "openrouter.ai",  # free models for ad text
     "api.cloudflare.com",  # FLUX backgrounds
     "api.mailjet.com",
     "api.brevo.com",

@@ -26,7 +26,7 @@ def test_admin_suspends_a_user_and_exports_the_list(driver, base_url, stack, ste
     admin.wait().until(lambda d: admin.status_of(target.email) == "false")
     refused = target.get("/users/me")
     assert refused.status_code == 403
-    assert "suspended" in refused.json()["detail"].lower()
+    assert "suspended" in refused.json()["error"]["message"].lower()
 
     admin.export_users()
     files = WebDriverWait(driver, 30, poll_frequency=0.3).until(

@@ -8,6 +8,7 @@ import pytest
 from PIL import Image
 
 from app.db.models import Ad, Product
+from tests.support.plugin import use_ai_providers
 
 PRODUCTS = "/api/v1/products"
 ADS = "/api/v1/ads"
@@ -43,7 +44,7 @@ def test_a_product_without_a_photo_gets_no_ad(user_a):
     response = user_a.client.post(f"{PRODUCTS}/{bare['id']}/ads", json={})
 
     assert response.status_code == 422
-    assert "missing_image" in str(response.json()["detail"])
+    assert "missing_image" in str(response.json()["error"]["details"])
 
 
 @pytest.mark.tc("API-AD-003")
@@ -51,7 +52,7 @@ def test_an_unknown_size_is_refused_naming_the_valid_ones(user_a):
     response = user_a.client.post(f"{PRODUCTS}/{user_a.product['id']}/ads", json={"size": "tiktok"})
 
     assert response.status_code == 422
-    assert "fb" in str(response.json()["detail"])
+    assert "fb" in str(response.json()["error"]["message"])
 
 
 @pytest.mark.tc("API-AD-004")
@@ -90,7 +91,7 @@ def test_a_layout_edit_is_kept_and_changes_the_picture(user_a):
 
 
 @pytest.mark.tc("API-AD-007")
-def test_rewrite_with_ai_replaces_the_field(user_a, monkeypatch, scripted_ai):
+def test_rewrite_with_ai_replaces_the_field(user_a, monkeypatch, scripted_ai, api_app):
     ad = _ad(user_a)
     reply = {
         "headline": "Cook with Mustard Oil",
@@ -99,7 +100,7 @@ def test_rewrite_with_ai_replaces_the_field(user_a, monkeypatch, scripted_ai):
         "cta": "Shop now",
     }
     ai = scripted_ai(json.dumps(reply))
-    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [ai])
+    use_ai_providers(api_app, monkeypatch, [ai])
 
     response = user_a.client.post(f"{ADS}/{ad['id']}/rewrite", json={"field": "headline"})
 
@@ -130,13 +131,13 @@ def test_the_ad_list_pages_newest_first(user_a, db_session, model_factories):
         )
 
     page_one = user_a.client.get(ADS, params={"limit": 50})
-    page_two = user_a.client.get(ADS, params={"limit": 50, "offset": 50})
+    page_two = user_a.client.get(ADS, params={"limit": 50, "cursor": page_one.json()["next_cursor"]})
 
-    assert len(page_one.json()) == 50
-    assert len(page_two.json()) == 10
-    stamps = [ad["created_at"] for ad in page_one.json() + page_two.json()]
+    assert len(page_one.json()["items"]) == 50
+    assert len(page_two.json()["items"]) == 10
+    stamps = [ad["created_at"] for ad in page_one.json()["items"] + page_two.json()["items"]]
     assert stamps == sorted(stamps, reverse=True)
-    assert page_two.json()[-1]["id"] == first.id
+    assert page_two.json()["items"][-1]["id"] == first.id
 
 
 @pytest.mark.tc("API-VER-001")
@@ -186,7 +187,7 @@ def test_approval_needs_a_current_verified_report(user_a):
     later = user_a.client.post(f"{ADS}/{ad['id']}/approve")
 
     assert early.status_code == 409
-    assert early.json()["code"] == "not_verified"
+    assert early.json()["error"]["code"] == "not_verified"
     assert later.status_code == 200
     assert later.json()["approved"] is True
 
@@ -201,7 +202,31 @@ def test_download_waits_for_approval(user_a):
     later = user_a.client.get(f"{ADS}/{ad['id']}/download")
 
     assert early.status_code == 409
-    assert early.json()["code"] == "not_approved"
+    assert early.json()["error"]["code"] == "not_approved"
     assert later.status_code == 200
     assert "attachment" in later.headers["content-disposition"]
     assert later.headers["content-type"] == "image/png"
+
+
+@pytest.mark.tc("UT-VER-003")
+def test_an_ad_whose_photo_cannot_be_read_fails_the_check_and_cannot_be_approved(user_a, api_app, db_session):
+    ad = _ad(user_a)
+    assert _verified(user_a, ad)["result"] == "verified"
+    assert user_a.client.post(f"{ADS}/{ad['id']}/approve").status_code == 200
+    storage = api_app.state.resources.storage
+    key = db_session.get(Product, user_a.product["id"]).image_path
+    whole = storage.get(key)
+    storage.put(key, whole[: len(whole) // 2])  # the stored file was damaged
+    try:
+        report = _verified(user_a, ad)
+        approval = user_a.client.post(f"{ADS}/{ad['id']}/approve")
+        download = user_a.client.get(f"{ADS}/{ad['id']}/download")
+    finally:
+        storage.put(key, whole)
+
+    photo = next(check for check in report["checks"] if check["module"] == "integrity")
+    assert report["result"] == "issue_found"
+    assert (photo["severity"], photo["message"]) == ("critical", "The product photo could not be read.")
+    assert user_a.client.get(f"{ADS}/{ad['id']}").json()["status"] == "needs_fix"
+    assert approval.status_code == 409
+    assert download.status_code == 409  # the earlier approval is taken back too

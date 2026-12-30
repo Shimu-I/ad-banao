@@ -1,23 +1,27 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import "./i18n";
+import "@/shared/i18n";
 import "./styles.css";
-import { installCsrf } from "./lib/csrf";
-import { installNavigation } from "./lib/prefetch";
-import { router } from "./router";
+import { installNavigation } from "@/app/navigation";
+import { AppProviders } from "@/app/providers";
+import { router } from "@/app/router";
+import { installSessionWatch } from "@/features/auth";
+import { installCsrf } from "@/shared/api/csrf";
 
 installCsrf(); // every request that changes something sends the CSRF token (P2-12)
+// When a session ends, the guard of the open page runs again: a page that needs one makes way for the sign-in page.
+installSessionWatch(() => void router.invalidate());
 installNavigation(router);
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } });
+const container = document.getElementById("root");
+if (!container) throw new Error("index.html has no #root element");
 
-createRoot(document.getElementById("root")!).render(
+createRoot(container).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
+    <AppProviders>
       <RouterProvider router={router} />
-    </QueryClientProvider>
+    </AppProviders>
   </StrictMode>,
 );

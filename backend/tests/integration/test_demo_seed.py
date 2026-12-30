@@ -30,6 +30,7 @@ def _count(db, model):
     return db.scalar(select(func.count()).select_from(model))
 
 
+@pytest.mark.tc("IT-DEMO-001")
 def test_creates_three_users_and_a_suspended_user_but_no_admin(db):
     assert seed_demo(db) == 4
     assert _count(db, models.User) == 4
@@ -43,17 +44,19 @@ def test_creates_three_users_and_a_suspended_user_but_no_admin(db):
     assert verify_password(DEMO_PASSWORD, rina.password_hash)
 
 
+@pytest.mark.tc("IT-DEMO-001")
 def test_running_it_again_adds_nothing(db):
     seed_demo(db)
-    users, events_n = _count(db, models.User), _count(db, models.ActivityEvent)
+    users, events_n = _count(db, models.User), _count(db, models.AuditEvent)
     assert seed_demo(db) == 0
     assert _count(db, models.User) == users
-    assert _count(db, models.ActivityEvent) == events_n
+    assert _count(db, models.AuditEvent) == events_n
 
 
+@pytest.mark.tc("IT-DEMO-001")
 def test_there_is_history_to_show(db):
     seed_demo(db)
-    kinds = set(db.scalars(select(models.ActivityEvent.event_type)))
+    kinds = set(db.scalars(select(models.AuditEvent.action)))
     for needed in (
         events.SIGNUP,
         events.LOGIN,
@@ -66,11 +69,12 @@ def test_there_is_history_to_show(db):
         events.ADMIN_SUSPENDED,
     ):
         assert needed in kinds, needed
-    oldest = db.scalar(select(func.min(models.ActivityEvent.created_at)))
-    newest = db.scalar(select(func.max(models.ActivityEvent.created_at)))
+    oldest = db.scalar(select(func.min(models.AuditEvent.occurred_at)))
+    newest = db.scalar(select(func.max(models.AuditEvent.occurred_at)))
     assert (newest - oldest).days >= 7  # spread over days, not all at one moment
 
 
+@pytest.mark.tc("IT-DEMO-001")
 def test_an_existing_account_is_left_alone(db):
     seed_demo(db)
     rina = db.scalar(select(models.User).where(models.User.email == "rina@demo.adbanao.test"))
@@ -81,6 +85,7 @@ def test_an_existing_account_is_left_alone(db):
     assert rina.display_name == "Changed by someone"
 
 
+@pytest.mark.tc("IT-DEMO-001")
 def test_an_old_public_demo_admin_is_switched_off(db):
     from app.domain.security import hash_password
 

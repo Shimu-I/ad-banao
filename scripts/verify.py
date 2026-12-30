@@ -484,6 +484,8 @@ def _docker_ready() -> bool:
 class E2eStacks:
     """The two stacks the e2e stage needs: Newman's at base_url and Selenium's (mail sink) at selenium_url.
 
+    Newman also confirms an email address at selenium_url (PM-AUTH-004).
+
     Stacks that already answer are used as they are. Otherwise compose.test.yml when Docker runs, else throw-away local
     APIs (SQLite, fake AI). Only what this object started is stopped.
     """
@@ -560,7 +562,7 @@ def _tool(name: str) -> str:
 
 
 def static_steps(context: Context) -> list[Step]:
-    """Format, lint, types, import contracts and `TODO` tags for Python and the web app."""
+    """Format, lint, types, import contracts, `TODO` tags and the generated docs for Python and the web app."""
     python = sys.executable
     web = context.web
     return [
@@ -573,10 +575,17 @@ def static_steps(context: Context) -> list[Step]:
         Step("mypy", [python, "-m", "mypy"], "LINT-PY-003"),
         Step("import contracts", [_tool("lint-imports")], "LINT-PY-004", env={"PYTHONPATH": "backend"}),
         Step("todo tags", [python, "scripts/check_todos.py"], "LINT-ALL-007"),
+        Step("data model document", [python, "scripts/erd.py", "--check"]),
         Step("web typecheck", ["npx", "--no-install", "tsc", "--noEmit", "--pretty", "false"], "LINT-WEB-008", cwd=web),
         Step(
             "web lint",
             ["npx", "--no-install", "oxlint", "--deny-warnings", "--format", "unix", "src"],
+            "LINT-WEB-009",
+            cwd=web,
+        ),
+        Step(
+            "web eslint",
+            ["npx", "--no-install", "eslint", "--max-warnings", "0", "--format", "./eslint-lines.js", "src"],
             "LINT-WEB-009",
             cwd=web,
         ),
@@ -652,12 +661,14 @@ def stage_steps(stage: str, context: Context) -> list[Step]:
             Step("traceability", [python, "scripts/traceability.py"], "LINT-ALL-018"),
         ]
     if stage == "e2e":
+        newman_urls = ["--env-var", f"base_url={context.base_url}", "--env-var", f"mail_url={context.selenium_url}"]
+        axe = context.web / "node_modules" / "axe-core" / "axe.min.js"
         selenium = ["tests/e2e", "--base-url", context.selenium_url, "--alluredir", "reports/allure-results",
-                    "--axe-js", str(context.web / "node_modules" / "axe-core" / "axe.min.js")]  # fmt: skip
+                    "--a11y-gate", "--axe-js", str(axe)]  # fmt: skip
         return [
             Step(
                 "newman",
-                ["npm", "run", "-s", "test:api", "--", "--env-var", f"base_url={context.base_url}"],
+                ["npm", "run", "-s", "test:api", "--", *newman_urls],
                 cwd=context.web,
                 junit=reports / "newman" / "junit.xml",
             ),

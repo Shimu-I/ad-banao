@@ -4,15 +4,15 @@
 #   docker compose -f compose.test.yml up -d --wait --build
 #   docker compose -f compose.test.yml down -v
 #
-# The API serves the built web app at /next/ itself (backend/Dockerfile builds it), so the pages and the API share one
+# The API serves the built web app itself (backend/Dockerfile builds it), so the pages and the API share one
 # address and the sign-in cookie works: there is no separate web container.
 #
 # Two API services, each on its own database in one PostgreSQL (REG-023: on a shared database the e2e admin Newman signs
 # up without email confirmation already exists when Selenium runs, so no code email is sent):
-#   api       :8000  email off, the admin by ADMIN_EMAILS (PM-ADMIN-001). Newman runs here: the collection confirms email only from PM-AUTH-004 (P3); then it
-#                    moves to api-mail and this service goes.
+#   api       :8000  email off, the admin by ADMIN_EMAILS (PM-ADMIN-001). Newman runs here: a sign-up answers 201 at once
+#                    (PM-AUTH-001) only while email is off. PM-AUTH-004 alone runs at api-mail.
 #   api-mail  :8001  APP_ENV=test with a mail sink (GET /test/mail/latest) and the same admin. Selenium
-#                    runs here. DNS_FAKE and OAUTH_FAKE_IDP join when the app has DNS checks and Google sign-in (P3).
+#                    runs here. DNS_FAKE and OAUTH_FAKE_IDP join when the app has DNS checks (P3) and Google sign-in (P8-19).
 # Values here are for this throw-away stack only; none of them is a secret.
 
 # Its own project name, so `docker compose up db` (compose.yml, the dev database) never replaces this stack's db.
@@ -30,6 +30,7 @@ x-api: &api
     GEMINI_API_KEY: ""
     GROQ_API_KEY: ""
     LOG_JSON: "false"
+    APP_RATE_LIMITS: "false"  # the suites sign up dozens of users from one address
     # The e2e admin (Selenium, Newman) and the demo admin (scripts/e2e_admin.py); development and test only.
     ADMIN_EMAILS: e2e-admin@adbanao.test=e2e-secret-word,admin@demo.adbanao.test=banao-demo-secret
 

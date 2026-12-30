@@ -9,6 +9,8 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
+from app.domain.catalog import Currency
+
 
 class NormalizationError(ValueError):
     """The input cannot be understood without guessing."""
@@ -41,11 +43,11 @@ _THOUSAND = 1000  # g per kg, ml per l, mg per g
 
 # Patterns run on lower-cased text. Alphabetic codes must not sit inside a longer word.
 _CURRENCY_PATTERNS = (
-    ("BDT", re.compile(r"৳|টাকা|(?<![a-z])(?:bdt|tk|taka)(?![a-z])\.?")),
-    ("USD", re.compile(r"us\s*\$|\$|(?<![a-z])usd(?![a-z])")),
-    ("EUR", re.compile(r"€|(?<![a-z])eur(?![a-z])")),
-    ("GBP", re.compile(r"£|(?<![a-z])gbp(?![a-z])")),
-    ("INR", re.compile(r"₹|(?<![a-z])inr(?![a-z])")),
+    (Currency.BDT, re.compile(r"৳|টাকা|(?<![a-z])(?:bdt|tk|taka)(?![a-z])\.?")),
+    (Currency.USD, re.compile(r"us\s*\$|\$|(?<![a-z])usd(?![a-z])")),
+    (Currency.EUR, re.compile(r"€|(?<![a-z])eur(?![a-z])")),
+    (Currency.GBP, re.compile(r"£|(?<![a-z])gbp(?![a-z])")),
+    (Currency.INR, re.compile(r"₹|(?<![a-z])inr(?![a-z])")),
 )
 
 _PREFIX_QUALIFIERS = (
@@ -234,10 +236,12 @@ def price_pair_problem(price: Decimal | None, original: Decimal | None) -> str |
         original: The price before the discount, if known.
 
     Returns:
-        The reason from check_discount, or None when either price is missing or the pair is consistent.
+        The reason from check_discount, or None when either price is missing or the original is the higher one.
     """
     if price is None or original is None:
         return None
+    if price == original:
+        return "the original price must be higher than the sale price"
     check = check_discount(original, price)
     return None if check.consistent else check.reason
 
@@ -341,3 +345,32 @@ def units_equal(a: str, b: str) -> bool:
     """True when two unit strings describe the same amount, e.g. "500g" and "0.5kg"."""
     first, second = parse_unit(a), parse_unit(b)
     return first.dimension == second.dimension and first.quantity == second.quantity
+
+
+_PHONE_PUNCTUATION = re.compile(r"[\s().\-\u2010-\u2015\u200b-\u200f\u202a-\u202e\u2060]")
+_E164 = re.compile(r"\+[1-9][0-9]{7,14}")
+_BANGLADESH_MOBILE = re.compile(r"(?:\+?8800?|0)(1[3-9][0-9]{8})")
+_BANGLADESH_MOBILE_START = re.compile(r"\+8800?1")
+
+
+def parse_whatsapp(value: str) -> str:
+    """Return a WhatsApp number in the international form E.164, such as "+8801711223344".
+
+    A mobile number of Bangladesh may come without its country code; any other number needs one.
+
+    Args:
+        value: The number as typed: Bangla digits, spaces, hyphens, dots and brackets are fine.
+
+    Raises:
+        NormalizationError: It is no complete number, or its country is not clear.
+    """
+    number = _PHONE_PUNCTUATION.sub("", value.translate(_BANGLA_DIGITS))
+    if number.startswith("00"):
+        number = "+" + number[2:]
+    if match := _BANGLADESH_MOBILE.fullmatch(number):
+        return "+880" + match.group(1)
+    if not _E164.fullmatch(number) or _BANGLADESH_MOBILE_START.match(number):
+        raise NormalizationError(
+            "Write the whole WhatsApp number, such as 01711-223344, or with + and the country code for another country."
+        )
+    return number

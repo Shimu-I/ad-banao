@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import re
 import secrets
+from collections.abc import Set as AbstractSet
 
 _N, _R, _P = 2**14, 8, 1
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$")  # domain labels split on dots: linear time
@@ -29,19 +30,29 @@ def is_valid_email(email: str) -> bool:
     return len(email) <= EMAIL_MAX and bool(_EMAIL.match(email))
 
 
-def password_problem(password: str, email: str = "") -> str | None:
-    """Return a plain-language reason the password is not acceptable, or None."""
-    if len(password) < PASSWORD_MIN:
-        return f"Password must be at least {PASSWORD_MIN} characters."
-    if len(password) > PASSWORD_MAX:
-        return f"Password must be at most {PASSWORD_MAX} characters."
-    if email and password.lower() == email.lower():
-        return "Password must not be the same as your email."
-    if password.isdigit():
-        return "Password is only numbers, which is easy to guess. Add some letters."
-    if len(set(password)) < _PASSWORD_MIN_DISTINCT:
-        return "Password repeats too few characters to be safe. Mix letters and numbers."
-    return None
+def password_problem(password: str, email: str = "", common: AbstractSet[str] = frozenset()) -> str | None:
+    """Return a plain-language reason the password is not acceptable, or None.
+
+    Args:
+        password: The password a person chose.
+        email: Their address, which must not be the password.
+        common: Well-known passwords in lower case; capital letters do not make one of them safe.
+    """
+    rules = (
+        (len(password) < PASSWORD_MIN, f"Password must be at least {PASSWORD_MIN} characters."),
+        (len(password) > PASSWORD_MAX, f"Password must be at most {PASSWORD_MAX} characters."),
+        (bool(email) and password.lower() == email.lower(), "Password must not be the same as your email."),
+        (password.isdigit(), "Password is only numbers, which is easy to guess. Add some letters."),
+        (
+            len(set(password)) < _PASSWORD_MIN_DISTINCT,
+            "Password repeats too few characters to be safe. Mix letters and numbers.",
+        ),
+        (
+            password.lower() in common,
+            "This is one of the most common passwords, so it is easy to guess. Choose a different one.",
+        ),
+    )
+    return next((problem for broken, problem in rules if broken), None)
 
 
 def _b64(raw: bytes) -> str:

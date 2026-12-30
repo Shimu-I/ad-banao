@@ -1,6 +1,6 @@
 """Selenium 4 end-to-end tests (docs/testing/e2e-selenium.md).
 
-Run against a stack that is already up: the API serving the built web app at /next/, with APP_ENV=test, a mail sink
+Run against a stack that is already up: the API serving the built web app at /, with APP_ENV=test, a mail sink
 and fake AI (compose.test.yml's `api-mail` service on :8001, or the throw-away one `make verify-e2e` starts):
 
     pytest tests/e2e                                              # headless desktop Chrome, http://localhost:8001

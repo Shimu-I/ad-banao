@@ -63,6 +63,11 @@ def _step(name, code, **extra):
             "src/b.tsx:4",
             "Unexpected console",
         ),
+        (
+            "src/app/c.tsx:9:3: Unexpected any. [Error/@typescript-eslint/no-explicit-any]",
+            "src/app/c.tsx:9",
+            "Unexpected any",
+        ),
         ("Would reformat: scripts/verify.py", "scripts/verify.py", "would reformat"),
         (
             "Checking formatting...\n[warn] src/api/client.ts\n"

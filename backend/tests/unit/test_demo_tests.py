@@ -4,6 +4,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[3]
 spec = importlib.util.spec_from_file_location("demo_tests", ROOT / "scripts" / "demo_tests.py")
 demo = importlib.util.module_from_spec(spec)
@@ -18,6 +20,7 @@ JUNIT = """<?xml version="1.0" encoding="utf-8"?>
 </testsuite></testsuites>"""
 
 
+@pytest.mark.tc("LINT-ALL-025")
 def test_junit_counts(tmp_path):
     path = tmp_path / "r.xml"
     path.write_text(JUNIT, encoding="utf-8")
@@ -26,10 +29,12 @@ def test_junit_counts(tmp_path):
     assert counts.failures == ["a.bad: assert 1 == 2"]
 
 
+@pytest.mark.tc("LINT-ALL-025")
 def test_missing_junit_means_not_run(tmp_path):
     assert demo.junit_counts(tmp_path / "none.xml") is None
 
 
+@pytest.mark.tc("LINT-ALL-025")
 def test_index_links_every_report_with_commit_and_date(tmp_path):
     (tmp_path / "junit").mkdir()
     (tmp_path / "junit" / "unit.xml").write_text(JUNIT, encoding="utf-8")
@@ -48,6 +53,7 @@ def test_index_links_every_report_with_commit_and_date(tmp_path):
     assert "<script" not in html  # a static page that opens offline
 
 
+@pytest.mark.tc("LINT-ALL-025")
 def test_summary_lists_suites_and_first_failures(tmp_path):
     (tmp_path / "junit").mkdir()
     (tmp_path / "junit" / "unit.xml").write_text(JUNIT, encoding="utf-8")
@@ -57,12 +63,14 @@ def test_summary_lists_suites_and_first_failures(tmp_path):
     assert len(text.splitlines()) < 40
 
 
+@pytest.mark.tc("LINT-ALL-025")
 def test_index_without_a_sonar_scan_says_how_to_run_one(tmp_path):
     html = demo.build_index(tmp_path, commit="abc1234", dirty=False, when="2026-12-17 10:00")
     assert "<h2>SonarQube</h2>" in html
     assert "make sonar" in html
 
 
+@pytest.mark.tc("LINT-ALL-025")
 def test_index_shows_the_last_sonar_scan(tmp_path):
     (tmp_path / "sonar").mkdir()
     summary = {

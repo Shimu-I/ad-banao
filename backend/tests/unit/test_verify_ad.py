@@ -57,6 +57,7 @@ def test_a_changed_price_is_an_issue():
     assert _by(out, "price")[0].evidence["price"] == {"on_ad": "৳250", "product": "৳285"}
 
 
+@pytest.mark.tc("UT-VER-005")
 def test_an_invented_number_or_claim_in_the_words_is_an_issue():
     out = verify_ad(_scene(headline="Best oil, 50% off"), _product(), BRAND, photo_is_stored=True)
     found = {o.evidence.get("found") for o in _by(out, "claims")}
@@ -65,6 +66,7 @@ def test_an_invented_number_or_claim_in_the_words_is_an_issue():
     assert overall(out) == ISSUE
 
 
+@pytest.mark.tc("UT-VER-005")
 def test_a_claim_the_user_allowed_is_fine():
     out = verify_ad(
         _scene(tagline="Certified organic"), _product(allowed_claims=["Certified organic"]), BRAND, photo_is_stored=True

@@ -4,10 +4,7 @@ import { describe, expect, it } from "vitest";
 // so a warning box or a list of saved ads that uses one of them vanishes a moment after it appears.
 const HIDDEN_BY_AD_BLOCKERS = ["ad-box", "ad-body", "ad-card", "ad-grid"];
 
-const sources = import.meta.glob("./**/*.{tsx,css}", { query: "?raw", import: "default", eager: true }) as Record<
-  string,
-  string
->;
+const sources = import.meta.glob<string>("./**/*.{tsx,css}", { query: "?raw", import: "default", eager: true });
 
 describe("ad blocker safety", () => {
   it("[UT-WEB-003] uses no class or id that ad blockers hide", () => {

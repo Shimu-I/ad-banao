@@ -8,7 +8,7 @@ abbreviations except id, url, api, ai, db).
 | Term | Meaning |
 | --- | --- |
 | Seller | The person who makes ads for their own products (the main user) |
-| Brand | A seller's brand: name, colours, fonts, logo, tone notes. Owned by one user |
+| Brand | A seller's brand: name, logo, colours and profile. Owned by one user |
 | Product | One product of a brand, with its facts and its original photo |
 | Facts | What the seller entered about a product: name, price, original price, unit, key features, specs, allowed claims. The only source AI text may use |
 | Original photo | The uploaded product photo, kept byte for byte and identified by its SHA-256. Never changed by AI |
@@ -33,11 +33,28 @@ abbreviations except id, url, api, ai, db).
 | Check | One verification of one aspect of an ad (`price`, `claims`, `brand`, `integrity`; `ocr` and `quality` reserved) |
 | Result | The outcome of a check: `verified`, `issue_found` or `cannot_verify` ("not enough evidence"). An empty run is never `verified` |
 | Severity | How serious an issue is: `critical`, `warning`, `suggestion` |
-| Verification report | One run of all checks on one content hash |
-| Content hash | SHA-256 of an ad's scene and render. Changes on any edit |
-| Approval | A person's decision that one exact ad content may be published. Valid only while the content hash matches |
-| Ad status | `draft`, `needs_fix`, `verified`, `approved` |
-| Ad version | (Planned, P3-07) an immutable snapshot of an ad; approval will belong to one version |
+| Check run | One run of all checks on one ad version; each finding names the check rule it comes from |
+| Check rule | One thing an ad is checked for, with a code such as `price_matches` |
+| Content hash | SHA-256 of a version's scene and render |
+| Approval | A person's decision that one ad version may be published. The next edit makes a version without one |
+| Ad status | `draft`, `needs_fix`, `verified`, `approved`; follows from the current version's approval and latest check run |
+| Ad version | An immutable snapshot of an ad: scene, picture, post texts. Every edit adds one; an approval belongs to one |
+| Playbook | The versioned file of marketing and design options that ads are planned from |
+| Audience | A seller's own group of buyers: age, gender focus, place, language, reading level, spending, interests |
+| Segment | One of the playbook's ready-made groups of buyers |
+| Brief | What an ad for a product should do (goal) and for whom (a segment or an audience), with offer, occasion, language and format |
+| Draft of a brief | The brief form filled in from the seller's own words; it is not stored |
+| Segment | A group of buyers in the playbook, such as family shoppers. It steers look and tone |
+| Goal | What an ad has to achieve, such as "sell now" or "get messages" |
+| Archetype | A tested arrangement of an ad's pieces, with a layout for every size |
+| Slot | The place of one piece in a layout: photo, logo, badge, headline, tagline, price, button, contact |
+| Look | An overall style with its own colours and font pairs, such as "clean and minimal" |
+| Occasion | A festival or season with its colours, such as Eid |
+| Brand profile | What a brand stands for (vision), its traits, style, font pair, words to use and to avoid, and its contact |
+| Trait | One of eight words for a brand's character, such as "premium"; a brand has up to three |
+| Swatch | One colour a palette is made from, as #rrggbb. A brand's swatches are its first five colours |
+| Palette | The colours of an ad by role: background, surface, text, accent and on-accent (words on the accent) |
+| Type pair | The fonts of the headline and of the other text, in Latin and Bangla letters |
 
 ## People and access
 
@@ -48,7 +65,8 @@ abbreviations except id, url, api, ai, db).
 | Secret word | A second password only admins have, set on the server |
 | Session | One sign-in, held in the `adbanao_session` cookie |
 | Activity event | A logged action: who did what to whom, when |
-| Workspace | (Planned, P3-03) the tenant that owns business data; every query is scoped by `workspace_id` |
+| Workspace | The tenant that owns brands, products and ads; every query on them is scoped by `workspace_id`. Everybody has their own |
+| Member | A person in a workspace, as `owner` or `editor` (may change its content) or `viewer` (may only look) |
 
 ## Engineering
 
@@ -56,7 +74,7 @@ abbreviations except id, url, api, ai, db).
 | --- | --- |
 | Provider | An adapter to an outside service (LLM, vision, image, mail, storage) behind an interface |
 | Fallback | The non-AI path every AI step has, so the app works with no keys |
-| Job | (Planned, P2-08) long work, such as an AI call, run by a worker from a Postgres queue |
+| Job | Long work, such as an AI call, run by a worker from a Postgres queue |
 | Invariant | A promise that holds in every version (see [01-product.md](01-product.md#the-promises-invariants)) |
 | ADR | Architecture decision record: a short note on why a choice was made ([adr/](adr/README.md)) |
 | Task | One row of the task ledger, id `P<phase>-<nn>` |

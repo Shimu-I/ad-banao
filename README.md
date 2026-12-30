@@ -25,7 +25,7 @@ AdBanao tries to reduce this work and these mistakes. It writes text only from t
 - **One form for everything:** product name, price, currency, key features, photo, brand name, colours and logo.
 - **Image ads in four sizes:** Facebook post, Instagram square, story and banner, with five colour templates.
 - **An editor in the browser:** change text, move and resize parts of the ad, change colours, and choose which part of the photo shows. Undo and redo are supported.
-- **AI-written text with a fallback:** Gemini or Groq write the words from the entered facts. If no AI service is available, the app uses plain text and says so.
+- **AI-written text with a fallback:** Gemini, Groq, OpenRouter or Cloudflare write the words from the entered facts. If no AI service is available, the app uses plain text and says so.
 - **Post descriptions:** text for Facebook, Instagram, WhatsApp and a short version.
 - **Checks with reasons:** price, claims, brand and photo integrity. Each result is "verified", "issue found" or "cannot verify".
 - **Human approval:** an ad can be downloaded only after a person approves its current version. Any later edit cancels the approval.
@@ -56,7 +56,7 @@ flowchart LR
 | Backend | Python, FastAPI, SQLAlchemy, Pydantic, Alembic (database migrations) |
 | Database | PostgreSQL (Docker locally, Supabase online). SQLite for a quick start without Docker |
 | AI / ML | Google Gemini and Groq for ad text. Pillow draws the ad images on the server. Optional: Cloudflare Workers AI (FLUX) for painted backgrounds, and in-browser background removal with BiRefNet through Transformers.js (turned off by default) |
-| Tools & deployment | pytest, Ruff, mypy, Vitest, Playwright, Selenium, Postman and Newman, GitHub Actions, SonarCloud, Docker, Render |
+| Tools & deployment | pytest, Ruff, mypy, Vitest, Selenium, Postman and Newman, GitHub Actions, SonarCloud, Docker, Render |
 
 Reasons for each choice are in [docs/02-architecture.md](docs/02-architecture.md#technology) and the [decision records](docs/adr/README.md).
 
@@ -77,7 +77,7 @@ Reasons for each choice are in [docs/02-architecture.md](docs/02-architecture.md
 
 - Fact-check text read back from the image (OCR).
 - Sign in with Google.
-- Ad versions, so that approval belongs to one exact version.
+- A page that shows the earlier versions of an ad.
 - Better Bangla text quality and more templates.
 - Ownership confirmation for uploaded photos, and warnings for restricted products.
 

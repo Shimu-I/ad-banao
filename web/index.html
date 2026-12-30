@@ -5,22 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>AdBanao – Turn product details into ads that sell</title>
     <meta name="description" content="Create an ad from your product details, check every price and claim, edit, and approve it." />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,500;1,8..60,600&family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <style>
-      /* Same base rules the old home page starts with, so the two pages match pixel for pixel. */
+      /* The first rules of every page, before its stylesheet arrives. */
       :root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
     </style>
     <script>
-      // Set the theme before the page paints, so there is no flash. Same storage key as the old pages.
+      // Set the theme before the page paints, so there is no flash. Same storage key as shared/lib/theme.ts.
       (function () {
         try {
           var t = localStorage.getItem("adbanao-theme");
-          if (t !== "dark") t = "light"; // same rule as the old home page: light unless the visitor chose dark
+          if (t !== "dark") t = "light"; // light unless the visitor chose dark
           document.documentElement.dataset.theme = t;
         } catch (e) {
           document.documentElement.dataset.theme = "light";

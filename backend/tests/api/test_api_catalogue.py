@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from app.db.models import Ad, Product
 from app.providers.llm import FakeProvider
 from tests.api.conftest import photo_bytes
+from tests.support.plugin import use_ai_providers
 
 BRANDS = "/api/v1/brands"
 PRODUCTS = "/api/v1/products"
@@ -21,7 +22,7 @@ def test_a_new_brand_is_listed(user_a):
 
     assert created.status_code == 201
     assert created.json()["name"] == "Rongdhonu"
-    assert created.json()["id"] in [brand["id"] for brand in listed.json()]
+    assert created.json()["id"] in [brand["id"] for brand in listed.json()["items"]]
 
 
 @pytest.mark.tc("API-BRAND-002")
@@ -63,7 +64,7 @@ def test_logo_must_be_big_enough(user_a):
     fine = user_a.client.post(url, files={"file": ("l.png", photo_bytes((200, 200), "PNG"), "image/png")})
 
     assert small.status_code == 422
-    assert "small" in str(small.json()["detail"]).lower()
+    assert "small" in str(small.json()["error"]).lower()
     assert fine.status_code == 200
 
 
@@ -102,7 +103,7 @@ def test_rude_words_in_a_product_name_are_refused(user_a):
     response = user_a.client.post(PRODUCTS, json={"brand_id": user_a.brand["id"], "name": f"{RUDE} oil", "price": 100})
 
     assert response.status_code == 422
-    assert response.json()["code"] == "inappropriate_text"
+    assert response.json()["error"]["code"] == "inappropriate_text"
 
 
 @pytest.mark.tc("API-PROD-004")
@@ -143,8 +144,8 @@ def test_a_product_without_a_photo_cannot_be_drawn(user_a):
 
 
 @pytest.mark.tc("API-PROD-007")
-def test_generated_copy_with_fake_ai_is_grounded_and_not_saved(user_a, monkeypatch, db_session):
-    monkeypatch.setattr("app.api.v1.products.providers_from_settings", lambda settings: [FakeProvider()])
+def test_generated_copy_with_fake_ai_is_grounded_and_not_saved(user_a, monkeypatch, db_session, api_app):
+    use_ai_providers(api_app, monkeypatch, [FakeProvider()])
     product_id = user_a.product["id"]
     before = db_session.get(Product, product_id).description
 
@@ -161,8 +162,8 @@ def test_generated_copy_with_fake_ai_is_grounded_and_not_saved(user_a, monkeypat
 
 
 @pytest.mark.tc("API-PROD-008")
-def test_generated_copy_without_ai_is_basic_with_a_warning(user_a, monkeypatch):
-    monkeypatch.setattr("app.api.v1.products.providers_from_settings", lambda settings: [])
+def test_generated_copy_without_ai_is_basic_with_a_warning(user_a, monkeypatch, api_app):
+    use_ai_providers(api_app, monkeypatch, [])
 
     response = user_a.client.post(f"{PRODUCTS}/{user_a.product['id']}/generate-copy", json={})
 

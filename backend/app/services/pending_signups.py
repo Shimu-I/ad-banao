@@ -8,11 +8,11 @@ change that person's details nor use the code that was sent for that person's ow
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import PendingSignup
 from app.domain import one_time_codes as otc
+from app.repositories import PendingSignupRepository
 
 # A pending sign-up is forgotten a day after it started, whatever happened to its codes.
 KEEP_SECONDS = otc.DAY_SECONDS
@@ -44,20 +44,14 @@ def _code_digest(token_hash: str, code: str) -> str:
 
 def forget_old(db: Session, now: datetime) -> None:
     """Delete pending sign-ups older than a day."""
-    db.execute(delete(PendingSignup).where(PendingSignup.created_at < now - timedelta(seconds=KEEP_SECONDS)))
+    PendingSignupRepository(db).delete_started_before(now - timedelta(seconds=KEEP_SECONDS))
 
 
 def wait_seconds(db: Session, email: str, now: datetime) -> int:
     """Seconds before another code may be emailed to this address: one a minute, five a day. 0 = send now."""
     since = now - timedelta(seconds=otc.DAY_SECONDS)
-    sends, first, last = db.execute(
-        select(
-            func.coalesce(func.sum(PendingSignup.sends), 0),
-            func.min(PendingSignup.created_at),
-            func.max(PendingSignup.code_sent_at),
-        ).where(PendingSignup.email == email, PendingSignup.created_at > since)
-    ).one()
-    return otc.resend_wait_seconds(last_sent_at=last, sent_today=int(sends), now=now, first_sent_today_at=first)
+    sends, first, last = PendingSignupRepository(db).sends_since(email, since)
+    return otc.resend_wait_seconds(last_sent_at=last, sent_today=sends, now=now, first_sent_today_at=first)
 
 
 def start(db: Session, details: Details, now: datetime) -> Issued:
@@ -78,7 +72,7 @@ def start(db: Session, details: Details, now: datetime) -> Issued:
         sends=1,
         created_at=now,
     )
-    db.add(row)
+    PendingSignupRepository(db).add(row)
     return Issued(row, token, code)
 
 
@@ -89,7 +83,7 @@ def details(row: PendingSignup) -> Details:
 
 def find(db: Session, token: str, now: datetime) -> PendingSignup | None:
     """The pending sign-up for a token, or None when there is none or it is older than a day."""
-    row = db.scalar(select(PendingSignup).where(PendingSignup.token_hash == otc.digest(token)))
+    row = PendingSignupRepository(db).by_digest(otc.digest(token))
     if row is None or otc._aware(row.created_at) < now - timedelta(seconds=KEEP_SECONDS):
         return None
     return row
@@ -115,4 +109,12 @@ def check(row: PendingSignup, code: str, now: datetime) -> otc.CodeCheck:
 
 def finish(db: Session, email: str) -> None:
     """The account exists now: forget every pending sign-up for this address."""
-    db.execute(delete(PendingSignup).where(PendingSignup.email == email))
+    PendingSignupRepository(db).delete_for_email(email)
+
+
+def forget(db: Session, token: str) -> None:
+    """Remove one attempt, because its code could not be emailed."""
+    attempts = PendingSignupRepository(db)
+    row = attempts.by_digest(otc.digest(token))
+    if row is not None:
+        attempts.delete(row)

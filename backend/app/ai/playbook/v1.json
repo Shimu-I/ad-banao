@@ -1,0 +1,746 @@
+{
+  "version": 1,
+  "defaults": {"segment": "young_professionals", "goal": "sell_now"},
+  "segments": [
+    {
+      "id": "urban_gen_z",
+      "label": {"en": "Young city people", "bn": "শহুরে তরুণ-তরুণী"},
+      "age_min": 18,
+      "age_max": 24,
+      "locations": ["major_city"],
+      "spending": ["budget", "mid"],
+      "interests": ["students", "gamers", "fashion"],
+      "occasion_only": false,
+      "reading_level": "everyday",
+      "languages": ["bn", "en"],
+      "looks": ["bold_pop", "playful"],
+      "archetypes": ["hero_product", "badge_corner", "split_screen"],
+      "sizes": ["ig", "story", "fb", "banner"],
+      "copy_style": "Short and playful. One lively idea. Trend words only now and then."
+    },
+    {
+      "id": "young_professionals",
+      "label": {"en": "Young professionals", "bn": "তরুণ চাকরিজীবী"},
+      "age_min": 25,
+      "age_max": 34,
+      "locations": ["major_city", "other_city"],
+      "spending": ["mid"],
+      "interests": ["office_goers", "technology"],
+      "occasion_only": false,
+      "reading_level": "professional",
+      "languages": ["en", "bn"],
+      "looks": ["clean_minimal", "natural"],
+      "archetypes": ["hero_product", "split_screen", "quiet_space", "text_led"],
+      "sizes": ["fb", "ig", "story", "banner"],
+      "copy_style": "Polished and plain. The benefit comes first, the price is quiet."
+    },
+    {
+      "id": "family_shoppers",
+      "label": {"en": "Family shoppers", "bn": "পরিবারের কেনাকাটা"},
+      "age_min": 28,
+      "age_max": 45,
+      "locations": ["major_city", "other_city", "town"],
+      "spending": ["budget", "mid"],
+      "interests": ["parents", "home", "cooking"],
+      "occasion_only": false,
+      "reading_level": "everyday",
+      "languages": ["bn", "en"],
+      "looks": ["warm_traditional", "natural"],
+      "archetypes": ["split_screen", "price_focus", "frame"],
+      "sizes": ["fb", "ig", "story", "banner"],
+      "copy_style": "Clear and caring. Name cash on delivery or returns only when the facts do."
+    },
+    {
+      "id": "town_and_rural",
+      "label": {"en": "Town and village buyers", "bn": "মফস্বল ও গ্রামের ক্রেতা"},
+      "age_min": 18,
+      "age_max": 65,
+      "locations": ["town", "rural"],
+      "spending": ["budget"],
+      "interests": ["farming", "home"],
+      "occasion_only": false,
+      "reading_level": "simple",
+      "languages": ["bn"],
+      "looks": ["bold_pop", "warm_traditional"],
+      "archetypes": ["price_focus", "split_screen", "badge_corner"],
+      "sizes": ["fb", "story", "ig", "banner"],
+      "copy_style": "Respectful everyday Bangla, never talking down. A headline of 3 to 6 words, the price in large digits."
+    },
+    {
+      "id": "premium_buyers",
+      "label": {"en": "Premium buyers", "bn": "প্রিমিয়াম ক্রেতা"},
+      "age_min": 25,
+      "age_max": 55,
+      "locations": ["major_city", "abroad"],
+      "spending": ["premium"],
+      "interests": ["gifts", "jewellery", "fashion"],
+      "occasion_only": false,
+      "reading_level": "professional",
+      "languages": ["en", "bn"],
+      "looks": ["luxury_dark", "clean_minimal"],
+      "archetypes": ["quiet_space", "frame", "hero_product"],
+      "sizes": ["ig", "fb", "story", "banner"],
+      "copy_style": "Few words, calm and confident. Never shout about a discount."
+    },
+    {
+      "id": "festive_shoppers",
+      "label": {"en": "Festival shoppers", "bn": "উৎসবের ক্রেতা"},
+      "age_min": 18,
+      "age_max": 65,
+      "locations": ["major_city", "other_city", "town", "rural", "abroad"],
+      "spending": ["budget", "mid", "premium"],
+      "interests": ["gifts", "fashion", "home"],
+      "occasion_only": true,
+      "reading_level": "everyday",
+      "languages": ["bn", "en"],
+      "looks": ["festive", "warm_traditional"],
+      "archetypes": ["festival_frame", "badge_corner", "split_screen"],
+      "sizes": ["fb", "story", "ig", "banner"],
+      "copy_style": "A greeting for the occasion, then the offer."
+    },
+    {
+      "id": "expat_bangladeshis",
+      "label": {"en": "Bangladeshis abroad", "bn": "প্রবাসী বাংলাদেশি"},
+      "age_min": 25,
+      "age_max": 55,
+      "locations": ["abroad"],
+      "spending": ["mid", "premium"],
+      "interests": ["gifts", "family"],
+      "occasion_only": false,
+      "reading_level": "everyday",
+      "languages": ["en", "bn"],
+      "looks": ["warm_traditional", "festive"],
+      "archetypes": ["frame", "split_screen", "text_led"],
+      "sizes": ["fb", "ig", "story", "banner"],
+      "copy_style": "Warm, about home and family. Promise delivery to the family in Bangladesh only when the facts do."
+    }
+  ],
+  "goals": [
+    {
+      "id": "sell_now",
+      "label": {"en": "Sell now", "bn": "এখনই বিক্রি"},
+      "hierarchy": ["photo", "headline", "price", "button", "tagline", "contact", "logo"],
+      "optional": ["tagline", "contact", "logo"],
+      "copy_frame": "Feature and benefit: what it is, then what the buyer gets from it.",
+      "cta": [
+        {"en": "Order now", "bn": "এখনই অর্ডার করুন"},
+        {"en": "Buy now", "bn": "এখনই কিনুন"},
+        {"en": "Get yours", "bn": "আপনারটি নিন"}
+      ]
+    },
+    {
+      "id": "offer",
+      "label": {"en": "Offer or sale", "bn": "অফার বা ছাড়"},
+      "hierarchy": ["badge", "photo", "price", "headline", "button", "tagline", "contact", "logo"],
+      "optional": ["badge", "tagline", "contact", "logo"],
+      "copy_frame": "Urgency, but only with an end date from the facts. The badge says how much is saved.",
+      "cta": [{"en": "Grab the deal", "bn": "অফারটি নিন"}, {"en": "Order at this price", "bn": "এই দামে অর্ডার করুন"}]
+    },
+    {
+      "id": "launch",
+      "label": {"en": "New product", "bn": "নতুন পণ্য"},
+      "hierarchy": ["badge", "photo", "headline", "tagline", "button", "price", "logo"],
+      "optional": ["badge", "tagline", "price", "logo"],
+      "copy_frame": "Curiosity: the badge says it is new, the words show one benefit.",
+      "cta": [{"en": "See what's new", "bn": "নতুন কালেকশন দেখুন"}, {"en": "Take a look", "bn": "দেখে নিন"}]
+    },
+    {
+      "id": "awareness",
+      "label": {"en": "Get known", "bn": "পরিচিতি বাড়ানো"},
+      "hierarchy": ["logo", "photo", "headline", "tagline", "button", "price"],
+      "optional": ["tagline", "price"],
+      "copy_frame": "The brand's story: what it stands for, without a hard sell.",
+      "cta": [{"en": "Follow us", "bn": "পেজটি ফলো করুন"}, {"en": "Get to know us", "bn": "আমাদের সম্পর্কে জানুন"}]
+    },
+    {
+      "id": "messages",
+      "label": {"en": "Get messages", "bn": "মেসেজ পাওয়া"},
+      "hierarchy": ["photo", "headline", "contact", "button", "tagline", "price", "logo"],
+      "optional": ["tagline", "price", "logo"],
+      "copy_frame": "Problem and solution: the headline is a question the buyer has, the message is the answer.",
+      "cta": [{"en": "Message us", "bn": "ইনবক্স করুন"}, {"en": "Ask us", "bn": "আমাদের জিজ্ঞেস করুন"}]
+    },
+    {
+      "id": "restock",
+      "label": {"en": "Back in stock", "bn": "আবার স্টকে"},
+      "hierarchy": ["badge", "photo", "headline", "price", "button", "tagline", "contact", "logo"],
+      "optional": ["badge", "tagline", "contact", "logo"],
+      "copy_frame": "It was wanted and is back. Say how many people bought it only when the facts do.",
+      "cta": [
+        {"en": "Order before it's gone", "bn": "আবার এসেছে, এখনই নিন"},
+        {"en": "Order again", "bn": "আবার অর্ডার করুন"}
+      ]
+    }
+  ],
+  "looks": [
+    {
+      "id": "clean_minimal",
+      "label": {"en": "Clean and minimal", "bn": "পরিচ্ছন্ন ও ছিমছাম"},
+      "swatches": ["#f7f7f5", "#1f2933", "#2563eb"],
+      "type_pairs": ["clear", "light"]
+    },
+    {
+      "id": "bold_pop",
+      "label": {"en": "Bold and bright", "bn": "উজ্জ্বল ও জোরালো"},
+      "swatches": ["#ffd400", "#1a1a1a", "#e5243b"],
+      "type_pairs": ["strong", "punchy"]
+    },
+    {
+      "id": "warm_traditional",
+      "label": {"en": "Warm and traditional", "bn": "উষ্ণ ও ঐতিহ্যবাহী"},
+      "swatches": ["#fbf1e0", "#5a2a18", "#b8432f", "#d9a441"],
+      "type_pairs": ["warm", "soft"]
+    },
+    {
+      "id": "luxury_dark",
+      "label": {"en": "Dark luxury", "bn": "গাঢ় ও অভিজাত"},
+      "swatches": ["#14110f", "#f5ecd9", "#c9a227"],
+      "type_pairs": ["light", "soft"]
+    },
+    {
+      "id": "festive",
+      "label": {"en": "Festive", "bn": "উৎসবমুখর"},
+      "swatches": ["#0f5132", "#fff8e7", "#d4a017"],
+      "type_pairs": ["warm", "strong"]
+    },
+    {
+      "id": "natural",
+      "label": {"en": "Natural", "bn": "প্রাকৃতিক"},
+      "swatches": ["#eef3e6", "#2f3e2b", "#6b8e3d", "#a9744f"],
+      "type_pairs": ["soft", "clear"]
+    },
+    {
+      "id": "playful",
+      "label": {"en": "Playful", "bn": "প্রাণবন্ত"},
+      "swatches": ["#fff0f3", "#3d2c5e", "#ff6b6b", "#2ec4b6"],
+      "type_pairs": ["punchy", "warm"]
+    }
+  ],
+  "occasions": [
+    {"id": "eid", "label": {"en": "Eid", "bn": "ঈদ"}, "swatches": ["#0b6b3a", "#d4a017", "#fff8e7"]},
+    {
+      "id": "pohela_boishakh",
+      "label": {"en": "Pohela Boishakh", "bn": "পহেলা বৈশাখ"},
+      "swatches": ["#c8102e", "#ffffff", "#f2b705"]
+    },
+    {
+      "id": "victory_day",
+      "label": {"en": "Victory Day", "bn": "বিজয় দিবস"},
+      "swatches": ["#006a4e", "#f42a41", "#ffffff"]
+    },
+    {"id": "winter", "label": {"en": "Winter", "bn": "শীত"}, "swatches": ["#24476b", "#dce9f2", "#c8553d"]},
+    {
+      "id": "wedding",
+      "label": {"en": "Wedding season", "bn": "বিয়ের মৌসুম"},
+      "swatches": ["#8b1e3f", "#d4a017", "#fdf3e7"]
+    },
+    {
+      "id": "back_to_school",
+      "label": {"en": "Back to school", "bn": "স্কুল শুরুর মৌসুম"},
+      "swatches": ["#1d4e89", "#ffc233", "#ffffff"]
+    }
+  ],
+  "type_pairs": [
+    {
+      "id": "clear",
+      "label": {"en": "Clear", "bn": "স্পষ্ট"},
+      "headline": {"latin": "dm-sans", "bangla": "noto-sans-bengali", "weight": 700},
+      "body": {"latin": "dm-sans", "bangla": "noto-sans-bengali", "weight": 400},
+      "traits": ["trustworthy", "modern"]
+    },
+    {
+      "id": "warm",
+      "label": {"en": "Warm", "bn": "উষ্ণ"},
+      "headline": {"latin": "dm-sans", "bangla": "hind-siliguri", "weight": 700},
+      "body": {"latin": "dm-sans", "bangla": "hind-siliguri", "weight": 400},
+      "traits": ["friendly", "traditional"]
+    },
+    {
+      "id": "strong",
+      "label": {"en": "Strong", "bn": "জোরালো"},
+      "headline": {"latin": "dm-sans", "bangla": "hind-siliguri", "weight": 700},
+      "body": {"latin": "dm-sans", "bangla": "noto-sans-bengali", "weight": 500},
+      "traits": ["bold"]
+    },
+    {
+      "id": "punchy",
+      "label": {"en": "Lively", "bn": "প্রাণবন্ত"},
+      "headline": {"latin": "dm-sans", "bangla": "noto-sans-bengali", "weight": 700},
+      "body": {"latin": "dm-sans", "bangla": "hind-siliguri", "weight": 500},
+      "traits": ["playful", "bold"]
+    },
+    {
+      "id": "light",
+      "label": {"en": "Light", "bn": "হালকা"},
+      "headline": {"latin": "dm-sans", "bangla": "noto-sans-bengali", "weight": 500},
+      "body": {"latin": "dm-sans", "bangla": "noto-sans-bengali", "weight": 400},
+      "traits": ["premium", "modern"]
+    },
+    {
+      "id": "soft",
+      "label": {"en": "Soft", "bn": "কোমল"},
+      "headline": {"latin": "dm-sans", "bangla": "hind-siliguri", "weight": 500},
+      "body": {"latin": "dm-sans", "bangla": "hind-siliguri", "weight": 400},
+      "traits": ["calm", "premium"]
+    }
+  ],
+  "palette_rules": {"body_contrast": 4.5, "large_contrast": 3.0, "occasion_share": 0.6},
+  "copy_rules": {
+    "max_characters": {"description": 600, "headline": 60, "tagline": 90, "cta": 25, "badge": 20},
+    "banned_claims": {
+      "en": [
+        "best",
+        "number one",
+        "no. 1",
+        "cheapest",
+        "lowest price",
+        "guaranteed",
+        "100%",
+        "cures",
+        "heals",
+        "treats",
+        "clinically proven",
+        "doctor recommended",
+        "certified",
+        "best seller",
+        "world class",
+        "no side effects",
+        "free delivery",
+        "warranty",
+        "limited time",
+        "while stocks last"
+      ],
+      "bn": [
+        "সেরা",
+        "এক নম্বর",
+        "সবচেয়ে সস্তা",
+        "সবচেয়ে কম দাম",
+        "গ্যারান্টি",
+        "শতভাগ",
+        "১০০%",
+        "রোগ সারায়",
+        "ডাক্তারের পরামর্শে",
+        "পার্শ্বপ্রতিক্রিয়া নেই",
+        "ফ্রি ডেলিভারি",
+        "ওয়ারেন্টি",
+        "সীমিত সময়",
+        "স্টক সীমিত"
+      ]
+    },
+    "reading_levels": {
+      "simple": {
+        "headline_words": 6,
+        "tagline_words": 8,
+        "text_pieces": 3,
+        "style": "Common spoken words, one idea in a sentence, no English terms in Bangla text unless everybody uses them."
+      },
+      "everyday": {"headline_words": 8, "tagline_words": 12, "text_pieces": 5, "style": "Everyday words, short sentences."},
+      "professional": {
+        "headline_words": 9,
+        "tagline_words": 14,
+        "text_pieces": 5,
+        "style": "Standard language, exact words, no slang."
+      }
+    }
+  },
+  "safe_zones": {
+    "fb": {"top": 5, "right": 3, "bottom": 5, "left": 3},
+    "ig": {"top": 4, "right": 4, "bottom": 4, "left": 4},
+    "story": {"top": 14, "right": 6, "bottom": 20, "left": 6},
+    "banner": {"top": 6, "right": 2, "bottom": 6, "left": 2}
+  },
+  "archetypes": [
+    {
+      "id": "hero_product",
+      "label": {"en": "Hero product", "bn": "বড় করে পণ্য"},
+      "goals": ["sell_now", "launch", "awareness", "restock"],
+      "align": "left",
+      "decoration": "none",
+      "layouts": {
+        "fb": {
+          "photo": {"x": 45, "y": 6, "w": 52, "h": 88},
+          "logo": {"x": 3, "y": 5.0, "w": 39.0, "h": 8.9},
+          "badge": {"x": 3, "y": 18.4, "w": 39.0, "h": 6.8, "font_size": 2.4},
+          "headline": {"x": 3, "y": 29.7, "w": 39.0, "h": 19.6, "font_size": 4.2},
+          "tagline": {"x": 3, "y": 53.7, "w": 39.0, "h": 5.7, "font_size": 2.4},
+          "price": {"x": 3, "y": 63.9, "w": 39.0, "h": 9.7, "font_size": 3.8},
+          "button": {"x": 3, "y": 78.0, "w": 39.0, "h": 7.7, "font_size": 2.4},
+          "contact": {"x": 3, "y": 90.2, "w": 39.0, "h": 4.7, "font_size": 2.0}
+        },
+        "ig": {
+          "photo": {"x": 12, "y": 29, "w": 76, "h": 40},
+          "logo": {"x": 4, "y": 4.0, "w": 40.5, "h": 7.0},
+          "badge": {"x": 46.5, "y": 4.0, "w": 49.5, "h": 7.0, "font_size": 3.2},
+          "headline": {"x": 4, "y": 12.3, "w": 92.0, "h": 14.7, "font_size": 6},
+          "tagline": {"x": 4, "y": 73.0, "w": 92.0, "h": 4.2, "font_size": 3.4},
+          "price": {"x": 4, "y": 80.2, "w": 45.0, "h": 7.2, "font_size": 5.4},
+          "button": {"x": 51.0, "y": 80.2, "w": 45.0, "h": 7.2, "font_size": 3.4},
+          "contact": {"x": 4, "y": 90.5, "w": 92.0, "h": 3.5, "font_size": 2.8}
+        },
+        "story": {
+          "photo": {"x": 8, "y": 34, "w": 84, "h": 31},
+          "logo": {"x": 6, "y": 14.8, "w": 38.7, "h": 4.5},
+          "badge": {"x": 46.7, "y": 14.8, "w": 47.3, "h": 4.5, "font_size": 4},
+          "headline": {"x": 6, "y": 21.5, "w": 88.0, "h": 10.1, "font_size": 7.4},
+          "tagline": {"x": 6, "y": 66.2, "w": 88.0, "h": 2.8, "font_size": 4},
+          "price": {"x": 6, "y": 71.3, "w": 43.0, "h": 3.7, "font_size": 4.9},
+          "button": {"x": 51.0, "y": 71.3, "w": 43.0, "h": 3.7, "font_size": 3.8},
+          "contact": {"x": 6, "y": 77.2, "w": 88.0, "h": 2.5, "font_size": 3.6}
+        },
+        "banner": {
+          "photo": {"x": 68, "y": 0, "w": 32, "h": 100},
+          "logo": {"x": 2, "y": 13.8, "w": 36.0, "h": 17.9},
+          "headline": {"x": 2, "y": 39.8, "w": 36.0, "h": 29.4, "font_size": 3},
+          "tagline": {"x": 2, "y": 77.2, "w": 36.0, "h": 8.9, "font_size": 1.8},
+          "badge": {"x": 41, "y": 14.7, "w": 24.9, "h": 10.1, "font_size": 1.7},
+          "price": {"x": 41, "y": 32.9, "w": 24.9, "h": 16.2, "font_size": 3},
+          "button": {"x": 41, "y": 57.1, "w": 24.9, "h": 12.2, "font_size": 1.8},
+          "contact": {"x": 41, "y": 77.3, "w": 24.9, "h": 8.0, "font_size": 1.6}
+        }
+      }
+    },
+    {
+      "id": "split_screen",
+      "label": {"en": "Split screen", "bn": "দুই ভাগ"},
+      "goals": ["sell_now", "offer", "messages", "restock"],
+      "align": "left",
+      "decoration": "none",
+      "layouts": {
+        "fb": {
+          "photo": {"x": 0, "y": 0, "w": 50, "h": 100},
+          "logo": {"x": 53, "y": 5.0, "w": 44.0, "h": 8.9},
+          "badge": {"x": 53, "y": 18.4, "w": 44.0, "h": 6.8, "font_size": 2.4},
+          "headline": {"x": 53, "y": 29.7, "w": 44.0, "h": 19.6, "font_size": 4.2},
+          "tagline": {"x": 53, "y": 53.7, "w": 44.0, "h": 5.7, "font_size": 2.4},
+          "price": {"x": 53, "y": 63.9, "w": 44.0, "h": 9.7, "font_size": 3.8},
+          "button": {"x": 53, "y": 78.0, "w": 44.0, "h": 7.7, "font_size": 2.4},
+          "contact": {"x": 53, "y": 90.2, "w": 44.0, "h": 4.7, "font_size": 2.0}
+        },
+        "ig": {
+          "photo": {"x": 0, "y": 0, "w": 100, "h": 54},
+          "logo": {"x": 4, "y": 56.0, "w": 40.5, "h": 7.0},
+          "badge": {"x": 46.5, "y": 56.0, "w": 49.5, "h": 7.0, "font_size": 3.2},
+          "headline": {"x": 4, "y": 63.8, "w": 92.0, "h": 14.7, "font_size": 6},
+          "tagline": {"x": 4, "y": 79.3, "w": 92.0, "h": 4.2, "font_size": 3.4},
+          "price": {"x": 4, "y": 84.4, "w": 45.0, "h": 7.2, "font_size": 5.4},
+          "button": {"x": 51.0, "y": 84.4, "w": 45.0, "h": 7.2, "font_size": 3.4},
+          "contact": {"x": 4, "y": 92.5, "w": 92.0, "h": 3.5, "font_size": 2.8}
+        },
+        "story": {
+          "photo": {"x": 0, "y": 0, "w": 100, "h": 45},
+          "logo": {"x": 6, "y": 47.0, "w": 38.7, "h": 4.5},
+          "badge": {"x": 46.7, "y": 47.0, "w": 47.3, "h": 4.5, "font_size": 4},
+          "headline": {"x": 6, "y": 52.8, "w": 88.0, "h": 10.1, "font_size": 7.4},
+          "tagline": {"x": 6, "y": 64.3, "w": 88.0, "h": 5.5, "font_size": 4},
+          "price": {"x": 6, "y": 71.1, "w": 43.0, "h": 5.0, "font_size": 6.6},
+          "button": {"x": 51.0, "y": 71.1, "w": 43.0, "h": 5.0, "font_size": 4.2},
+          "contact": {"x": 6, "y": 77.5, "w": 88.0, "h": 2.5, "font_size": 3.6}
+        },
+        "banner": {
+          "photo": {"x": 0, "y": 0, "w": 30, "h": 100},
+          "logo": {"x": 32, "y": 13.8, "w": 38.0, "h": 17.9},
+          "headline": {"x": 32, "y": 39.8, "w": 38.0, "h": 29.4, "font_size": 3},
+          "tagline": {"x": 32, "y": 77.2, "w": 38.0, "h": 8.9, "font_size": 1.8},
+          "badge": {"x": 73, "y": 14.7, "w": 24.9, "h": 10.1, "font_size": 1.7},
+          "price": {"x": 73, "y": 32.9, "w": 24.9, "h": 16.2, "font_size": 3},
+          "button": {"x": 73, "y": 57.1, "w": 24.9, "h": 12.2, "font_size": 1.8},
+          "contact": {"x": 73, "y": 77.3, "w": 24.9, "h": 8.0, "font_size": 1.6}
+        }
+      }
+    },
+    {
+      "id": "frame",
+      "label": {"en": "Framed", "bn": "ফ্রেমে বাঁধা"},
+      "goals": ["launch", "awareness", "messages"],
+      "align": "center",
+      "decoration": "frame",
+      "layouts": {
+        "fb": {
+          "photo": {"x": 6, "y": 12, "w": 40, "h": 76},
+          "logo": {"x": 50, "y": 11.0, "w": 18.9, "h": 8.9},
+          "badge": {"x": 70.9, "y": 11.0, "w": 23.1, "h": 8.9, "font_size": 2.4},
+          "headline": {"x": 50, "y": 24.3, "w": 44.0, "h": 19.6, "font_size": 4.2},
+          "tagline": {"x": 50, "y": 48.2, "w": 44.0, "h": 5.7, "font_size": 2.4},
+          "price": {"x": 50, "y": 58.1, "w": 44.0, "h": 9.7, "font_size": 3.8},
+          "button": {"x": 50, "y": 72.2, "w": 44.0, "h": 7.7, "font_size": 2.4},
+          "contact": {"x": 50, "y": 84.2, "w": 44.0, "h": 4.7, "font_size": 2.0}
+        },
+        "ig": {
+          "photo": {"x": 12, "y": 9, "w": 76, "h": 42},
+          "logo": {"x": 12, "y": 52.5, "w": 33.3, "h": 7.0},
+          "badge": {"x": 47.3, "y": 52.5, "w": 40.7, "h": 7.0, "font_size": 3.2},
+          "headline": {"x": 12, "y": 59.9, "w": 76.0, "h": 14.7, "font_size": 6},
+          "tagline": {"x": 12, "y": 75.1, "w": 76.0, "h": 4.2, "font_size": 3.4},
+          "price": {"x": 12, "y": 79.8, "w": 37.0, "h": 7.2, "font_size": 5.4},
+          "button": {"x": 51.0, "y": 79.8, "w": 37.0, "h": 7.2, "font_size": 3.4},
+          "contact": {"x": 12, "y": 87.5, "w": 76.0, "h": 3.5, "font_size": 2.8}
+        },
+        "story": {
+          "photo": {"x": 12, "y": 15, "w": 76, "h": 34},
+          "logo": {"x": 12, "y": 50.5, "w": 33.3, "h": 4.5},
+          "badge": {"x": 47.3, "y": 50.5, "w": 40.7, "h": 4.5, "font_size": 4},
+          "headline": {"x": 12, "y": 55.9, "w": 76.0, "h": 10.1, "font_size": 7.4},
+          "tagline": {"x": 12, "y": 66.9, "w": 76.0, "h": 2.8, "font_size": 4},
+          "price": {"x": 12, "y": 70.6, "w": 37.0, "h": 5.0, "font_size": 6.6},
+          "button": {"x": 51.0, "y": 70.6, "w": 37.0, "h": 5.0, "font_size": 4.2},
+          "contact": {"x": 12, "y": 76.5, "w": 76.0, "h": 2.5, "font_size": 3.6}
+        },
+        "banner": {
+          "photo": {"x": 4, "y": 8, "w": 31, "h": 84},
+          "logo": {"x": 37, "y": 13.8, "w": 34.0, "h": 17.9},
+          "headline": {"x": 37, "y": 39.8, "w": 34.0, "h": 29.4, "font_size": 3},
+          "tagline": {"x": 37, "y": 77.2, "w": 34.0, "h": 8.9, "font_size": 1.8},
+          "badge": {"x": 73, "y": 15.5, "w": 22.9, "h": 10.1, "font_size": 1.7},
+          "price": {"x": 73, "y": 33.7, "w": 22.9, "h": 14.5, "font_size": 2.7},
+          "button": {"x": 73, "y": 56.3, "w": 22.9, "h": 12.2, "font_size": 1.8},
+          "contact": {"x": 73, "y": 76.5, "w": 22.9, "h": 8.0, "font_size": 1.6}
+        }
+      }
+    },
+    {
+      "id": "badge_corner",
+      "label": {"en": "Offer in the corner", "bn": "কোণে অফার"},
+      "goals": ["offer", "launch", "restock"],
+      "align": "left",
+      "decoration": "none",
+      "layouts": {
+        "fb": {
+          "photo": {"x": 0, "y": 0, "w": 47, "h": 100},
+          "logo": {"x": 50, "y": 8.2, "w": 15.7, "h": 10.9},
+          "badge": {"x": 67.8, "y": 8.2, "w": 29.2, "h": 10.9, "font_size": 3.8},
+          "headline": {"x": 50, "y": 24.2, "w": 47.0, "h": 19.6, "font_size": 4.2},
+          "tagline": {"x": 50, "y": 48.8, "w": 47.0, "h": 5.7, "font_size": 2.4},
+          "price": {"x": 50, "y": 59.5, "w": 47.0, "h": 9.7, "font_size": 3.8},
+          "button": {"x": 50, "y": 74.3, "w": 47.0, "h": 7.7, "font_size": 2.4},
+          "contact": {"x": 50, "y": 87.0, "w": 47.0, "h": 4.7, "font_size": 2.0}
+        },
+        "ig": {
+          "photo": {"x": 4, "y": 17, "w": 92, "h": 40},
+          "logo": {"x": 4, "y": 5.4, "w": 31.4, "h": 8.1},
+          "badge": {"x": 37.5, "y": 5.4, "w": 58.5, "h": 8.1, "font_size": 5.4},
+          "headline": {"x": 4, "y": 59.0, "w": 92.0, "h": 14.7, "font_size": 6},
+          "tagline": {"x": 4, "y": 74.8, "w": 92.0, "h": 8.3, "font_size": 3.4},
+          "price": {"x": 4, "y": 84.2, "w": 45.0, "h": 7.2, "font_size": 5.4},
+          "button": {"x": 51.0, "y": 84.2, "w": 45.0, "h": 7.2, "font_size": 3.4},
+          "contact": {"x": 4, "y": 92.5, "w": 92.0, "h": 3.5, "font_size": 2.8}
+        },
+        "story": {
+          "photo": {"x": 6, "y": 23, "w": 88, "h": 31},
+          "logo": {"x": 6, "y": 15.1, "w": 30.0, "h": 5.4},
+          "badge": {"x": 38.1, "y": 15.1, "w": 55.9, "h": 5.4, "font_size": 6.4},
+          "headline": {"x": 6, "y": 55.5, "w": 88.0, "h": 10.1, "font_size": 7.4},
+          "tagline": {"x": 6, "y": 67.0, "w": 88.0, "h": 2.8, "font_size": 4},
+          "price": {"x": 6, "y": 71.1, "w": 43.0, "h": 5.0, "font_size": 6.6},
+          "button": {"x": 51.0, "y": 71.1, "w": 43.0, "h": 5.0, "font_size": 4.2},
+          "contact": {"x": 6, "y": 77.5, "w": 88.0, "h": 2.5, "font_size": 3.6}
+        },
+        "banner": {
+          "photo": {"x": 0, "y": 0, "w": 28, "h": 100},
+          "logo": {"x": 30, "y": 13.8, "w": 36.0, "h": 17.9},
+          "headline": {"x": 30, "y": 39.8, "w": 36.0, "h": 29.4, "font_size": 3},
+          "tagline": {"x": 30, "y": 77.2, "w": 36.0, "h": 8.9, "font_size": 1.8},
+          "badge": {"x": 68, "y": 12.9, "w": 29.9, "h": 15.2, "font_size": 2.5},
+          "price": {"x": 68, "y": 36.2, "w": 29.9, "h": 14.5, "font_size": 2.7},
+          "button": {"x": 68, "y": 58.8, "w": 29.9, "h": 12.2, "font_size": 1.8},
+          "contact": {"x": 68, "y": 79.1, "w": 29.9, "h": 8.0, "font_size": 1.6}
+        }
+      }
+    },
+    {
+      "id": "text_led",
+      "label": {"en": "Words first", "bn": "কথাই আগে"},
+      "goals": ["awareness", "messages", "launch"],
+      "align": "left",
+      "decoration": "none",
+      "layouts": {
+        "fb": {
+          "photo": {"x": 68, "y": 3, "w": 29, "h": 94},
+          "logo": {"x": 3, "y": 8.1, "w": 26.9, "h": 8.9},
+          "badge": {"x": 32.0, "y": 8.1, "w": 33.0, "h": 8.9, "font_size": 2.4},
+          "headline": {"x": 3, "y": 22.1, "w": 62.0, "h": 27.4, "font_size": 5.9},
+          "tagline": {"x": 3, "y": 54.5, "w": 62.0, "h": 12.8, "font_size": 2.8},
+          "price": {"x": 3, "y": 72.4, "w": 29.9, "h": 9.7, "font_size": 3.8},
+          "button": {"x": 35.0, "y": 72.4, "w": 29.9, "h": 9.7, "font_size": 2.4},
+          "contact": {"x": 3, "y": 87.2, "w": 62.0, "h": 4.7, "font_size": 2.0}
+        },
+        "ig": {
+          "photo": {"x": 46, "y": 43, "w": 50, "h": 53},
+          "logo": {"x": 4, "y": 6.7, "w": 40.5, "h": 7.0},
+          "badge": {"x": 46.5, "y": 6.7, "w": 49.5, "h": 7.0, "font_size": 3.2},
+          "headline": {"x": 4, "y": 16.7, "w": 92.0, "h": 20.5, "font_size": 8.4},
+          "tagline": {"x": 4, "y": 50.5, "w": 39.0, "h": 12.4, "font_size": 3.4},
+          "price": {"x": 4, "y": 65.9, "w": 39.0, "h": 7.2, "font_size": 5.4},
+          "button": {"x": 4, "y": 76.2, "w": 39.0, "h": 5.7, "font_size": 3.4},
+          "contact": {"x": 4, "y": 85.0, "w": 39.0, "h": 3.5, "font_size": 2.8}
+        },
+        "story": {
+          "photo": {"x": 6, "y": 37, "w": 88, "h": 29},
+          "logo": {"x": 6, "y": 15.3, "w": 38.7, "h": 4.5},
+          "badge": {"x": 46.7, "y": 15.3, "w": 47.3, "h": 4.5, "font_size": 4},
+          "headline": {"x": 6, "y": 22.0, "w": 88.0, "h": 12.7, "font_size": 9.2},
+          "tagline": {"x": 6, "y": 67.0, "w": 88.0, "h": 2.8, "font_size": 4},
+          "price": {"x": 6, "y": 71.9, "w": 43.0, "h": 3.5, "font_size": 4.6},
+          "button": {"x": 51.0, "y": 71.9, "w": 43.0, "h": 3.5, "font_size": 3.6},
+          "contact": {"x": 6, "y": 77.5, "w": 88.0, "h": 2.5, "font_size": 3.6}
+        },
+        "banner": {
+          "photo": {"x": 72, "y": 0, "w": 28, "h": 100},
+          "logo": {"x": 2, "y": 10.9, "w": 42.0, "h": 17.9},
+          "headline": {"x": 2, "y": 36.9, "w": 42.0, "h": 35.2, "font_size": 3.6},
+          "tagline": {"x": 2, "y": 80.1, "w": 42.0, "h": 8.9, "font_size": 1.8},
+          "badge": {"x": 46, "y": 15.5, "w": 23.9, "h": 10.1, "font_size": 1.7},
+          "price": {"x": 46, "y": 33.7, "w": 23.9, "h": 14.5, "font_size": 2.7},
+          "button": {"x": 46, "y": 56.3, "w": 23.9, "h": 12.2, "font_size": 1.8},
+          "contact": {"x": 46, "y": 76.5, "w": 23.9, "h": 8.0, "font_size": 1.6}
+        }
+      }
+    },
+    {
+      "id": "price_focus",
+      "label": {"en": "Big price", "bn": "বড় দাম"},
+      "goals": ["sell_now", "offer", "restock"],
+      "align": "left",
+      "decoration": "none",
+      "layouts": {
+        "fb": {
+          "photo": {"x": 3, "y": 6, "w": 44, "h": 88},
+          "logo": {"x": 50, "y": 5.8, "w": 20.2, "h": 8.9},
+          "badge": {"x": 72.2, "y": 5.8, "w": 24.7, "h": 8.9, "font_size": 2.4},
+          "headline": {"x": 50, "y": 19.8, "w": 47.0, "h": 19.6, "font_size": 4.2},
+          "price": {"x": 50, "y": 44.4, "w": 47.0, "h": 16.6, "font_size": 6.5},
+          "tagline": {"x": 50, "y": 66.0, "w": 47.0, "h": 5.7, "font_size": 2.4},
+          "button": {"x": 50, "y": 76.7, "w": 47.0, "h": 7.7, "font_size": 2.4},
+          "contact": {"x": 50, "y": 89.5, "w": 47.0, "h": 4.7, "font_size": 2.0}
+        },
+        "ig": {
+          "photo": {"x": 4, "y": 4, "w": 92, "h": 43},
+          "logo": {"x": 4, "y": 49.0, "w": 40.5, "h": 7.0},
+          "badge": {"x": 46.5, "y": 49.0, "w": 49.5, "h": 7.0, "font_size": 3.2},
+          "headline": {"x": 4, "y": 57.5, "w": 92.0, "h": 14.7, "font_size": 6},
+          "tagline": {"x": 4, "y": 73.6, "w": 92.0, "h": 4.2, "font_size": 3.4},
+          "price": {"x": 4, "y": 79.4, "w": 52.1, "h": 11.6, "font_size": 8.6},
+          "button": {"x": 58.2, "y": 79.4, "w": 37.8, "h": 11.6, "font_size": 3.4},
+          "contact": {"x": 4, "y": 92.5, "w": 92.0, "h": 3.5, "font_size": 2.8}
+        },
+        "story": {
+          "photo": {"x": 6, "y": 14, "w": 88, "h": 29},
+          "logo": {"x": 6, "y": 44.5, "w": 38.7, "h": 4.5},
+          "badge": {"x": 46.7, "y": 44.5, "w": 47.3, "h": 4.5, "font_size": 4},
+          "headline": {"x": 6, "y": 50.6, "w": 88.0, "h": 10.1, "font_size": 7.4},
+          "tagline": {"x": 6, "y": 62.4, "w": 88.0, "h": 2.8, "font_size": 4},
+          "price": {"x": 6, "y": 66.9, "w": 88.0, "h": 7.5, "font_size": 9.9},
+          "button": {"x": 6, "y": 76.0, "w": 43.0, "h": 4.0, "font_size": 4.2},
+          "contact": {"x": 51.0, "y": 76.0, "w": 43.0, "h": 4.0, "font_size": 3.2}
+        },
+        "banner": {
+          "photo": {"x": 0, "y": 0, "w": 28, "h": 100},
+          "logo": {"x": 30, "y": 13.8, "w": 34.0, "h": 17.9},
+          "headline": {"x": 30, "y": 39.8, "w": 34.0, "h": 29.4, "font_size": 3},
+          "tagline": {"x": 30, "y": 77.2, "w": 34.0, "h": 8.9, "font_size": 1.8},
+          "badge": {"x": 66, "y": 17.8, "w": 31.9, "h": 10.1, "font_size": 1.7},
+          "price": {"x": 66, "y": 36.0, "w": 31.9, "h": 25.9, "font_size": 4.8},
+          "button": {"x": 66, "y": 69.9, "w": 14.9, "h": 12.2, "font_size": 1.8},
+          "contact": {"x": 83.0, "y": 69.9, "w": 14.9, "h": 12.2, "font_size": 1.4}
+        }
+      }
+    },
+    {
+      "id": "quiet_space",
+      "label": {"en": "Calm and spacious", "bn": "শান্ত ও খোলামেলা"},
+      "goals": ["awareness", "launch", "sell_now"],
+      "align": "center",
+      "decoration": "none",
+      "layouts": {
+        "fb": {
+          "photo": {"x": 58, "y": 8, "w": 36, "h": 84},
+          "logo": {"x": 8, "y": 8.0, "w": 42.0, "h": 8.9},
+          "badge": {"x": 8, "y": 21.9, "w": 42.0, "h": 5.8, "font_size": 2.0},
+          "headline": {"x": 8, "y": 32.7, "w": 42.0, "h": 16.6, "font_size": 3.6},
+          "tagline": {"x": 8, "y": 54.3, "w": 42.0, "h": 5.1, "font_size": 2.2},
+          "price": {"x": 8, "y": 64.4, "w": 42.0, "h": 6.8, "font_size": 2.7},
+          "button": {"x": 8, "y": 76.2, "w": 42.0, "h": 6.6, "font_size": 2.0},
+          "contact": {"x": 8, "y": 87.7, "w": 42.0, "h": 4.2, "font_size": 1.8}
+        },
+        "ig": {
+          "photo": {"x": 24, "y": 13, "w": 52, "h": 50},
+          "logo": {"x": 20, "y": 4.2, "w": 60.0, "h": 7.0},
+          "badge": {"x": 12, "y": 65.0, "w": 76.0, "h": 4.0, "font_size": 2.7},
+          "headline": {"x": 12, "y": 69.7, "w": 76.0, "h": 12.4, "font_size": 5.1},
+          "tagline": {"x": 12, "y": 82.7, "w": 76.0, "h": 3.8, "font_size": 3.1},
+          "price": {"x": 12, "y": 87.2, "w": 37.0, "h": 5.1, "font_size": 3.8},
+          "button": {"x": 51.0, "y": 87.2, "w": 37.0, "h": 5.1, "font_size": 2.9},
+          "contact": {"x": 12, "y": 92.9, "w": 76.0, "h": 3.1, "font_size": 2.5}
+        },
+        "story": {
+          "photo": {"x": 14, "y": 20.5, "w": 72, "h": 35},
+          "logo": {"x": 30, "y": 14.5, "w": 40.0, "h": 4.5},
+          "badge": {"x": 12, "y": 57.0, "w": 76.0, "h": 2.8, "font_size": 3.4},
+          "headline": {"x": 12, "y": 60.7, "w": 76.0, "h": 8.6, "font_size": 6.3},
+          "tagline": {"x": 12, "y": 70.1, "w": 76.0, "h": 2.5, "font_size": 3.6},
+          "price": {"x": 12, "y": 73.4, "w": 37.0, "h": 3.5, "font_size": 4.6},
+          "button": {"x": 51.0, "y": 73.4, "w": 37.0, "h": 3.5, "font_size": 3.6},
+          "contact": {"x": 12, "y": 77.7, "w": 76.0, "h": 2.2, "font_size": 3.2}
+        },
+        "banner": {
+          "photo": {"x": 71, "y": 4, "w": 28, "h": 92},
+          "logo": {"x": 4, "y": 16.5, "w": 36.0, "h": 17.9},
+          "headline": {"x": 4, "y": 42.5, "w": 36.0, "h": 24.9, "font_size": 2.5},
+          "tagline": {"x": 4, "y": 75.4, "w": 36.0, "h": 8.1, "font_size": 1.6},
+          "badge": {"x": 43, "y": 19.2, "w": 23.9, "h": 8.6, "font_size": 1.4},
+          "price": {"x": 43, "y": 35.9, "w": 23.9, "h": 11.3, "font_size": 2.1},
+          "button": {"x": 43, "y": 55.2, "w": 23.9, "h": 10.4, "font_size": 1.5},
+          "contact": {"x": 43, "y": 73.6, "w": 23.9, "h": 7.2, "font_size": 1.4}
+        }
+      }
+    },
+    {
+      "id": "festival_frame",
+      "label": {"en": "Festival frame", "bn": "উৎসবের ফ্রেম"},
+      "goals": ["offer", "awareness", "messages"],
+      "align": "center",
+      "decoration": "festival_frame",
+      "layouts": {
+        "fb": {
+          "photo": {"x": 54, "y": 12, "w": 40, "h": 76},
+          "logo": {"x": 7, "y": 11.0, "w": 15.5, "h": 8.9},
+          "badge": {"x": 24.6, "y": 11.0, "w": 25.4, "h": 8.9, "font_size": 2.8},
+          "headline": {"x": 7, "y": 24.3, "w": 43.0, "h": 19.6, "font_size": 4.2},
+          "tagline": {"x": 7, "y": 48.2, "w": 43.0, "h": 5.7, "font_size": 2.4},
+          "price": {"x": 7, "y": 58.1, "w": 43.0, "h": 9.7, "font_size": 3.8},
+          "button": {"x": 7, "y": 72.2, "w": 43.0, "h": 7.7, "font_size": 2.4},
+          "contact": {"x": 7, "y": 84.2, "w": 43.0, "h": 4.7, "font_size": 2.0}
+        },
+        "ig": {
+          "photo": {"x": 14, "y": 21, "w": 72, "h": 36},
+          "logo": {"x": 10, "y": 11.0, "w": 29.6, "h": 7.0},
+          "badge": {"x": 41.6, "y": 11.0, "w": 48.3, "h": 7.0, "font_size": 4.5},
+          "headline": {"x": 10, "y": 58.5, "w": 80.0, "h": 14.7, "font_size": 6},
+          "tagline": {"x": 10, "y": 74.1, "w": 80.0, "h": 4.2, "font_size": 3.4},
+          "price": {"x": 10, "y": 79.3, "w": 39.0, "h": 7.2, "font_size": 5.4},
+          "button": {"x": 51.0, "y": 79.3, "w": 39.0, "h": 7.2, "font_size": 3.4},
+          "contact": {"x": 10, "y": 87.5, "w": 80.0, "h": 3.5, "font_size": 2.8}
+        },
+        "story": {
+          "photo": {"x": 12, "y": 24, "w": 76, "h": 33.5},
+          "logo": {"x": 12, "y": 16.6, "w": 28.1, "h": 4.7},
+          "badge": {"x": 42.1, "y": 16.6, "w": 45.8, "h": 4.7, "font_size": 5.6},
+          "headline": {"x": 12, "y": 58.5, "w": 76.0, "h": 9.6, "font_size": 7.0},
+          "tagline": {"x": 12, "y": 68.3, "w": 76.0, "h": 2.8, "font_size": 4},
+          "price": {"x": 12, "y": 71.3, "w": 37.0, "h": 5.0, "font_size": 6.6},
+          "button": {"x": 51.0, "y": 71.3, "w": 37.0, "h": 5.0, "font_size": 4.2},
+          "contact": {"x": 12, "y": 76.5, "w": 76.0, "h": 2.5, "font_size": 3.6}
+        },
+        "banner": {
+          "photo": {"x": 66, "y": 8, "w": 30, "h": 84},
+          "logo": {"x": 4, "y": 13.8, "w": 36.0, "h": 17.9},
+          "headline": {"x": 4, "y": 39.8, "w": 36.0, "h": 29.4, "font_size": 3},
+          "tagline": {"x": 4, "y": 77.2, "w": 36.0, "h": 8.9, "font_size": 1.8},
+          "badge": {"x": 42, "y": 15.5, "w": 21.9, "h": 10.1, "font_size": 1.7},
+          "price": {"x": 42, "y": 33.7, "w": 21.9, "h": 14.5, "font_size": 2.7},
+          "button": {"x": 42, "y": 56.3, "w": 21.9, "h": 12.2, "font_size": 1.8},
+          "contact": {"x": 42, "y": 76.5, "w": 21.9, "h": 8.0, "font_size": 1.6}
+        }
+      }
+    }
+  ]
+}

@@ -7,6 +7,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "free_port.py"
 
@@ -18,6 +20,7 @@ def load():
     return mod
 
 
+@pytest.mark.tc("LINT-ALL-026")
 def test_recognises_our_servers_only():
     fp = load()
     assert fp.is_adbanao(f"{ROOT}/.venv/bin/python -m uvicorn app.main:app --port 8000")
@@ -32,6 +35,7 @@ def free_port():
         return s.getsockname()[1]
 
 
+@pytest.mark.tc("LINT-ALL-026")
 def test_a_foreign_program_is_left_running():
     port = free_port()
     other = subprocess.Popen(
@@ -60,6 +64,7 @@ LISTENER = (
 )
 
 
+@pytest.mark.tc("LINT-ALL-026")
 def test_our_own_server_is_stopped():
     port = free_port()
     # A stand-in whose command line looks like our API (the marker and the repository path), without needing uvicorn.

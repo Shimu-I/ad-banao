@@ -1,6 +1,6 @@
 # ADR 0004: Approval is tied to a content hash
 
-Status: accepted (2026-11-18)
+Status: replaced by [ADR 0011](0011-immutable-ad-versions.md) (P3-07, 2026-12-26); accepted 2026-11-18
 
 ## Context
 An ad that is edited after approval must not be exportable as approved.

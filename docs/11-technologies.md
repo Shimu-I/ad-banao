@@ -16,10 +16,12 @@ All paid options were rejected on purpose: the product runs on free tiers with n
 | SQLAlchemy 2 | Tables and queries (`app/db/models.py`, `app/services/`) | Parameterised queries only, which closes SQL injection |
 | Alembic | Database migrations `0001`..`0013` (`backend/alembic/versions/`) | Every schema change is a reviewed file; CI runs them all on SQLite and PostgreSQL |
 | psycopg 3 | PostgreSQL driver | Works with Supabase and with the PostgreSQL 19 used in CI |
+| Raqm, FriBidi (system packages in the image) | Join Bangla letters into the right shapes when Pillow draws them | Without them Bangla is wrong, so production is then not ready ([ADR 0043](adr/0043-one-text-two-fonts.md)) |
+| DM Sans, Noto Sans Bengali, Hind Siliguri (files in `app/rendering/fonts/`) | The words on an ad | SIL Open Font License; bundled, so an ad looks the same everywhere |
 | python-multipart | Reads uploaded files (logos, photos, backup ZIPs) | Needed by FastAPI for forms and files |
 | **Pillow** | Checks uploads (real image? size? pixel limit), reads photos, and **draws the final ad** (photo, logo, text, blur, shadow) in `app/domain/images.py`, `app/providers/vision.py`, `app/rendering/render.py` | The server-drawn image is the verified one ([ADR 0001](adr/0001-ad-stored-as-layers.md)). Alternatives need system programs or lack text drawing; see below |
 | httpx | Calls to Gemini, Groq, Cloudflare and the mail script over HTTPS | One client for every provider; tests fake it |
-| boto3 | S3-compatible storage, optional (`STORAGE_BACKEND=s3`) | Kept so photos can move to a free bucket later; the live site stores photos in the database |
+| boto3 | S3-compatible storage, optional (`STORAGE_BACKEND=s3`) | Photos move to a free bucket at go-live (`python -m app.cli copy-files`); until then the live site stores them in the database |
 | email-validator (+ dnspython) | Sign-up address syntax and MX lookup (`app/domain/email_policy.py`) | Rejects typos and throw-away addresses before a code is sent |
 | hashlib.scrypt, secrets, hmac (standard library) | Password hashing, random tokens, constant-time compare (`app/domain/security.py`, `one_time_codes.py`) | No password library or sign-in provider to depend on |
 | smtplib, Google Apps Script web app | Sending mail (sign-up code, password reset): the owner's Gmail through a small Apps Script over HTTPS; SMTP, Mailjet and Brevo as fallbacks (`app/providers/mail.py`) | Render's free plan blocks SMTP ports, so HTTPS to Apps Script is the free route |
@@ -38,24 +40,27 @@ every ad looks. Libraries such as scikit-image and imageio read images but do no
 
 | Library | Purpose | Decision |
 | --- | --- | --- |
-| React 19, TypeScript 7 | All pages | Typed components; the old HTML pages are being replaced one by one |
+| React 19, TypeScript 7 | All pages | Typed components |
 | Vite 8 | Build and dev server | Fast, and a single-page app is enough here ([ADR 0005](adr/0005-vite-spa-frontend.md)) |
-| Tailwind CSS 4 (+ `@tailwindcss/vite`) | Utility styles for new components | Page CSS copied from the old pages keeps the exact look |
-| TanStack Router | Routes under `/next`, lazy page files, prefetch on hover, the page-change animation ([features/page-transitions.md](features/page-transitions.md)) | Type-safe routes; built-in view-transition hook |
+| Tailwind CSS 4 (+ `@tailwindcss/vite`) | Styles from the design tokens | One set of colours and sizes for both themes; only the create page has a style sheet of its own |
+| TanStack Router | Routes, lazy page files, prefetch on hover, the page-change animation ([features/page-transitions.md](features/page-transitions.md)) | Type-safe routes; built-in view-transition hook |
 | TanStack Query | Server data helpers | Caching and retries without hand-written code |
 | React Hook Form + Zod | Forms and their checks | Same rules shown to the person and checked in code |
-| i18next, react-i18next | English and Bangla text (`web/src/locales/`, `pages/adminCopy.ts`) | A test keeps the English and Bangla keys equal |
+| openapi-fetch | Typed API calls, checked against the OpenAPI document | ApiError and the CSRF token are added in one place (`web/src/shared/api/client.ts`) |
+| i18next, react-i18next | English and Bangla text (`web/src/shared/i18n/locales/`) | A test keeps the English and Bangla keys equal |
 | lucide-react, clsx, class-variance-authority, tailwind-merge | Icons and class handling | Small, tree-shaken |
 | Browser View Transition API | Slide and fade between pages | No library, no delay; skipped when "reduce motion" is set |
 | Hugging Face Transformers.js (from a CDN, in the browser) | Optional background removal on the Create page | Runs on the person's own device, so photos are not sent to an AI service |
-| Google Fonts | Page fonts | Allowed in the Content-Security-Policy |
+| DM Sans, Noto Sans Bengali (Fontsource packages) | Page fonts | Served by the app, so no other company sees the visitors |
 
 ## AI and image services (all free tiers)
 
 | Service | Purpose | Fallback |
 | --- | --- | --- |
-| Google Gemini (`gemini-3.5-flash-lite`) | Ad words from the product facts; photo check | Groq, then plain text |
-| Groq (`openai/gpt-oss-120b`) | Ad words when Gemini fails | Plain text; the page says so |
+| Google Gemini (`gemini-3.5-flash-lite`) | Ad words from the product facts; photo check when Cloudflare fails | Groq, OpenRouter, Cloudflare, then plain text |
+| Groq (`openai/gpt-oss-120b`) | Ad words when Gemini fails | OpenRouter, Cloudflare, then plain text; the page says so |
+| OpenRouter (`google/gemma-4-31b-it:free`) | Ad words when Gemini and Groq fail | Cloudflare, then plain text |
+| Cloudflare Workers AI (Llama 3.3 70B, Llama 3.2 11B Vision) | Ad words when the others fail; photo check | Plain text; Gemini, then "not checked" |
 | Cloudflare Workers AI (FLUX schnell) | Optional AI background pictures | Built-in backgrounds drawn by Pillow |
 
 Model names are settings because providers retire models ([05-ai-engine.md](05-ai-engine.md)). The AI never invents
@@ -68,6 +73,7 @@ prices or claims: the words are checked against the product facts ([ADR 0003](ad
 | PostgreSQL 19 (local, CI) / Supabase (live, Singapore) | The database | Moved from Neon to Supabase in December 2026; free, no card. Row-level security is on for the new tables |
 | SQLite | Quick local runs and tests | Same migrations run on both |
 | Render (free, Docker, Singapore) | Runs the API and the React app from one image | One address, so the sign-in cookie needs no CORS ([ADR 0008](adr/0008-production-base-and-early-deployment.md)). The service sleeps when idle; a scheduled GitHub job (`keep-warm.yml`) pings `/health` and `/health/db` every 10 minutes |
+| Sentry SDK (optional) | Error reports without personal data, only when `SENTRY_DSN` is set | Off by default; free plan ([ADR 0022](adr/0022-readiness-and-error-reports.md)) |
 | Docker, Docker Compose | The image and the local database | Same image locally and online |
 | GitHub Actions | All checks, the nightly security scan, the keep-warm ping | Free for a public repository |
 
@@ -81,7 +87,9 @@ prices or claims: the words are checked against the product facts ([ADR 0003](ad
 | Vitest, Testing Library, jsdom | React component tests |
 | Postman collection + Newman | API tests importable in Postman (219 assertions) |
 | Ruff, mypy (strict), import-linter | Lint, format, types, layer rules |
-| Oxlint, Prettier, tsc | Web lint, format, types |
+| openapi-typescript | Generates the web app's API types from the OpenAPI document |
+| ESLint (typescript-eslint, react-hooks, jsx-a11y, boundaries) | Strict lint and import rules for the new web code (ADR 0038) |
+| Oxlint, Prettier, tsc | Web lint for every file, format, types (TypeScript 7; ESLint reads types with TypeScript 6) |
 | Semgrep, pip-audit, npm audit, gitleaks, Trivy, Hadolint, OWASP ZAP | Code, dependency, secret, container and live-site scans; exceptions need a dated approval in `docs/testing/security.md` |
 | mutmut | Weekly mutation test of `app/domain` |
 | SonarCloud | Code quality and duplication gate on pull requests |

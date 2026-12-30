@@ -43,6 +43,8 @@ jobs:
           make web-build
           make evidence-tools
           make security-tools
+      - name: Tesseract with Bangla (reads the words of drawn ads back)
+        run: sh scripts/install_tesseract.sh
       # PY=python: the make targets use the runner's Python instead of .venv.
       - name: Security scanners (SEC-SCAN-001..010)
         run: make verify-security PY=python

@@ -9,10 +9,10 @@ Folders run in order; each folder is self-contained (creates its own user with `
 
 | ID | Folder / request | Phase | Pre-request | Tests (expected) | Pri |
 |---|---|---|---|---|---|
-| PM-AUTH-001 | Auth / Sign up | P0* | generate email `pm+{{$timestamp}}@adbanao.test` | 201; cookie set; schema UserRead; `email_verified` false (when mail on) | P1 |
+| PM-AUTH-001 | Auth / Sign up | P0* | generate email `pm+{{$timestamp}}@adbanao.test` | 201; cookie set; schema UserRead; `needs_email_verification` false (mail is off on this stack) | P1 |
 | PM-AUTH-002 | Auth / Me | P0* | - | 200; email equals variable | P1 |
 | PM-AUTH-003 | Auth / Sign in wrong password | P1 | - | 401; body has no stack trace or SQL | P1 |
-| PM-AUTH-004 | Auth / Verify email (test sink) | P3 | GET /test/mail/latest (test env only) to read code | 200; verified true | P1 |
+| PM-AUTH-004 | Auth / Verify email (test sink) | P3 | GET /test/mail/latest (test env only) to read code; send the code; GET /users/me | 200 with the code; 201, the account is made; 200 with `needs_email_verification` false | P1 |
 | PM-AUTH-005 | Auth / Sign out then Me | P1 | - | 204 then 401 | P1 |
 | PM-CAT-001 | Catalogue / Create brand | P0* | - | 201; save brand_id | P1 |
 | PM-CAT-002 | Catalogue / Duplicate brand | P1 | same name | 409 | P1 |

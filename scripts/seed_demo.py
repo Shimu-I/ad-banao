@@ -88,13 +88,13 @@ for u in USERS:
         sys.exit(f"Profile update failed for {u['email']}: {status} {body}")
     # one brand and one product each, so ownership can be shown
     status, brands = call(opener, "GET", "/api/v1/brands")
-    brand = next((b for b in brands if b["name"] == u["brand"]), None) if status == HTTPStatus.OK else None
+    brand = next((b for b in brands["items"] if b["name"] == u["brand"]), None) if status == HTTPStatus.OK else None
     if brand is None:
         status, brand = call(opener, "POST", "/api/v1/brands", {"name": u["brand"]})
         if status != HTTPStatus.CREATED:
             sys.exit(f"Brand failed for {u['email']}: {status} {brand}")
     status, products = call(opener, "GET", f"/api/v1/products?brand_id={brand['id']}")
-    if status == HTTPStatus.OK and not any(p["name"] == u["product"]["name"] for p in products):
+    if status == HTTPStatus.OK and not any(p["name"] == u["product"]["name"] for p in products["items"]):
         status, body = call(opener, "POST", "/api/v1/products", {"brand_id": brand["id"], **u["product"]})
         if status != HTTPStatus.CREATED:
             sys.exit(f"Product failed for {u['email']}: {status} {body}")

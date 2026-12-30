@@ -1,0 +1,87 @@
+.band {
+  position: relative;
+  overflow: hidden;
+  margin-top: 1.5rem;
+  padding: 5.2rem 1rem 6.6rem;
+  background: linear-gradient(180deg, var(--home-closing-from), var(--home-closing-to));
+}
+.edge {
+  position: absolute;
+  inset: -1px 0 auto;
+  width: 100%;
+  height: 54px;
+  color: var(--ui-canvas);
+}
+.waves {
+  position: absolute;
+  inset: auto 0 -1px;
+  overflow: hidden;
+  height: 90px;
+  pointer-events: none;
+}
+.waves svg {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 200%;
+  max-width: none;
+  height: 100%;
+  color: var(--home-hill);
+  animation: flow 7s linear infinite;
+}
+.waves svg:nth-child(1) {
+  color: var(--home-sage-deep);
+  opacity: 0.55;
+  animation-duration: 16s;
+}
+.waves svg:nth-child(2) {
+  opacity: 0.5;
+  animation-duration: 11s;
+  animation-direction: reverse;
+}
+@keyframes flow {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem 1.5rem;
+  padding: 0.6rem 1rem 1rem;
+  background: var(--home-hill);
+  font-size: 0.875rem;
+  text-align: center;
+}
+.footer nav {
+  display: flex;
+  gap: 1.25rem;
+}
+.footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--spacing-touch);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* The same time looks faster on a narrow screen. */
+@media (max-width: 600px) {
+  .waves svg {
+    animation-duration: 18s;
+  }
+  .waves svg:nth-child(1) {
+    animation-duration: 40s;
+  }
+  .waves svg:nth-child(2) {
+    animation-duration: 28s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .waves svg {
+    animation: none;
+  }
+}

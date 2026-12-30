@@ -11,10 +11,12 @@ os.chdir(ROOT / "backend")
 import _admin_creds as creds  # noqa: E402
 from sqlalchemy import select  # noqa: E402
 
+from app.core.config import get_settings  # noqa: E402
 from app.db.models import User  # noqa: E402
-from app.db.session import SessionLocal, engine  # noqa: E402
-from app.domain.roles import ROLE_ADMIN, secret_word_problem  # noqa: E402
+from app.db.session import make_engine, make_sessionmaker  # noqa: E402
+from app.domain.roles import Role, secret_word_problem  # noqa: E402
 from app.domain.security import hash_password, password_problem  # noqa: E402
+from app.providers.common_passwords import common_passwords  # noqa: E402
 
 if creds.app_env() == "production":
     sys.exit("ERROR  setup_admin.py is for your own computer only and refuses to run when APP_ENV=production.")
@@ -27,11 +29,12 @@ if creds.ensure():
 else:
     EMAIL, PASSWORD, SECRET = creds.load()
 
-problem = password_problem(PASSWORD, EMAIL) or secret_word_problem(SECRET, PASSWORD)
+problem = password_problem(PASSWORD, EMAIL, common_passwords()) or secret_word_problem(SECRET, PASSWORD)
 if problem:
     sys.exit(f"ERROR  {problem}  Fix ADBANAO_ADMIN_* in .env.")
 
-with SessionLocal() as db:
+engine = make_engine(get_settings().database.url)
+with make_sessionmaker(engine)() as db:
     for old in db.scalars(select(User).where(User.email.in_(creds.LEAKED_EMAILS))):
         if old.email != EMAIL:  # the published login must stop working on machines that used it
             old.role, old.is_active = "user", False
@@ -43,7 +46,7 @@ with SessionLocal() as db:
         db.add(user)
     user.password_hash = hash_password(PASSWORD)
     user.admin_secret_hash = hash_password(SECRET)
-    user.role = ROLE_ADMIN
+    user.role = Role.ADMIN
     user.is_active = True
     db.commit()
     database = engine.url.render_as_string(hide_password=True)

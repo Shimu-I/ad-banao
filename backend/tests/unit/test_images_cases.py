@@ -1,4 +1,4 @@
-"""Upload inspection: the UT-IMG cases from docs/testing/unit.md (UT-IMG-006 waits for a decision, see P1-25)."""
+"""Upload inspection: the UT-IMG cases from docs/testing/unit.md (the photo half of UT-IMG-006 comes with P5-18)."""
 
 import hashlib
 import io

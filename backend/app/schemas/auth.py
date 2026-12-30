@@ -4,7 +4,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
+from app.domain.catalog import Language
 from app.domain.security import is_valid_email, normalize_email, password_problem
+from app.providers.common_passwords import common_passwords
 from app.schemas.types import UtcDateTime
 
 
@@ -16,6 +18,14 @@ def _clean_email(value: str) -> str:
     if "\x00" in value:
         raise ValueError("Enter a valid email address.")
     return normalize_email(value)
+
+
+def _acceptable_password(value: str, email: str = "") -> str:
+    """Refuse a password that is too weak, or one of the most common ones."""
+    problem = password_problem(value, email, common_passwords())
+    if problem:
+        raise ValueError(problem)
+    return value
 
 
 class SignupRequest(BaseModel):
@@ -47,10 +57,7 @@ class SignupRequest(BaseModel):
     @field_validator("password")
     @classmethod
     def _password(cls, v: str, info: ValidationInfo) -> str:
-        problem = password_problem(v, info.data.get("email", ""))
-        if problem:
-            raise ValueError(problem)
-        return v
+        return _acceptable_password(v, info.data.get("email", ""))
 
 
 class LoginRequest(BaseModel):
@@ -136,7 +143,7 @@ class UserUpdate(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=100)
     business_name: str | None = Field(default=None, max_length=200)
     phone: str | None = Field(default=None, max_length=30)
-    language: Literal["en", "bn"] | None = None
+    language: Language | None = None
 
     @field_validator("display_name")
     @classmethod
@@ -158,10 +165,7 @@ class PasswordChange(BaseModel):
     @field_validator("new_password")
     @classmethod
     def _password(cls, v: str) -> str:
-        problem = password_problem(v)
-        if problem:
-            raise ValueError(problem)
-        return v
+        return _acceptable_password(v)
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -184,10 +188,7 @@ class ResetPasswordRequest(BaseModel):
     @field_validator("new_password")
     @classmethod
     def _password(cls, v: str) -> str:
-        problem = password_problem(v)
-        if problem:
-            raise ValueError(problem)
-        return v
+        return _acceptable_password(v)
 
 
 class MessageRead(BaseModel):

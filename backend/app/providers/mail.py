@@ -63,7 +63,7 @@ def _send_mailjet(settings: Settings, to: str, subject: str, text: str, html: st
     body = {
         "Messages": [
             {
-                "From": {"Email": settings.mail_from_email, "Name": settings.mail_from_name},
+                "From": {"Email": settings.mail.from_email, "Name": settings.mail.from_name},
                 "To": [{"Email": to}],
                 "Subject": subject,
                 "TextPart": text,
@@ -74,14 +74,14 @@ def _send_mailjet(settings: Settings, to: str, subject: str, text: str, html: st
     _post(
         "https://api.mailjet.com/v3.1/send",
         "Mailjet",
-        auth=(settings.mailjet_api_key, settings.mailjet_secret_key),
+        auth=(settings.mail.mailjet_api_key, settings.mail.mailjet_secret_key),
         json=body,
     )
 
 
 def _send_brevo(settings: Settings, to: str, subject: str, text: str, html: str) -> None:
     body = {
-        "sender": {"name": settings.mail_from_name, "email": settings.mail_from_email},
+        "sender": {"name": settings.mail.from_name, "email": settings.mail.from_email},
         "to": [{"email": to}],
         "subject": subject,
         "textContent": text,
@@ -90,7 +90,7 @@ def _send_brevo(settings: Settings, to: str, subject: str, text: str, html: str)
     _post(
         "https://api.brevo.com/v3/smtp/email",
         "Brevo",
-        headers={"api-key": settings.brevo_api_key, "accept": "application/json"},
+        headers={"api-key": settings.mail.brevo_api_key, "accept": "application/json"},
         json=body,
     )
 
@@ -105,17 +105,17 @@ def _send_gmail_script(settings: Settings, to: str, subject: str, text: str, htm
         import httpx
     except ImportError as exc:  # pragma: no cover
         raise MailError("the httpx package is not installed") from exc
-    match = _SCRIPT_ID.match(settings.gmail_script_url.strip())
+    match = _SCRIPT_ID.match(settings.mail.gmail_script_url.strip())
     if not match:
         raise MailError("GMAIL_SCRIPT_URL must look like https://script.google.com/macros/s/<id>/exec")
     url = f"https://script.google.com/macros/s/{match.group(1)}/exec"  # only Google's own address, never another
     body = {
-        "secret": settings.gmail_script_secret,
+        "secret": settings.mail.gmail_script_secret,
         "to": to,
         "subject": subject,
         "text": text,
         "html": html,
-        "name": settings.mail_from_name,
+        "name": settings.mail.from_name,
     }
     try:
         response = httpx.post(url, json=body, timeout=30.0, follow_redirects=True)
@@ -134,9 +134,9 @@ def _send_gmail_script(settings: Settings, to: str, subject: str, text: str, htm
 
 def _send_smtp(settings: Settings, to: str, subject: str, text: str, html: str) -> None:
     """Send over SMTP: port 465 uses TLS from the start, any other port upgrades with STARTTLS."""
-    sender = settings.mail_from_email or settings.smtp_username
+    sender = settings.mail.from_email or settings.mail.smtp_username
     message = EmailMessage()
-    message["From"] = f"{settings.mail_from_name} <{sender}>" if settings.mail_from_name else sender
+    message["From"] = f"{settings.mail.from_name} <{sender}>" if settings.mail.from_name else sender
     message["To"] = to
     message["Subject"] = subject
     message.set_content(text)
@@ -144,14 +144,16 @@ def _send_smtp(settings: Settings, to: str, subject: str, text: str, html: str) 
         message.add_alternative(html, subtype="html")
     context = ssl.create_default_context()
     try:
-        if settings.smtp_port == SMTP_TLS_PORT:
-            with smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=20, context=context) as server:
-                server.login(settings.smtp_username, settings.smtp_password)
+        if settings.mail.smtp_port == SMTP_TLS_PORT:
+            with smtplib.SMTP_SSL(
+                settings.mail.smtp_host, settings.mail.smtp_port, timeout=20, context=context
+            ) as server:
+                server.login(settings.mail.smtp_username, settings.mail.smtp_password)
                 server.send_message(message)
         else:
-            with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=20) as server:
+            with smtplib.SMTP(settings.mail.smtp_host, settings.mail.smtp_port, timeout=20) as server:
                 server.starttls(context=context)
-                server.login(settings.smtp_username, settings.smtp_password)
+                server.login(settings.mail.smtp_username, settings.mail.smtp_password)
                 server.send_message(message)
     except smtplib.SMTPAuthenticationError as exc:
         raise MailError("the SMTP server rejected the username or app password") from exc
@@ -166,13 +168,13 @@ Sender = Callable[[Settings, str, str, str, str], None]
 def _senders(settings: Settings) -> list[tuple[str, Sender]]:
     """Every configured way to send, in the order they are tried: Apps Script, SMTP, Mailjet, Brevo."""
     ways: list[tuple[str, Sender]] = []
-    if getattr(settings, "gmail_script_url", "") and getattr(settings, "gmail_script_secret", ""):
+    if settings.mail.gmail_script_url and settings.mail.gmail_script_secret:
         ways.append(("Gmail script", _send_gmail_script))
-    if getattr(settings, "smtp_username", "") and getattr(settings, "smtp_password", ""):
+    if settings.mail.smtp_username and settings.mail.smtp_password:
         ways.append(("SMTP", _send_smtp))
-    if settings.mail_from_email and settings.mailjet_api_key and settings.mailjet_secret_key:
+    if settings.mail.from_email and settings.mail.mailjet_api_key and settings.mail.mailjet_secret_key:
         ways.append(("Mailjet", _send_mailjet))
-    if settings.mail_from_email and settings.brevo_api_key:
+    if settings.mail.from_email and settings.mail.brevo_api_key:
         ways.append(("Brevo", _send_brevo))
     return ways
 
@@ -183,7 +185,7 @@ def send_mail(settings: Settings, to: str, subject: str, text: str, html: str = 
     A used-up free daily allowance (or an outage) on one falls back to the next. Raises MailError only when every
     way failed.
     """
-    if getattr(settings, "mail_sink", ""):  # getattr: callers may pass a settings stand-in without the sink fields
+    if settings.mail.sink:
         return _write_to_sink(settings, to, subject, text, html)
     ways = _senders(settings)
     if not settings.email_enabled or not ways:
@@ -201,9 +203,9 @@ def send_mail(settings: Settings, to: str, subject: str, text: str, html: str = 
 
 def _write_to_sink(settings: Settings, to: str, subject: str, text: str, html: str = "") -> None:
     """MAIL_SINK=file: keep the message as a numbered JSON file instead of sending it."""
-    if settings.mail_sink != "file":
-        raise MailError(f"MAIL_SINK must be 'file' or empty, not {settings.mail_sink!r}")
-    folder = Path(settings.mail_sink_dir)
+    if settings.mail.sink != "file":
+        raise MailError(f"MAIL_SINK must be 'file' or empty, not {settings.mail.sink!r}")
+    folder = Path(settings.mail.sink_dir)
     folder.mkdir(parents=True, exist_ok=True)
     # Numbered rather than timestamped: a frozen test clock would give every message the same time.
     number = len(list(folder.glob(f"*{SINK_SUFFIX}"))) + 1
@@ -215,7 +217,7 @@ def _write_to_sink(settings: Settings, to: str, subject: str, text: str, html: s
 
 def sink_messages(settings: Settings, to: str) -> list[dict[str, str]]:
     """Messages in the mail sink for one address, oldest first."""
-    folder = Path(settings.mail_sink_dir)
+    folder = Path(settings.mail.sink_dir)
     if not folder.is_dir():
         return []
     address = to.strip().lower()

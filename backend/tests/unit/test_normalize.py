@@ -120,6 +120,7 @@ def test_decimal_comma_error_explains_the_fix():
         parse_price("12,99")
 
 
+@pytest.mark.tc("UT-NORM-017")
 def test_errors_are_value_errors():
     assert issubclass(PriceParseError, NormalizationError)
     assert issubclass(NormalizationError, ValueError)
@@ -244,6 +245,7 @@ def test_different_units_are_not_equal(a, b):
     assert not units_equal(a, b)
 
 
+@pytest.mark.tc("UT-NORM-018")
 @pytest.mark.parametrize(
     ("text", "canonical"),
     [

@@ -22,8 +22,11 @@ for (let node = walker.nextNode(); node; node = walker.nextNode()) {
 return found;
 """
 BANGLA = r"[ঀ-৿]"
-PAGES_WITH_SWITCH = ["/next/", "/next/dashboard", "/next/admin"]
-PAGES_WITHOUT_SWITCH = ["/next/create", "/next/profile"]  # no language switch of their own yet (P4-11)
+ADMIN_PAGES = ["", "/users", "/activity", "/analytics", "/notifications", "/reports"]
+PAGES_WITH_SWITCH = [
+    *["/", "/dashboard", "/brands", "/products", "/create", "/profile"],
+    *[f"/admin{page}" for page in ADMIN_PAGES],
+]
 
 
 def _untranslated(driver) -> list[str]:
@@ -54,15 +57,11 @@ def test_no_untranslated_keys_in_either_language(driver, base_url, stack, steps)
     stack.ensure_account(ADMIN_EMAIL, "E2E Admin")
     AdminLoginPage(driver, base_url).sign_in(ADMIN_EMAIL, PASSWORD, ADMIN_SECRET)  # an admin sees every page
     page = Page(driver, base_url)
+    # the guide of the create page would lie over the switch
+    driver.execute_script("localStorage.setItem('adbanao-guide-hidden', '1')")
 
     for path in PAGES_WITH_SWITCH:
         driver.get(f"{base_url}{path}")
         _check_both_languages(page, steps, path)
-    for path in PAGES_WITHOUT_SWITCH:
-        driver.get(f"{base_url}{path}")
-        page.wait().until(lambda d: d.execute_script("return document.readyState") == "complete")
-        found = _untranslated(driver)
-        steps.shot(f"{path} English")
-        assert found == [], f"{path}: {found}"
-    driver.get(f"{base_url}/next/admin-login")
-    _check_both_languages(page, steps, "/next/admin-login")
+    driver.get(f"{base_url}/admin-login")
+    _check_both_languages(page, steps, "/admin-login")

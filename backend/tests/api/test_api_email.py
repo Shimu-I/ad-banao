@@ -32,7 +32,7 @@ def test_disposable_address_refused(anonymous, dns, db_session):
     response = _sign_up(anonymous, "x@mailinator.com")
 
     assert response.status_code == 422
-    assert response.json()["code"] == "disposable_email"
+    assert response.json()["error"]["code"] == "disposable_email"
     assert not _account_exists(db_session, "x@mailinator.com")
 
 
@@ -42,7 +42,7 @@ def test_undeliverable_domain_refused(anonymous, dns, db_session):
         response = _sign_up(anonymous, address)
 
         assert response.status_code == 422
-        assert response.json()["code"] == "undeliverable_domain"
+        assert response.json()["error"]["code"] == "undeliverable_domain"
         assert not _account_exists(db_session, address)
 
 
@@ -61,6 +61,6 @@ def test_typo_domain_needs_confirmation(anonymous, dns):
     confirmed = _sign_up(anonymous, "seller@gmal.com", confirm_email_domain=True)
 
     assert first.status_code == 422
-    assert first.json()["code"] == "email_typo"
-    assert first.json()["detail"]["suggestion"] == "gmail.com"
+    assert first.json()["error"]["code"] == "email_typo"
+    assert first.json()["error"]["details"]["suggestion"] == "gmail.com"
     assert confirmed.status_code == 201

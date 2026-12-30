@@ -10,20 +10,29 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from app.domain.catalog import Currency
 from app.domain.moderation import find_bad_words
 from app.domain.normalize import _BANGLA_DIGITS, NormalizationError, parse_unit
 from app.domain.records import BrandRecord, ProductRecord
 
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
-_URL = re.compile(r"(?:https?://|www\.)\S+|\b[\w.-]+@[\w-]+\.\w+\b", re.I)
+_URL = re.compile(r"(?:https?://|www\.)\S+|\b[\w.-]+@[\w-]+(?:\.[\w-]+)*\.\w+\b", re.I)
+_BARE_LINK = re.compile(r"(?<![\w@./-])(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/\S*)?", re.I)  # shop.example.com, without www.
+# For hiding links. "today.Buy" has a dot too, so only endings that shops use count.
+_USUAL_LINK = re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.(?:(?:com|net|org|shop|store|co|bd)\b(?:/\S*)?|me/\S*)", re.I)
 _PHONE = re.compile(r"(?<!\d)\+?\d[\d\s-]{8,}\d(?!\d)")
+# How a phone number starts. Other runs of digits, such as "100 200 300 400", are the user's numbers.
+_PHONE_START = re.compile(r"\+|0\d{2}|880[\s-]?1|\d{10}")
+_BANGLADESH_PREFIX = re.compile(r"(?:00)?880(?=1\d{9}$)")
 _CURRENCY_MARKS = {
-    "BDT": ("৳", "bdt", "tk", "taka"),
-    "USD": ("$", "usd"),
-    "EUR": ("€", "eur"),
-    "GBP": ("£", "gbp"),
-    "INR": ("₹", "inr"),
+    Currency.BDT: ("৳", "bdt", "tk", "taka"),
+    Currency.USD: ("$", "usd"),
+    Currency.EUR: ("€", "eur"),
+    Currency.GBP: ("£", "gbp"),
+    Currency.INR: ("₹", "inr"),
 }
+
+HIDDEN = "[contact]"
 
 # Phrases that need support from the user's own text. Matched case-insensitively.
 RISKY_PHRASES = (
@@ -78,6 +87,9 @@ class Facts:
     specs: dict[str, Any] = field(default_factory=dict)
     brand_name: str = ""
     tone_notes: str = ""
+    contacts: tuple[str, ...] = ()
+    """Phone numbers, links, page names and email addresses the user entered for the ad."""
+    delivery_area: str = ""
 
     @property
     def discount_percent(self) -> Decimal | None:
@@ -87,8 +99,9 @@ class Facts:
         return ((self.original_price - self.price) / self.original_price * 100).quantize(Decimal("1"))
 
     def source_text(self) -> str:
-        """Everything the user typed. Claims and numbers are allowed only if they appear here."""
-        parts = [self.name, self.unit or "", self.brand_name, *self.key_features, *self.allowed_claims]
+        """Everything the user typed, one entry per line. Claims, numbers and contacts must appear here."""
+        parts = [self.name, self.unit or "", self.brand_name, *self.key_features, *self.allowed_claims, *self.contacts]
+        parts.append(self.delivery_area)
         parts += [f"{k} {v}" for k, v in self.specs.items()]
         return "\n".join(p for p in parts if p)
 
@@ -99,14 +112,26 @@ def facts_from_product(product: ProductRecord, brand: BrandRecord | None = None)
         name=(product.name or "").strip(),
         price=product.price,
         original_price=product.original_price,
-        currency=product.currency or "BDT",
+        currency=product.currency or Currency.BDT,
         unit=product.unit,
         key_features=tuple(getattr(product, "key_features", None) or ()),
         allowed_claims=tuple(product.allowed_claims or ()),
         specs=dict(product.specs or {}),
         brand_name=(getattr(brand, "name", "") or "").strip(),
         tone_notes=(getattr(brand, "tone_notes", "") or "").strip(),
+        contacts=tuple(c for c in (getattr(brand, "whatsapp", None), getattr(brand, "page_name", None)) if c),
+        delivery_area=getattr(brand, "delivery_area", None) or "",
     )
+
+
+def hide_contacts(text: str) -> str:
+    """The text with every phone number, link and email address replaced, for text that goes to an AI provider."""
+    for pattern in (_URL, _USUAL_LINK):
+        text = pattern.sub(HIDDEN, text)
+    for phone in _entered_phones(text.translate(_BANGLA_DIGITS)):
+        start = text.translate(_BANGLA_DIGITS).index(phone)
+        text = text[:start] + HIDDEN + text[start + len(phone) :]
+    return text
 
 
 def _norm(number: Decimal) -> Decimal:
@@ -125,9 +150,59 @@ def numbers_in(text: str) -> set[Decimal]:
     return found
 
 
+def _entered_phones(source: str) -> list[str]:
+    """The phone numbers in the user's text, as they were typed."""
+    found = (match.group(0) for line in source.splitlines() for match in _PHONE.finditer(line))
+    return [phone for phone in found if _PHONE_START.match(phone)]
+
+
+def _phone_pattern(phone: str) -> re.Pattern[str]:
+    """Match a phone number however its digits are grouped; one of Bangladesh also with or without the country code."""
+    digits = re.sub(r"\D", "", phone)
+    national = _BANGLADESH_PREFIX.sub("0", digits)
+    if re.fullmatch(r"01\d{9}", national):
+        start, digits = r"(?:(?:\+|00)?88[\s-]*)?0[\s-]*", national[1:]
+    else:
+        start = r"\+?"
+    grouped = r"[\s-]*".join(digits)
+    return re.compile(rf"(?<![\d+]){start}{grouped}(?!\d)")
+
+
+def _link_key(link: str) -> str:
+    """The same text for every way to write a link or an email address. Capitals count only in the path."""
+    bare = re.sub(r"^(?:https?://)?(?:www\.)?", "", link, flags=re.I).rstrip(".,;:!?)।/")
+    host, slash, path = bare.partition("/")
+    return host.lower() + slash + path
+
+
+def _cut(pattern: re.Pattern[str], text: str) -> str:
+    """Cut out what the pattern finds, whether the digits are Bangla or not; the rest keeps its own digits."""
+    kept, position = [], 0
+    for match in pattern.finditer(text.translate(_BANGLA_DIGITS)):
+        kept.append(text[position : match.start()])
+        position = match.end()
+    return " | ".join([*kept, text[position:]])
+
+
+def _without_entered_contacts(text: str, source: str) -> str:
+    """The text with the user's own contacts cut out, so that what is left can be checked for invented ones."""
+    links = {_link_key(match.group(0)) for pattern in (_URL, _BARE_LINK) for match in pattern.finditer(source)}
+    # The mark keeps the numbers before and after a contact from being read as one.
+    rest = _URL.sub(lambda match: " | " if _link_key(match.group(0)) in links else match.group(0), text)
+    for phone in _entered_phones(source.translate(_BANGLA_DIGITS)):
+        rest = _cut(_phone_pattern(phone), rest)
+    return rest
+
+
 def allowed_numbers(facts: Facts) -> set[Decimal]:
-    """Return every number the text may mention: prices, discount, unit amounts and their conversions."""
-    allowed = numbers_in(facts.source_text())
+    """Return every number the text may mention: prices, discount, unit amounts and their conversions.
+
+    The digits of a phone number are not among them: "01711-223344" does not allow a price of 1711.
+    """
+    source = facts.source_text().translate(_BANGLA_DIGITS)
+    for phone in _entered_phones(source):
+        source = source.replace(phone, " | ")
+    allowed = numbers_in(source)
     for amount in (facts.price, facts.original_price, facts.discount_percent):
         if amount is not None:
             allowed.add(_norm(Decimal(amount)))
@@ -142,7 +217,21 @@ def allowed_numbers(facts: Facts) -> set[Decimal]:
     return allowed
 
 
-def _wrong_currency_marks(text: str, currency: str) -> list[str]:
+def _only_fact_numbers(text: str, phone_like: re.Match[str], allowed: set[Decimal]) -> bool:
+    """Whether a phone-like run of digits is just several of the facts' numbers in a row, such as "285 320 500"."""
+    if phone_like.group(0).startswith("+"):
+        return False
+    numbers = [
+        number.group(0)
+        for number in _NUMBER.finditer(text.translate(_BANGLA_DIGITS))
+        if number.start() < phone_like.end() and number.end() > phone_like.start()
+    ]
+    # A number written with a leading zero ("01711") is a phone number's part, never a price or an amount.
+    return len(numbers) > 1 and all(not re.match(r"0\d", n) and numbers_in(n) <= allowed for n in numbers)
+
+
+def wrong_currency_marks(text: str, currency: str) -> list[str]:
+    """The marks of other currencies in the text, such as "$" when the price is in taka."""
     lowered = text.lower()
     wrong: list[str] = []
     for code, marks in _CURRENCY_MARKS.items():
@@ -161,11 +250,13 @@ def check_generated_text(texts: dict[str, str], facts: Facts) -> list[GroundingI
     """Compare each generated field to the facts. An empty list means nothing was found."""
     issues: list[GroundingIssue] = []
     allowed = allowed_numbers(facts)
-    source = facts.source_text().lower()
+    entered = facts.source_text()
+    source = entered.lower()
     for fld, text in texts.items():
         if not text:
             continue
-        for number in sorted(numbers_in(text)):
+        unknown = _without_entered_contacts(text, entered)
+        for number in sorted(numbers_in(unknown)):
             if number not in allowed:
                 issues.append(
                     GroundingIssue(
@@ -175,7 +266,7 @@ def check_generated_text(texts: dict[str, str], facts: Facts) -> list[GroundingI
                         f"{number:f}",
                     )
                 )
-        for mark in _wrong_currency_marks(text, facts.currency):
+        for mark in wrong_currency_marks(text, facts.currency):
             issues.append(
                 GroundingIssue(
                     "wrong_currency",
@@ -191,7 +282,7 @@ def check_generated_text(texts: dict[str, str], facts: Facts) -> list[GroundingI
                     "inappropriate_language", fld, f"The {fld} contains inappropriate language ({rude[0]!r}).", rude[0]
                 )
             )
-        for match in _URL.finditer(text):
+        for match in _URL.finditer(unknown):
             issues.append(
                 GroundingIssue(
                     "invented_contact",
@@ -200,7 +291,9 @@ def check_generated_text(texts: dict[str, str], facts: Facts) -> list[GroundingI
                     match.group(0),
                 )
             )
-        for match in _PHONE.finditer(text):
+        for match in _PHONE.finditer(unknown):
+            if _only_fact_numbers(unknown, match, allowed):
+                continue
             issues.append(
                 GroundingIssue(
                     "invented_contact",

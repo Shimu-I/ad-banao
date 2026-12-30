@@ -1,4 +1,4 @@
-"""The admin sign-in page (/next/admin-login) and the admin console (/next/admin)."""
+"""The admin sign-in page (/admin-login) and the admin console (/admin)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from selenium.common.exceptions import StaleElementReferenceException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as ec
 
-from .base import Page, tid
+from .base import Page
 
 
 class AdminLoginPage(Page):
@@ -14,20 +14,20 @@ class AdminLoginPage(Page):
 
     def sign_in(self, email: str, password: str, secret_word: str) -> None:
         """Fill and send the admin sign-in form, then wait for the console."""
-        self.driver.get(f"{self.base_url}/next/admin-login")
+        self.driver.get(f"{self.base_url}/admin-login")
         self.type("admin-email", email)
         self.type("admin-password", password)
         self.type("admin-secret", secret_word)
         self.click("admin-signin")
-        self.wait().until(ec.url_matches(r"/next/admin/?($|[?#])"))
+        self.wait().until(ec.url_matches(r"/admin/?($|[?#])"))
 
 
 class AdminPage(Page):
     """The admin console."""
 
     def go_users(self) -> None:
-        """Open the Users page from the left menu (the console shows one page at a time)."""
-        self.driver.execute_script("location.hash = 'users'")
+        """Open the Users page from the console's menu, without any filter."""
+        self.click("admin-nav-users")
         self.visible("user-search")
 
     def search(self, text: str) -> None:
@@ -45,20 +45,21 @@ class AdminPage(Page):
             return False
 
     def rows(self) -> list:
-        """The user rows the layout shows (table on desktop, cards on a phone)."""
+        """The user rows of the list."""
         return self.shown("user-row")
 
     def open_user(self, email: str) -> None:
-        """Open a user's own page (#user/<id>) from the list."""
+        """Open a user's own page (/admin/users/<id>) from the list."""
         row = next(row for row in self.rows() if row.get_attribute("data-email") == email)
         self.into_view(row).click()
         self.visible("user-suspend")
 
     def suspend_open_user(self) -> None:
-        """Suspend the user whose panel is open, confirming in the dialog."""
+        """Suspend the user whose page is open, confirming in the dialog; the page then says so."""
         self.click("user-suspend")
         self.click("confirm-yes")
-        self.wait_content("toast", "suspended")
+        self.visible("suspended-note")
+        self.wait().until(lambda d: not self.shown("confirm-yes"))
 
     def status_of(self, email: str) -> str | None:
         """data-active of the user's status badge in the list ("true" or "false")."""
@@ -68,13 +69,13 @@ class AdminPage(Page):
         return row.find_element(By.CSS_SELECTOR, '[data-testid="user-status"]').get_attribute("data-active")
 
     def close_panel(self) -> None:
-        """Leave the user's page with its back link, back to the list."""
+        """Leave the user's page with its back link, back to the list with its search."""
         self.click("panel-close")
-        self.wait().until(lambda d: not self.shown("panel-close"))
+        self.visible("user-row")
 
     def export_users(self) -> None:
         """Download the user list as CSV."""
         if self.shown("panel-close"):
             self.close_panel()
         self.click("export-users")
-        self.wait().until(lambda d: d.find_element(*tid("toast")).get_attribute("textContent"))
+        self.wait().until(lambda d: "saved on your device" in self.visible_text())

@@ -16,12 +16,12 @@ Task P4-12.
 | Code rules | Pure Python: `secrets` for the code and token, SHA-256 (`hashlib`), constant-time compare (`hmac.compare_digest`) | `backend/app/domain/one_time_codes.py` |
 | Pending sign-ups | SQLAlchemy service: start, find, resend, check, finish, forget old | `backend/app/services/pending_signups.py` |
 | Database | PostgreSQL table `pending_signups`, Alembic migration `0010` (adds a table only; `users` is untouched) | `backend/alembic/versions/0010_pending_signups.py`, `backend/app/db/models.py` |
-| Passwords | Salted scrypt (`hashlib.scrypt`), hashed before the row is stored | `backend/app/domain/security.py` |
-| Address checks | `email-validator` syntax, disposable-domain lists, DNS MX/A lookup, typo hint ("did you mean gmail.com?") | `backend/app/domain/email_policy.py`, `backend/app/services/email_policy.py` |
+| Passwords | Salted scrypt (`hashlib.scrypt`), hashed before the row is stored; the 10,000 most common passwords are refused | `backend/app/domain/security.py` |
+| Address checks | `email-validator` syntax, disposable-domain lists (refreshed weekly by `blocklist.yml`), DNS MX/A lookup, typo hint ("did you mean gmail.com?") | `backend/app/domain/email_policy.py`, `backend/app/services/email_policy.py` |
 | Email text | One template: subject, plain text and HTML | `backend/app/domain/mail_templates.py` |
 | Sending | `httpx` over HTTPS to a **Google Apps Script web app** on the owner's Gmail (`MailApp.sendEmail`); fallbacks: SMTP (`smtplib`), Mailjet API, Brevo API | `backend/app/providers/mail.py` |
 | Settings | `GMAIL_SCRIPT_URL`, `GMAIL_SCRIPT_SECRET`, `MAIL_FROM_NAME`, optional `SMTP_*`, `MAILJET_*`, `BREVO_API_KEY`, `MAIL_FROM_EMAIL`, test-only `MAIL_SINK`, `MAIL_SINK_DIR` | `backend/app/core/config.py` |
-| Web page | React + TypeScript: the sign-up form and a code step in the sign-in panel; English and Bangla text | `web/src/pages/home/AuthView.tsx`, `web/src/lib/auth.ts`, `web/src/locales/` |
+| Web page | React + TypeScript: the sign-up page (`/signup`) with its code step, and `/verify-email`; English and Bangla text | `web/src/features/auth/`, `web/src/shared/i18n/locales/` |
 | Hosting | Render free web service (blocks outgoing SMTP, allows HTTPS) | see [../07-operations.md](../07-operations.md) |
 | Tests | pytest API and unit tests with the file mail sink; Selenium and Newman read the code through `GET /test/mail/latest` (only with `APP_ENV=test`) | `backend/tests/api/test_api_signup_code.py`, `backend/tests/unit/test_mail.py` |
 
@@ -105,9 +105,10 @@ attempt stays in the table, unused, until an account is made for that address or
 
 ### Accounts made before this
 
-Accounts created before migration `0010` that never confirmed their address still see the "Confirm your email" box
+Accounts created before migration `0010` that never confirmed their address are sent to the "Confirm your email" page (`/verify-email`)
 after signing in and confirm with `POST /auth/email/send` and `POST /auth/email/verify` (the code columns on `users`).
-Creating content and approving ads need a confirmed address either way.
+Until then the API answers 403 to creating brands, products and ads, approving, importing a backup, uploading product photos and logos, and
+everything that asks an AI. The links in these emails and in reset emails begin with `FRONTEND_ORIGIN` online, never with the host a request names.
 
 ## Design decisions
 
@@ -116,7 +117,7 @@ Creating content and approving ads need a confirmed address either way.
 | **No account until the code is right** (a separate `pending_signups` table instead of an unconfirmed user row) | Nobody can hold an address they do not own, typos do not leave dead accounts, and `users` only ever holds real people | One more table and three routes; an unfinished sign-up has to fill the form in again after a day |
 | **One row per attempt, found by a random token** (several rows may share an email) | A stranger who starts a sign-up with someone else's address cannot change that person's attempt or use the code sent for it; the code is bound to the token | Old rows pile up until the daily clean-up on the next sign-up |
 | **Only digests stored**: SHA-256 of token and of `token_hash:code`, scrypt for the password | A database leak gives no usable token, and the password is never stored in clear even before the account exists | A 6-digit code is easy to guess from its digest offline, but it is useless without the raw token, which only the browser holds |
-| **10 minutes, 5 tries, 1 resend a minute, 5 a day** (shared constants with the other emailed codes) | 5 tries out of a million codes makes guessing hopeless; the send limits protect the Gmail quota and stop the form being used to flood someone's inbox | Someone who loses five emails waits until tomorrow; there is no per-IP limit, only per-address |
+| **10 minutes, 5 tries, 1 resend a minute, 5 a day** (shared constants with the other emailed codes) | 5 tries out of a million codes makes guessing hopeless; the send limits protect the Gmail quota and stop the form being used to flood someone's inbox | Someone who loses five emails waits until tomorrow. The routes are also limited per network address ([ADR 0020](../adr/0020-rate-limits-in-postgres.md)) |
 | **Address checks before any email** (409 for an existing account, disposable and dead domains refused) | No email is wasted on addresses that cannot finish, and the quota is kept for real people | Saying "an account exists" lets someone test whether an address is registered (sign-in does not reveal this) |
 | **Failed send deletes the row** | No half-made attempt that counts against the limits | The person retries the whole form |
 | **Free resources only** | Student project with no budget | Free quotas and no own domain shape the rest of this table |

@@ -26,6 +26,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy.orm import Session
 
+from tests.support.plugin import use_ai_providers
+
 PASSWORD = "blue-River-42"
 ADMIN_EMAIL = "boss@example.com"  # an admin by ADMIN_EMAILS in backend/tests/conftest.py
 ADMIN_SECRET = "boss-secret-1"
@@ -68,9 +70,9 @@ def base_url(request: pytest.FixtureRequest) -> str | None:
 def api_app(db_session: Session) -> FastAPI:
     """One app per test whose requests use db_session (rolled back afterwards)."""
     from app.db.session import get_db
-    from app.main import create_app
+    from tests.support.plugin import make_app
 
-    app = create_app()
+    app = make_app()
 
     def shared_session() -> Iterator[Session]:
         yield db_session
@@ -202,10 +204,9 @@ def make_seller(client: httpx.Client, name: str, *, photo: bool = True) -> Selle
 
 
 @pytest.fixture
-def no_ai(monkeypatch: pytest.MonkeyPatch) -> None:
+def no_ai(api_app: FastAPI, monkeypatch: pytest.MonkeyPatch) -> None:
     """No AI providers: copy falls back to basic text."""
-    monkeypatch.setattr("app.api.v1.ads.providers_from_settings", lambda settings: [])
-    monkeypatch.setattr("app.api.v1.products.providers_from_settings", lambda settings: [])
+    use_ai_providers(api_app, monkeypatch, [])
 
 
 @pytest.fixture

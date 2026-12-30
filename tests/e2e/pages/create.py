@@ -1,4 +1,4 @@
-"""The create page at /next/create: product form, the ad and its editor, its checks, Approve and Download."""
+"""The create page at /create: product form, the ad and its editor, its checks, Approve and Download."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ class CreatePage(Page):
 
     def open(self, ad_id: int | None = None) -> CreatePage:
         """Go to the page, empty or with a saved ad."""
-        self.driver.get(f"{self.base_url}/next/create" + (f"?ad={ad_id}" if ad_id else ""))
+        self.driver.get(f"{self.base_url}/create" + (f"?ad={ad_id}" if ad_id else ""))
         self.visible("create-ad")
         self.dismiss_guide()
         if ad_id:
@@ -41,6 +41,12 @@ class CreatePage(Page):
         self.type("brand-name", brand)
         self.type("product-name", name)
         self.type("product-price", price)
+
+    def choose_language(self, language: str) -> None:
+        """Pick the language of the ad: "en" or "bn" (under "More options")."""
+        button = (By.CSS_SELECTOR, f'[data-lang="{language}"]')
+        self.into_view(self.driver.find_element(*button)).click()
+        self.wait().until(lambda d: d.find_element(*button).get_attribute("aria-pressed") == "true")
 
     def create_ad(self) -> None:
         """Press Create and wait for the saved picture."""

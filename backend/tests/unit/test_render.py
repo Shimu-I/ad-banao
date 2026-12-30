@@ -29,12 +29,14 @@ def solid_png(color, size=(800, 800)) -> bytes:
     return out.getvalue()
 
 
+@pytest.mark.tc("UT-RND-007")
 @pytest.mark.parametrize("size", list(SIZES))
 def test_each_size_has_the_right_dimensions(size):
     img = decode(render_ad(scene(size=size)))
     assert img.size == SIZES[size][:2]
 
 
+@pytest.mark.tc("UT-RND-008")
 @pytest.mark.parametrize("name", list(TEMPLATES))
 def test_template_background_color(name):
     img = decode(render_ad(scene(template=name, size="fb")))
@@ -43,6 +45,7 @@ def test_template_background_color(name):
     assert img.getpixel((SIZES["fb"][0] - 5, 5)) == expected  # top right corner is plain background
 
 
+@pytest.mark.tc("UT-RND-009")
 def test_the_photo_is_placed_in_its_box_and_not_changed():
     photo = solid_png((200, 10, 10))
     before = bytes(photo)
@@ -54,11 +57,13 @@ def test_the_photo_is_placed_in_its_box_and_not_changed():
     assert photo == before
 
 
+@pytest.mark.tc("UT-RND-010")
 def test_no_photo_draws_a_placeholder():
     img = decode(render_ad(scene(size="ig")))
     assert img.getpixel((5, 5)) == (0xE9, 0xDF, 0xC4)
 
 
+@pytest.mark.tc("UT-RND-010")
 def test_a_broken_photo_does_not_stop_the_ad():
     img = decode(render_ad(scene(photo=b"not an image")))
     assert img.size == SIZES["fb"][:2]
@@ -74,6 +79,7 @@ def test_a_very_long_headline_stays_inside_the_picture():
     assert img.getpixel((SIZES["banner"][0] - 3, SIZES["banner"][1] - 3)) == expected  # nothing spilled into the corner
 
 
+@pytest.mark.tc("UT-RND-011")
 def test_same_input_gives_the_same_bytes():
     first = render_ad(scene(original_price="৳350", unit="500 g"))
     second = render_ad(scene(original_price="৳350", unit="500 g"))
@@ -81,12 +87,7 @@ def test_same_input_gives_the_same_bytes():
     assert first == second
 
 
-def test_the_taka_sign_is_written_as_text_the_font_can_draw():
-    from app.rendering.render import _safe
-
-    assert _safe("৳285") == "Tk 285"
-
-
+@pytest.mark.tc("UT-RND-013")
 def test_unknown_size_or_template_is_refused():
     with pytest.raises(ValueError, match="unknown size"):
         scene(size="poster")
@@ -107,6 +108,7 @@ def _busy_right_photo() -> bytes:
     return out.getvalue()
 
 
+@pytest.mark.tc("UT-RND-014")
 def test_the_crop_keeps_the_busy_part_of_the_photo():
     from app.rendering.render import _cover
 
@@ -115,12 +117,14 @@ def test_the_crop_keeps_the_busy_part_of_the_photo():
     assert reds > 2000  # a plain middle crop would show none of the stripes
 
 
+@pytest.mark.tc("UT-RND-014")
 def test_a_photo_that_already_fits_is_not_shifted():
     from app.rendering.render import _focus_offset
 
     assert _focus_offset(Image.new("RGB", (100, 100)), 0, True) == 0
 
 
+@pytest.mark.tc("UT-RND-015")
 def test_a_background_image_shows_behind_the_ad_and_the_words_get_a_panel():
     bg = Image.new("RGB", (300, 200), (250, 200, 120))
     buf = io.BytesIO()
@@ -133,6 +137,7 @@ def test_a_background_image_shows_behind_the_ad_and_the_words_get_a_panel():
     assert img.getpixel((1180, 5)) != plain.getpixel((1180, 5)) or img.tobytes() != plain.tobytes()
 
 
+@pytest.mark.tc("UT-RND-008")
 def test_no_background_keeps_the_plain_template_colour():
     img = decode(render_ad(scene(photo=solid_png((20, 40, 90)))))
     assert img.getpixel((SIZES["fb"][0] - 5, 5)) == (0x1D, 0x4A, 0x37)
@@ -163,11 +168,13 @@ def test_every_piece_can_be_hidden_without_breaking_the_picture():
         assert decode(render_ad(scene(size=key, layout=hidden))).size == SIZES[key][:2]
 
 
+@pytest.mark.tc("UT-RND-014")
 def test_the_photo_can_fill_the_whole_ad():
     full = render_ad(scene(layout={"photo": {"x": 0, "y": 0, "w": 100, "h": 100}}))
     assert full != render_ad(scene())
 
 
+@pytest.mark.tc("UT-RND-016")
 def test_the_brand_logo_is_drawn_and_without_one_no_tag_is_drawn():
     from PIL import Image
 
@@ -179,6 +186,7 @@ def test_the_brand_logo_is_drawn_and_without_one_no_tag_is_drawn():
     assert render_ad(scene(logo=b"not an image")) == plain  # a bad logo never breaks the ad
 
 
+@pytest.mark.tc("UT-RND-014")
 def test_the_user_can_choose_which_part_of_the_photo_shows():
     from PIL import Image
 
@@ -196,6 +204,7 @@ def test_the_user_can_choose_which_part_of_the_photo_shows():
     assert red_top[1] < 80
 
 
+@pytest.mark.tc("UT-RND-014")
 def test_a_very_large_jpeg_is_still_cut_to_the_box_size():
     """Big photos are decoded smaller first (fast, low memory); the cut-out must still be exactly the box."""
     from app.rendering.render import _cover
@@ -208,6 +217,7 @@ def test_a_very_large_jpeg_is_still_cut_to_the_box_size():
     assert zoomed.size == (800, 600)
 
 
+@pytest.mark.tc("UT-RND-008")
 def test_the_user_can_colour_the_badge_the_button_and_the_ad():
     s = scene()
     plain = render_ad(s)

@@ -1,0 +1,221 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding-bottom: 4rem;
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(80% 45% at 70% 70%, rgb(47 107 69 / 0.26) 0%, transparent 72%),
+    radial-gradient(60% 40% at 100% 0%, rgb(232 184 74 / 0.22) 0%, transparent 70%),
+    linear-gradient(170deg, var(--ui-canvas) 0%, #e4ecd0 100%);
+  mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
+}
+.grid {
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 3rem 1rem 3.6rem;
+}
+.copy {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  gap: 1.3rem;
+  justify-items: start;
+}
+.headline {
+  font-size: clamp(2.5rem, 4.9vw, 4rem);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.headline em {
+  position: relative;
+  color: var(--home-leaf);
+  font-style: normal;
+  white-space: nowrap;
+}
+.headline em::after {
+  content: "";
+  position: absolute;
+  inset: auto 3% -0.12em;
+  height: 0.14em;
+  border-bottom: 0.05em solid currentcolor;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+/* Bangla letters are wider and taller than Latin ones. */
+:root[lang="bn"] .headline {
+  font-size: clamp(1.75rem, 3.1vw, 2.6rem);
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+.lede {
+  max-width: 29rem;
+  color: var(--ui-fg-soft);
+  font-size: clamp(1rem, 1.4vw, 1.125rem);
+}
+.note {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ui-fg-soft);
+}
+.note svg {
+  flex: none;
+  color: var(--ui-outline);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.pill {
+  border-radius: 999px;
+}
+
+.stage {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: 40rem;
+  margin-inline: auto;
+  scroll-margin-top: 1rem;
+}
+/* A soft light behind the card. */
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: -22% -14%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--ui-surface) 55%, transparent) 0%,
+    color-mix(in srgb, var(--ui-surface) 28%, transparent) 50%,
+    transparent 100%
+  );
+}
+
+.chips {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.chips img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 0.7rem 0.9rem rgb(20 50 30 / 0.22));
+  animation: float 5s ease-in-out infinite;
+}
+.chips .details {
+  left: 6%;
+  top: -10%;
+  width: 8.8rem;
+  animation-duration: 5.2s;
+}
+.chips .ready {
+  left: 77%;
+  top: -9%;
+  width: 9.2rem;
+  animation-duration: 6s;
+  animation-delay: -1.4s;
+}
+.chips .megaphone {
+  left: -8%;
+  top: 24%;
+  width: 7rem;
+  animation-duration: 4.6s;
+  animation-delay: -2.2s;
+}
+.chips .image {
+  left: -6%;
+  top: 76%;
+  width: 6.6rem;
+  animation-duration: 5.6s;
+  animation-delay: -0.6s;
+}
+.chips .chart {
+  left: 103%;
+  top: 62%;
+  width: 7.6rem;
+  animation-duration: 6.4s;
+  animation-delay: -3s;
+}
+@keyframes float {
+  50% {
+    translate: 0 -0.7rem;
+    rotate: 1.2deg;
+  }
+}
+
+@media (max-width: 560px) {
+  .chips {
+    display: none;
+  }
+}
+@media (min-width: 561px) {
+  /* Room for the two chips above the card. */
+  .stage {
+    margin-top: 2.6rem;
+  }
+}
+@media (max-width: 959px) {
+  .chips img {
+    scale: 0.7;
+  }
+  .chips .megaphone {
+    left: -6%;
+  }
+  .chips .chart {
+    left: 99%;
+  }
+}
+@media (min-width: 960px) {
+  /* The hero fills the first screen; --z is the zoom of big screens (styles.css). */
+  .hero {
+    min-height: max(34rem, calc(100svh / var(--z) - 5.6rem));
+  }
+  .hero::before {
+    background:
+      radial-gradient(55% 75% at 78% 46%, rgb(47 107 69 / 0.3) 0%, rgb(47 107 69 / 0.12) 45%, transparent 72%),
+      radial-gradient(38% 50% at 100% 8%, rgb(232 184 74 / 0.26) 0%, transparent 70%),
+      radial-gradient(45% 55% at 0% 100%, rgb(201 217 179 / 0.55) 0%, transparent 70%),
+      linear-gradient(120deg, var(--ui-canvas) 0%, #edefd9 45%, #d8e5c4 100%);
+  }
+  .grid {
+    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+    column-gap: clamp(2rem, 3.6vw, 4.5rem);
+    padding-inline: clamp(32px, 5vw, 72px) clamp(40px, 6.5vw, 96px);
+  }
+}
+@media (min-width: 1366px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 600px);
+  }
+}
+:root[data-theme="dark"] .hero::before {
+  background:
+    radial-gradient(55% 75% at 78% 46%, rgb(42 122 76 / 0.34) 0%, rgb(42 122 76 / 0.12) 45%, transparent 72%),
+    radial-gradient(38% 50% at 100% 8%, rgb(232 184 74 / 0.1) 0%, transparent 70%),
+    linear-gradient(120deg, var(--ui-canvas) 0%, #0f2118 55%, #14301f 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chips img {
+    animation: none;
+  }
+}

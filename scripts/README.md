@@ -10,11 +10,15 @@
 | `check_commit_msg.py` | Checks Conventional Commit subjects with a task id (commit-msg hook and CI) |
 | `check_coverage.py` | Coverage gates: 85% backend, 95% `app/domain` (`make coverage`) |
 | `compile_locks.sh` | Compiles `backend/requirements*.txt` from the `.in` files (`make lock`) |
+| `erd.py` | Writes the table diagram and the migration list in `docs/03-data-model.md` from the models and the Alembic revisions (`make erd`; `--check` in every verify run) |
+| `refresh_blocklist.py` | Fetches the newest disposable email domains into `backend/app/data` and refuses a list that would lock out real people (`make blocklist`; weekly in `blocklist.yml`) |
 | `postman_schemas.py` | Writes the Postman collection's `schema_*` variables from the API's OpenAPI (`--check` reports drift) |
 | `security_gate.py` | Runs one security scanner and applies its gate and the accepted exceptions (`make verify-security`) |
 | `check_image.py` | Sends one request from the built API image to a fake provider, with no network (P1-22, REG-018; `make verify-security`) |
 | `image_runtime_check.py` | Runs the API image with production settings against a throw-away PostgreSQL and checks pages, health, accounts, uploads and unsafe settings (`make image-check`; CI docker-image job) |
 | `s3_test_server.py` | Starts (or `--stop`s) a local S3 server (moto) with the test bucket so the S3 storage tests run (`make s3-test-server`) |
+| `backup_db.py` | Backs up the whole database to a bucket (7 daily, 4 weekly), lists the backups, and restores one into an empty database (`make backup`, `make restore`; nightly in `backup.yml`) |
+| `install_pg_client.sh` | Installs the PostgreSQL 19 client tools on a GitHub runner (`pg_dump` must be as new as the server) |
 | `check_locks.sh` | Fails when a `backend/requirements*.txt` is not the compiled form of its `.in`; compiled copies in `reports/lock/` (`make lock-check`) |
 | `install_security_tools.sh` | Downloads osv-scanner, gitleaks, Trivy and Hadolint, pinned and checksum-checked (`make security-tools`) |
 | `approve_goldens.py` | Approval step for golden images: review page, then copy candidates and log who approved and why (`make goldens-review`, `make goldens-approve`) |

@@ -1,0 +1,13 @@
+{
+  "PLAYBOOK_VERSION": {
+    "1": "cc186a4e674392d7a9a8521a8dd133b83640807f129fff011b95e653e60def95"
+  },
+  "RENDERER_VERSION": {
+    "1": "3fa10ce068180601ecc7c08ea0006964f2bfc6bb4bffaa914e44519d0dba2e1e",
+    "2": "e5c1cb316be3f5071c09c2d1b1ff3a4759a7c48bbe96c8087459e4482e553806"
+  },
+  "RULESET_VERSION": {
+    "1": "01afe5a0966cdd58cee2ba8ec0dff8ce3b4be15e0e1b169f1146b5020bddfa5d",
+    "2": "7e1f48b7920cb3798ed5025dde23861e43fb93cafbc8cfa05fec658271d545bb"
+  }
+}

@@ -1,96 +1,195 @@
-# P1-25 proposed catalogue rows (status `proposed`)
+# Test cases that are not in the catalogue yet (P1-25)
 
-Legacy tests that no catalogue case fits. The team adds the rows to docs/testing/ (or rejects them, and the test is
-deleted); the agent then tags the tests and drops the file from tests/traceability-baseline.txt. IDs are suggestions.
+The team approved every row proposed until 2026-12-29 (P8-15, point 1). The 119 rows whose tests were known are in docs/testing/ and their tests carry the IDs.
+So are the nine rows for notifications and problem reports, approved later the same day. This file keeps the rest: new rows to approve (from P5-03), and approved
+rows that P5-18 and P8-16 finish. A row leaves this file when it is in the catalogue.
 
-| Proposed ID | Title | Phase | Steps | Expected | Tests waiting |
+## To approve: P5-03
+
+The tests exist and carry UT-RND-005, UT-RND-001 or API-HEALTH-001 until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
 | --- | --- | --- | --- | --- | --- |
-| UT-NORM-017 | Parse errors are ValueErrors | P1 | `issubclass(PriceParseError, NormalizationError)`, `issubclass(NormalizationError, ValueError)` | both True | unit/test_normalize.py::test_errors_are_value_errors |
-| UT-NORM-018 | Canonical unit text | P1 | `parse_unit(x).canonical()` for "0.5kg", "1000g", "0.5 g", "0.25 l", "1000 ml", "২৫০ গ্রাম" | "500 g", "1 kg", "500 mg", "250 ml", "1 l", "250 g" | unit/test_normalize.py::test_canonical_unit_text |
-| UT-GRD-011 | Facts from a product record | P1 | `facts_from_product(product " Mug ", key_features list, claims None, specs None, brand "Acme")` | name trimmed "Mug", brand_name "Acme", tuples for lists, {} / () for None | unit/test_grounding.py::test_facts_from_product_object |
-| UT-MOD-002 | Rude-word message names the words | P1 | `bad_words_message(["shit"], "ad text")` | message contains the word in quotes | unit/test_moderation.py::test_message_names_the_words |
-| UT-MOD-003 | Photo verdict parsing | P1 | `vision.parse_verdict` with all-false JSON; one flag true; fenced JSON | OK; BLOCKED; BLOCKED | unit/test_moderation.py::test_photo_verdict_reads_the_models_json |
-| UT-MOD-004 | Unreadable photo verdict never passes | P1 | `parse_verdict("sure, looks fine")`, JSON missing keys | FAILED each (never OK) | unit/test_moderation.py::test_an_unreadable_verdict_is_never_a_pass |
-| UT-MOD-005 | Photo check off without a Gemini key | P1 | photo check with empty `gemini_api_key` | check reported as off, no call made, upload not blocked | unit/test_moderation.py::test_no_gemini_key_means_the_check_is_off |
-| UT-PROF-003 | Readiness warnings do not block | P1 | product with no discount; no description/claims/unit; no key features; brand without colours/logo; description > 2000 chars | warning codes no_discount; missing_description, no_allowed_claims, missing_unit; no_key_features; brand_no_colors, brand_no_logo; long_description; none blocks generation or rendering | unit/test_profile_checks.py: test_no_discount_is_a_warning_not_a_block, test_missing_optional_data_gives_non_blocking_notes, test_missing_key_features_is_a_warning, test_incomplete_brand, test_long_description_warns |
-| UT-PROF-004 | Unknown readiness stage | P1 | `blocked_for([], "publishing")` | ValueError "unknown stage" | unit/test_profile_checks.py::test_unknown_stage_is_an_error |
-| UT-RND-007 | Output sizes | P1 | render each size in SIZES | picture is exactly the size's width x height | unit/test_render.py::test_each_size_has_the_right_dimensions, unit/test_ads_domain.py::test_a_scene_is_drawn_at_the_chosen_size |
-| UT-RND-008 | Template and user colours | P1 | render each template; layout bg_color, price fill/color, button fill; invalid colours | corner pixel = template background; chosen colours present; invalid colours ignored | unit/test_render.py: test_template_background_color, test_no_background_keeps_the_plain_template_colour, test_the_user_can_colour_the_badge_the_button_and_the_ad |
-| UT-RND-009 | Photo drawn in its box, bytes untouched | P1 | render with a solid red photo | pixel inside the photo box is red; the photo bytes passed in are unchanged (invariant 1) | unit/test_render.py::test_the_photo_is_placed_in_its_box_and_not_changed |
-| UT-RND-010 | Missing or broken photo | P1 | render with no photo; with bytes that are not an image; scene whose photo is gone from storage | placeholder colour; picture still drawn; SceneError naming the photo | unit/test_render.py: test_no_photo_draws_a_placeholder, test_a_broken_photo_does_not_stop_the_ad; unit/test_ads_domain.py::test_a_missing_photo_is_a_clear_error |
-| UT-RND-011 | Deterministic output | P1 | render the same scene twice | identical bytes | unit/test_render.py::test_same_input_gives_the_same_bytes |
-| UT-RND-012 | Taka sign fallback | P1 | `_safe("৳285")` | "Tk 285" | unit/test_render.py::test_the_taka_sign_is_written_as_text_the_font_can_draw |
-| UT-RND-013 | Unknown size or template | P1 | `AdScene(size="poster")`, `AdScene(template="neon")` | ValueError "unknown size" / "unknown template" | unit/test_render.py::test_unknown_size_or_template_is_refused |
-| UT-RND-014 | Photo crop, focus and zoom | P1 | busy patch at the right of a wide photo; photo that already fits; focus fx/fy and zoom 2; 4000x3000 JPEG | crop keeps the busy part; no shift; three different pictures, red band visible at fy 0; crop exactly the box size | unit/test_render.py: test_the_crop_keeps_the_busy_part_of_the_photo, test_a_photo_that_already_fits_is_not_shifted, test_the_user_can_choose_which_part_of_the_photo_shows, test_a_very_large_jpeg_is_still_cut_to_the_box_size, test_the_photo_can_fill_the_whole_ad |
-| UT-RND-015 | Background picture and text panel | P1 | render with a background image; with each listed background | background shows, words get a panel; every listed background loads and changes the picture | unit/test_render.py::test_a_background_image_shows_behind_the_ad_and_the_words_get_a_panel; unit/test_ads_domain.py::test_every_listed_background_exists_and_can_be_drawn |
-| UT-RND-016 | Brand logo | P1 | render with a logo; without; with bytes that are not an image | logo changes the picture; none draws no tag; a bad logo gives the plain picture (see UT-RND-006 for the P2 warning) | unit/test_render.py::test_the_brand_logo_is_drawn_and_without_one_no_tag_is_drawn |
-| UT-IMG-010 | Upload quality warnings | P1 | 300x300 photo; 100x100 with min_side 64; RGBA / palette transparency; CMYK; animated PNG | low_resolution (not with min_side 64); transparency; cmyk; animated; all accepted | unit/test_images.py: test_low_resolution_warns_but_is_accepted, test_min_side_is_configurable_for_logos, test_transparent_png_warns, test_palette_png_with_transparency_warns, test_cmyk_jpeg_warns, test_animated_png_warns (the first two depend on the UT-IMG-006 decision) |
-| UT-IMG-011 | Truncated file | P1 | the first half of a JPEG | ImageRejected code "corrupt" | unit/test_images.py::test_truncated_file_is_rejected_as_corrupt |
-| UT-GEN-015 | Provider order and fake provider | P1 | Settings with both keys; Settings with AI_FAKE and a key | providers gemini then groq; only "fake", which writes grounded text from the facts | unit/test_generation.py: test_providers_are_tried_gemini_then_groq, test_ai_fake_writes_grounded_text_from_the_facts_only |
-| UT-GEN-016 | Groq adapter | P1 | Groq reply whose message has content and a reasoning field | content is used; request asks for `response_format` json_object and the configured model | unit/test_generation.py::test_groq_reply_with_reasoning_uses_the_content_and_asks_for_json |
-| UT-VER-005 | Words in the ad are grounded | P1 | scene headline "Best oil, 50% off"; tagline that is an allowed claim | claims module issue_found with found "Best" and "50"; allowed claim verified | unit/test_verify_ad.py: test_an_invented_number_or_claim_in_the_words_is_an_issue, test_a_claim_the_user_allowed_is_fine |
-| UT-AD-005 | Blank text means not given | P1 | `AdCreate(headline="   ")`; `AdUpdate(background=None)` | headline None; background explicitly unset | unit/test_ads_domain.py::test_blank_text_means_not_given_and_unknown_fields_are_refused (also tagged SEC-AUTHZ-003) |
-| UT-SCH-001 | Hex colours | P1 | `normalize_hex_color` "#abc", "ff0000", " #1a2b3c ", "FFF"; "red", "#12", "#GG0000", "" | "#AABBCC", "#FF0000", "#1A2B3C", "#FFFFFF"; ValueError "is not a hex color" | unit/test_schemas.py: test_hex_colors_are_normalized, test_bad_hex_colors_are_rejected |
-| UT-SCH-002 | Brand input cleaned and limited | P1 | BrandCreate with padded name, duplicate colours/fonts, blank tone; blank or missing name; 13 colours; 201-char name | trimmed, duplicates merged, blank -> None; 422 for the rest | unit/test_schemas.py: test_brand_create_cleans_input, test_brand_requires_a_real_name, test_brand_limits (colour half of test_brand_rejects_bad_color_and_unknown_fields) |
-| UT-SCH-003 | Product price text and currency | P1 | price "৳1,299" / "১,৫৯৯ টাকা"; "$12.99"; no price; "12.99" + currency usd; "$12.99" + BDT; "From ৳999" | 1299.00/1599.00 BDT; USD; BDT default; USD; "currency conflict"; "exact amount" | unit/test_schemas.py: test_price_text_is_normalized_and_currency_detected, test_currency_symbol_sets_currency, test_default_currency_is_bdt_when_nothing_says_otherwise, test_explicit_currency_is_used_for_a_plain_number, test_currency_conflicts_are_rejected, test_inexact_prices_cannot_be_stored |
-| UT-SCH-004 | Product text and lists cleaned and limited | P1 | no price; unit "2 x 500g"; blank unit; duplicate claims/features; 21 features; padded name/description; 51 specs, 501-char spec | saved without price; "multi-pack"; None; duplicates merged; 422; trimmed; 422 | unit/test_schemas.py: test_price_can_be_left_out_so_incomplete_profiles_can_be_saved, test_bad_unit_is_rejected_with_a_helpful_message, test_blank_unit_becomes_none, test_claims_are_cleaned, test_key_features_are_cleaned_and_limited, test_name_and_description_are_trimmed, test_specs_limits |
-| UT-SCH-005 | Partial updates | P1 | BrandUpdate(fonts); ProductUpdate(description); ProductUpdate(price "$5" / "450" / None); name/currency/colours None | only sent fields dumped; "$5" also sets USD; plain price leaves currency; price can be cleared; name/currency/colours cannot | unit/test_schemas.py: test_brand_update_only_contains_sent_fields, test_product_update_only_contains_sent_fields, test_product_update_price_with_symbol_also_sets_currency, test_product_update_plain_price_leaves_currency_alone, test_product_update_can_clear_price_but_not_name_or_currency |
-| UT-SCH-006 | Copy request language | P1 | GenerateCopyRequest(); language "bn"; "fr" | "en"; "bn"; 422 | unit/test_schemas.py::test_generate_request_accepts_only_known_languages |
-| UT-ADMIN-001 | Dashboard date ranges | P1 | presets today/7d/30d; custom ranges (missing, reversed, > 1 year, unknown preset); previous range; pct_change; fill_days | inclusive ranges; RangeError; same length and adjacent; 40 / -50 / None when base 0; every day present with 0 | unit/test_admin_domain.py: test_presets, test_custom_range_rules, test_previous_range_same_length_and_adjacent, test_pct_change, test_fill_days_has_every_day |
-| UT-ADMIN-002 | Bootstrap admin list and secret words | P1 | ADMIN_EMAILS with spaces, case and `email=word`; app_env development/test/production; secret word short, spaces only, 129 chars, same as password | parsed lower-case set; bootstrap only outside production; secret word only for its email outside production; problems for each bad word | unit/test_admin_domain.py: test_admin_email_list, test_admin_list_with_secret_words, test_secret_word_rules |
-| UT-ADMIN-003 | Role and status safeguards | P1 | promote; demote yourself; demote the last admin; unknown role; suspend yourself; suspend the last admin; reactivate | allowed; problem; problem; problem; problem; problem; allowed (the API half is API-ADMIN-002) | unit/test_admin_domain.py: test_role_safeguards, test_status_safeguards |
-| UT-ADMIN-004 | Demo accounts and activity events | P1 | `is_demo_email`; event groups; `clean_detail` | demo domain only; groups cover ALL_EVENTS, activity excludes failures and admin actions; whitespace collapsed, None for blank, 300 chars max | unit/test_admin_domain.py: test_demo_email, test_event_groups_are_known_and_activity_excludes_failures, test_clean_detail |
-| UT-DB-001 | Database URL | P1 | `postgresql://`, `postgres://`, explicit driver, sqlite, padded URL; `is_sqlite` | psycopg driver added; legacy scheme rewritten; others unchanged; stripped; detection | unit/test_db_url.py (6 tests) |
-| UT-CFG-001 | Settings files | P1 | Settings env file path; settings pick the storage backend | .env in the repository root; local / database backend chosen from STORAGE_BACKEND | unit/test_config_paths.py::test_env_file_is_in_the_repository_root, unit/test_storage.py::test_settings_choose_the_backend |
-| IT-STOR-003 | Local storage writes atomically | P1 | LocalStorage.put | only the final file exists, no temp files | unit/test_storage.py::test_local_storage_leaves_no_temp_files |
-| LINT-ALL-024 | Commit messages | P1 | `scripts/check_commit_msg.py` on valid/invalid subjects, git-generated subjects, comments and diff, body without blank line, empty message; hook, text and range modes | Conventional Commit with a task id accepted; each invalid subject rejected with a reason; exit codes per mode (P1-01) | unit/test_check_commit_msg.py (9 tests) |
-| LINT-ALL-025 | Demo report pages | P1 | `scripts/demo_tests.py` with JUnit files, missing JUnit, Sonar scan present/absent | counts; "not run"; index links every report with commit and date; summary lists suites and first failures; Sonar how-to or last scan | unit/test_demo_tests.py (6 tests) |
-| LINT-ALL-026 | Local helper scripts are safe | P1 | `scripts/_admin_creds.py` ensure twice; old published login; repo grep; `scripts/free_port.py` on our server, a foreign program | random values made once; old login replaced; old login text not in the repository; only AdBanao's own servers are stopped | test_admin_creds.py (3 tests), test_free_port.py (3 tests) |
-| API-AUTH-014 | Signed-out requests are refused | P1 | every non-public route without a cookie (generated from the route table) | 401 "Not signed in", never 200 or 500 | integration/test_auth_api.py::test_profile_needs_sign_in, integration/test_ownership.py::test_everything_needs_sign_in, integration/test_ads_api.py::test_signed_out_visitors_are_turned_away |
-| API-AUTH-015 | /users/me is the caller | P1 | two users sign up in turn; each GET /users/me; role field | each sees only their own profile and role | integration/test_auth_api.py::test_users_cannot_see_each_other, integration/test_admin_api.py::test_role_is_in_users_me |
-| API-BASE-001 | Request id | P1 | any request; caller sends a safe id; an unsafe id | X-Request-ID present (>= 8 chars); safe id kept; unsafe id replaced with a clean one | integration/test_api_foundations.py: test_every_answer_has_a_request_id, test_a_safe_id_from_the_caller_is_kept_and_an_unsafe_one_replaced |
-| API-BASE-002 | Error body format | P1 | unknown path; 401; 409; 422; route raising a named code | {code, detail, request_id}; codes not_found, not_signed_in, conflict, validation_error (detail list), the named code | integration/test_api_foundations.py: test_not_found_uses_the_error_format, test_signed_out_and_conflict_keep_their_detail_and_get_a_code, test_validation_errors_are_listed_with_a_code, test_a_route_that_names_its_problem_keeps_that_code; integration/test_serving_pages.py::test_an_unknown_path_still_gets_the_standard_error_body |
-| API-BASE-003 | JSON log lines | P1 | format an access record with a request id | valid JSON with request_id, status, message | integration/test_api_foundations.py::test_json_log_line_is_valid_json_with_the_request_id |
-| API-ADMIN-004 | Overview and activity feed | P1 | overview 7d/today/custom (missing, reversed, unknown period); activity by group, event type, period | 7 points per series, totals; 422 for bad ranges; filtered items; 422 for unknown event type | integration/test_admin_api.py: test_overview_shape, test_overview_custom_range_validation, test_activity_filters |
-| API-ADMIN-005 | User detail | P1 | GET /admin/users/{id}; unknown id | profile without password_hash, recent events (signup, brand_created, product_created); 404 | integration/test_admin_api.py::test_user_detail_and_unknown_user |
-| API-BRAND-005 | Brand validation, update and no delete | P1 | POST bad colour; PATCH then GET; DELETE | 422; values saved; 405 (archive instead) | integration/test_profiles_api.py: test_brand_validation_error_is_422, test_brand_update_and_get, test_brand_cannot_be_deleted |
-| API-PROD-009 | Product lifecycle | P1 | create without price; brand missing or archived; same name twice in a brand; PATCH one field; archive and restore; readiness for an unknown id | saved incomplete; 404/409; 409; only that field changes; archived hidden then back; 404 | integration/test_profiles_api.py: test_incomplete_product_can_be_saved, test_product_needs_an_existing_active_brand, test_duplicate_product_name_within_a_brand_is_rejected, test_product_update_changes_only_sent_fields, test_product_archive_and_restore, test_readiness_for_unknown_product_is_404 |
-| API-PROD-010 | Copy request rules | P1 | generate-copy for a product that is not ready; unknown language; unknown product | 409 with issues; 422; 404 | integration/test_profiles_api.py: test_generate_copy_is_blocked_when_the_product_is_not_ready, test_generate_copy_rejects_unknown_language_and_unknown_product |
-| API-PROD-011 | Photo content check | P1 | upload a photo the vision check calls unsuitable; a photo the check could not read | 422, nothing saved; saved with a note that it was not checked (never "passed") | integration/test_ads_api.py: test_an_unsuitable_photo_is_refused_and_not_saved, test_a_photo_that_could_not_be_checked_is_saved_with_a_note |
-| API-AD-010 | Edits redraw the ad | P1 | PATCH headline; PATCH the same words again | new PNG and content hash, text marked edited by the user; resending identical words changes nothing | integration/test_ads_api.py: test_editing_draws_the_ad_again_and_changes_the_hash, test_resending_the_same_words_does_not_make_them_edited_by_you |
-| API-AD-011 | Post text saved with the ad | P1 | create an ad with post text; GET | post text returned unchanged | integration/test_ads_api.py::test_the_post_text_is_saved_with_the_ad |
-| API-AD-012 | AI background | P1 | paint a background with the fake image provider; another user fetches it | stored, used in the ad, private to the owner | integration/test_ads_api.py::test_an_ai_background_is_painted_used_and_private |
-| API-VER-004 | Unsupported claim needs a fix | P1 | ad text with a claim not in the facts; verify | issue_found on claims; status needs_fix | integration/test_ads_api.py::test_an_ad_with_an_unsupported_claim_needs_a_fix |
-| API-EMAIL-012 | Mail not set up or failing | P1 | EMAIL_ENABLED off at sign-up; mail provider error at sign-up, then send again | nobody asked to confirm; sign-up still works and "send again" reports the failure | integration/test_email_verification.py: test_without_email_set_up_nobody_is_asked_to_confirm, test_if_the_email_cannot_be_sent_sign_up_still_works_and_send_again_says_so |
-| IT-DB-010 | Model rules | P1 | new ad; delete a product with ads; approve then change content_hash; delete an ad with reports; metadata | draft/en defaults; IntegrityError; approval_is_valid false after change and for unapproved; reports and checks deleted; core tables registered | integration/test_models.py: test_ad_defaults_and_relationships, test_product_with_ads_cannot_be_hard_deleted, test_approval_is_invalidated_when_ad_changes, test_unapproved_ad_has_no_valid_approval, test_deleting_ad_deletes_its_reports_and_checks, test_all_tables_registered |
-| IT-ADMIN-001 | Bootstrap admin from settings | P1 | run bootstrap with ADMIN settings; again; for an existing user; with missing/short settings | admin created; updated, not duplicated; existing user promoted; nothing done | integration/test_bootstrap_admin.py (4 tests) |
-| IT-DEMO-001 | Demo seed | P1 | run the seed; again; with an existing account; with an old public demo admin | three users and one suspended, no admin; nothing added; history present; account untouched; old admin switched off | integration/test_demo_seed.py (5 tests) |
-| IT-WEB-001 | Serving the web app and old pages | P1 | GET pages, static scripts, /api routes, repository files; with a build: /next/, page routes, assets, old addresses, query on redirect; without a build | pages served; API wins; other files 404; index.html for routes; missing asset 404; old addresses redirect keeping the query; no /next/ without a build | integration/test_serving_pages.py (4 tests besides the error body), integration/test_serving_web.py (7 tests) |
-| LINT-ALL-027 | Check scripts fail safely | P1 | scripts/ai_smoke.py with a wrong password; scripts/big_photo_check.py with a failing step | exits non-zero without creating anything / stops at the failed step | integration/test_ai_smoke.py::test_wrong_password_fails_without_creating_anything, integration/test_big_photo_check.py::test_a_failed_step_stops_and_fails |
-| UT-GEN-015 (more) | (same row as above) | | | | integration/test_api_foundations.py::test_model_names_come_from_settings |
-| UT-WEB-004 | API client basics | P4 | call a GET; send a JSON body; a 204 answer | URL under /api/v1, JSON body returned; JSON content type sent; undefined for 204 | web/src/api/client.test.ts: first three tests |
-| UT-WEB-005 | Locale text quality | P4 | every en and bn string | none empty; Bangla strings contain Bangla script apart from names and symbols | web/src/locales/locales.test.ts: "no text is empty", "Bangla text is really Bangla, apart from names and symbols" |
-| UT-WEB-006 | Class name helper | P4 | `cn("a", false, "b")`; two Tailwind classes for the same property | "a b"; the later class wins | web/src/lib/utils.test.ts (2 tests) |
-| UT-WEB-007 | Privacy page content | P4 | render the privacy page | names what is kept, the AI and email services, and says photos are not sent to an AI | web/src/pages/Privacy.test.tsx (1 test) |
+| UT-RND-019 | Each script in its own font | P5 | split "Oil খাঁটি তেল, ৳285!"; draw the taka sign in 3 weights | Bangla and ৳ use the Bangla font, the rest DM Sans; ৳ is no empty box | P1 |
+| UT-RND-020 | Bangla is not cut inside a letter | P5 | shorten "স্বাস্থ্যকর" to many widths | no cut before a vowel sign or after a joining sign | P1 |
+| UT-RND-021 | The read-back notices broken letters | P5 | read text drawn without Raqm | less than 0.9 of the letters are read | P2 |
+| API-HEALTH-003 | Not ready without text shaping | P5 | Raqm missing, in production and elsewhere | production: 503, `text_shaping` down, `/health` 200; elsewhere: 200, `missing` | P1 |
 
-## Proposed change to an existing case (needs team approval; the agent never edits a case)
+## To approve: P5-04
 
-| ID | Field | Current | Proposed | Why |
+The tests are in backend/tests/unit/test_playbook.py, which is in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-PLAY-001 | Every version fits the schema | P5 | check each v*.json against schema.json; compare schema.json with the models | valid; identical | P1 |
+| UT-PLAY-002 | References lead somewhere | P5 | break one reference or limit at a time (unknown archetype, look, goal, font, weight, missing size or slot, ...) | refused; the message names the mistake | P1 |
+| UT-PLAY-003 | Content of version 1 | P5 | count the entries; look for archetypes per goal | 7 segments, 6 goals, 8 archetypes in 4 sizes, 6 type pairs; 3 or more archetypes for each goal | P1 |
+| UT-PLAY-004 | Layouts are usable | P5 | compare the boxes of each of the 32 layouts | nothing overlaps; every text has room for a line; the photo has a quarter of the picture | P1 |
+| UT-PLAY-005 | Button texts are honest and short | P5 | check them with no facts | no finding; 25 characters at most | P1 |
+| UT-PLAY-006 | A version never changes | P5 | compare each file with its recorded fingerprint | identical; the highest is PLAYBOOK_VERSION | P1 |
+| UT-PLAY-007 | No start with a broken playbook | P5 | start the app with one; ask for version 999 | the start fails; PlaybookError | P1 |
+
+## To approve: P5-05
+
+The tests are in backend/tests/unit/test_palette.py, which is in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-PAL-001 | Colour maths | P5 | contrast of black, grey and red on white; OKLCH of red, green and blue; there and back for any colour | 21, 4.48, 4.00; the published values; the same colour | P1 |
+| UT-PAL-002 | Always readable | P5 | palettes from any 1-5 swatches, with and without an occasion (property-based); every look with every occasion | text and words on the accent 4.5 or more, accent 3.0 or more, on background and surface | P1 |
+| UT-PAL-003 | Good colours stay | P5 | readable swatches; one strong colour; a yellow accent on white | unchanged; accent on a light tint; darker with the same hue, no more than needed | P1 |
+| UT-PAL-004 | Occasion and brand | P5 | Eid with a red and a blue brand; any brand with gold | ground of Eid, different accents; hue within 15 degrees of the occasion | P1 |
+| UT-PAL-005 | Wrong input | P5 | no swatches, 6, "#fff", "red"; a body contrast of 7 | ValueError | P2 |
+
+## To approve: P5-06
+
+The tests are in backend/tests/unit/test_brand_profile.py, backend/tests/api/test_api_brand_profile.py, backend/tests/integration/test_brand_profile_storage.py and
+web/src/features/brands/profile.test.tsx, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-BRAND-001 | WhatsApp number | P5 | 01711-223344 in nine spellings (Bangla digits, 880, 00880, brackets); +44 and 0091 numbers; numbers too short, too long or without a clear country | +8801711223344; the same number as E.164; refused with what to type | P1 |
+| UT-BRAND-002 | Profile input cleaned and limited | P5 | padded texts, a trait and a phrase twice; vision 301, style 501, 4 traits, unknown trait or font pair, 21 phrases, phrase of 101, null lists | trimmed, merged, blank -> None; 422 for the rest | P1 |
+| UT-BRAND-003 | Font pairs | P5 | compare the API's list with the playbook | identical | P1 |
+| UT-BRAND-004 | Contacts of the brand are facts | P5 | AI text repeats the WhatsApp number, page and delivery area; another number; "Free delivery" that nobody entered | no finding; invented_contact; risky_claim | P1 |
+| UT-BRAND-005 | Colours of a logo | P5 | flat logo, clear ground, all clear, 8 stripes, two reds, a gradient, grey, palette, 1-bit, 16-bit and CMYK files | most common first, exact values; clear ground left out; none; 5 at most; one red; 1 to 5; all readable | P1 |
+| API-BRAND-006 | Save and change a profile | P5 | POST with every field, GET, list; POST name only; PATCH three fields | echoed, number as E.164; empty profile; only those fields change | P1 |
+| API-BRAND-007 | Refused profile values | P5 | one phrase in both word lists, also over two requests; rude word in each text; rude word in words_never; whatsapp "12345" | 422; 422 inappropriate_text; 200; 422 that names the field | P1 |
+| API-BRAND-008 | Palette | P5 | 3 main and 4 other colours, one of them twice | the first 5 different ones, main first | P1 |
+| API-BRAND-009 | Colours from the logo | P5 | file before saving; saved logo; no logo; text file; 63 px; another person's brand | same colours, nothing stored; 404; 422 not_an_image; 422 too_small; 404 | P1 |
+| IT-DB-012 | Rules of the profile in the database | P5 | store numbers that are not E.164; change each list; set the same list again | refused; updated_at rises; it stays | P1 |
+| IT-DB-013 | Migration 0054 | P5 | upgrade with a brand, downgrade, upgrade; the same name in capitals after each step | brand kept, profile empty; the name is refused each time | P1 |
+| IT-DB-014 | Profile in a backup | P5 | export and restore in another account; restore a damaged and an older backup | everything back; damaged parts left out, the rest kept | P1 |
+| UT-WEB-047 | Profile in the brand form | P5 | fill in everything; change three parts; a fourth trait; number refused by the server; word in both lists; a box cleared after only the logo was refused; texts one longer than the API allows; axe | all sent; only the changed parts sent; not possible; the box is marked; not sent; the clearing is sent; refused; 0 axe violations | P1 |
+| UT-WEB-048 | Colours in the brand form | P5 | take them from the saved logo, from a chosen file, from a clear one, when the server fails; five colours; no logo | they replace the old ones; a sentence says why not and the colours stay; no sixth; no button | P1 |
+
+## To approve: P5-07
+
+The tests are in backend/tests/unit/test_briefs.py, backend/tests/api/test_api_briefs.py, backend/tests/integration/test_brief_storage.py and
+web/src/features/briefs (briefs.test.tsx, schemas.test.ts), which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-BRIEF-001 | Lists of the playbook | P5 | compare goals, segments and occasions of the API with the playbook | identical | P1 |
+| UT-BRIEF-002 | Audience and brief input | P5 | name only; ages 12, 101 and mixed up; 11 interests; both kinds of buyers; an offer that ended yesterday; product in a change | defaults; refused | P1 |
+| UT-BRIEF-003 | Rules read a text | P5 | English and Bangla sentences with goal, prices, offer, festival, format; words inside other words; two names that fit | only what is plainly said; nothing; the longest name | P1 |
+| UT-BRIEF-004 | Facts of an AI reply | P5 | a price, old price or offer that is not in the text; dollars for a product in taka; festival group without a festival | dropped; the choices stay | P1 |
+| UT-BRIEF-005 | Prompt | P5 | a text with phone number, email, link and an instruction | contacts replaced; the text is quoted as data | P1 |
+| UT-BRIEF-006 | Questions | P5 | each mix of known and missing values; a product that has a price | at most two, product and goal first; not asked | P1 |
+| API-AUDIENCE-001 | Own audiences | P5 | POST name only, PATCH, GET, list; wrong ages, name in use, rude word | defaults and changes; 422, 409, 422 | P1 |
+| API-AUDIENCE-002 | Archive and restore an audience | P5 | archive, list, change, restore; the name taken meanwhile | hidden; 409; back; 409 | P1 |
+| API-BRIEF-001 | Save and change a brief | P5 | product and goal; other buyers; PATCH | defaults that fit the buyers; only the sent fields change | P1 |
+| API-BRIEF-002 | Refused briefs | P5 | offer without an offer; festival group without an occasion; product without photo or price; archived product or audience | 422; 422; 422 with the issues; 409 | P1 |
+| API-BRIEF-003 | Briefs of others | P5 | another person's product, audience and brief; filter by product | 404; only those of the product | P1 |
+| API-BRIEF-004 | Draft with an AI | P5 | one reply; a reply of the wrong shape; the chosen product; an own audience by name | one call, nothing stored; one repair; not in inferred_fields; used in place of a segment | P1 |
+| API-BRIEF-005 | Draft without an AI, refused drafts | P5 | no provider, failing providers; empty, 1001 characters, rude, another person's product | 200 with source basic; 422, 422, 422, 404 | P1 |
+| IT-DB-015 | Rules of the tables | P5 | both or no buyers, ages mixed up, unknown values | refused by the database | P1 |
+| IT-DB-016 | Migration 0055 | P5 | down and up with audit events of both kinds | tables gone and back; the log stays | P1 |
+| IT-DB-017 | Backup | P5 | export and restore in another account; an offer that is over; damaged entries | everything back; back; left out | P1 |
+| IT-DB-018 | Deleting the account | P5 | delete an account with an audience and a brief | both gone; the log names them | P1 |
+| UT-WEB-049 | Brief form | P5 | empty; offer without an offer; festival group; a day that is over; texts one longer than the API allows | asks for product, price, goal; asks for the offer; for the occasion; refused; refused | P1 |
+| UT-WEB-050 | Audience form | P5 | name only; ages 12 and 40 to 30; 11 interests; name of 101 | sent with the usual choices; refused | P1 |
+| UT-WEB-051 | Briefs page | P5 | no product; three answers; another price; product without a photo; change the buyers; restore with an archived product; axe | link to products; brief saved; price saved in the product first; not sent; sent; says why not; 0 violations | P1 |
+| UT-WEB-052 | Free words | P5 | words that give five values; two questions; nothing understood; 429 | a chip for each that leads to its box and goes when it is changed; two at most, gone when answered; a sentence; the server's reason | P1 |
+| UT-WEB-053 | Audiences tab | P5 | list, make one, Bangla page; axe | ages and place on the card; saved; Bangla digits; 0 violations | P1 |
+
+## To approve: P5-08
+
+The tests are in backend/tests/integration/test_ai_provider_usage.py, which is in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| IT-QUOTA-002 | AI budget after a restart | P5 | budget 2: two calls, a new router on the same database, a third call; the router that the app builds | 2 used; refused without asking the provider; it reads the same count | P1 |
+| IT-QUOTA-003 | AI budget with parallel calls | P5 | 20 counts at once from two copies, budget 5 | exactly 5 succeed, 5 stored | P1 |
+| IT-QUOTA-004 | Days and providers | P5 | the same call on two days; one provider without a limit; a budget of 0 | a row for each day and provider; always counted; no row | P1 |
+| IT-QUOTA-005 | Counting and the call | P5 | look into the database during a call; a database that cannot count | already counted, no transaction open; provider not asked, basic text | P1 |
+| IT-DB-019 | Table ai_provider_usage | P5 | migration 0056 up, down, up; a negative count | table there, gone, there; refused | P1 |
+
+## Approved: change of UT-IMG-006, done with its code in P5-18
+
+| ID | Field | Current | Approved | Why |
 | --- | --- | --- | --- | --- |
 | UT-IMG-006 | Steps | 599 x 800 product; 63 x 63 logo | 319 x 800 product; 599 x 800 product; 63 x 63 logo | |
 | UT-IMG-006 | Expected | rejected; logo min 64 | 319 px: rejected, code too_small (hard minimum MIN_SIDE_PRODUCT_HARD = 320 on the short side); 599 px: accepted with warning low_resolution (recommended 600); logo below 64: rejected | Sellers reuse WhatsApp/Facebook-compressed photos and screenshot crops; the Facebook photo box is about 528 x 630, so 320-599 px still prints acceptably, while below 320 the ad is unusable. Matches the readiness rule "warn unless it makes the ad wrong". Approved in direction by the project owner 2026-12-18 |
 
-Follow-up when accepted (P1-29): REG row + failing test for the 319 px case, then the product upload passes
-`reject_below=MIN_SIDE_PRODUCT_HARD`; API-PROD-004 unaffected (800 x 800); unit/test_images.py::test_low_resolution_warns_but_is_accepted
-(300 x 300, domain default) stays valid only for logos/avatars, so it is re-tagged UT-IMG-006 with a 400 x 400 product photo
-through the same catalogue PR. UT-IMG-010 (proposed above) then covers the remaining warnings.
+The product upload passes `reject_below=MIN_SIDE_PRODUCT_HARD` (320). integration/test_profiles_api.py::test_small_product_image_is_accepted_with_a_warning
+gets UT-IMG-006 and a photo of 400 px. The row changes in the same commit as the code, because a case in the catalogue has to pass as written.
 
-## Team decision needed: web/src/legacy/** (65 tests in 9 files)
+## Approved: P8-16 finds or writes the tests, then moves the rows
 
-These test the old pages that P4-12 rewrites in React and deletes (LegacyHome, LegacyPages, adsApi, avatarCrop,
-cutout, emailGate, photoPrep, postText). Options: (a) the team adds short-lived rows (e.g. UT-LEG-001..) that are retired
-with P4-12; (b) the files stay in tests/traceability-baseline.txt until P4-12 deletes them, and P1-25's AC is changed to
-"baseline holds only web/src/legacy/** files, each tagged TODO(P4-12)". Three adsApi/emailGate tests that check error
-mapping are already tagged UT-WEB-002. Behaviour worth keeping as cases for the rewrite: approve/download gating in the
-UI (adsApi "allows Approve only for a current, verified report..." and "blocks both while..."), post text per channel
-(postText, relates to UT-FMT-004), photo shrinking before upload (photoPrep), email code gate (emailGate).
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| IT-APP-001 | No import-time app or engine | P2 | in a fresh interpreter import every `app.*` module except `app.main` | no engine is created and no app is built; `app.db.session` has no `engine`/`SessionLocal` | P1 |
+| IT-APP-002 | Dependencies read the serving app | P2 | build two apps with different settings and storages; call /health and an upload on each | each answer uses its own app's settings and storage | P1 |
+| IT-APP-003 | Lifespan owns its engine | P2 | start and stop an app built without resources; then one built with resources | the first disposes its engine at shutdown; the second leaves the given engine usable | P2 |
+| UT-CFG-002 | Every old name still maps | P2 | for each of the 42 names in the pre-P2-02 `Settings`, set its env var | the value appears in exactly one group field | P1 |
+| UT-CFG-003 | Old and prefixed env names | P2 | set `UPLOAD_DIR=/a`; then also `STORAGE_UPLOAD_DIR=/b` | first `settings.storage.upload_dir == "/a"`; with both, `"/b"` | P1 |
+| UT-CAT-001 | Catalogue values are the stored strings | P2 | compare each enum member with the values in scene.py, the DB defaults and the schemas | identical sets; `Role.ADMIN == "admin"` | P2 |
+| IT-UOW-003 | No email inside a transaction | P2 | sign-up, code and reset emails with a fake sender that looks at the session | no transaction is open when the sender is called | P1 |
+
+Without an ID yet (P2-14; tagged API-AD-009, SEC-AUTHZ-001, SEC-ERR-001 or LINT-API-014 for now):
+
+| Title | Expected | Status |
+| --- | --- | --- |
+| One error envelope | 401, 403, 404, 405, 413, 422 and 500 all have `error` with code, message, details and request id | approved |
+| Cursor pages | following `next_cursor` gives every row once, in order; null on the last page; a new row in between repeats nothing | approved |
+| Bad cursor or parameter | a cursor the API did not make, `offset`, `limit` 0 or 201: 422 | approved |
+| Foreign cursor | another person's cursor shows only your own rows | approved |
+| Operation names | every operation has a unique, chosen `operation_id` | approved |
+
+Without an ID yet, from P2-08 to P3-08 (moved here from the pull request in P5-01; the tests carry the nearest existing ID for now):
+
+| Task | Title | Steps | Expected |
+| --- | --- | --- | --- |
+| P2-08 | Refusal in a job | see the title | failed after one attempt, same status, code and detail as the request |
+| P2-08 | Job without a worker | see the title | finished before the 202 is sent; a crash ends it as failed |
+| P2-08 | Unknown job kind | see the title | does not block other jobs |
+| P2-08 | Page polling | see the title | shows a failed job's reason; survives five lost polls; stops after five minutes |
+| P2-10 | Unreadable picture warnings | draw with a photo or background that cannot be read | the picture is drawn, with a warning for each |
+| P2-10 | Unreadable photo in the check | check an ad whose photo cannot be read | the ad check fails on the photo |
+| P2-10 | Faults of our own | an error in our own drawing code | raised, never turned into a warning |
+| P2-10 | One drawing at a time | several requests draw ads at once | drawn one after the other |
+| P2-10 | Text shaping in the log | start the app | one line says whether Raqm is available; an error in production when it is not |
+| P2-13 | Not ready | see the title | database or storage down: 503 `not_ready` naming the part, no connection details; `/health` stays 200 |
+| P2-13 | Access line | see the title | route, status, duration, request id and user id; no query string or email |
+| P2-13 | Error report | see the title | nothing without a DSN; with one, no exception message, log argument or variable |
+| P2-15 | No outside call in a transaction (integration) | every service on and faked; sign-up, uploads, ads, backup, restore, deletion | no transaction is open at any storage, mail, DNS or AI call |
+| P2-15 | Route shape (static) | read the functions in app/api/v1 | 15 lines or less each; no SQL, no commit |
+| P2-15 | Account data (API) | export, import, delete, with wrong password, only admin and bad files | content restored as drafts; 400, 409 and 400 with nothing changed |
+| P3-01 | Public id format (unit) | make ids 1 ms apart, and 1,000 in the same ms | version 7, starts with the time, later sorts later, all different |
+| P3-01 | Naming convention (static) | read every constraint and index of the models | `pk_`, `fk_`, `uq_`, `ck_`, `ix_` plus the table name |
+| P3-01 | Old and new database agree (integration) | upgrade a database with PostgreSQL's own names, and an empty one | same constraint names as the models |
+| P3-01 | Previous code can still insert (integration) | insert without a public id after the migration | the database fills one in |
+| P3-02 | Identity backfill (integration) | upgrade a database with a seller, an admin and a suspended account; change values; downgrade | every value moves over, and the changed ones move back |
+| P3-02 | One account per mailbox (API) | sign up `rina.k@gmail.com`, then `RinaK+shop@googlemail.com` | 409 "already exists" |
+| P3-02 | Session details (API) | sign up with a user agent | the user agent and a 64-character digest are stored, not the address |
+| P3-03 | Foreign workspace header (API) | send another workspace's id, an unknown one and a malformed one to every workspace route | 404 with the same message |
+| P3-03 | Several workspaces (API) | a member of two sends no header | 400 `workspace_required` |
+| P3-03 | Previous code inserts (integration) | insert brand, product and ad without a workspace | they land in the owner's workspace |
+| P3-03 | Leaving a workspace (API) | an editor deletes their account; an owner with members tries to | the editor's brands stay; the owner gets 409 |
+| P3-04 | Duplicate names in old data (integration) | upgrade a database with "Shonar", "SHONAR" and "Shonar (2)" | the second becomes "SHONAR (3)", the others stay |
+| P3-04 | Equal original price (API) | create a product with both prices 285; raise a price to its original price | 422 "must be higher" |
+| P3-04 | Simultaneous list edits (integration) | two requests change the features of one product | one whole list is stored, never a mixture |
+| P3-04 | Restore twice (API) | restore one backup two times | names in use get a number; archived rows keep theirs |
+| P3-05 | Same photo twice (integration) | upload one photo to two products of a shop, and to another shop | one row per shop, bytes stored once |
+| P3-05 | Two uploads at once (integration) | register one picture in two transactions at the same moment | both get the same row |
+| P3-05 | File in use (integration) | delete a linked file; link a file of another workspace | the database refuses |
+| P3-05 | Bytes first (integration) | fail after the bytes are stored | no row; the bytes are still there |
+| P3-05 | Old drawings (API) | edit an ad, then delete the account | every drawing is gone; a photo another shop uses stays |
+| P3-06 | Dry run (integration) | run without the setting | same numbers, nothing deleted |
+| P3-06 | Deleted files (integration) | rows marked 6 and 8 days ago; marked but still linked | only the unlinked 8-day row goes, with its bytes |
+| P3-06 | Shared bytes (integration) | one of two workspaces' rows expires | the row goes, the bytes stay |
+| P3-06 | Upload during the clean-up (integration) | store the same picture again just before it is deleted | the bytes stay |
+| P3-06 | Once a day (integration) | queue twice; while one waits; after 23 hours; later | one job a day |
+| P3-07 | Going back (API) | approve v1; edit; revert to 1 | v3 with the words and picture of v1, draft, not approved; approve is 409 until it is checked |
+| P3-07 | Going back, refused (API) | revert to an unknown version; to the current one | 404; 409, and the approval stays |
+| P3-07 | Versions never change (integration) | change a stored version | refused |
+| P3-07 | Two edits at once (integration, PostgreSQL) | two requests edit version 1 at the same moment | one version 2; the other request gets 409 |
+| P3-07 | Replaced pictures (integration) | replace a photo that nothing, an ad, or another product shows; upload it again | marked only in the first case; the mark goes when it is used again |
+| P3-08 | Old reports (migration) | upgrade reports with a clean, a failed, an unverifiable and an empty result, and one of content that is gone | runs with the same outcome; none for the last; every ad keeps its status |
+| P3-08 | Downgrade after new runs (migration) | upgrade, check ads again, downgrade | old tables hold the new runs; `ads.status` is right; `updated_at` unchanged |
+| P3-08 | Reader's rights (integration, PostgreSQL) | read the options of `v_ad_state` | `security_invoker` is on |
+| P3-08 | Failed check after approval (API) | approve, change the price, check | `needs_fix`, not approved |
+
+Tests in the baseline that still have no row: adsApi and photoPrep, the first four of cutout, postText, avatarCrop, model, Create and Terms on the web, and five
+tests of test_api_signup_code.py. P8-16 drafts rows for them.

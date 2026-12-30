@@ -5,6 +5,124 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed (P5-08)
+- The daily budgets of the AI services are counted in the database: a restart no longer resets them, and they hold for several copies of the app together.
+
+### Added (P5-07)
+- A page for briefs: what an ad for a product should do, and for whom. Product, price and goal are enough. Ads do not follow a brief yet.
+- The form can be filled in from the seller's own words. Every value that was understood is shown for checking, and at most two questions are asked.
+- Own audiences: age, gender focus, place, language, reading level, spending and interests. Audiences and briefs are part of the backup.
+
+### Added (P5-06)
+- A brand has a profile: what it stands for, up to three traits, how its ads should look, a font pair, words to use and to avoid, WhatsApp number, page name and delivery area. It is part of the backup. Ads do not follow the look and the words yet.
+- The brand form can take up to five colours from the logo.
+
+### Added (P5-01)
+- At start-up the log says whether each AI service still offers the configured models; a missing one is a warning. `AI_MODEL_CHECK=false` turns it off.
+
+### Changed (P4-12)
+- The app is served at `/` instead of `/next/`. Links to the old addresses, also emailed ones, lead to the new ones. The addresses of the first pages (`/profile.html`, `/admin.html`, ...) are gone.
+
+### Removed (P4-12)
+- The second hero at `/next/hero-preview` and the copy of the first home page.
+- The last code of the first version. The profile, create, Terms and Privacy pages now use the same top bar, colours and fonts as every other page.
+- Google Fonts: the app serves its own fonts, and the content policy no longer allows Google.
+
+### Added (P4-10)
+- Every page of the admin console has its own address (`/next/admin/users`, `/next/admin/users/<id>`, `/next/admin/activity`, ...), and its filters are part of it. Each chart can be shown as a table.
+- `GET /admin/session` says whether this session may use the admin console.
+
+### Changed (P4-10)
+- The admin console is rebuilt in the look of the new pages. Someone who is not signed in as an admin with the secret word gets the admin sign-in page; before, a signed-in seller saw an "Admins only" page.
+- Lists of the console show a fixed number of rows per page, with buttons for the page before and after.
+
+### Added (P4-09)
+- A page for each ad (`/next/ads/<id>`): check results, Approve, Download, Share with the post text, and the history with a way back to an earlier version.
+- `GET /ads` takes `status`; `GET /ads/{id}/versions/{version_no}/image` gives the picture of a version.
+
+### Changed (P4-09)
+- The dashboard shows the saved ads with filters by status and product, page by page. Its lists of products and brands are gone, because they have pages of their own; so are the number tiles and the search box.
+
+### Added (P4-08)
+- Pages for brands and products (`/next/brands`, `/next/products`), in English and Bangla: add, change, archive and restore, with logo, colours and photo. The dashboard links to them.
+
+### Fixed (P4-08)
+- Side panels showed a second scrollbar.
+
+### Changed (P4-07)
+- The editor can take back 50 steps (before: 10), also with Ctrl or Cmd and Z, and forward with Y. Holding an arrow key is one step.
+- Shift with an arrow key moves a piece by 10% of the ad (before: 5%). The photo can be moved with the arrow keys too.
+- Delete hides a piece, also a text that was added; its Show button gives it back. The ✕ in the list still removes an added text.
+- Changes are saved 1.5 s after the last one (before: 0.9 s), so fewer versions are made, and also when the page is left.
+
+### Fixed (P4-07)
+- Escape while typing on the ad gives back the old words on the server too, when the typed ones were already saved.
+- A drag that the phone interrupts puts the piece back; before, the piece stayed there without being saved.
+- A slight tremble of the finger is a tap, not a drag.
+
+### Changed (P4-06)
+- The ad on the Create page is now the server's own picture, the one that is downloaded, drawn again 300 ms after each change. Before, the browser drew a look-alike with other line breaks.
+- Moving a piece moves its outline; the picture follows when it is drawn.
+
+### Added (P4-06)
+- `GET /render/spec`, `GET /render/background` and `POST /render/preview`.
+- A notice that Bangla letters cannot be drawn in the picture yet. They always came out as empty boxes in the file; the page now shows it too.
+
+### Changed (P4-05)
+- The home page has the new design system: DM Sans and Noto Sans Bengali, larger touch targets, and full use by keyboard. Its layout, artwork and motion stay.
+- The footer says that what you make is saved in your account (before: that nothing is saved), and links to the Terms and the Privacy notice.
+
+### Fixed (P4-05)
+- Links to a section of the home page (`/next/#features`) from other pages lead to that section.
+- On phones the account buttons no longer cover the logo.
+- The short messages of the Create and Admin pages (such as "saved" or "failed") can be seen again; a style of the old home page hid them.
+
+### Added (P4-04)
+- Sign in, sign up and confirming an email address have pages of their own (`/next/signin`, `/next/signup`, `/next/verify-email`). Older links to them still work.
+- When a session ends, the app says so, asks to sign in and returns to the same page.
+
+### Changed (P4-04)
+- After signing in or up, the dashboard opens, or the page the person wanted (before: the home page).
+- The forgot, reset and admin sign-in pages have the new design, in light and dark.
+
+### Added (P4-03)
+- The design system for the new pages: colours for light and dark, type sizes, and buttons, form fields, dialogs, messages, tabs and loading, empty and error states, checked for accessibility.
+- DM Sans and Noto Sans Bengali are served by the app itself. The present pages look the same as before.
+
+### Added (P4-02)
+- The web app has a typed API client, generated from the reviewed OpenAPI document; a test fails when it is out of date.
+
+### Added (P4-01)
+- A page that fails shows a plain message in English or Bangla, with a way to load it again and the request id, instead of technical text.
+- ESLint checks the new web folders (`app`, `features`, `shared`), including which folder may import which.
+
+### Changed (P3-18)
+- Signing up, changing a password and resetting it refuse the 10,000 most common passwords. Existing passwords keep working.
+
+### Fixed (P2-15)
+- Uploading a profile photo, downloading or restoring a backup and deleting an account no longer hold a database connection while pictures are read, stored or deleted.
+
+### Changed (P2-14)
+- **Breaking for direct API callers:** every error body is now `{"error": {"code", "message", "details", "request_id"}}`.
+- **Breaking for direct API callers:** the lists of brands, products, ads and sent messages answer `{"items", "next_cursor"}` and take `cursor` instead of `offset`; notifications and reports have pages too. Admin Users and Activity keep numbered pages.
+- The web app loads every brand, product and ad, not only the first 200.
+- A request without the CSRF token answers code `csrf_failed` (was `csrf_token`).
+
+### Added (P2-14)
+- `tests/contract/openapi.json`, the reviewed API contract, checked by a test and updated with `make openapi`.
+
+### Fixed (P2-14)
+- A NUL character in a text field answered 500 on PostgreSQL; it is refused with 422 on every route now.
+- Numbers from the product's facts next to each other ("285 320 500") were reported as an invented phone number.
+
+### Added (P2-13)
+- `GET /health/ready` says whether the database and the file storage answer (503 names the part that is down).
+- The access log line shows duration and user id, and with `LOG_JSON=true` also the route.
+- Optional error reports to Sentry (`SENTRY_DSN`), without personal data.
+
+### Fixed (P2-13)
+- The log line of an unexpected error carries the request id; database errors no longer log the values of the statement; the container no longer logs query strings, which could hold a password-reset token.
+
 ### Added (December 2026, P4-12)
 - **Notifications:** a bell with unread count in every signed-in top bar (also on the home page), an icon per notice, a two-line preview and a full-message overlay. Admins can send an announcement (up to 5000 characters) to one user or everyone. New table `notifications` (migration `0012`), routes `GET /notifications`, `POST /notifications/{id}/read`, `POST /notifications/read-all`, `POST /admin/notifications`, `GET /admin/notifications/sent`. See `docs/features/notifications.md`.
 - **Report a problem:** a green flag button at the bottom right of the ad maker; admins read and answer in a new Reports page and the answer reaches the person's bell. New table `issue_reports` (migration `0013`), `POST /reports`, `GET /admin/reports`, `POST /admin/reports/{id}/resolve`. See `docs/features/report-a-problem.md`.

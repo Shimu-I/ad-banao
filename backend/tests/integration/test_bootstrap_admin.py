@@ -28,6 +28,7 @@ def _user(db, email):
     return db.scalar(select(models.User).where(models.User.email == email))
 
 
+@pytest.mark.tc("IT-ADMIN-001")
 def test_creates_an_admin(db):
     assert ensure_admin(db, " Boss@Example.com ", "long-password-1", "secret-word-1") == "created"
     u = _user(db, "boss@example.com")
@@ -37,6 +38,7 @@ def test_creates_an_admin(db):
     assert verify_password("secret-word-1", u.admin_secret_hash)
 
 
+@pytest.mark.tc("IT-ADMIN-001")
 def test_running_again_updates_and_does_not_duplicate(db):
     ensure_admin(db, "boss@example.com", "long-password-1", "secret-word-1")
     assert ensure_admin(db, "boss@example.com", "other-password-2", "secret-word-2") == "updated"
@@ -46,6 +48,7 @@ def test_running_again_updates_and_does_not_duplicate(db):
     assert verify_password("secret-word-2", u.admin_secret_hash)
 
 
+@pytest.mark.tc("IT-ADMIN-001")
 def test_promotes_an_existing_user(db):
     db.add(
         models.User(email="boss@example.com", display_name="Boss", language="en", password_hash="x", is_active=False)
@@ -57,6 +60,7 @@ def test_promotes_an_existing_user(db):
     assert u.is_active
 
 
+@pytest.mark.tc("IT-ADMIN-001")
 @pytest.mark.parametrize(
     ("email", "pw", "word"),
     [

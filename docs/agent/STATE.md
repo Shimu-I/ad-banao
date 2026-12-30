@@ -1,24 +1,24 @@
 # STATE (keep under 25 lines; overwrite, do not append history beyond 5 log lines)
 
-phase: P1 (started 2026-12-16 at the user's request; P0-07 local rehearsal still todo, user-owned)
-active: none open for the agent; blocked on people: P1-25 (proposed rows, legacy web), P1-29 (UT-IMG-006), P1-31 (restore goldens)
-branch: step-01-repo-setup (default). Update 2026-12-20: work now lands through pull requests to it, which is normal; CI must pass and the user approves each merge
-last_green: 2026-12-19 verify-e2e PASS on compose (newman 219, selenium 13+11); make verify: see reports/summary.md (golden test red until P1-31)
-plan: local first (ADR 0013): P0-P7 on the local stack, go live once in P8; no direct pushes to step-01-repo-setup; open a PR instead (Render deploys it after CI passes)
-next: P2 once the P1 people items are cleared (P1 exit gate: verify-security, evidence site); P0-07 user-owned
+phase: P5 (the user starts each task). P0-P4 have no open row; what they still need is in P8-14 (deploy branch), P8-15 (people) and P8-16 (the baseline)
+active: none; P2-01..15, P3-01..14, P3-18, P4-01, P4-02, P4-03, P4-04, P4-05, P4-06, P4-07, P4-08, P4-09, P4-10, P4-11, P4-12, P4-13, P4-14, P5-01, P5-02, P5-03, P5-04, P5-05, P5-06, P5-07, P5-08, P7-01, P7-04 done on agent/work (draft PR #203)
+branch: agent/work -> draft PR into step-01-repo-setup (CLAUDE.md HARD RULE); the user merges
+last_green: 2026-12-30 backend suites (PostgreSQL 18 and SQLite), full gate, verify-e2e on local APIs and verify-security PASS; Trivy and ZAP only in CI (no Docker here)
+plan: local first (ADR 0013): P0-P7 on the local stack, go live once in P8; only agent/work is pushed; the user merges its draft PR (Render deploys after CI passes)
+next: P5-09, then the P5 rows of TASKS.md from top to bottom (order and reasons: P5.md). Do not merge PR #203 before P8-05 is rehearsed: a merge deploys and runs 0014+ on production; after the user merges, check the deploy branch (P8-14)
 
 ## notes (current task only)
 - Unfinished parts of done tasks: docs/agent/LEFTOVERS.md.
 - lint-imports runs from the repo root with PYTHONPATH=backend; pre-commit runs make verify-fast (P1-09).
 - Linux: venv/ (py3.12); web via scripts/web_linux.sh; make works here (picks venv/): `make verify-fast ARGS="--web $HOME/.cache/adbanao-web-linux/web"`. Windows: the Makefile picks .venv/Scripts/python.exe.
-- P1-03: domain reads records through Protocols in app/domain/records.py (ProductRecord, BrandRecord, BlobStore);
-  domain/ai_background.py still imports Settings under TYPE_CHECKING, tagged TODO(P2-11). Recorded in ADR 0009.
+- P1-03: domain reads records through Protocols in app/domain/records.py (ProductRecord, BrandRecord, BlobStore),
+  recorded in ADR 0009.
 - Postgres suite green again 2026-12-18 (make verify with Docker).
 - Selenium stack for tests/e2e: :8001 (APP_ENV=test, mail sink, e2e admin); verify-e2e starts local stacks without Docker.
 
 ## log (last 5)
-- 2026-12-19 P1-28 done: Prettier 3.10.3 approved by the user (web/.prettierrc.json, width 120); web/src formatted, legacy included (visual-match 0 px diff); `web format` step in verify (LINT-WEB-010); traceability static scan reads titles on the line after `it(`; web_linux.sh format. P1 traceability 222/222.
-- 2026-12-19 P1-23/24/26/27/30 done, P1-28 blocked: EMERGENCY closed (archived; carry-over in P2..P8 phase files); SEC-SESS-002 sign-in revokes the sent session; nosniff + 413 body limit middleware; REG-023/024 (compose e2e) and REG-025 (extra text verified) fixed; REG-026 golden approve isolation fixed; docs 20/21/23/31/35 archived; mutation 65.6% -> 83.3%; P1 traceability 221/222 (LINT-WEB-010 needs Prettier OK).
-- 2026-12-18 P1-25 (blocked): legacy tests tagged; new *_cases.py files for UT-NORM/GRD/GEN/FMT/IMG/AUTH/VER/AD/RND/CSV/MOD, SEC-INJ-005; fixes: distinct price and password messages (UT-NORM-008, UT-AUTH-003), REG-022 rotated photo size; baseline 49 -> 44 files, 454 -> 248 untagged; P1 preview 53% -> 91%; P1-28..30 logged.
-- 2026-12-18 P1-09 done: pre-commit runs make verify-fast; every CI job runs make targets (new: s3-test-server, image-check, lock-check, start-scripts-check, commit-messages, web-build, page-shots, visual-match); verify.py honours TEST_DATABASE_URL, --only/--skip, e2e runs smoke/seed/admin scripts, keeps compose logs. P1-27 logged.
-- 2026-12-18 P1-22 done (httpx approved by the user): scripts/check_image.py probes a fake provider from the built image (verify security step, REG-018); Makefile VENV falls back to venv/. verify-security FAIL only from other sessions' work: gitleaks on untracked scripts/sonar.sh, ZAP API scan on the new /next/?email_link=invalid redirect (exceptions exist for SEC-SCAN-007 only).
+- 2026-12-30 P5-08 done: the AI router counts its calls per provider and UTC day in `ai_provider_usage` (ADR 0048, migration 0056), one conditional statement; budgets survive a restart and hold for every copy. Skips after failures stay in memory. No count, no call.
+- 2026-12-30 P5-07 done: audiences and briefs (ADR 0047, migration 0055) with the page /briefs; `POST /briefs/draft` fills in the form from free words (one AI call, else rules), facts only when they are in the text, at most two questions. No ad follows a brief yet (P5-10, P5-15).
+- 2026-12-30 P5-06 done: brand profile (ADR 0046, migration 0054): vision, traits, style, font pair, words to use and avoid, WhatsApp, page, delivery area; colours from the logo; the palette is the first five colours. Contacts are facts for the checks. No ad follows the rest yet (P5-10, P5-11).
+- 2026-12-29 P5-05 done: palette engine (app/domain/palette.py, ADR 0045): five roles from 1-5 swatches, always readable (4.5 and 3.0), occasions blend with the brand accent. No ad uses it yet (P5-10, P5-11). Its CI run found REG-041 (the create page drew after it was left), fixed.
+- 2026-12-29 P5-04 done: playbook v1 (app/ai/playbook, ADR 0044) from the team plan, checked at start-up and against schema.json in CI; a recorded version never changes. No ad uses it yet (P5-05, P5-10, P5-11).
