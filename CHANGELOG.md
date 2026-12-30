@@ -16,6 +16,7 @@ versions follow [Semantic Versioning](https://semver.org).
 - `docs/11-technologies.md`: every tool and library, its purpose and the decision behind it. Recorded test results in `docs/08-testing.md`.
 
 ### Changed
+- **The `keep-warm` workflow runs by hand only.** Its 10-minute schedule is removed: it did not keep the free server awake and emailed a failure on most runs. See `docs/07-operations.md`.
 - **Old page copies and pixel checks removed.** The `/next/legacy/*` copies, the `react-parity` and `visual-match` CI checks, and their scripts are deleted, because every page is now React and accepted. Pull requests no longer wait about 25 minutes for the pixel comparison. 
 - **Old `frontend/` folder deleted.** The API no longer serves old pages, the looser security policy for them is gone (every page now gets the strict one), and the local start script runs the API on port 8000 which serves the built app (Node.js builds it once). The six photos the pages use moved to `web/public/img`. Old bookmarks still redirect to the React pages.
 - The database moved from Neon to Supabase (free, Singapore). Production is on migration `0013`.
