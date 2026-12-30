@@ -916,6 +916,29 @@ class Brief(PublicIdMixin, TimestampMixin, _Archivable, Base):
         return self.product.name
 
 
+class DesignSpecRecord(PublicIdMixin, Base):
+    """A design the planner made for a brief (P5-10, ADR 0049). It never changes: a new plan adds one.
+
+    `spec` is an app.ai.planner.spec.DesignSpec.
+    """
+
+    __tablename__ = "design_specs"
+    __table_args__ = (
+        ForeignKeyConstraint(["workspace_id", "brief_id"], ["briefs.workspace_id", "briefs.id"], ondelete="RESTRICT"),
+        UniqueConstraint("workspace_id", "id"),
+        _one_of("source", CopySource),
+    )
+
+    id: Mapped[PrimaryKey]
+    workspace_id: Mapped[int] = mapped_column(BIG_ID)
+    brief_id: Mapped[int] = mapped_column(BIG_ID, index=True)
+    playbook_version: Mapped[int]
+    source: Mapped[str] = mapped_column(String(20))  # the AI provider, or "basic" for the rules
+    spec: Mapped[dict[str, Any]] = mapped_column(JSON_DOCUMENT)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+
 class Ad(PublicIdMixin, TimestampMixin, Base):
     """One ad: which product it is for and its current version, which holds what it shows."""
 
@@ -998,6 +1021,11 @@ class AdVersion(PublicIdMixin, Base):
             use_alter=True,  # ads link back (current_version_id)
         ),
         ForeignKeyConstraint(["ad_id", "parent_version_id"], ["ad_versions.ad_id", "ad_versions.id"]),
+        ForeignKeyConstraint(
+            ["workspace_id", "design_spec_id"],
+            ["design_specs.workspace_id", "design_specs.id"],
+            ondelete="RESTRICT",
+        ),
         UniqueConstraint("ad_id", "version_no"),
         UniqueConstraint("ad_id", "id"),
         UniqueConstraint("workspace_id", "id"),
@@ -1010,7 +1038,7 @@ class AdVersion(PublicIdMixin, Base):
     ad_id: Mapped[int] = mapped_column(BIG_ID)
     version_no: Mapped[int]  # from 1
     parent_version_id: Mapped[int | None] = mapped_column(BIG_ID)  # the version this one was made from
-    design_spec_id: Mapped[int | None] = mapped_column(BIG_ID)  # for the design specs of P5; nothing sets it yet
+    design_spec_id: Mapped[int | None] = mapped_column(BIG_ID, index=True)  # what it was made from (P5-15)
     # Words, size, colour set, background, price text, photo key. Empty for ads from before scenes were saved.
     scene: Mapped[dict[str, Any] | None] = mapped_column(NULLABLE_JSON_DOCUMENT)
     scene_schema_version: Mapped[int] = mapped_column(default=SCENE_VERSION)

@@ -506,7 +506,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** The 50 briefs and `scripts/evaluate.py`: every brief fits the form, what counts as a valid reply, times and targets, and a whole run with a stand-in AI.
 
-**Tests:** 14 test functions. **Case IDs:** none yet (proposed: UT-EVAL-001..006).
+**Tests:** 16 test functions. **Case IDs:** none yet (proposed: UT-EVAL-001..006).
 
 **Run it by hand:**
 
@@ -529,6 +529,8 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_a_target_is_never_met_by_the_stand_in_or_without_a_number`: A target is never met by the stand in or without a number
 - `test_a_run_over_all_briefs_with_the_stand_in_draws_every_ad`: A run over all briefs with the stand in draws every ad
 - `test_a_picture_that_cannot_be_drawn_fails_the_run`: A picture that cannot be drawn fails the run
+- `test_only_the_ai_steps_asked_for_run`: Only the ai steps asked for run
+- `test_the_reason_for_a_repair_is_in_the_report`: The reason for a repair is in the report
 - `test_what_was_measured_is_kept_when_the_run_is_stopped`: What was measured is kept when the run is stopped
 - `test_a_real_run_without_keys_is_refused_and_writes_nothing`: A real run without keys is refused and writes nothing
 
@@ -1149,6 +1151,45 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_wrong_swatches_are_refused`: Wrong swatches are refused (5 cases)
 - `test_a_contrast_that_some_colours_cannot_reach_is_refused`: A contrast that some colours cannot reach is refused
 - `test_a_palette_has_the_five_roles`: A palette has the five roles
+
+</details>
+
+#### `backend/tests/unit/test_planner.py`
+
+**What it checks:** The planner without a database: which choices fit a brief, what the AI is asked, which replies are refused, and the rules that plan without an AI.
+
+**Tests:** 21 test functions. **Case IDs:** none yet (proposed: UT-PLAN-001..010).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_planner.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_planner.py::test_every_brief_has_at_least_three_layouts_and_every_one_suits_its_goal" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_every_brief_has_at_least_three_layouts_and_every_one_suits_its_goal`: Every brief has at least three layouts and every one suits its goal
+- `test_what_the_brand_decided_is_not_a_choice_any_more`: What the brand decided is not a choice any more
+- `test_an_own_audience_gets_the_looks_of_the_nearest_group`: An own audience gets the looks of the nearest group
+- `test_an_own_audience_keeps_its_own_reading_level`: An own audience keeps its own reading level
+- `test_the_prompt_has_the_facts_and_only_the_fitting_part_of_the_playbook`: The prompt has the facts and only the fitting part of the playbook
+- `test_the_prompt_never_has_contacts`: The prompt never has contacts
+- `test_a_good_reply_becomes_a_design_with_colours_from_code`: A good reply becomes a design with colours from code
+- `test_the_brands_words_are_in_the_text_and_an_occasion_changes_the_colours`: The brands words are in the text and an occasion changes the colours
+- `test_a_reason_with_an_invented_number_is_replaced_and_the_plan_stays`: A reason with an invented number is replaced and the plan stays
+- `test_a_background_nobody_can_use_is_replaced`: A background nobody can use is replaced
+- `test_a_wrong_reply_is_sent_back_once_with_the_reason`: A wrong reply is sent back once with the reason
+- `test_two_variants_are_not_enough`: Two variants are not enough
+- `test_after_two_bad_replies_the_next_service_is_asked_and_then_the_rules`: After two bad replies the next service is asked and then the rules
+- `test_the_words_of_the_offer_are_facts`: The words of the offer are facts
+- `test_the_rules_plan_three_grounded_variants_the_same_way_each_time`: The rules plan three grounded variants the same way each time
+- `test_the_rules_keep_to_long_names_and_forbidden_words`: The rules keep to long names and forbidden words
+- `test_the_badge_comes_from_the_facts`: The badge comes from the facts
+- `test_reasons_are_in_the_language_of_the_person`: Reasons are in the language of the person
+- `test_a_check_that_refuses_a_reply_counts_like_a_wrong_shape`: A check that refuses a reply counts like a wrong shape
+- `test_the_last_day_of_an_offer_is_a_fact`: The last day of an offer is a fact
+- `test_a_dash_between_words_is_not_counted_as_one`: A dash between words is not counted as one
 
 </details>
 
@@ -2488,6 +2529,29 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_there_is_history_to_show`: There is history to show (IT-DEMO-001)
 - `test_an_existing_account_is_left_alone`: An existing account is left alone (IT-DEMO-001)
 - `test_an_old_public_demo_admin_is_switched_off`: An old public demo admin is switched off (IT-DEMO-001)
+
+</details>
+
+#### `backend/tests/integration/test_design_specs.py`
+
+**What it checks:** Stored designs: planning a brief, links and workspaces, the backup, and migration 0057.
+
+**Tests:** 5 test functions. **Case IDs:** none yet (proposed: IT-PLAN-001..005).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_design_specs.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_design_specs.py::test_a_plan_is_stored_with_what_it_was_made_from" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_plan_is_stored_with_what_it_was_made_from`: A plan is stored with what it was made from
+- `test_a_foreign_an_archived_and_an_unready_brief_are_not_planned`: A foreign an archived and an unready brief are not planned
+- `test_the_database_keeps_designs_with_their_brief_and_their_workspace`: The database keeps designs with their brief and their workspace
+- `test_a_backup_brings_designs_back_and_leaves_out_damaged_ones`: A backup brings designs back and leaves out damaged ones
+- `test_the_migration_goes_up_down_and_up`: The migration goes up down and up
 
 </details>
 

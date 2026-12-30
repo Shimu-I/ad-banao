@@ -24,7 +24,7 @@
 | `approve_goldens.py` | Approval step for golden images: review page, then copy candidates and log who approved and why (`make goldens-review`, `make goldens-approve`) |
 | `mutation_score.py` | Runs mutmut on `backend/app/domain` and fails under 80% killed; `reports/mutation/` (`make mutation`) |
 | `evidence_site.py` | Builds the evidence site `reports/site/` from `reports/` (Allure, coverage, traceability, Newman, Schemathesis, security; opens offline) (`make evidence`, `make evidence-site`) |
-| `evaluate.py` | Sends the 50 briefs of `backend/tests/evaluation/` through the ad steps and writes how many AI replies were valid and how long it took (`make evaluate`; `ARGS=--real` asks the real services) |
+| `evaluate.py` | Sends the 50 briefs of `backend/tests/evaluation/` through the ad steps and writes how many AI replies were valid and how long it took (`make evaluate`; `ARGS=--real` asks the real services, `--ask plan` runs one AI step) |
 | `demo_tests.py` | Evaluator run: unit, API, Newman, Selenium, then `reports/index.html` (`make demo-tests`) |
 | `sonar_report.py` | After a SonarQube scan (`make sonar`): saves `reports/sonar/summary.json` and rebuilds `reports/index.html` with its SonarQube section |
 

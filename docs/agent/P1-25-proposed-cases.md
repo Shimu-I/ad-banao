@@ -118,6 +118,28 @@ The tests are in backend/tests/unit/test_evaluate.py, which is in the baseline u
 | UT-EVAL-005 | Times and targets | P5 | 95th percentile; targets with a real AI, the stand-in and no number | a measured time; met or not met; "cannot say" for the other two | P1 |
 | UT-EVAL-006 | A whole run | P5 | all briefs with the stand-in; a broken photo; a stopped run; a real run without keys | every ad drawn; exit 1; results so far are kept; exit 2 and no report | P1 |
 
+## To approve: P5-10
+
+The tests are in backend/tests/unit/test_planner.py and backend/tests/integration/test_design_specs.py, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-PLAN-001 | Choices for a brief | P5 | every group, goal and occasion; a brand with own colours and fonts; own audiences | at least three layouts that suit the goal; the brand's choices stay; the nearest group | P1 |
+| UT-PLAN-002 | Prompt | P5 | a brief with contacts in notes, offer, tone and brand | facts and only the fitting part of the playbook; no contact | P1 |
+| UT-PLAN-003 | A good reply | P5 | three valid variants; words the brand always uses; an occasion | colours, badge and button come from code; the words are in the text | P1 |
+| UT-PLAN-004 | Small mistakes | P5 | an invented number in a reason; a background without tags or with a phone number; a dash that stands alone | replaced, or no mistake; the plan stays | P1 |
+| UT-PLAN-005 | A wrong reply | P5 | a choice not offered, same layout twice, invented number, claim, too long, forbidden word, no Bangla, two variants | sent back once with place and reason | P1 |
+| UT-PLAN-006 | Order of help | P5 | two bad replies from one service; from all | the next service; then the rules | P1 |
+| UT-PLAN-007 | The rules | P5 | every group and goal without an AI, two times; long names; forbidden words | three valid variants, the same each time, facts only | P1 |
+| UT-PLAN-008 | Offer and badge | P5 | offer words and last day in a text; discount, short and long offer, launch, restock | they are facts; the badge says what the facts say | P1 |
+| UT-PLAN-009 | Reasons | P5 | a person who uses Bangla or English | in their language | P2 |
+| UT-PLAN-010 | A check of the router | P5 | a reply with the right shape that the check refuses | one repair, then a failure of the service | P1 |
+| IT-PLAN-001 | A stored plan | P5 | plan a brief | a row with brief, source and version; no transaction is open while the AI is asked | P1 |
+| IT-PLAN-002 | Briefs that cannot be planned | P5 | a foreign, an unknown and an archived brief; a product without a price | 404, 409, 422 errors; the AI is not asked | P1 |
+| IT-PLAN-003 | Links | P5 | link a design to another workspace's ad version; delete the brief; delete the account | refused; refused; the designs are gone | P1 |
+| IT-PLAN-004 | Backup | P5 | restore designs, also damaged ones | the good ones are back with their new brief | P1 |
+| IT-PLAN-005 | Migration 0057 | P5 | up, down, up | table and link come and go; the view on the ads stays | P1 |
+
 ## Approved: change of UT-IMG-006, done with its code in P5-18
 
 | ID | Field | Current | Approved | Why |

@@ -27,7 +27,7 @@ def router_from_settings(settings: Settings | AiSettings, calls: CallCounts | No
     ai = settings.ai if isinstance(settings, Settings) else settings
     writers = providers_from_settings(ai)
     return AiRouter(
-        {AiTask.COPY: writers, AiTask.BRIEF: writers, AiTask.VISION: photo_checkers(ai)},
+        {AiTask.COPY: writers, AiTask.BRIEF: writers, AiTask.PLAN: writers, AiTask.VISION: photo_checkers(ai)},
         daily_budgets(ai),
         calls=calls,
     )

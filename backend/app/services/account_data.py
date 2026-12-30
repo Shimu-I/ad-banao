@@ -1,6 +1,6 @@
 """AccountDataService: a person's own data as a backup to download or restore, and removing the whole account.
 
-The backup is a ZIP with ``adbanao-backup.json`` (profile, brands, products, ads, audiences, briefs) and
+The backup is a ZIP with ``adbanao-backup.json`` (profile, brands, products, ads, audiences, briefs, designs) and
 ``files/<key>`` for every picture the account uses. Picture keys are made from the picture's own SHA-256, so putting
 the same files back in later gives the same keys and the JSON still points at them.
 """
@@ -21,12 +21,13 @@ from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.ai.planner.spec import DesignSpec
 from app.core.errors import BadRequestError, ConflictError, NotFoundError
 from app.db.catalogue_values import SPEC_NAME_LENGTH
 from app.db.models import Ad, Audience, Brand, Brief, File, Product, User
 from app.domain import events
 from app.domain.ads import scene_text
-from app.domain.catalog import Currency, Language, Role
+from app.domain.catalog import CopySource, Currency, Language, Role
 from app.domain.events import DomainEvent
 from app.domain.images import ImageRejected, inspect_image
 from app.domain.naming import numbered_name
@@ -36,6 +37,7 @@ from app.repositories import (
     AccountDataRepository,
     AudienceRepository,
     BrandRepository,
+    DesignSpecRepository,
     FileRepository,
     OwnedRows,
     ProductRepository,
@@ -47,6 +49,7 @@ from app.schemas.profiles import BrandUpdate, normalize_hex_color
 from app.services.ad_versions import VersionContent, add_version
 from app.services.briefs import with_defaults
 from app.services.files import KIND_OF_FOLDER, StorageService, StoredImage, register
+from app.services.planner import design_row
 from app.services.uow import UnitOfWork
 from app.services.uploads import Picture
 from app.services.workspaces import scope
@@ -164,18 +167,20 @@ def backup_document(owned: OwnedRows) -> dict[str, Any]:
         ],
         "briefs": [
             {
+                "id": b.id,
                 **{name: getattr(b, name) for name in BRIEF_FIELDS},
                 "offer_ends_on": b.offer_ends_on and b.offer_ends_on.isoformat(),
                 "is_archived": b.is_archived,
             }
             for b in owned.briefs
         ],
+        "design_specs": [{"brief_id": d.brief_id, "source": d.source, "spec": d.spec} for d in owned.designs],
     }
 
 
 _README = (
     "AdBanao backup\n\n"
-    "adbanao-backup.json holds your brands, products, ads, audiences and briefs. "
+    "adbanao-backup.json holds your brands, products, ads, audiences, briefs and designs. "
     "The folder files/ holds their pictures.\n"
     "To use it again, sign in to AdBanao, open Profile and choose 'Restore from a backup', then pick this ZIP file.\n"
     "Your password is never part of a backup.\n"
@@ -424,7 +429,8 @@ def _add_contents(
         session.add(ad)
         add_version(ad, user_id, VersionContent(scene, None, pictures.file(item.get("rendered_image_key")), None))
         added_ads += 1
-    _add_briefs(session, workspace_id, doc, product_map)
+    briefs = _add_briefs(session, workspace_id, doc, product_map)
+    _add_designs(session, workspace_id, user_id, doc, briefs)
     return {"brands": len(brand_map), "products": len(product_map), "ads": added_ads}
 
 
@@ -435,10 +441,15 @@ def _day(value: object) -> date | None:
     return None
 
 
-def _add_briefs(session: Session, workspace_id: int, doc: dict[str, Any], product_map: dict[Any, int]) -> None:
+def _add_briefs(
+    session: Session, workspace_id: int, doc: dict[str, Any], product_map: dict[Any, int]
+) -> dict[Any, Brief]:
     """Add the document's audiences and briefs that their forms would accept. An older backup has none.
 
     A brief whose audience did not come back is for the default buyers; one whose product did not is left out.
+
+    Returns:
+        The new briefs by their ids in the document.
     """
     audiences = AudienceRepository(session)
     free_name = _FreeNames(100, partial(audiences.name_taken, workspace_id))
@@ -453,6 +464,7 @@ def _add_briefs(session: Session, workspace_id: int, doc: dict[str, Any], produc
             audience.name = free_name(form.name)
         session.flush()
         known[item.get("id")] = audience
+    briefs: dict[Any, Brief] = {}
     for item in [i for i in doc.get("briefs") or [] if isinstance(i, dict)]:
         buyers = known.get(item.get("audience_id"))
         links = {
@@ -461,11 +473,33 @@ def _add_briefs(session: Session, workspace_id: int, doc: dict[str, Any], produc
             "offer_ends_on": None,
         }
         try:
-            brief = BriefCreate.model_validate({name: item[name] for name in BRIEF_FIELDS if name in item} | links)
+            wanted = BriefCreate.model_validate({name: item[name] for name in BRIEF_FIELDS if name in item} | links)
         except ValidationError:
             continue
-        fields = with_defaults(brief.model_dump(), buyers) | {"offer_ends_on": _day(item.get("offer_ends_on"))}
-        session.add(Brief(workspace_id=workspace_id, **fields, is_archived=bool(item.get("is_archived"))))
+        fields = with_defaults(wanted.model_dump(), buyers) | {"offer_ends_on": _day(item.get("offer_ends_on"))}
+        brief = Brief(workspace_id=workspace_id, **fields, is_archived=bool(item.get("is_archived")))
+        session.add(brief)
+        if isinstance(old_id := item.get("id"), int):  # a backup from before designs has none
+            briefs[old_id] = brief
+    session.flush()
+    return briefs
+
+
+def _add_designs(
+    session: Session, workspace_id: int, user_id: int, doc: dict[str, Any], briefs: dict[Any, Brief]
+) -> None:
+    """Add the document's designs whose brief came back; a damaged one is left out. An older backup has none."""
+    designs = DesignSpecRepository(session)
+    for item in [i for i in doc.get("design_specs") or [] if isinstance(i, dict)]:
+        brief_id, source = item.get("brief_id"), item.get("source")
+        if not isinstance(brief_id, int) or brief_id not in briefs or source not in list(CopySource):
+            continue
+        try:
+            spec = DesignSpec.model_validate(item.get("spec"))
+        except ValidationError:
+            continue
+        row = design_row(briefs[brief_id].id, user_id, source, spec)
+        designs.add(workspace_id, row)
     session.flush()
 
 

@@ -21,6 +21,7 @@ from app.db.models import (
     Audience,
     Brand,
     Brief,
+    DesignSpecRecord,
     Job,
     Notification,
     Product,
@@ -35,6 +36,7 @@ from app.repositories import (
     AudienceRepository,
     BrandRepository,
     BriefRepository,
+    DesignSpecRepository,
     ProductRepository,
     WorkspaceRepository,
 )
@@ -151,7 +153,7 @@ def _content(session):
     session.expire_all()
     return {
         model.__name__: session.execute(select(*model.__table__.columns).order_by(model.id)).all()
-        for model in (Brand, Product, Ad, Audience, Brief)
+        for model in (Brand, Product, Ad, Audience, Brief, DesignSpecRecord)
     }
 
 
@@ -356,6 +358,7 @@ def _asked_for_the_ids_of(ad, audience, brief):
             "version": ((ad.id, 1), {}),
             "versions": ((ad.id,), {**page, "before": None}),
         },
+        DesignSpecRepository: {},  # only adds
         AudienceRepository: {
             "get": ((audience.id,), {}),
             "list_page": ((), {**page, "include_archived": True, "after": None}),

@@ -6,6 +6,7 @@ from app.repositories.admin_stats import AdminStatsRepository
 from app.repositories.admin_users import AdminUserRepository
 from app.repositories.briefs import AudienceRepository, BriefRepository
 from app.repositories.catalogue import AdRepository, BrandRepository, ProductRepository
+from app.repositories.design_specs import DesignSpecRepository
 from app.repositories.email_codes import OneTimeCodeRepository, PendingSignupRepository
 from app.repositories.files import FileRepository
 from app.repositories.health import HealthRepository
@@ -27,6 +28,7 @@ __all__ = [
     "AudienceRepository",
     "BrandRepository",
     "BriefRepository",
+    "DesignSpecRepository",
     "FileRepository",
     "HealthRepository",
     "NotificationRepository",

@@ -4,13 +4,15 @@
     python scripts/evaluate.py                     # make evaluate: stand-in AI, no network; checks that all of it runs
     python scripts/evaluate.py --real              # the AI services with a key in .env; uses their free daily quota
     python scripts/evaluate.py --real --limit 5    # only the first five briefs
+    python scripts/evaluate.py --real --ask plan   # only this AI step (and the picture), to save quota
 
-Each brief goes through four steps, all with the app's own code:
+Each brief goes through five steps, all with the app's own code:
 
     rules     the plain rules read the seller's words
     draft     an AI reads the same words
-    copy      an AI writes the ad's texts, which are checked against the facts
-    render    the ad is drawn
+    copy      an AI writes the ad's texts, which are checked against the facts (how the app makes ads until P5-15)
+    plan      an AI plans three variants with their texts and choices, which are checked too
+    render    the ad is drawn, with the texts of the plan's first variant, or those of the copy without a plan
 
 Writes reports/evaluation/summary.md (rates and times) and results.json (every brief). An AI step ends as `first` (the
 first reply was valid), `repaired` (the second reply of the same service), `later` (more replies, or another service
@@ -34,8 +36,9 @@ import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
+from datetime import date
 from decimal import Decimal
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import Any
 
@@ -44,13 +47,15 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from app.ai.briefs import read_words
+from app.ai.planner.inputs import Buyers, PlanInput
+from app.ai.planner.plan import make_plan
 from app.ai.router import AiRouter, AiTask, CallsInMemory
 from app.ai.schemas import CopyReply
 from app.ai.setup import daily_budgets
 from app.core.config import AiSettings
 from app.domain.ads import SceneError, build_scene
 from app.domain.briefs import BriefField, basic_draft
-from app.domain.catalog import CopySource, Currency, Template
+from app.domain.catalog import CopySource, Currency, Language, Template
 from app.domain.generation import Provider, generate_copy
 from app.domain.grounding import facts_from_product
 from app.providers.llm import providers_from_settings
@@ -65,10 +70,12 @@ VALID_TARGET = 0.95  # the exit gate of P5: valid at first or after one repair
 SECONDS_TARGET = 20.0  # the exit gate of P5: 95 of 100 ads are made faster than this
 PAUSE = 5.0  # seconds between briefs in a real run: the free plans also limit the calls per minute
 PHOTO_KEY = "photo"
-AI_STEPS = ("draft", "copy")
+AI_STEPS = ("draft", "copy", "plan")
+WRITERS = ("copy", "plan")  # the last one that ran writes the texts of the picture
 OUTCOMES = ("first", "repaired", "later", "basic", "no_reply")
 VALID = ("first", "repaired")
 NO_KEY = 2
+REFUSED = "Your last reply to the request below could not be used: "
 
 
 # --- the briefs ---------------------------------------------------------------------------------------------------
@@ -144,14 +151,24 @@ def _case(row: dict[str, Any]) -> Case:
 # --- the AI services ----------------------------------------------------------------------------------------------
 
 
+class _Replies(list[str]):
+    """The names of the services that replied, in order, and why replies were sent back."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.refused: list[str] = []
+
+
 class _Watched:
     """A service that notes, for each reply, that it came from here."""
 
-    def __init__(self, provider: Provider, replies: list[str]) -> None:
+    def __init__(self, provider: Provider, replies: _Replies) -> None:
         self._provider, self._replies = provider, replies
         self.name = provider.name
 
     def complete(self, prompt: str) -> str:
+        if prompt.startswith(REFUSED):  # the router says why it asks again
+            self._replies.refused.append(prompt.removeprefix(REFUSED).partition(". Answer it again")[0])
         reply = self._provider.complete(prompt)
         self._replies.append(self.name)
         return reply
@@ -170,11 +187,12 @@ class Services:
         self._providers, self._budgets = list(providers), budgets
         self._calls = CallsInMemory()
 
-    def router(self) -> tuple[AiRouter, list[str]]:
-        """A router in which every service is in good health, and the list its replies are noted in."""
-        replies: list[str] = []
+    def router(self) -> tuple[AiRouter, _Replies]:
+        """A router in which every service is in good health, and what its replies are noted in."""
+        replies = _Replies()
         watched = [_Watched(provider, replies) for provider in self._providers]
-        return AiRouter({AiTask.COPY: watched, AiTask.BRIEF: watched}, self._budgets, calls=self._calls), replies
+        chains = {task: watched for task in (AiTask.COPY, AiTask.BRIEF, AiTask.PLAN)}
+        return AiRouter(chains, self._budgets, calls=self._calls), replies
 
 
 def _outcome(source: str, replies: Sequence[str]) -> str:
@@ -202,6 +220,7 @@ class StepResult:
         problem: Why it failed, or what was refused on the way.
         found: What it read or wrote.
         reading: For a step that reads the words: how that compares with what they say.
+        design: For the plan: the whole of it, to be read by a person.
     """
 
     name: str
@@ -211,6 +230,7 @@ class StepResult:
     problem: str = ""
     found: dict[str, str] = field(default_factory=dict)
     reading: Reading | None = None
+    design: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -271,6 +291,36 @@ def write_copy(case: Case, services: Services) -> StepResult:
     refused = [f"{issue.field}: {issue.code} {issue.found!r}" for issue in copy.issues]
     problem = "; ".join([*copy.warnings, *refused])
     return StepResult("copy", _outcome(copy.source, replies), source=copy.source, problem=problem, found=copy.fields())
+
+
+def make_design(case: Case, services: Services) -> StepResult:
+    """An AI plans three variants; without a valid reply the rules do, as in the app."""
+    router, replies = services.router()
+    brief = case.brief
+    ends = brief.get("offer_ends_on")
+    wanted = PlanInput(
+        facts=facts_from_product(case.product, case.brand),
+        goal=brief["goal"],
+        buyers=Buyers(segment=brief["segment"]),
+        occasion=brief.get("occasion"),
+        offer_text=brief.get("offer_text", ""),
+        offer_ends_on=date.fromisoformat(ends) if ends else None,
+        notes=brief.get("notes", ""),
+        language=brief["language"],
+        size=brief["size"],
+    )
+    design, source = make_plan(router, wanted)
+    first = design.variants[0]
+    copy = first.copy_bn if brief["language"] == Language.BN else first.copy_en
+    texts = {name: getattr(copy, name) for name in ("headline", "tagline", "description", "cta")}
+    return StepResult(
+        "plan",
+        _outcome(source, replies),
+        source=source,
+        problem=" | ".join(replies.refused),
+        found=texts,
+        design=design.model_dump(mode="json"),
+    )
 
 
 def draw(case: Case, texts: dict[str, str], template: str) -> StepResult:
@@ -346,11 +396,15 @@ class CaseResult:
     steps: list[StepResult]
 
 
-def run_case(case: Case, services: Services, template: str) -> CaseResult:
-    """Send one brief through every step."""
-    steps = [_timed(lambda: read_by_rules(case)), _timed(lambda: read_by_ai(case, services))]
-    copy = _timed(lambda: write_copy(case, services))
-    return CaseResult(case.id, [*steps, copy, _timed(lambda: draw(case, copy.found, template))])
+def run_case(case: Case, services: Services, template: str, asked: Sequence[str] = AI_STEPS) -> CaseResult:
+    """Send one brief through every step; of the AI steps only those asked for."""
+    ai_steps = {"draft": read_by_ai, "copy": write_copy, "plan": make_design}
+    steps = [_timed(lambda: read_by_rules(case))]
+    for name in (name for name in AI_STEPS if name in asked):
+        steps.append(_timed(partial(ai_steps[name], case, services)))
+    if steps[-1].name in WRITERS:
+        steps.append(_timed(partial(draw, case, steps[-1].found, template)))
+    return CaseResult(case.id, steps)
 
 
 def _timed(step: Callable[[], StepResult]) -> StepResult:
@@ -415,21 +469,22 @@ def render_summary(results: Sequence[CaseResult], total: int, services: Sequence
         name: [step.seconds for step in _steps(results, name) if step.outcome != "no_reply"]
         for name in ("rules", *AI_STEPS, "render")
     }
-    ads = [(result.steps[2], result.steps[3]) for result in results]
-    times["ad (copy and render)"] = [
-        copy.seconds + picture.seconds for copy, picture in ads if copy.outcome != "no_reply"
-    ]
+    writer = next((name for name in reversed(WRITERS) if _steps(results, name)), WRITERS[-1])
+    ads = zip(_steps(results, writer), _steps(results, "render"), strict=False)  # a draft alone makes no ad
+    ad = f"ad ({writer} and render)"
+    times[ad] = [texts.seconds + picture.seconds for texts, picture in ads if texts.outcome != "no_reply"]
     lines += ["", "| Seconds | half | 95 of 100 | longest |", "|---|---|---|---|"]
     for name, seconds in times.items():
         lines.append(f"| {name} | {' | '.join(_seconds(percentile(seconds, share)) for share in (50, 95, 100))} |")
 
-    valid = valid_rate([step.outcome for step in _steps(results, "copy")])
-    slowest = percentile(times["ad (copy and render)"], 95)
+    slowest = percentile(times[ad], 95)
     lines += ["", "| Target of P5 | measured | |", "|---|---|---|"]
-    lines.append(
-        f"| copy valid at first or after one repair: {VALID_TARGET:.0%} | {_percent(valid)} | "
-        f"{verdict(valid, lambda rate: rate >= VALID_TARGET, real=real)} |"
-    )
+    for name in WRITERS:
+        valid = valid_rate([step.outcome for step in _steps(results, name)])
+        lines.append(
+            f"| {name} valid at first or after one repair: {VALID_TARGET:.0%} | {_percent(valid)} | "
+            f"{verdict(valid, lambda rate: rate >= VALID_TARGET, real=real)} |"
+        )
     lines.append(
         f"| 95 of 100 ads in less than {SECONDS_TARGET:.0f} s | {_seconds(slowest)} | "
         f"{verdict(slowest, lambda seconds: seconds < SECONDS_TARGET, real=real)} |"
@@ -468,6 +523,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, help="only the first N briefs")
     parser.add_argument("--pause", type=float, default=PAUSE, help="seconds between briefs in a real run")
     parser.add_argument("--out", type=Path, default=REPORTS, help="folder for the reports")
+    parser.add_argument("--ask", nargs="+", choices=AI_STEPS, default=AI_STEPS, help="only these AI steps")
     options = parser.parse_args(argv)
 
     ai = real_settings() if options.real else AiSettings(_env_file=None, fake=True)
@@ -486,7 +542,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         for number, case in enumerate(cases):
             if options.real and number:
                 time.sleep(options.pause)
-            results.append(run_case(case, services, templates[number % len(templates)]))
+            results.append(run_case(case, services, templates[number % len(templates)], options.ask))
             print(f"  {case.id}: {', '.join(f'{step.name} {step.outcome}' for step in results[-1].steps)}", flush=True)
     finally:  # a stopped run keeps what it measured: the quota is spent
         log.setLevel(level)

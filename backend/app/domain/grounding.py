@@ -90,6 +90,8 @@ class Facts:
     contacts: tuple[str, ...] = ()
     """Phone numbers, links, page names and email addresses the user entered for the ad."""
     delivery_area: str = ""
+    offer: str = ""
+    """The offer of a brief and its last day, in the user's words."""
 
     @property
     def discount_percent(self) -> Decimal | None:
@@ -101,7 +103,7 @@ class Facts:
     def source_text(self) -> str:
         """Everything the user typed, one entry per line. Claims, numbers and contacts must appear here."""
         parts = [self.name, self.unit or "", self.brand_name, *self.key_features, *self.allowed_claims, *self.contacts]
-        parts.append(self.delivery_area)
+        parts += [self.delivery_area, self.offer]
         parts += [f"{k} {v}" for k, v in self.specs.items()]
         return "\n".join(p for p in parts if p)
 

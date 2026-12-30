@@ -5,6 +5,9 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P5-10)
+- The app can plan three ads for a brief: texts in English and Bangla, layout, colours, fonts, background and the reasons, all from the product's facts, the brand and the playbook. Without an AI, plain rules plan them. No page shows the plans yet. They are part of the backup.
+
 ### Added (P5-09)
 - `make evaluate` sends 50 briefs, in English and Bangla, through the steps that make an ad and writes how many AI replies were valid and how long it took.
 

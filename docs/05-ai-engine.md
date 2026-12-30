@@ -64,7 +64,7 @@ settings. Decision record: [ADR 0021](adr/0021-ai-router-with-daily-budgets-and-
 
 | Setting | Default | Note |
 | --- | --- | --- |
-| `AI_COPY_CHAIN` | `gemini,groq,openrouter,cloudflare` | Ad words, and reading a brief |
+| `AI_COPY_CHAIN` | `gemini,groq,openrouter,cloudflare` | Ad words, reading a brief, and the planner |
 | `AI_VISION_CHAIN` | `cloudflare,gemini` | Photo check. Empty turns it off |
 | `AI_GEMINI_DAILY_BUDGET` | `500` | A guess: Google shows the project's real limit only in AI Studio |
 | `AI_GROQ_DAILY_BUDGET` | `100` | Groq's free limit for `gpt-oss-120b` (checked 2026-12-25) |
@@ -73,8 +73,8 @@ settings. Decision record: [ADR 0021](adr/0021-ai-router-with-daily-budgets-and-
 
 ## Playbook
 
-`app/ai/playbook/v1.json` is the marketing and design knowledge the planner (P5-10) will choose from: segments of buyers, goals with button texts in English and
-Bangla, looks, occasions, font pairs, colour and copy rules, safe zones, and 8 arrangements with a layout for every ad size. Nothing uses it for an ad yet.
+`app/ai/playbook/v1.json` is the marketing and design knowledge the planner chooses from: segments of buyers, goals with button texts in English and
+Bangla, looks, occasions, font pairs, colour and copy rules, safe zones, and 8 arrangements with a layout for every ad size. No ad is drawn from it yet (P5-11).
 Decision record: [ADR 0044](adr/0044-playbook-as-versioned-data.md).
 
 - `model.py` says what the file must contain and `loader.py` reads it; a mistake stops the start of the app and names the entry.
@@ -91,11 +91,30 @@ Decision record: [ADR 0044](adr/0044-playbook-as-versioned-data.md).
 - Without an AI, `basic_draft` looks for plain words and prices. `source` says who read the text.
 - `make evaluate` measures how much of 50 briefs the rules and the AI read correctly ([Evaluation](08-testing.md#evaluation)).
 
+## Planner
+
+`PlannerService.plan` (`app/services/planner.py`) turns a brief into a `DesignSpec`: three variants with texts in English and Bangla, layout, colours, fonts,
+background and the reasons. It is stored in `design_specs`. No page uses it yet (P5-15). Decision record: [ADR 0049](adr/0049-planner-one-call-then-code.md).
+
+| File in `app/ai/planner/` | What it does |
+| --- | --- |
+| `inputs.py` | what the planner has to know: facts, goal, buyers, occasion, offer, brand |
+| `options.py` | the part of the playbook that fits, best first; an own audience gets the nearest group |
+| `prompt.py` | the one question to the AI, with facts as data and without contacts |
+| `plan.py` | checks the reply, adds what code decides, and has the rules for when no AI gives a good plan |
+| `spec.py` | what a design must contain |
+
+- **Refused, with the reason sent back once:** a choice that was not offered, two variants with one layout, a number or claim without support in the facts, a text
+  that is too long, a word the brand never uses, "Bangla" without Bangla letters.
+- **Replaced without asking again:** a reason or a background text that cannot be used.
+- **Never asked of the AI:** colours, the discount on the badge, the translation of the button.
+- `make evaluate ARGS="--real --ask plan"` measures it ([Evaluation](08-testing.md#evaluation)).
+
 ## Palette engine
 
 `app/domain/palette.py` makes the colours of an ad from 1 to 5 swatches and, if there is one, an occasion: background, surface, text, accent and the words on the
 accent. Plain code, no AI. Whatever the swatches, text has a contrast of at least 4.5 to 1 and the accent 3 to 1 (WCAG); a colour that is too close only gets
-lighter or darker. Decision record: [ADR 0045](adr/0045-palettes-in-oklch.md). No ad uses it yet (P5-10, P5-11).
+lighter or darker. Decision record: [ADR 0045](adr/0045-palettes-in-oklch.md). The planner uses it; no ad is drawn with it yet (P5-11).
 
 ## Photo check (vision)
 
@@ -142,5 +161,4 @@ The full tool survey (licences checked, traps found) and the original options st
 
 ## Planned
 
-A structured planner that proposes a design spec
-with a rules fallback (P5-10); an advisory vision critic (P6-06).
+An advisory vision critic (P6-06).

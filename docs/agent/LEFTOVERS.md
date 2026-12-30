@@ -83,14 +83,14 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
 - `/render/spec` still lists only "classic"; the archetypes come with P5-11.
 
 ## P5-06 Brand profile (done 2026-12-30)
-- Vision, traits, style, font pair, and words to use or avoid are only stored. No ad follows them yet, not even "words to avoid". Owner: P5-10 (planner), which also
-  has to check its copy against `words_never`; P5-11 draws the font pair. The ads show the contact with P5-11 (slot `contact`).
+- Vision, traits, style, font pair, and words to use or avoid are only stored. The planner follows them (P5-10), but no page uses a plan yet (P5-15), and the
+  texts of today's create page do not follow them. P5-11 draws the font pair. The ads show the contact with P5-11 (slot `contact`).
 - `brands.fonts` and its API field have no use any more. Removing them changes the approved cases UT-SCH-002 and UT-SCH-005, so the team has to decide.
 - The API still takes 12 colours in each list (UT-SCH-002); only the form stops at five in all, and ads use the first five.
 - Edited existing tests, allowed by the user (2026-12-30, for P5 to P8): two migration tests assumed that the schema stops at 0053. No expected result changed.
 
 ## P5-07 Audiences and briefs (done 2026-12-30)
-- No ad follows a brief yet. Owner: P5-10 (planner) and P5-15 (guided creation). Occasion, notes and an audience's interests are only stored until then.
+- No ad follows a brief yet. The planner does (P5-10); P5-15 (guided creation) shows its plans.
 - The rules that read a text without an AI know a short list of words; the numbers are under P5-09.
 - The last day of an offer is never read from the words; the person picks it.
 - The groups, goals and occasions have the playbook's names in the locale files too; nothing compares the texts.
@@ -103,11 +103,23 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
 - Old days are never deleted: at most four small rows a day.
 
 ## P5-09 Evaluation harness, first part (done 2026-12-31)
-- Not run with real AI services yet, so there are no numbers for a real AI: `make evaluate ARGS=--real`, by hand (it uses the free daily quota).
+- Run with Gemini and Groq on 2026-12-31, before the planner: every draft was valid at the first reply; of the copies 47 at the first and 3 after one repair;
+  95 of 100 ads took less than 11.8 s. The AI read 182 facts correctly, missed 2 and got 19 wrong (11 of them offer words). By hand: `make evaluate ARGS=--real`.
 - On the 50 briefs the plain rules read 128 facts correctly, miss 55 and get 8 wrong. Wrong ones: "cover" of a phone, laptop or video is taken for the banner
   format, "for the family at home" for family buyers, "new mums" for a new product. No task owns better rules; a person sees every value before it is saved.
-- P5-10 adds the planner as a step of `scripts/evaluate.py`, P5-11 draws with the archetypes, P6-10 adds the rules, the fixes and the rating sheet.
-- Today's copy step does not use the goal, the buyers or the offer words of a brief (P5-10).
+- P5-11 draws with the archetypes, P6-10 adds the rules, the fixes and the rating sheet.
+- Today's copy step does not use the goal, the buyers or the offer words of a brief. The planner does; it takes the place of that step with P5-15.
+
+## P5-10 Planner (done 2026-12-31)
+- Measured with Gemini and Groq on the 50 briefs: 44 plans valid at the first reply, 2 after one repair, 1 made by the rules after bad replies, and 3 briefs got no
+  answer from any service (the rules planned them). That is 46 of 47 answered briefs, 97.9%; counted over all 50 it is 92%. 95 of 100 ads took less than 15.1 s, the
+  longest 22.8 s. The first run reached 89.4%: the prompt showed only part of the banned claims, and the repair did not name the phrase. The checks did not change.
+- Read by the agent, not caught by any check: numbers written as words ("ত্রিশ পিসেরও বেশি" for a set of 32), brand names spelled in another way when they change
+  script ("Khanti Ghaani", "Olka"), and soft claims without a fact ("fresh", "keeps your sleep peaceful"). Owner: P6-03. People rate the texts in P8-15.
+- No API route plans a brief yet, and nothing limits how many plans a person makes or how long unused ones stay. Owner: P5-15.
+- The word "treat" for sweets counts as a health claim (RISKY_PHRASES); it cost brief-15 a repair of the copy step. Owner: P6-03.
+- Edited existing tests, allowed by the user (2026-12-31): test_tenancy.py lists the new table and repository, test_evaluate.py the new step. No expected result
+  changed for what was there. Both go into the text of PR #203 with the push of P5.
 
 ## P5-05 Palette engine (done 2026-12-29)
 - The red of Victory Day becomes light, almost pink, on its green, because red and green are equally dark. Other colours need playbook version 2 (P8-15, point 4).
@@ -536,7 +548,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - A scene still names its photo, logo and background by key, so the clean-up searches the scenes for a key (`ads_naming`).
 - Every automatic save adds a version and nothing is pruned (ADR 0011 allows it later).
 - A backup holds the current version only.
-- `ad_versions.design_spec_id` has no foreign key until the design specs exist (P5).
+- `ad_versions.design_spec_id` has its foreign key since P5-10; P5-15 is the first to fill it.
 - Existing tests edited, approved by the user (2026-12-26): set-up in test_models.py, test_ads_api.py and test_tenancy.py. No expected result changed.
 - Approved rows without an ID are in P1-25-proposed-cases.md (P8-16); their tests carry existing IDs for now.
 

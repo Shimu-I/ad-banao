@@ -137,15 +137,10 @@ class BriefService:
         with self._units() as uow:
             workspace_id = scope(uow, user_id)
             product = editable_product(uow, workspace_id, command.product_id)
-            missing = [asdict(issue) for issue in check_product(product, product.brand) if issue.blocks]
-            if missing:
-                raise ValidationFailedError(
-                    "The product is not ready for an ad. " + " ".join(issue["message"] for issue in missing),
-                    details={"issues": missing},
-                )
+            check_ready(product)
             audience = _chosen_audience(uow, workspace_id, command.audience_id)
             brief = Brief(**with_defaults(command.model_dump(), audience), product=product)
-            _check_choices(brief)
+            check_wishes(brief)
             BriefRepository(uow.session).add(workspace_id, brief)
             return _commit_brief(uow, brief, user_id, events.BRIEF_CREATED)
 
@@ -172,9 +167,7 @@ class BriefService:
         changes = command.model_dump(exclude_unset=True)
         reject_bad_words("brief", changes.get("offer_text"), changes.get("notes"))
         with self._units() as uow:
-            brief = _owned_brief(uow, scope(uow, user_id), brief_id, lock=True)
-            if brief.is_archived:
-                raise ConflictError(BRIEF_ARCHIVED)
+            brief = open_brief(uow, scope(uow, user_id), brief_id, lock=True)
             if changes.get("segment"):
                 changes["audience_id"] = None
             elif audience_id := changes.get("audience_id"):
@@ -185,7 +178,7 @@ class BriefService:
                 setattr(brief, field, value)
             if brief.segment is None and brief.audience_id is None:
                 brief.segment = load_playbook().defaults.segment
-            _check_choices(brief)
+            check_wishes(brief)
             return _commit_brief(uow, brief, user_id, events.BRIEF_UPDATED)
 
     def archive_brief(self, user_id: int, brief_id: int) -> BriefRead:
@@ -256,7 +249,18 @@ def _prices(product: Product | None) -> tuple[str, bool, bool]:
     return product.currency, product.price is not None, product.original_price is not None
 
 
-def _check_choices(brief: Brief) -> None:
+def check_ready(product: Product) -> None:
+    """Refuse a product without what every ad needs: a photo and a price."""
+    missing = [asdict(issue) for issue in check_product(product, product.brand) if issue.blocks]
+    if missing:
+        raise ValidationFailedError(
+            "The product is not ready for an ad. " + " ".join(issue["message"] for issue in missing),
+            details={"issues": missing},
+        )
+
+
+def check_wishes(brief: Brief) -> None:
+    """Refuse a brief whose choices do not go together, such as an offer goal without an offer."""
     has_offer = brief.offer_text is not None or brief.product.original_price is not None
     problem = brief_problem(brief.goal, brief.segment, brief.occasion, has_offer=has_offer)
     if problem:
@@ -287,6 +291,14 @@ def _owned_brief(uow: UnitOfWork, workspace_id: int, brief_id: int, *, lock: boo
     brief = BriefRepository(uow.session).get(workspace_id, brief_id, lock=lock)
     if brief is None:
         raise NotFoundError("Brief not found")
+    return brief
+
+
+def open_brief(uow: UnitOfWork, workspace_id: int, brief_id: int, *, lock: bool = False) -> Brief:
+    """A brief of the workspace that is not archived."""
+    brief = _owned_brief(uow, workspace_id, brief_id, lock=lock)
+    if brief.is_archived:
+        raise ConflictError(BRIEF_ARCHIVED)
     return brief
 
 

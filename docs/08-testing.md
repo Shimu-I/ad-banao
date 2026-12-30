@@ -279,12 +279,12 @@ killed; results in `reports/mutation/` (`summary.json`, `survivors.txt`; `mutmut
 ## Evaluation
 
 `scripts/evaluate.py` sends the 50 briefs of `backend/tests/evaluation/briefs.jsonl` through the app's own code: the plain rules and an AI read the
-seller's words, an AI writes the texts, the ad is drawn. The planner joins with P5-10, the archetypes with P5-11, the checks and their fixes with P6-10.
+seller's words, an AI writes the texts, an AI plans three variants, the ad is drawn. The archetypes join with P5-11, the checks and their fixes with P6-10.
 
 | Command | What it does |
 | --- | --- |
 | `make evaluate` | a stand-in AI, no network, about 6 seconds; shows that every step runs. `make verify` runs it as a test |
-| `make evaluate ARGS=--real` | the AI services with a key in `.env`, by hand; 5 seconds between briefs. `--limit 5` takes only the first five |
+| `make evaluate ARGS=--real` | the AI services with a key in `.env`, by hand; 5 seconds between briefs. `--limit 5` takes only the first five, `--ask plan` only that AI step |
 
 It writes `reports/evaluation/summary.md` and `results.json`. How to read them:
 
@@ -292,7 +292,8 @@ It writes `reports/evaluation/summary.md` and `results.json`. How to read them:
   a bad reply), `basic` (no valid reply: the app's own text or rules) or `no_reply`. Valid means `first` or `repaired`, counted over the briefs that got a reply.
 - Every brief starts with all services in good health. In the app, a service with two bad replies in a row is left out for the rest of the day.
 - The targets are those of the exit gate of P5: 95% valid, and 95 of 100 ads in less than 20 seconds. The stand-in never meets a target ("cannot say").
-- A real run uses 2 to 6 calls per brief of the free daily quota, up to 4 more for each further service it has to try. The run keeps the daily budgets of the
+- `results.json` has every plan as a whole and the reasons why replies were sent back.
+- A real run uses 3 to 8 calls per brief of the free daily quota, up to 6 more for each further service it has to try. The run keeps the daily budgets of the
   settings, but it does not know the calls the app made that day, and the app does not see those of the run.
 
 ## Evidence for evaluators

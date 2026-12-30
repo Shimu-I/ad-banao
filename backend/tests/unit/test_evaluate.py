@@ -159,10 +159,11 @@ def test_a_run_over_all_briefs_with_the_stand_in_draws_every_ad(tmp_path):
     results = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
     assert len(results["briefs"]) == 50
     for brief in results["briefs"]:
-        assert [step["name"] for step in brief["steps"]] == ["rules", "draft", "copy", "render"]
+        assert [step["name"] for step in brief["steps"]] == ["rules", "draft", "copy", "plan", "render"]
         assert all(step["seconds"] >= 0 for step in brief["steps"])
-        assert brief["steps"][3]["outcome"] == "ok", brief
-    assert {brief["steps"][2]["outcome"] for brief in results["briefs"]} == {"first"}
+        assert brief["steps"][4]["outcome"] == "ok", brief
+        assert len(brief["steps"][3]["design"]["variants"]) == 3
+    assert {brief["steps"][n]["outcome"] for brief in results["briefs"] for n in (2, 3)} == {"first"}
     summary = (tmp_path / "summary.md").read_text(encoding="utf-8")
     assert "50 of 50 briefs" in summary
     assert "stand-in" in summary
@@ -175,9 +176,32 @@ def test_a_picture_that_cannot_be_drawn_fails_the_run(tmp_path, monkeypatch):
 
     assert evaluate.main(["--out", str(tmp_path), "--limit", "1"]) == 1
 
-    step = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))["briefs"][0]["steps"][3]
+    step = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))["briefs"][0]["steps"][4]
     assert step["outcome"] == "failed"
     assert "photo" in step["problem"]
+
+
+def test_only_the_ai_steps_asked_for_run(tmp_path):
+    assert evaluate.main(["--out", str(tmp_path), "--limit", "1", "--ask", "plan"]) == 0
+    assert evaluate.main(["--out", str(tmp_path / "draft"), "--limit", "1", "--ask", "draft"]) == 0
+
+    names = [
+        [
+            step["name"]
+            for step in json.loads((folder / "results.json").read_text(encoding="utf-8"))["briefs"][0]["steps"]
+        ]
+        for folder in (tmp_path, tmp_path / "draft")
+    ]
+    assert names == [["rules", "plan", "render"], ["rules", "draft"]]
+
+
+def test_the_reason_for_a_repair_is_in_the_report():
+    services = evaluate.Services([ScriptedProvider(["no JSON", "no JSON"])], {})
+
+    plan = evaluate.make_design(_case(), services)
+
+    assert (plan.outcome, plan.source) == ("basic", "basic")
+    assert "JSON" in plan.problem
 
 
 def test_what_was_measured_is_kept_when_the_run_is_stopped(tmp_path, monkeypatch):

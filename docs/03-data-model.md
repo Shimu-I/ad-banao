@@ -28,8 +28,10 @@ erDiagram
     brands ||--o{ brand_traits : "brand_id (cascade)"
     brands ||--o{ brand_word_rules : "brand_id (cascade)"
     brands ||--o{ products : "workspace_id, brand_id (restrict)"
+    briefs ||--o{ design_specs : "workspace_id, brief_id (restrict)"
     check_rules ||--o{ verification_findings : "rule_code (restrict)"
     currencies ||--o{ products : "currency (restrict)"
+    design_specs |o--o{ ad_versions : "workspace_id, design_spec_id (restrict)"
     files |o--o{ brands : "workspace_id, logo_file_id (restrict)"
     files |o--o{ users : "avatar_file_id (restrict)"
     files ||--o{ ad_renders : "workspace_id, file_id (restrict)"
@@ -44,6 +46,7 @@ erDiagram
     users |o--o{ ad_events : "created_by (set null)"
     users |o--o{ ad_versions : "created_by (set null)"
     users |o--o{ audit_events : "actor_user_id (set null)"
+    users |o--o{ design_specs : "created_by (set null)"
     users |o--o{ files : "created_by (set null)"
     users |o--o{ issue_reports : "user_id (set null)"
     users |o--o{ jobs : "user_id (cascade)"
@@ -94,7 +97,7 @@ erDiagram
         bigint ad_id FK
         integer version_no
         bigint parent_version_id FK "may be empty"
-        bigint design_spec_id "may be empty"
+        bigint design_spec_id FK "may be empty"
         jsonb scene "may be empty"
         integer scene_schema_version
         integer renderer_version "may be empty"
@@ -221,6 +224,17 @@ erDiagram
         varchar(3) code PK
         varchar(5) symbol
         smallint minor_units
+    }
+    design_specs {
+        bigint id PK
+        bigint workspace_id FK
+        bigint brief_id FK
+        integer playbook_version
+        varchar(20) source
+        jsonb spec
+        bigint created_by FK "may be empty"
+        timestamptz created_at
+        uuid public_id UK
     }
     files {
         bigint id PK
@@ -446,8 +460,9 @@ erDiagram
 | `product_specs` | Facts by name | `product_id`, `key` (together the key), `value` (JSON: text, number or boolean) |
 | `audiences` | A seller's own group of buyers | `workspace_id`, `name` (unique among the active ones of a workspace, in any case), `age_min`, `age_max` (13 to 100, CHECK), `gender_focus`, `location_type`, `language`, `reading_level`, `spending`, `interests`, `archived_at` ([ADR 0047](adr/0047-audiences-and-briefs.md)) |
 | `briefs` | What an ad for a product should do, and for whom | `workspace_id`, `product_id`, `goal`, `segment` or `audience_id` (exactly one, CHECK), `occasion`, `offer_text`, `offer_ends_on`, `language`, `size`, `notes`, `archived_at`. The price is in the product |
+| `design_specs` | What was planned for a brief: three variants with texts, layout, colours, fonts, background and reasons; never updated ([ADR 0049](adr/0049-planner-one-call-then-code.md)) | `workspace_id`, `brief_id` (restrict), `playbook_version`, `source` (CHECK: the AI service, or `basic` for the rules), `spec` (JSON, checked by `app/ai/planner/spec.py`), `created_by` |
 | `ads` | One ad | `workspace_id`, `product_id`, `current_version_id` (required, one of its own versions; checked at commit); its words and status are read from there |
-| `ad_versions` | What an ad was after one change; never updated ([ADR 0011](adr/0011-immutable-ad-versions.md), [ADR 0030](adr/0030-ad-versions-in-practice.md)) | `workspace_id`, `ad_id` (cascade), `version_no` (unique per ad), `parent_version_id` (made from), `design_spec_id` (unused until P5), `scene` (JSON), `scene_schema_version`, `renderer_version`, `content_hash`, `copy_source` (CHECK), `created_by`; row-level security on PostgreSQL, like the next three |
+| `ad_versions` | What an ad was after one change; never updated ([ADR 0011](adr/0011-immutable-ad-versions.md), [ADR 0030](adr/0030-ad-versions-in-practice.md)) | `workspace_id`, `ad_id` (cascade), `version_no` (unique per ad), `parent_version_id` (made from), `design_spec_id` (the design it was made from; empty until P5-15), `scene` (JSON), `scene_schema_version`, `renderer_version`, `content_hash`, `copy_source` (CHECK), `created_by`; row-level security on PostgreSQL, like the next three |
 | `ad_renders` | The finished picture of a version | `ad_version_id`, `size` (together the key), `file_id` (RESTRICT) |
 | `ad_post_texts` | The text to post with a version | `ad_version_id`, `platform` (`facebook`, `whatsapp`, `fbreels`, `igreels`; together the key), `body` |
 | `ad_approvals` | Who approved a version | `ad_version_id` (unique), `approved_by`, `approved_at` |
@@ -531,6 +546,7 @@ Made by `make erd` from the first line of each file in `backend/alembic/versions
 | `0054` | What a brand stands for, how its ads look, its font pair, and how buyers reach it (P5-06, ADR 0046) |
 | `0055` | Audiences and briefs: what an ad should do and for whom (P5-07, ADR 0047) |
 | `0056` | How many calls each AI provider got per day, for the whole site (P5-08, ADR 0048) |
+| `0057` | Designs planned for a brief, and the link from an ad version to the design it was made from (P5-10, ADR 0049) |
 
 <!-- migrations:end -->
 
