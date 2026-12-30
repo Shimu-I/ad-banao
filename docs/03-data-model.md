@@ -119,6 +119,11 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
     }
+    ai_provider_usage {
+        date day PK
+        varchar(40) provider PK
+        integer calls
+    }
     ai_usage {
         bigint user_id PK, FK
         date day PK
@@ -456,6 +461,7 @@ erDiagram
 | `jobs` | Long work for the job worker ([ADR 0012](adr/0012-postgres-job-queue.md), [ADR 0019](adr/0019-jobs-on-request-and-final-refusals.md)) | `user_id` (cascade; empty for the app's own jobs), `kind` (`ad.generate_copy`, `ad.ai_background`, `ad.render`, `files.gc`), `payload`, `status` (`queued`, `running`, `succeeded`, `failed`, CHECK), `attempts`, `max_attempts`, `run_after`, `locked_by` (the claim), `heartbeat_at`, `result`, `error`, `finished_at` (deleted 7 days later, when the person queues again); row-level security on PostgreSQL |
 | `rate_limit_buckets` | Counters of the rate limits ([ADR 0020](adr/0020-rate-limits-in-postgres.md)) | `bucket` (group, kind and a digest, never the address or email), `window_start` (together the key), `count`; deleted after about a day; row-level security on PostgreSQL |
 | `ai_usage` | What a person used of a daily AI allowance ([ADR 0032](adr/0032-daily-ai-allowance-in-the-database.md)) | `user_id` (cascade), `day` (UTC), `kind` (`ai_background`, CHECK; together the key), `units` (not negative, CHECK); row-level security on PostgreSQL |
+| `ai_provider_usage` | How many calls each AI provider got, for the whole site ([ADR 0048](adr/0048-ai-calls-counted-in-the-database.md)) | `day` (UTC), `provider` (together the key), `calls` (not negative, CHECK) |
 | `stored_files` | Uploaded bytes when `STORAGE_BACKEND=database` | `key`, `content_type`, `data`, `size_bytes` |
 
 What P3-02 to P3-10 replaced is gone since the revisions 0051 to 0053 ([ADR 0037](adr/0037-dropping-the-old-columns.md)). Every ad has a current version;
@@ -524,6 +530,7 @@ Made by `make erd` from the first line of each file in `backend/alembic/versions
 | `0053` | Drop what ads copied from their versions, the old check reports and the old activity log (P3-11, ADR 0037) |
 | `0054` | What a brand stands for, how its ads look, its font pair, and how buyers reach it (P5-06, ADR 0046) |
 | `0055` | Audiences and briefs: what an ad should do and for whom (P5-07, ADR 0047) |
+| `0056` | How many calls each AI provider got per day, for the whole site (P5-08, ADR 0048) |
 
 <!-- migrations:end -->
 

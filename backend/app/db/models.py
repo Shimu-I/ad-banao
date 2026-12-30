@@ -1215,6 +1215,17 @@ class AiUsage(Base):
     units: Mapped[int]
 
 
+class AiProviderUsage(Base):
+    """How many calls one AI provider got on one UTC day, for the whole site (migration 0056, ADR 0048)."""
+
+    __tablename__ = "ai_provider_usage"
+    __table_args__ = (CheckConstraint("calls >= 0", name="calls"),)
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    provider: Mapped[str] = mapped_column(String(40), primary_key=True)
+    calls: Mapped[int]
+
+
 class Job(Base):
     """Long work waiting for, held by, or finished by the job worker (ADR 0012, migration 0014).
 

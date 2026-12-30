@@ -2361,6 +2361,33 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 </details>
 
+#### `backend/tests/integration/test_ai_provider_usage.py`
+
+**What it checks:** The AI router's daily budgets in the database: after a restart, with parallel calls, and when they cannot be counted.
+
+**Tests:** 9 test functions. **Case IDs:** none yet (proposed: IT-QUOTA-002..005, IT-DB-019).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_ai_provider_usage.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_ai_provider_usage.py::test_a_budget_survives_a_restart" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_budget_survives_a_restart`: A budget survives a restart
+- `test_the_app_builds_its_router_on_the_database`: The app builds its router on the database
+- `test_twenty_calls_from_two_copies_get_exactly_the_five_there_are`: Twenty calls from two copies get exactly the five there are
+- `test_each_day_and_each_provider_has_its_own_count`: Each day and each provider has its own count
+- `test_a_budget_of_nothing_counts_nothing`: A budget of nothing counts nothing
+- `test_a_call_is_counted_before_it_is_made_and_holds_no_transaction`: A call is counted before it is made and holds no transaction
+- `test_when_calls_cannot_be_counted_no_ai_is_asked_and_the_basic_text_is_used`: When calls cannot be counted no ai is asked and the basic text is used
+- `test_the_database_refuses_a_count_below_zero`: The database refuses a count below zero
+- `test_the_table_comes_goes_and_comes_back`: The table comes goes and comes back
+
+</details>
+
 #### `backend/tests/integration/test_brand_profile_storage.py`
 
 **What it checks:** The brand profile in the database: its rules, migration 0054 both ways, and the profile in a backup.

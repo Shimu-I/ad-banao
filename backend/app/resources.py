@@ -16,6 +16,7 @@ from app.ai.setup import router_from_settings
 from app.core.config import Settings
 from app.db.session import make_engine, make_sessionmaker
 from app.domain.generation import Provider
+from app.services.provider_calls import ProviderCalls
 from app.storage import Storage, build_storage
 
 
@@ -23,7 +24,8 @@ from app.storage import Storage, build_storage
 class AppResources:
     """What one app holds for its whole life: settings, database, file storage and AI providers.
 
-    `ai_router` remembers the AI budgets and failures of the day; `providers` are its text providers for ad words.
+    `ai_router` counts the AI calls of the day in the database and remembers failures; `providers` are its text
+    providers for ad words.
     `drawing_turn` lets one request at a time draw an ad, so quick edits cannot pile up and use up a small server's
     memory. The job worker draws one ad at a time by itself.
     """
@@ -41,7 +43,7 @@ def build_resources(settings: Settings, engine: Engine | None = None) -> AppReso
     """Build the resources for settings; pass engine to share one database between several apps (tests)."""
     engine = engine if engine is not None else make_engine(settings.database.url)
     session_factory = make_sessionmaker(engine)
-    ai_router = router_from_settings(settings)
+    ai_router = router_from_settings(settings, ProviderCalls(session_factory))
     return AppResources(
         settings=settings,
         engine=engine,

@@ -112,7 +112,7 @@ new numbers: end of P5.md.
 | P5-05 | done | P5-04 | Palette engine with WCAG contrast enforcement | unit tests |
 | P5-06 | done | P3-04,P4-08,P5-02,P5-04 | Brand profile: vision, traits, palette, fonts, word rules, contact | API + UI tests |
 | P5-07 | done | P5-04,P5-06 | Audiences and briefs; free-text extraction; inferred chips | brief tests |
-| P5-08 | todo | P3-09 | AI router: calls per provider and day in the database | budget survives restart test |
+| P5-08 | done | P3-09 | AI router: calls per provider and day in the database | budget survives restart test |
 | P5-09 | todo | P5-07 | Evaluation harness, first part: 50 briefs and the script that measures validity and latency | harness runs with fakes in the gate |
 | P5-10 | todo | P2-11,P5-02,P5-05,P5-07,P5-09 | Planner: one structured call -> DesignSpec; repair; rules fallback | 50-brief harness valid >= 95% |
 | P5-11 | todo | P4-06,P5-03,P5-04,P5-05 | Layout archetypes (8 per size), auto-fit, scrim, shadow, feather | golden images |

@@ -89,6 +89,11 @@ One block per finished task. Remove a line when it is done; name the task that w
 - Edited existing tests, allowed by the user (2026-12-30): the new address in API-RATE-001 and UT-WEB-009, and the two tables in test_tenancy.py. No expected
   result changed for what was there.
 
+## P5-08 AI budgets in the database (done 2026-12-30)
+- Backgrounds are not in the Cloudflare count, only the router's calls are. P5-14 has to leave room for them when it spends what is left.
+- No page shows the counts. `AiRouter.used_today` reads them.
+- Old days are never deleted: at most four small rows a day.
+
 ## P5-05 Palette engine (done 2026-12-29)
 - The red of Victory Day becomes light, almost pink, on its green, because red and green are equally dark. Other colours need playbook version 2 (P8-15, point 4).
 - The engine makes sure of colours only. A background picture or photo behind the words is P5-11 (scrim) and P6-02 (sampled pixels).
@@ -409,7 +414,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Test changes approved by the user (2026-12-25): `openrouter.ai` in the SEC-SSRF-001 host list; four background tests patch
   `app.providers.backgrounds`; Privacy.test.tsx expects the corrected sentence about photos.
 - Owner: accept Meta's licence for the Cloudflare vision model once (docs/05-ai-engine.md); until then Gemini checks photos.
-- Budgets are per process until P5-08. The Gemini budget (500) is a guess; set it from AI Studio.
+- Done in P5-08: budgets are counted in the database. The Gemini budget (500) is a guess; set it from AI Studio.
 - Backgrounds have their own limit per person and are not counted in the router's Cloudflare budget.
 
 ## P2-13 Health and observability
@@ -529,7 +534,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   result changed.
 
 ## P3-09 Quotas
-- The AI router's calls per provider stay in memory: P5-08.
+- Done in P5-08: the AI router's calls per provider are in the database.
 - `AI_BACKGROUND_DAILY_LIMIT` is the only daily limit; ad words have just the limit per five minutes (ADR 0020).
 - No page shows how many backgrounds are left today.
 - Existing tests edited, approved by the user (2026-12-26): test_ads_api.py (no reset of the old counter; the failed try is checked in `ai_usage`),

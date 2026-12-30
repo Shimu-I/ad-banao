@@ -2,7 +2,8 @@
 
 A provider is passed over for the rest of the day (UTC) when its daily budget is used up, when it reports that its quota
 is reached, or after two failures in a row. A reply with the wrong shape gets one repair call before it is a failure.
-The counts live in this process, so a restart forgets them; P5-08 stores them in the database.
+The app counts the calls in the database (app/services/provider_calls.py), so a restart changes no budget. Which
+provider is passed over after failures is known only to this process.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -57,12 +58,50 @@ class VisionProvider(Protocol):
         ...
 
 
+class CallCounts(Protocol):
+    """Where the calls per provider and UTC day are counted."""
+
+    def take(self, provider: str, day: date, limit: int | None) -> bool:
+        """Count one call, or return False when the day already has `limit` calls; None means no limit.
+
+        It has to be one step, so parallel calls cannot pass the limit together. It may raise ProviderError when it
+        cannot count, and then the call is not made.
+        """
+        ...
+
+    def used(self, provider: str, day: date) -> int:
+        """How many calls the provider got on the day."""
+        ...
+
+
+class CallsInMemory:
+    """Counts for as long as the object lives: for tests, and for a single check outside the app."""
+
+    def __init__(self) -> None:
+        """Start with nothing used."""
+        self._lock = Lock()
+        self._calls: dict[tuple[date, str], int] = {}
+
+    def take(self, provider: str, day: date, limit: int | None) -> bool:
+        """Count one call, or return False when the day already has `limit` calls."""
+        with self._lock:
+            calls = self._calls.get((day, provider), 0)
+            if limit is not None and calls >= limit:
+                return False
+            self._calls[day, provider] = calls + 1
+            return True
+
+    def used(self, provider: str, day: date) -> int:
+        """How many calls the provider got on the day."""
+        with self._lock:
+            return self._calls.get((day, provider), 0)
+
+
 @dataclass
 class _Today:
-    """What happened since midnight UTC."""
+    """The failures since midnight UTC."""
 
     day: date
-    calls: dict[str, int] = field(default_factory=dict)
     failures: dict[tuple[AiTask, str], int] = field(default_factory=dict)
 
 
@@ -77,6 +116,7 @@ class AiRouter:
         chains: The providers of each task, in the order they are tried.
         budgets: The most calls a day for each provider name, over all tasks; a name that is missing has no limit.
         now: The clock, for tests.
+        calls: Where calls are counted; without it, in the memory of this router.
     """
 
     def __init__(
@@ -84,9 +124,11 @@ class AiRouter:
         chains: Mapping[AiTask, Sequence[Provider | VisionProvider]],
         budgets: Mapping[str, int],
         now: Callable[[], datetime] = _utc_now,
+        calls: CallCounts | None = None,
     ) -> None:
         """Start with nothing used and every provider in good health."""
         self._chains, self._budgets, self._now = chains, budgets, now
+        self._calls = calls if calls is not None else CallsInMemory()
         self._lock = Lock()
         self._state = _Today(now().date())
 
@@ -117,8 +159,7 @@ class AiRouter:
 
     def used_today(self, provider: str) -> int:
         """How many calls this provider got since midnight UTC."""
-        with self._lock:
-            return self._today().calls.get(provider, 0)
+        return self._calls.used(provider, self._now().date())
 
     def ask(
         self, provider: Provider | VisionProvider, task: AiTask, payload: AiRequest, schema: type[T]
@@ -145,7 +186,7 @@ class AiRouter:
         return AiResult(value, provider.name, raw)
 
     def _today(self) -> _Today:
-        """Today's counts, new after midnight; call it only while holding the lock."""
+        """Today's failures, new after midnight; call it only while holding the lock."""
         day = self._now().date()
         if day != self._state.day:
             self._state = _Today(day)
@@ -159,11 +200,8 @@ class AiRouter:
     def _count_call(self, name: str) -> None:
         """Count a call before it is made, so parallel calls cannot pass the budget together."""
         budget = self._budgets.get(name)
-        with self._lock:
-            calls = self._today().calls
-            if budget is not None and calls.get(name, 0) >= budget:
-                raise QuotaReachedError(f"today's limit of {budget} calls is used up")
-            calls[name] = calls.get(name, 0) + 1
+        if not self._calls.take(name, self._now().date(), budget):
+            raise QuotaReachedError(f"today's limit of {budget} calls is used up")
 
     def _note_failure(self, task: AiTask, name: str, *, for_the_day: bool) -> None:
         with self._lock:

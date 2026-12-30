@@ -93,6 +93,18 @@ web/src/features/briefs (briefs.test.tsx, schemas.test.ts), which are in the bas
 | UT-WEB-052 | Free words | P5 | words that give five values; two questions; nothing understood; 429 | a chip for each that leads to its box and goes when it is changed; two at most, gone when answered; a sentence; the server's reason | P1 |
 | UT-WEB-053 | Audiences tab | P5 | list, make one, Bangla page; axe | ages and place on the card; saved; Bangla digits; 0 violations | P1 |
 
+## To approve: P5-08
+
+The tests are in backend/tests/integration/test_ai_provider_usage.py, which is in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| IT-QUOTA-002 | AI budget after a restart | P5 | budget 2: two calls, a new router on the same database, a third call; the router that the app builds | 2 used; refused without asking the provider; it reads the same count | P1 |
+| IT-QUOTA-003 | AI budget with parallel calls | P5 | 20 counts at once from two copies, budget 5 | exactly 5 succeed, 5 stored | P1 |
+| IT-QUOTA-004 | Days and providers | P5 | the same call on two days; one provider without a limit; a budget of 0 | a row for each day and provider; always counted; no row | P1 |
+| IT-QUOTA-005 | Counting and the call | P5 | look into the database during a call; a database that cannot count | already counted, no transaction open; provider not asked, basic text | P1 |
+| IT-DB-019 | Table ai_provider_usage | P5 | migration 0056 up, down, up; a negative count | table there, gone, there; refused | P1 |
+
 ## Approved: change of UT-IMG-006, done with its code in P5-18
 
 | ID | Field | Current | Approved | Why |

@@ -52,6 +52,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0045](0045-palettes-in-oklch.md) | Palettes are derived in OKLCH and checked with WCAG | Proposed (P5-05) |
 | [0046](0046-brand-profile.md) | The brand profile lives on the brand, and its palette is its first five colours | Proposed (P5-06) |
 | [0047](0047-audiences-and-briefs.md) | A brief names its product and one kind of buyers, and free words only fill in its form | Proposed (P5-07) |
+| [0048](0048-ai-calls-counted-in-the-database.md) | The AI router counts its calls in the database | Proposed (P5-08) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

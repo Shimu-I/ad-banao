@@ -5,6 +5,9 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed (P5-08)
+- The daily budgets of the AI services are counted in the database: a restart no longer resets them, and they hold for several copies of the app together.
+
 ### Added (P5-07)
 - A page for briefs: what an ad for a product should do, and for whom. Product, price and goal are enough. Ads do not follow a brief yet.
 - The form can be filled in from the seller's own words. Every value that was understood is shown for checking, and at most two questions are asked.

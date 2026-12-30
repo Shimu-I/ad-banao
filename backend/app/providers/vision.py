@@ -112,7 +112,8 @@ def judge_photo(checkers: AiRouter | Settings | AiSettings, data: bytes) -> str:
     """Ask whether a photo is suitable: OK, BLOCKED, FAILED (could not check) or OFF (no service has a key).
 
     Args:
-        checkers: The app's router, which remembers budgets and failures, or settings for a single check without them.
+        checkers: The app's router, which keeps to budgets and remembers failures, or settings for a single check
+            without them.
         data: The uploaded picture.
     """
     router = checkers if isinstance(checkers, AiRouter) else AiRouter({AiTask.VISION: photo_checkers(checkers)}, {})

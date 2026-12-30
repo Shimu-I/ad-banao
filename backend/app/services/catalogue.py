@@ -85,7 +85,7 @@ class CatalogueService:
         storage: Where logos and product photos are kept.
         providers: The text AI providers, in the order they are tried; empty means basic text only.
         settings: The app's settings.
-        ai_router: Checks photos and remembers the day's budget; without it the keys in the settings are used.
+        ai_router: Checks photos within the day's budget; without it the keys in the settings are used.
     """
 
     def __init__(
