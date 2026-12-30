@@ -106,9 +106,11 @@ and the image details are in the archive: [30-first-deployment.md](archive/30-fi
 - **Each person** can download a backup of their own brands, products, ads and pictures and import it again (Profile → Your data and account, [features/account-data.md](features/account-data.md)).
 - **The whole database** is not backed up by us yet; the free Supabase plan keeps no downloadable daily backups. Planned with go-live: a daily database backup to free object storage with one restore tried (P8).
 
-## Keeping the free server awake
+## The free server sleeps
 
-Render's free service sleeps after about 15 minutes idle. The GitHub workflow `keep-warm.yml` asks `/health` and `/health/db` every 10 minutes, so the first visit does not wait about a minute and the free Supabase database (which pauses after a week without use) keeps being used. Neither is a guarantee: a platform change can bring the sleep back.
+Render's free service sleeps after about 15 minutes idle. The first visit after that waits up to about a minute, so open the site a few minutes before a demo. The free Supabase database pauses after a week without use: open the site and sign in every few days, and if it does pause, resume it from the Supabase dashboard (the data is kept).
+
+The GitHub workflow `keep-warm.yml` asks `/health` and `/health/db`, by hand only (Actions > keep-warm > Run workflow). Its 10-minute schedule was removed in December 2026: GitHub ran it only every few hours, and 26 of its 33 runs failed because Render answered 502 or 429 while the service slept.
 
 The workflow `exception-watch.yml` runs every Monday and looks on PyPI for a fix for the two open security exceptions (Pillow, and wcmatch through Semgrep). It turns red, and GitHub emails the owner, when a fix is possible; then upgrade and delete the row in `docs/testing/security.md`.
 

@@ -17,7 +17,7 @@ for "who am I" first and only then for its lists, and showed a plain "Loading" l
 | No animation when the person asks for reduced motion; browsers without view transitions just switch | `styles.css` |
 | Dashboard asks for its lists in parallel with the account | `web/src/pages/Dashboard.tsx` |
 | Pulsing placeholder cards instead of "Loading", and cards that ease in | `styles.css` (`.sk-card`, `card-in`) |
-| Scheduled ping of `/health` and `/health/db` every 10 minutes keeps the free server awake | `.github/workflows/keep-warm.yml` |
+| Check of `/health` and `/health/db`, run by hand (its schedule was removed: it did not keep the free server awake) | `.github/workflows/keep-warm.yml` |
 | Pages are fetched on hover, on idle and on click (earlier work) | `web/src/lib/prefetch.ts`, `router.tsx` |
 
 ## Decisions
