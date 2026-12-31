@@ -13,8 +13,9 @@ Pure logic: no database or web imports.
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.domain.generation import money
+from app.domain.catalog import Language
 from app.domain.grounding import check_generated_text, facts_from_product
+from app.domain.money import format_price
 from app.domain.records import BrandRecord, ProductRecord
 
 VERIFIED, ISSUE, CANNOT = "verified", "issue_found", "cannot_verify"
@@ -32,18 +33,27 @@ class Outcome:
     evidence: dict[str, Any] = field(default_factory=dict)
 
 
+def _facts_on_ad(product: ProductRecord, language: str) -> dict[str, str]:
+    """The prices and the unit as an ad in this language shows them; empty where the product has none."""
+    amounts = {"price": product.price, "original_price": product.original_price}
+    prices = {
+        key: format_price(amount, product.currency, language) if amount else "" for key, amount in amounts.items()
+    }
+    return {**prices, "unit": product.unit or ""}
+
+
 def _price(scene: dict[str, Any], product: ProductRecord) -> Outcome:
     if product.price is None:
         return Outcome(
             "price", CANNOT, None, "The product has no price to compare with.", "Add the price to the product."
         )
-    now = {"price": money(product.price, product.currency), "unit": product.unit or ""}
-    if product.original_price:
-        now["original_price"] = money(product.original_price, product.currency)
-    else:
-        now["original_price"] = ""
+    language = scene.get("language") or Language.EN
+    now = _facts_on_ad(product, language)
+    english = _facts_on_ad(product, Language.EN)  # Bangla ads had English digits before P5-12
     shown = {key: scene.get(key, "") for key in now}
-    wrong = {key: {"on_ad": shown[key], "product": now[key]} for key in now if shown[key] != now[key]}
+    wrong = {
+        key: {"on_ad": shown[key], "product": now[key]} for key in now if shown[key] not in (now[key], english[key])
+    }
     if wrong:
         parts = ", ".join(
             f"{k.replace('_', ' ')}: ad shows {v['on_ad'] or 'nothing'}, product has {v['product'] or 'nothing'}"

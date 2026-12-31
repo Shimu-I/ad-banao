@@ -28,3 +28,5 @@ backend/tests/unit/test_evaluate.py  # TODO(P8-16): no case yet, see docs/agent/
 backend/tests/unit/test_planner.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
 backend/tests/unit/test_designed_ads.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
 backend/tests/integration/test_design_specs.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/features/ads/postLimits.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/features/editor/components/PostCard.test.tsx  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md

@@ -9,7 +9,6 @@ from pages import CreatePage
 
 @pytest.mark.tc("REG-004", "UT-FMT-004")
 @pytest.mark.usefixtures("user")
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="P5-12")
 def test_the_post_text_writes_the_price_as_the_ad_does(driver, base_url, photo, steps):
     create = CreatePage(driver, base_url).open()
     create.fill_product("Shonar Gram", "Mustard Oil", "1000", photo)

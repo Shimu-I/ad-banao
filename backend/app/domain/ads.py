@@ -11,7 +11,7 @@ import json
 from typing import Any
 
 from app.domain.catalog import AdSize, CopySource, PostPlatform
-from app.domain.generation import money
+from app.domain.money import format_price
 from app.domain.records import BlobStore, BrandRecord, ProductRecord
 
 SCENE_VERSION = 1
@@ -35,7 +35,8 @@ def build_scene(
 ) -> dict[str, Any]:
     """Everything needed to draw the ad.
 
-    Prices are written as text now, so a later price change does not rewrite an old ad.
+    Prices are written as text now, so a later price change does not rewrite an old ad. They have the digits of the
+    ad's language.
 
     Raises:
         SceneError: The product has no price (the readiness check blocks this before an ad is made).
@@ -54,8 +55,10 @@ def build_scene(
         "cta": texts["cta"],
         "description": texts["description"],
         "copy_source": copy_source,
-        "price": money(product.price, product.currency),
-        "original_price": money(product.original_price, product.currency) if product.original_price else "",
+        "price": format_price(product.price, product.currency, language),
+        "original_price": format_price(product.original_price, product.currency, language)
+        if product.original_price
+        else "",
         "unit": product.unit or "",
         "brand_name": brand.name,
         "photo_key": product.image_path,

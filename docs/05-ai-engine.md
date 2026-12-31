@@ -120,6 +120,12 @@ such ads yet (P5-15). Decision record: [ADR 0050](adr/0050-designed-ads-have-the
 - **Scrim:** a soft patch behind words whose backdrop leaves less contrast than 4.5 to 1, measured on the pixels.
 - **Product:** a photo with a clear background is shown whole, with a soft edge and a shadow; other photos are cropped to their box.
 
+## Price and post text
+
+`format_price` in `app/domain/money.py` writes every price on an ad; `web/src/shared/lib/money.ts` does the same for the editor and the post text: ৳1,000, or ৳১,০০০ in Bangla.
+The post text is made without an AI, from the ad's words and the seller's facts (`web/src/features/ads/postText.ts`). Each platform has a template and a limit; hashtags come from
+the product, the brand and short features. Decision record: [ADR 0051](adr/0051-one-price-format-and-post-text-rules.md).
+
 ## Palette engine
 
 `app/domain/palette.py` makes the colours of an ad from 1 to 5 swatches and, if there is one, an occasion: background, surface, text, accent and the words on the

@@ -464,7 +464,7 @@ erDiagram
 | `ads` | One ad | `workspace_id`, `product_id`, `current_version_id` (required, one of its own versions; checked at commit); its words and status are read from there |
 | `ad_versions` | What an ad was after one change; never updated ([ADR 0011](adr/0011-immutable-ad-versions.md), [ADR 0030](adr/0030-ad-versions-in-practice.md)) | `workspace_id`, `ad_id` (cascade), `version_no` (unique per ad), `parent_version_id` (made from), `design_spec_id` (the design it was made from; empty until P5-15), `scene` (JSON), `scene_schema_version`, `renderer_version`, `content_hash`, `copy_source` (CHECK), `created_by`; row-level security on PostgreSQL, like the next three |
 | `ad_renders` | The finished picture of a version | `ad_version_id`, `size` (together the key), `file_id` (RESTRICT) |
-| `ad_post_texts` | The text to post with a version | `ad_version_id`, `platform` (`facebook`, `whatsapp`, `fbreels`, `igreels`; together the key), `body` |
+| `ad_post_texts` | The text to post with a version | `ad_version_id`, `platform` (`facebook`, `whatsapp`, `fbreels`, `igreels`, `instagram`; together the key), `body` |
 | `ad_approvals` | Who approved a version | `ad_version_id` (unique), `approved_by`, `approved_at` |
 | `check_rules` | What ads are checked for; the rows come with the schema (`app/domain/check_rules.py`) | `code` (key), `module` (`price`, `ocr`, `claims`, `brand`, `integrity`, `quality`, CHECK), `tier` (1 rules, 2 reading the picture back, 3 an AI's opinion), `default_severity`, `blocking`, `description`; row-level security on PostgreSQL, like the next two |
 | `verification_runs` | One check run ([ADR 0031](adr/0031-check-runs-and-ad-state.md)) | `ad_version_id` (what was checked, cascade), `ruleset_version` (0 for runs from before P3-08), `outcome` (the worst result, CHECK), `started_at`, `finished_at` |
@@ -547,6 +547,7 @@ Made by `make erd` from the first line of each file in `backend/alembic/versions
 | `0055` | Audiences and briefs: what an ad should do and for whom (P5-07, ADR 0047) |
 | `0056` | How many calls each AI provider got per day, for the whole site (P5-08, ADR 0048) |
 | `0057` | Designs planned for a brief, and the link from an ad version to the design it was made from (P5-10, ADR 0049) |
+| `0058` | Allow a post text for Instagram, next to the ones for its Reels (P5-12, ADR 0051) |
 
 <!-- migrations:end -->
 

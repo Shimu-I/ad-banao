@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, type CSSProperties, type ReactNode } from "rea
 import { useTranslation } from "react-i18next";
 
 import type { RenderSpec } from "../api";
-import { digits, isExtra, isText, SYM, percent, templateOf } from "../model";
+import { isExtra, isText, percent, showPrice, templateOf } from "../model";
 import type { Session } from "../session";
 
 const CORNERS = ["tl", "tr", "bl", "br"] as const;
@@ -54,7 +54,7 @@ function Canvas({ ed, spec }: CanvasProps) {
       picture = ed.picture(),
       selPhoto = selected === "photo",
       orig = s.form.orig.trim(),
-      oldPrice = orig && SYM[s.form.cur] + digits(orig, s.lang);
+      oldPrice = orig && showPrice(orig, s.form.cur, s.lang);
     /** What a screen reader says for a piece: its kind, the words on it, and the keys. */
     const named = (k: string) => {
       const kind = text(`editor.piece.${isExtra(k) ? "text" : k}`);

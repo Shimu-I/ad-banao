@@ -120,6 +120,13 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
 - Edited existing tests, allowed by the user (2026-12-31): test_tenancy.py lists the new table and repository, test_evaluate.py the new step. No expected result
   changed for what was there. Both go into the text of PR #203 with the push of P5.
 
+## P5-12 Post text (done 2026-12-31)
+- The delivery area and WhatsApp number of the brand (P5-06) are not used in the post text; the seller types them. Owner: P5-15, when a brief's words go to the post.
+- The basic Bangla description still has English digits ("মূল্য ৳285"), as UT-GEN-010 expects. It is on no picture and in no post.
+- The limits of WhatsApp (700) and Reels come from public guides, not from the platforms' own pages.
+- Edited existing tests, allowed by the user (2026-12-31): postText.test.ts (3: hashtags, delivery line), post.test.ts (1: ৳ first), test_ads_scene_contract.py (3: Bangla digits on
+  a Bangla ad) and the xfail mark of REG-004. They go into the text of PR #203 with the push of P5, with the "head" line of the migration test for 0058.
+
 ## P5-11 Archetypes and compositor (done 2026-12-31)
 - Measured with Gemini and Groq on the 50 briefs, all three variants drawn: 48 of 50 plans valid at first or after one repair (96%), no ad failed, 95 of 100 took less than
   6.3 s (longest 7.9 s). Drawing three variants takes about 0.3 s on this computer.

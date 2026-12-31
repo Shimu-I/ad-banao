@@ -59,8 +59,8 @@ def test_the_scene_holds_every_fact_with_prices_as_text():
         "cta": "Buy",
         "description": "Cold pressed.",
         "copy_source": "groq",
-        "price": "৳285",
-        "original_price": "৳320",
+        "price": "৳২৮৫",
+        "original_price": "৳৩২০",
         "unit": "500 ml",
         "brand_name": "Shonar Gram",
         "photo_key": "products/7.jpg",
@@ -73,7 +73,7 @@ def test_the_scene_holds_every_fact_with_prices_as_text():
 def test_optional_facts_become_empty_text():
     scene = _scene(_product(original_price=None, unit=None, currency="USD"), SimpleNamespace(name="B", logo_path=None))
 
-    assert (scene["price"], scene["original_price"], scene["unit"], scene["logo_key"]) == ("$285", "", "", None)
+    assert (scene["price"], scene["original_price"], scene["unit"], scene["logo_key"]) == ("$২৮৫", "", "", None)
 
 
 @pytest.mark.tc("UT-AD-001")
@@ -147,9 +147,9 @@ def test_render_scene_draws_the_saved_words_and_prices_with_the_stored_pictures(
             headline="Mustard Oil",
             tagline="Pure",
             cta="Buy",
-            price="৳285",
+            price="৳২৮৫",
             brand_name="Shonar Gram",
-            original_price="৳320",
+            original_price="৳৩২০",
             unit="500 ml",
             size="ig",
             template="sage",

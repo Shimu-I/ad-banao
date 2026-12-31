@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { PLATFORMS } from "@/features/ads";
+import { limitOf, PLATFORMS } from "@/features/ads";
 import type { Session } from "../session";
 
 /** Make a text box exactly as tall as its text. */
@@ -15,6 +15,8 @@ export function PostCard({ ed }: { ed: Session }) {
   const { t } = useTranslation();
   const { s } = ed;
   const postRef = useRef<HTMLTextAreaElement>(null);
+  const post = s.postTexts[s.postPlat] || "";
+  const limit = limitOf(s.postPlat);
 
   /* the post box grows with its text */
   const fitPost = useCallback(() => {
@@ -125,11 +127,16 @@ export function PostCard({ ed }: { ed: Session }) {
         aria-label={t("editor.post.text")}
         lang={s.lang}
         data-testid="post-text"
-        value={s.postTexts[s.postPlat] || ""}
+        value={post}
+        maxLength={limit}
+        aria-describedby="postLength"
         onChange={(e) => {
           ed.typePost(e.target.value);
         }}
       />
+      <p id="postLength" className="post-hint">
+        {t("editor.post.length", { used: post.length, limit })}
+      </p>
       <div className="post-actions">
         <button type="button" id="postCopy" className="btn sm" onClick={() => void ed.copyPost(postRef.current)}>
           {t("editor.post.copy")}

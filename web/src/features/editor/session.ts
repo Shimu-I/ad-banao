@@ -14,12 +14,11 @@ import { drawPreview, type PreviewChange, type RenderSpec } from "./api";
 import {
   buildLayout,
   computeChecks,
-  digits,
   isExtra,
   loadLayout,
+  showPrice,
   startPieces,
   stripClaims,
-  SYM,
   templateOf,
   type Lang,
   type Phase,
@@ -115,7 +114,7 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
   function paint() {
     if (onScreen) redraw();
   }
-  const priceStr = () => SYM[s.form.cur] + digits(s.form.price.trim(), s.lang);
+  const priceStr = () => showPrice(s.form.price, s.form.cur, s.lang);
   const busy = () => !!saveTimer || s.checking || s.approving || s.exporting;
   const approval = () =>
     approvalState({ phase: s.phase, adId: s.adId, report: s.report, approved: s.approved, busy: busy() });

@@ -133,6 +133,19 @@ The tests are in backend/tests/unit/test_designed_ads.py, which is in the baseli
 | UT-RND-028 | From a stored scene to the picture | P5 | three variants of a plan as JSON, in both languages; unknown arrangement, fonts or version | three different pictures in the right size; SceneError | P1 |
 | UT-PLAN-011 | What a variant shows | P5 | each goal with each reading level; brand with number, with page only, with neither | needed pieces always, optional ones in the goal's order up to the limit; number, page, nothing | P1 |
 
+## To approve: P5-12
+
+The tests are in web/src/features/ads/postLimits.test.ts and web/src/features/editor/components/PostCard.test.tsx, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-POST-001 | A template for each platform | P5 | one product, five platforms, both languages | five different texts, each with the price and unit | P1 |
+| UT-POST-002 | Length | P5 | every fact at its longest | Facebook at most 3000, Instagram and Reels 2200, WhatsApp 700; name, price and unit whole | P1 |
+| UT-POST-003 | What is cut first | P5 | a long description and an order text on WhatsApp | the description is shorter, the order text is whole | P1 |
+| UT-POST-004 | Hashtags | P5 | product, brand and features; a brand of digits; a name of symbols | only from these words; short features on Instagram and Reels; none on WhatsApp; none from digits or symbols | P1 |
+| UT-POST-005 | No invented delivery | P5 | no delivery text; "Dhaka only" | no delivery line; the seller's words | P1 |
+| UT-POST-006 | Length in the editor | P5 | change the platform; type | the length and the limit of the platform; the box takes no more | P2 |
+
 ## To approve: P5-10
 
 The tests are in backend/tests/unit/test_planner.py and backend/tests/integration/test_design_specs.py, which are in the baseline until the rows are approved.

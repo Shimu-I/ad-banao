@@ -502,6 +502,29 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_price_format.py`
+
+**What it checks:** One way to write a price: in both languages, on the ad, and in the price check; and the post text for Instagram.
+
+**Tests:** 5 test functions. **Case IDs:** UT-FMT-004.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_price_format.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_price_format.py::test_a_price_is_written_in_one_way" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_price_is_written_in_one_way`: A price is written in one way (10 cases; UT-FMT-004)
+- `test_the_ad_shows_the_price_in_the_digits_of_its_language`: The ad shows the price in the digits of its language (2 cases; UT-FMT-004)
+- `test_the_price_check_reads_both_kinds_of_digits_on_a_bangla_ad`: The price check reads both kinds of digits on a bangla ad (2 cases; UT-FMT-004)
+- `test_the_price_check_still_finds_another_price`: The price check still finds another price (5 cases; UT-FMT-004)
+- `test_the_post_for_instagram_is_kept_with_the_others`: The post for instagram is kept with the others (UT-FMT-004)
+
+</details>
+
 #### `backend/tests/unit/test_designed_ads.py`
 
 **What it checks:** Ads drawn in the playbook's arrangements: golden pictures, words in their slots, the scrim, shadows and cutouts, and the way from a plan to the picture.
@@ -2575,6 +2598,24 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 </details>
 
+#### `backend/tests/integration/test_migrations_post_platforms.py`
+
+**What it checks:** Migration 0058: the post texts take Instagram, up, down and up again.
+
+**Tests:** 1 test function. **Case IDs:** IT-DB-003.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_migrations_post_platforms.py -v
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_post_platforms_grow_shrink_and_grow`: The post platforms grow shrink and grow (IT-DB-003)
+
+</details>
+
 #### `backend/tests/integration/test_design_specs.py`
 
 **What it checks:** Stored designs: planning a brief, links and workspaces, the backup, and migration 0057.
@@ -3154,6 +3195,92 @@ npx vitest run src/features/ads/postText.test.ts -t "joins words and drops symbo
 - buildPost: Instagram Reels: three features, DM line and save line
 - buildPost: uses what the user typed for delivery and ordering
 - buildPost: writes the labels in Bangla
+
+</details>
+
+#### `web/src/features/ads/postLimits.test.ts`
+
+**What it checks:** The post text of each platform: its own template, its length, its hashtags, and no promise the seller did not make.
+
+**Tests:** 6. **Case IDs:** REG-044; the others none yet (proposed: UT-POST-001..005).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/ads/postLimits.test.ts
+npx vitest run src/features/ads/postLimits.test.ts -t "has its own words for Facebook"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the post text of each platform: has its own words for Facebook, Instagram, a WhatsApp status and both Reels
+- the post text of each platform: fits the platform, and never cuts the name or the price
+- the post text of each platform: shortens the description before what the seller says about ordering
+- the post text of each platform: takes its hashtags from the product and the brand only
+- the post text of each platform: keeps the vowel signs of Bangla words in a hashtag (REG-044)
+- the post text of each platform: promises no delivery that the seller did not write
+
+</details>
+
+#### `web/src/shared/lib/money.test.ts`
+
+**What it checks:** Prices in the web app are written as the server writes them on the ad.
+
+**Tests:** 1. **Case IDs:** UT-FMT-004.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/shared/lib/money.test.ts
+npx vitest run src/shared/lib/money.test.ts -t "is written as the server writes it"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- a price: is written as the server writes it on the ad (UT-FMT-004)
+
+</details>
+
+#### `web/src/features/editor/showPrice.test.ts`
+
+**What it checks:** The price in the editor, from what was typed.
+
+**Tests:** 2. **Case IDs:** UT-FMT-004.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/showPrice.test.ts
+npx vitest run src/features/editor/showPrice.test.ts -t "is written as on the finished ad"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the price in the editor: is written as on the finished ad, however it was typed (UT-FMT-004)
+- the price in the editor: stays as typed while it is not a price yet (UT-FMT-004)
+
+</details>
+
+#### `web/src/features/editor/components/PostCard.test.tsx`
+
+**What it checks:** The box with the post text says how long the text is and stops at the limit.
+
+**Tests:** 1. **Case IDs:** none yet (proposed: UT-POST-006).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/components/PostCard.test.tsx
+npx vitest run src/features/editor/components/PostCard.test.tsx -t "says how long the text is"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the box with the post text: says how long the text is, and stops at what the platform takes
 
 </details>
 

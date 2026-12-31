@@ -2,6 +2,8 @@
 starting places, colour sets and backgrounds come from the server's render spec. Plain functions with no page in them, so they can be tested. */
 
 import i18n from "@/shared/i18n";
+import { currencyMark, digitsOf, formatPrice } from "@/shared/lib/money";
+import { readPrice } from "@/shared/lib/price";
 
 import type { AdSize, RenderSpec } from "./api";
 
@@ -27,7 +29,6 @@ export type Pieces = Record<string, Piece>;
 export type Texts = Record<string, string>;
 
 export const UNSUP = ["best in bangladesh", "বাংলাদেশের সেরা", "number 1", "#1", "cheapest"];
-export const SYM: Record<string, string> = { BDT: "৳", USD: "$", EUR: "€", GBP: "£", INR: "₹" };
 /** The text boxes under "Edit the words"; each is called `editor.word.<key>` in the locales. */
 export const FIELDS = ["desc", "headline", "tagline", "button"];
 /** The pieces every ad has; each is called `editor.piece.<key>` in the locales. */
@@ -36,7 +37,15 @@ export const PIECES = ["photo", "logo", "headline", "tagline", "price", "button"
 export const isText = (k: string) => ["headline", "tagline", "button"].includes(k) || k.startsWith("ex_");
 export const isExtra = (k: string) => k.startsWith("ex_");
 
-export const digits = (s: string, lang: Lang) => (lang === "bn" ? s.replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[+d]) : s);
+export const digits = digitsOf;
+
+/** The price somebody typed as the finished ad shows it; while it is no price yet, just what was typed. */
+export function showPrice(typed: string, currency: string, lang: Lang): string {
+  const amount = readPrice(typed);
+  return amount === null
+    ? currencyMark(currency) + digitsOf(typed.trim(), lang)
+    : formatPrice(String(amount), currency, lang);
+}
 
 /** The pieces in their starting places for one size, as the server's renderer has them. */
 export function startPieces(spec: RenderSpec, size: Size): Pieces {

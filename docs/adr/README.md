@@ -55,6 +55,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0048](0048-ai-calls-counted-in-the-database.md) | The AI router counts its calls in the database | Proposed (P5-08) |
 | [0049](0049-planner-one-call-then-code.md) | One AI call plans an ad, code checks it and decides the rest | Proposed (P5-10) |
 | [0050](0050-designed-ads-have-their-own-compositor.md) | Designed ads have their own compositor and name their design | Proposed (P5-11) |
+| [0051](0051-one-price-format-and-post-text-rules.md) | One way to write a price, and rules for the post text | Proposed (P5-12) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

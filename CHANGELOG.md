@@ -5,6 +5,16 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P5-12)
+- Post text for Instagram, next to Facebook, WhatsApp and Reels. Every text fits its platform, and the editor shows how long it is.
+
+### Changed (P5-12)
+- Hashtags come only from the product, the brand and short features, no longer general ones such as #ShopNow. The post promises no delivery when the seller wrote none.
+- Bangla ads show the price in Bangla digits on the picture, as in the editor and the post text: ৳১,০০০.
+
+### Fixed (P5-12)
+- The price in the post text is written as on the ad: ৳1,000, not ৳1000. Bangla hashtags keep their vowel signs.
+
 ### Added (P5-11)
 - Ads can be drawn in the eight arrangements of the playbook, in every size, with the colours and fonts of a plan, a badge and the seller's contact. A soft patch keeps words readable on a picture, a product with a clear background stands whole on the ad, and products get a shadow. No page makes such ads yet; ads made today look as before.
 

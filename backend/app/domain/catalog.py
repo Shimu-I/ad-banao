@@ -209,3 +209,4 @@ class PostPlatform(StrEnum):
     WHATSAPP = "whatsapp"
     FACEBOOK_REELS = "fbreels"
     INSTAGRAM_REELS = "igreels"
+    INSTAGRAM = "instagram"

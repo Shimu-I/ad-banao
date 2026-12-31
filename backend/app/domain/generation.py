@@ -13,21 +13,16 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Protocol, runtime_checkable
 
-from app.domain.catalog import CopySource, Currency, Language
+from app.domain.catalog import CopySource, Language
 from app.domain.grounding import Facts, GroundingIssue, check_generated_text
+from app.domain.money import CURRENCY_MARKS, format_price
 
 logger = logging.getLogger(__name__)
 
 FIELDS = ("description", "headline", "tagline", "cta")
 MAX_LENGTHS = {"description": 600, "headline": 60, "tagline": 90, "cta": 25}
 LANGUAGES: dict[str, str] = {Language.EN: "English", Language.BN: "Bangla"}
-CURRENCY_SYMBOL: dict[str, str] = {
-    Currency.BDT: "৳",
-    Currency.USD: "$",
-    Currency.EUR: "€",
-    Currency.GBP: "£",
-    Currency.INR: "₹",
-}
+CURRENCY_SYMBOL = CURRENCY_MARKS
 MAX_PROVIDER_TRIES = 2
 
 
@@ -69,10 +64,8 @@ class GeneratedCopy:
 
 
 def money(amount: Decimal, currency: str) -> str:
-    """Format an amount with its currency mark, for example ৳1,299."""
-    text = f"{amount:,.2f}".removesuffix(".00")
-    symbol = CURRENCY_SYMBOL.get(currency)
-    return f"{symbol}{text}" if symbol else f"{currency} {text}"
+    """A price for an AI prompt and the basic texts, which use English digits in both languages."""
+    return format_price(amount, currency, Language.EN)
 
 
 def prompt_facts(facts: Facts) -> dict[str, object]:

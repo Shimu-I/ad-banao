@@ -8,7 +8,7 @@ REG id and the original case id. Rows are never deleted.
 | REG-001 | 2026-12-16 | Default Groq model `llama-3.3-70b-versatile` retired 2026-08-16; all copy fell back to basic | UT-GEN-014 (unit) + PM live smoke `source != basic` | defaults are live models; startup logs model list check | open |
 | REG-002 | 2026-12-16 | Approval only in the browser (create.ts:305); download not gated | API-APPR-001/002, SEC-AUTHZ-004 | server enforces approval | fixed |
 | REG-003 | 2026-12-12 | 502 out-of-memory when redrawing from 16 MP photos on 512 MB | IT render memory test: 16 MP photo, 5 edits, RSS delta < 150 MB | no 502 | fixed |
-| REG-004 | 2026-12-16 | Price "৳1000" in post text vs "৳1,000" on the ad | UT-FMT-004 | one formatter | open |
+| REG-004 | 2026-12-16 | Price "৳1000" in post text vs "৳1,000" on the ad | UT-FMT-004 | one formatter | fixed |
 | REG-005 | 2026-12-16 | AI background quota in process memory resets on restart | API-QUOTA-001 | quota persists | fixed |
 | REG-006 | 2026-12-16 | Brand/product name uniqueness checked only in Python (race) | IT-DB-004 | DB rejects duplicate | fixed |
 | REG-007 | 2026-12-16 | `ads` list loads product and brand per row (N+1) | IT-REPO-001 | <= 3 queries | fixed |
@@ -48,3 +48,4 @@ REG id and the original case id. Rows are never deleted.
 | REG-041 | 2026-12-29 | The create page went on drawing after it was left: the timer that hides a message, and answers to the last save and its check, redrew a page that was gone. On a slow CI computer this ended a web test run with "window is not defined" (found in P5-05) | REG-041 (web) | nothing is drawn after the page is left; the last change is still saved | fixed |
 | REG-042 | 2026-12-31 | The rules that read a brief from free words took a percentage for a price: "দাম ১৫ ভাগ কমে এখন ৩৪০ টাকা" gave the price 15 and the old price 340, and "price 15% lower, now 340 taka" gave no price, because the "1" of "15%" counted as one (found by the 50 briefs of P5-09) | REG-042 (unit) | a number with %, percent, ভাগ or শতাংশ is never a price; the real price is found | fixed |
 | REG-043 | 2026-12-31 | A word wider than its box, such as a long web address in the headline, was drawn over the edge of the box and the picture (known since P5-03, fixed in P5-11) | REG-043 (unit) | the text gets smaller; at the smallest size the word goes on in the next line, and nothing is lost | fixed |
+| REG-044 | 2026-12-31 | Hashtags lost the vowel signs of Bangla words: "সরিষার তেল" became #সরষরতল, because only letters and digits were kept (found in P5-12) | REG-044 (unit) | the word is whole: #সরিষারতেল | fixed |
