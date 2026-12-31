@@ -74,6 +74,7 @@ export interface FormContent<Body> {
 
 /** A remark of the server about a picture it accepted. */
 export interface PictureRemark {
+  code: string;
   message: string;
 }
 

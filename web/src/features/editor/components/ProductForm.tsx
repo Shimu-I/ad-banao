@@ -111,6 +111,9 @@ export function ProductForm({ ed }: { ed: Session }) {
               }}
             />
           </label>
+          <p data-testid="photo-note" className="sec-t" aria-live="polite">
+            {s.photoNote && t(s.photoNote)}
+          </p>
           <div id="cut" className="cut" hidden={!ed.cutShown()}>
             <button
               type="button"

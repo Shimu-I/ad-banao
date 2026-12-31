@@ -251,7 +251,7 @@ The tests are in backend/tests/unit/test_planner.py and backend/tests/integratio
 | IT-PLAN-004 | Backup | P5 | restore designs, also damaged ones | the good ones are back with their new brief | P1 |
 | IT-PLAN-005 | Migration 0057 | P5 | up, down, up | table and link come and go; the view on the ads stays | P1 |
 
-## Approved: change of UT-IMG-006, done with its code in P5-18
+## Approved and done: change of UT-IMG-006 (in unit.md since P5-18)
 
 | ID | Field | Current | Approved | Why |
 | --- | --- | --- | --- | --- |

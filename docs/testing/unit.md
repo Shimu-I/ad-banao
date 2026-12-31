@@ -118,7 +118,7 @@ Fake providers: `Ok(json)`, `Fail(ProviderError)`, `Invents(json with 199)`.
 | UT-IMG-003 | Not an image | P1 | PDF bytes; text; ZIP | code for unidentified image | P1 |
 | UT-IMG-004 | Disallowed format | P1 | GIF, BMP, TIFF | rejected (allowed: JPEG/MPO, PNG, WEBP) | P1 |
 | UT-IMG-005 | Decompression bomb | P1 | PNG header claiming 30,000 x 30,000 | rejected before full decode (MAX_PIXELS 25,000,000) | P1 |
-| UT-IMG-006 | Too small | P1 | 599 x 800 product; 63 x 63 logo | rejected; logo min 64 | P1 |
+| UT-IMG-006 | Too small | P1 | 319 x 800 product; 599 x 800 product; 63 x 63 logo | 319 px: rejected, code too_small (hard minimum MIN_SIDE_PRODUCT_HARD = 320 on the short side); 599 px: accepted with warning low_resolution (recommended 600); logo below 64: rejected | P1 |
 | UT-IMG-007 | Extreme aspect | P1 | 3000 x 900 | warning (aspect > 3.0) not rejection | P2 |
 | UT-IMG-008 | SHA-256 stable | P1 | same bytes twice | same sha256; bytes saved unchanged | P1 |
 | UT-IMG-009 | EXIF orientation | P1 | JPEG with orientation 6 | width/height reported as displayed | P2 |

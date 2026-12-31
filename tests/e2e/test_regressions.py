@@ -5,6 +5,7 @@ Open bugs are strict xfails naming the task that fixes them.
 
 import pytest
 from pages import CreatePage
+from PIL import Image
 
 
 @pytest.mark.tc("REG-004", "UT-FMT-004")
@@ -45,3 +46,25 @@ def test_a_hidden_added_text_is_there_after_a_reload(driver, base_url, seller, s
     create.wait_check_result("issue_found")
     steps.shot("shown again")
     assert account.get(f"/ads/{ad['id']}").json()["layout"]["extras"] == [added]
+
+
+@pytest.mark.tc("REG-047", "UT-IMG-006")
+@pytest.mark.usefixtures("user")
+def test_a_small_photo_is_refused_or_remarked_and_the_form_stays(driver, base_url, tmp_path, steps):
+    tiny, small = tmp_path / "tiny.png", tmp_path / "small.png"
+    Image.new("RGB", (300, 300), (190, 120, 40)).save(tiny)
+    Image.new("RGB", (400, 400), (190, 120, 40)).save(small)
+    create = CreatePage(driver, base_url).open()
+    create.fill_product("Shonar Gram", "Mustard Oil", "285", tiny)
+    create.click("create-ad")
+
+    refused = create.photo_note()
+    steps.shot("the photo is too small")
+    assert "too small" in refused
+    assert "Send the original photo, not a screenshot" in refused
+    assert (create.typed("product-name"), create.typed("product-price")) == ("Mustard Oil", "285")
+
+    create.choose_photo(small)
+    create.create_ad()
+    assert "blurry" in create.photo_note()
+    steps.shot("an ad with a small photo")

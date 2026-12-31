@@ -18,6 +18,7 @@ import {
 } from "./adsApi";
 import i18n from "@/shared/i18n";
 import { prepareForUpload } from "@/shared/lib/photoPrep";
+import { PHOTO_WORDS } from "@/shared/lib/photoWords";
 import { pictureName, saveFile } from "@/shared/lib/saveFile";
 import { drawPreview, type PreviewChange, type RenderSpec } from "./api";
 import {
@@ -74,6 +75,7 @@ const newState = (spec: RenderSpec) => ({
   aiBusy: false,
   photoFile: null as File | null, // the original file is never changed; a cut-out is a separate picture
   photoStored: null as File | null, // the file that is the product's photo now; a newer one waits for the next ad
+  photoNote: null as string | null, // the locale key of the remark under the photo
   photoSha: "", // names the product's photo to the server
   hasCutout: false, // the product has a photo without its background
   cutVersion: "",
@@ -110,6 +112,18 @@ const newState = (spec: RenderSpec) => ({
 
 /** The state of the page; changed in place, and drawn again by `paint`. */
 export type SessionState = ReturnType<typeof newState>;
+
+/** The server refused the photo for a reason that the page has its own words for. */
+class PhotoRefused extends Error {
+  /** The locale key of those words. */
+  readonly words: string;
+
+  constructor(words: string, cause: unknown) {
+    super("The photo was refused", { cause });
+    this.name = "PhotoRefused";
+    this.words = words;
+  }
+}
 
 export function makeSession(redraw: () => void, spec: RenderSpec) {
   const api = createAdsApi(); // the server: brand, product, photo and ad
@@ -451,6 +465,7 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
     const cutBefore = photoOnAd() && cutOn();
     if (saveTimer) clearTimeout(saveTimer);
     setSave(() => "");
+    s.photoNote = null;
     const before = s.phase;
     s.phase = "generating";
     s.approved = false;
@@ -476,7 +491,7 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
         s.logoFile = null;
       }
       // the original file (a big one is shrunk to a smaller copy first); the cut-out is a picture of its own
-      if (s.photoFile) knowPhoto((await api.uploadPhoto(product.id, await prepareForUpload(s.photoFile))).product);
+      if (s.photoFile) await storePhoto(product.id, s.photoFile);
       const cut = s.cutKept ? await storeCut(product.id, s.cutKept.blob) : cutBefore && s.hasCutout;
       const ad = await api.createAd(product.id, {
         size: s.doc.design.size,
@@ -495,8 +510,9 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
     } catch (e) {
       console.warn(e);
       s.phase = s.adId ? "done" : before === "done" ? "done" : "empty";
-      setSave(() => t("editor.save.createFailed", { reason: errorText(e) }), true);
-      toast(t("editor.say.createFailed"));
+      const words = e instanceof PhotoRefused ? e.words : null;
+      setSave(() => t("editor.save.createFailed", { reason: words ? t(words) : errorText(e) }), true);
+      toast(t(words ?? "editor.say.createFailed"));
     } finally {
       s.creating = false;
       stopProgress();
@@ -569,6 +585,7 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
     if (!f || !f.type.startsWith("image/")) return;
     if (s.adId) toast(t("editor.say.photoLater"));
     dropCut();
+    s.photoNote = null;
     s.photoFile = f;
     s.photoUrl = URL.createObjectURL(f);
     s.hasPhoto = true;
@@ -660,6 +677,22 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
     const reason = e instanceof ApiError ? errorText(e) : e instanceof Error ? e.message : String(e);
     cutMsg(t("editor.cut.failed", { reason: reason.slice(0, 140) }));
   };
+  /** Send the photo from the form, and keep the server's remark about its size for under the photo. */
+  async function storePhoto(productId: number, file: File): Promise<void> {
+    const remark = (words: string | undefined) => {
+      if (file === s.photoFile) s.photoNote = words ?? null; // else the user picked another photo meanwhile
+    };
+    try {
+      const { product, warnings = [] } = await api.uploadPhoto(productId, await prepareForUpload(file));
+      knowPhoto(product);
+      remark(warnings.map(({ code }) => PHOTO_WORDS[code]).find(Boolean));
+    } catch (e) {
+      const words = e instanceof ApiError ? PHOTO_WORDS[e.code ?? ""] : undefined;
+      if (!words) throw e;
+      remark(words);
+      throw new PhotoRefused(words, e);
+    }
+  }
   /** Send the kept cut-out of a photo that was just uploaded; without it the ad shows the original photo. */
   async function storeCut(productId: number, cutout: Blob): Promise<boolean> {
     try {

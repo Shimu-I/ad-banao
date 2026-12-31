@@ -297,7 +297,7 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
 - The API suite and the fuzz run were proven on SQLite only (no Docker here). Run `make verify` once with Docker.
 - UT-IMG-006 (phase P1, no test yet) rejects product photos under 600 px, but the app only warns and
   `test_low_resolution_warns_but_is_accepted` locks that in. Logos now refuse under 64 px (REG-013). Ask the user which
-  rule wins for product photos before UT-IMG-006 is implemented.
+  rule wins for product photos before UT-IMG-006 is implemented. Settled in P5-18: refused under 320 px, a warning below 600 px.
 - REG-009 is fixed at the API edge (`UtcDateTime` in app/schemas). SQLite still hands naive datetimes to the code, which
   is why deps/auth/admin have `_aware`/`_utc` helpers; a UTC-aware column type in app/db would remove them (P2 refactor).
 - OpenAPI documents errors as `422` and `default` (ErrorBody). Listing each real status per route (401/403/404/409/413/
@@ -759,3 +759,9 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The model lists of Gemini and Groq were read with real keys (2026-12-28). There are no OpenRouter or Cloudflare keys here: look for their lines
   `AI models: ... offers ...` in P8-07. Cloudflare's documents do not name the field with the model's id; the code reads `name`.
 - A picture that changes by less than the golden limit, or in a part no golden shows, does not ask for a higher `RENDERER_VERSION`.
+
+## P5-18 Small photos
+- Photos under 320 px that are stored already stay as they are, and ads can still be made with them; only a new upload is refused.
+- Restoring an account does not look at the size of its photos, so an old small photo comes back.
+- Other refusals of a picture (damaged file, wrong kind) and those of logos are still in the server's English on the Bangla pages.
+- An existing test was changed as approved with the case: test_small_product_image_is_accepted_with_a_warning sends 400 px instead of 300 px.

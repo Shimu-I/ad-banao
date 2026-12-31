@@ -1,9 +1,10 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { removeBackground } from "../cutout";
 import { queryClient } from "@/shared/api/queryClient";
+import { setLang } from "@/shared/i18n";
 import { testSpec } from "../testing/spec";
 import { Create } from "./Create";
 
@@ -392,6 +393,65 @@ describe("the photo, the logo and the post", () => {
     type("product-price", "285");
     press("Create my ad");
   };
+
+  it("[REG-047] says what to do about a photo that is too small, and keeps the form", async () => {
+    const tooSmall = { code: "too_small", message: "The image is 200x200.", request_id: "req-1" };
+    server["POST /products/3/image"] = Response.json({ error: tooSmall }, { status: 422 });
+    await openPage();
+    pickPhoto();
+    fillAndCreate();
+    const words = /This photo is too small.*Send the original photo, not a screenshot/;
+    await waitFor(() => {
+      expect(screen.getByTestId("photo-note")).toHaveTextContent(words);
+    });
+    expect(screen.getByTestId("save-state")).toHaveTextContent(words);
+    expect(toast()).toHaveTextContent("This photo is too small");
+    expect(screen.getByTestId("product-name")).toHaveValue("Oil");
+    expect(screen.getByTestId("product-price")).toHaveValue("285");
+    expect(asked.map(({ what }) => what)).not.toContain("POST /products/3/ads");
+    act(() => {
+      setLang("bn");
+    });
+    expect(screen.getByTestId("photo-note")).toHaveTextContent("স্ক্রিনশট নয়, আসল ছবিটি দিন");
+    act(() => {
+      setLang("en");
+    });
+    pickPhoto(); // another photo: the words were about the old one
+    expect(screen.getByTestId("photo-note")).toBeEmptyDOMElement();
+  });
+
+  it("[REG-047] makes the ad with a small photo and says that it may look blurry", async () => {
+    server["POST /products/3/image"] = { product, warnings: [{ code: "low_resolution", message: "400x400." }] };
+    await openPage();
+    pickPhoto();
+    fillAndCreate();
+    await screen.findByTestId("piece-headline");
+    expect(screen.getByTestId("photo-note")).toHaveTextContent(/blurry.*Send the original photo, not a screenshot/);
+  });
+
+  it("[REG-047] does not blame the photo for a refused logo, or a small photo for a later failure", async () => {
+    const tooSmall = { code: "too_small", message: "The logo is 20x20.", request_id: "req-1" };
+    server["POST /brands/2/logo"] = Response.json({ error: tooSmall }, { status: 422 });
+    await openPage();
+    pickPhoto();
+    fireEvent.change(document.querySelector("#logoIn") as HTMLInputElement, {
+      target: { files: [new File(["logo"], "logo.png", { type: "image/png" })] },
+    });
+    fillAndCreate();
+    await waitFor(() => {
+      expect(screen.getByTestId("save-state")).toHaveTextContent("Could not create the ad: The logo is 20x20.");
+    });
+    expect(screen.getByTestId("photo-note")).toBeEmptyDOMElement();
+
+    server["POST /brands/2/logo"] = { brand };
+    server["POST /products/3/image"] = { product, warnings: [{ code: "low_resolution", message: "400x400." }] };
+    server["POST /products/3/ads"] = refuse(503, "The server is busy.");
+    press("Create my ad");
+    await waitFor(() => {
+      expect(screen.getByTestId("save-state")).toHaveTextContent("Could not create the ad: The server is busy.");
+    });
+    expect(screen.getByTestId("photo-note")).toHaveTextContent(/blurry/);
+  });
 
   it("[UT-WEB-025] makes the ad with the photo that was kept without its background", async () => {
     vi.mocked(removeBackground).mockResolvedValue(new Blob(["cut"]));

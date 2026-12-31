@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { Brand } from "@/features/brands";
 import { refusedFields } from "@/shared/api/errorSentence";
 import { CURRENCIES } from "@/shared/lib/money";
+import { PHOTO_WORDS } from "@/shared/lib/photoWords";
 import { useSaveProblem } from "@/shared/lib/useSaveProblem";
 import { FormSheet, Input, PictureInput, Select, Textarea, useToast } from "@/shared/ui";
 
@@ -26,7 +27,7 @@ export function ProductSheet({ product, brands, onClose }: ProductSheetProps) {
   const { t } = useTranslation();
   const toast = useToast();
   const save = useSaveProduct(product);
-  const problem = useSaveProblem("products.etaken");
+  const problem = useSaveProblem("products.etaken", PHOTO_WORDS);
   const [photo, setPhoto] = useState<File | null>(null);
   const { register, handleSubmit, formState, setError } = useForm({
     resolver: zodResolver(productSchema),
@@ -43,7 +44,10 @@ export function ProductSheet({ product, brands, onClose }: ProductSheetProps) {
       {
         onSuccess: (remarks) => {
           toast(t("list.saved", { name: form.name }), "success");
-          for (const { message } of remarks) toast(message);
+          for (const { code, message } of remarks) {
+            const key = PHOTO_WORDS[code];
+            toast(key ? t(key) : message);
+          }
           onClose();
         },
         onError: (error) => {

@@ -25,6 +25,7 @@ from app.domain.grounding import facts_from_product
 from app.domain.images import (
     MIN_SIDE_LOGO,
     MIN_SIDE_PRODUCT,
+    MIN_SIDE_PRODUCT_HARD,
     ImageInfo,
     ImageRejected,
     inspect_image,
@@ -291,7 +292,9 @@ class CatalogueService:
         """
         with self._units() as uow:
             editable_product(uow, scope(uow, user_id), product_id)
-        upload = self._store_checked(data, FileKind.PRODUCT_PHOTO, min_side=MIN_SIDE_PRODUCT)
+        upload = self._store_checked(
+            data, FileKind.PRODUCT_PHOTO, min_side=MIN_SIDE_PRODUCT, reject_below=MIN_SIDE_PRODUCT_HARD
+        )
         with self._units() as uow:
             product = editable_product(uow, scope(uow, user_id), product_id)
             warnings = list(upload.warnings)

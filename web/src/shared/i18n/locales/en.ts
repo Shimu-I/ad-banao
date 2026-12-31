@@ -205,6 +205,9 @@ export const en = {
   "list.archived": "{{name}} is archived. Tick “Show archived” to bring it back.",
   "list.restored": "{{name}} is back.",
   "list.pictureRefused": "The details are saved, but not the picture.",
+  "photo.tooSmall": "This photo is too small for a clear ad. Send the original photo, not a screenshot.",
+  "photo.lowResolution":
+    "This photo is small and may look blurry in the ad. Send the original photo, not a screenshot, if you have it.",
   "brands.title": "Brands",
   "brands.lede": "The shops or names your ads speak for.",
   "brands.add": "Add a brand",

@@ -42,6 +42,18 @@ class CreatePage(Page):
         self.type("product-name", name)
         self.type("product-price", price)
 
+    def choose_photo(self, photo: Path) -> None:
+        """Take another photo for the form."""
+        self.present("photo-input").send_keys(str(photo))
+
+    def photo_note(self) -> str:
+        """Wait for the remark under the photo and give its words."""
+        return self.wait(30).until(lambda d: d.find_element(*tid("photo-note")).text.strip())
+
+    def typed(self, field: str) -> str:
+        """What stands in a box of the product form."""
+        return self.present(field).get_attribute("value") or ""
+
     def remove_background(self) -> None:
         """Press "Remove background" and wait for the preview; the model and its runtime are loaded the first time."""
         self.click("remove-background")

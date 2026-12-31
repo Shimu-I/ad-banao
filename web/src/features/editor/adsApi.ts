@@ -169,6 +169,9 @@ export function errorWithRequestId(error: unknown): string {
   return error instanceof ApiError && error.requestId ? t("editor.error.request", { text, id: error.requestId }) : text;
 }
 
+/** The product with its new photo, and what the server remarks about the photo. */
+export type PhotoResult = { product?: Product; warnings?: { code: string }[] };
+
 export type ApprovalInput = {
   phase: string;
   adId: number | null;
@@ -286,10 +289,10 @@ export function createAdsApi(
     },
 
     /** The original file, untouched. */
-    uploadPhoto(productId: number, file: Blob): Promise<{ product?: Product }> {
+    uploadPhoto(productId: number, file: Blob): Promise<PhotoResult> {
       const form = new FormData();
       form.append("file", file, (file as File).name || "photo");
-      return request<{ product?: Product }>(`/products/${String(productId)}/image`, { method: "POST", body: form });
+      return request<PhotoResult>(`/products/${String(productId)}/image`, { method: "POST", body: form });
     },
 
     /** The photo without its background; the server takes only its outline. `sha256` names the photo it was made from. */

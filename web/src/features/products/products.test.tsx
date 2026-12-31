@@ -130,6 +130,56 @@ describe("the products page", () => {
     expect(sent).not.toHaveProperty("specs"); // not in the form, so left as they are
   });
 
+  it.each([
+    ["en", "This photo is too small", "Send the original photo, not a screenshot"],
+    ["bn", "ছবিটি খুব ছোট", "স্ক্রিনশট নয়, আসল ছবিটি দিন"],
+  ] as const)("[REG-047] says in %s that a photo is too small, and keeps what was typed", async (lang, why, advice) => {
+    setLang(lang);
+    fakeApi({
+      "GET /brands": [BRANDS],
+      "GET /products": [page(OIL)],
+      "PATCH /products/7": [[200, OIL]],
+      "POST /products/7/image": [[422, refusal("too_small", "The image is 200x200.")]],
+    });
+    await renderPage(Products);
+    await userEvent.click(await screen.findByRole("button", { name: /Edit Mustard oil|Mustard oil সম্পাদনা/ }));
+    await userEvent.clear(screen.getByTestId("field-price"));
+    await userEvent.type(screen.getByTestId("field-price"), "300");
+    await userEvent.upload(screen.getByTestId("field-picture"), new File(["x"], "a.png", { type: "image/png" }));
+    await userEvent.click(screen.getByTestId("form-save"));
+    await waitFor(() => {
+      expect(screen.getByTestId("form-problem")).toHaveTextContent(why);
+    });
+    expect(screen.getByTestId("form-problem")).toHaveTextContent(advice);
+    expect(screen.getByTestId("form-problem")).not.toHaveTextContent("200x200");
+    expect(screen.getByTestId("field-price")).toHaveValue("300");
+  });
+
+  it.each([
+    ["en", "Send the original photo, not a screenshot"],
+    ["bn", "স্ক্রিনশট নয়, আসল ছবিটি দিন"],
+  ] as const)("[REG-047] saves a small photo and says in %s what would be better", async (lang, advice) => {
+    setLang(lang);
+    const warnings = [
+      { code: "low_resolution", message: "The image is 400x400." },
+      { code: "cmyk", message: "Colours may shift." },
+    ];
+    fakeApi({
+      "GET /brands": [BRANDS],
+      "GET /products": [page(OIL)],
+      "PATCH /products/7": [[200, OIL]],
+      "POST /products/7/image": [[200, { product: OIL, warnings }]],
+    });
+    await renderPage(Products);
+    await userEvent.click(await screen.findByRole("button", { name: /Edit Mustard oil|Mustard oil সম্পাদনা/ }));
+    await userEvent.upload(screen.getByTestId("field-picture"), new File(["x"], "a.png", { type: "image/png" }));
+    await userEvent.click(screen.getByTestId("form-save"));
+    expect(await screen.findByText(new RegExp(advice))).toBeInTheDocument();
+    expect(screen.getByText("Colours may shift.")).toBeInTheDocument(); // a remark without words of our own
+    expect(screen.queryByText(/400x400/)).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("[UT-WEB-027] says that the brand has to come back before its product can", async () => {
     fakeApi({
       "GET /brands": [BRANDS],

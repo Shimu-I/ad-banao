@@ -992,7 +992,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** The UT-IMG catalogue cases for upload inspection.
 
-**Tests:** 10 test functions, 16 runs with parameters. **Case IDs:** UT-IMG-001, UT-IMG-002, UT-IMG-003, UT-IMG-004, UT-IMG-005, UT-IMG-006, UT-IMG-007, UT-IMG-008, UT-IMG-009, REG-022.
+**Tests:** 12 test functions, 21 runs with parameters. **Case IDs:** UT-IMG-001, UT-IMG-002, UT-IMG-003, UT-IMG-004, UT-IMG-005, UT-IMG-006, UT-IMG-007, UT-IMG-008, UT-IMG-009, REG-022.
 
 **Run it by hand:**
 
@@ -1009,6 +1009,8 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_disallowed_formats_are_rejected`: Disallowed formats are rejected (3 cases; UT-IMG-004)
 - `test_allowed_formats_are_accepted`: Allowed formats are accepted (3 cases; UT-IMG-004)
 - `test_a_header_claiming_30000_by_30000_is_rejected_before_decoding`: A header claiming 30000 by 30000 is rejected before decoding (UT-IMG-005)
+- `test_a_product_photo_below_320_pixels_is_rejected`: A product photo below 320 pixels is rejected (2 cases; UT-IMG-006)
+- `test_a_product_photo_below_600_pixels_is_accepted_with_a_warning`: A product photo below 600 pixels is accepted with a warning (3 cases; UT-IMG-006)
 - `test_a_logo_below_64_pixels_is_rejected`: A logo below 64 pixels is rejected (UT-IMG-006)
 - `test_an_extreme_aspect_is_a_warning_not_a_rejection`: An extreme aspect is a warning not a rejection (UT-IMG-007)
 - `test_the_same_bytes_give_the_same_hash_and_are_saved_unchanged`: The same bytes give the same hash and are saved unchanged (UT-IMG-008)
@@ -2144,7 +2146,7 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 
 **What it checks:** Brands and products over HTTP: unique brand names, archived brands, logo size, price echo as text, invalid values and rude words refused, photos kept byte for byte, duplicate photos flagged, readiness, and AI or basic ad copy.
 
-**Tests:** 12 test functions, 15 runs with parameters. **Case IDs:** API-BRAND-001, API-BRAND-002, API-BRAND-003, REG-013, API-BRAND-004, API-PROD-001, REG-012, API-PROD-002, API-PROD-003, API-PROD-004, API-PROD-005, API-PROD-006, API-PROD-007, API-PROD-008.
+**Tests:** 13 test functions, 16 runs with parameters. **Case IDs:** API-BRAND-001, API-BRAND-002, API-BRAND-003, REG-013, API-BRAND-004, API-PROD-001, REG-012, API-PROD-002, API-PROD-003, API-PROD-004, API-PROD-005, API-PROD-006, API-PROD-007, API-PROD-008, UT-IMG-006, REG-047.
 
 **Run it by hand:**
 
@@ -2163,6 +2165,7 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 - `test_invalid_product_values_are_refused`: Invalid product values are refused (4 cases; REG-012, API-PROD-002)
 - `test_rude_words_in_a_product_name_are_refused`: Rude words in a product name are refused (API-PROD-003)
 - `test_the_photo_is_kept_byte_for_byte`: The photo is kept byte for byte (API-PROD-004)
+- `test_a_photo_too_small_for_an_ad_is_refused_and_the_old_one_stays`: A photo too small for an ad is refused and the old one stays (UT-IMG-006, REG-047)
 - `test_the_same_photo_on_another_product_is_flagged`: The same photo on another product is flagged (API-PROD-005)
 - `test_a_product_without_a_photo_cannot_be_drawn`: A product without a photo cannot be drawn (API-PROD-006)
 - `test_generated_copy_with_fake_ai_is_grounded_and_not_saved`: Generated copy with fake ai is grounded and not saved (API-PROD-007)
@@ -3034,7 +3037,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** Brands and products in detail: colour and price normalisation, validation, archive and restore, logo and product photo uploads, duplicate photos, readiness, and AI copy generation.
 
-**Tests:** 34 test functions, 36 runs with parameters. **Case IDs:** API-BRAND-001, API-BRAND-005, API-BRAND-002, API-BRAND-003, API-BRAND-004, SEC-UPL-001, API-PROD-001, API-PROD-002, API-PROD-009, SEC-AUTHZ-003, API-PROD-004, API-PROD-005, API-PROD-006, API-PROD-008, API-PROD-007, API-PROD-010, API-AUTH-011.
+**Tests:** 34 test functions, 36 runs with parameters. **Case IDs:** API-BRAND-001, API-BRAND-005, API-BRAND-002, API-BRAND-003, API-BRAND-004, SEC-UPL-001, API-PROD-001, API-PROD-002, API-PROD-009, SEC-AUTHZ-003, API-PROD-004, API-PROD-005, API-PROD-006, API-PROD-008, API-PROD-007, API-PROD-010, API-AUTH-011, UT-IMG-006.
 
 **Run it by hand:**
 
@@ -3063,7 +3066,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_product_cannot_change_brand_or_be_deleted`: Product cannot change brand or be deleted (SEC-AUTHZ-003)
 - `test_product_archive_and_restore`: Product archive and restore (API-PROD-009)
 - `test_product_image_upload_keeps_original_and_hash`: Product image upload keeps original and hash (API-PROD-004)
-- `test_small_product_image_is_accepted_with_a_warning`: Small product image is accepted with a warning
+- `test_small_product_image_is_accepted_with_a_warning`: Small product image is accepted with a warning (UT-IMG-006)
 - `test_bad_uploads_are_rejected`: Bad uploads are rejected (SEC-UPL-001)
 - `test_same_photo_on_another_product_in_the_brand_is_flagged`: Same photo on another product in the brand is flagged (API-PROD-005)
 - `test_readiness_reports_what_blocks_generation_and_rendering`: Readiness reports what blocks generation and rendering (API-PROD-006)
@@ -3799,7 +3802,7 @@ npx vitest run src/features/editor/reducer.test.ts
 
 **What it checks:** The create page from an empty form to the download, a saved ad, help from the AI, and what the page says when the server refuses.
 
-**Tests:** 20. **Case IDs:** UT-WEB-025, REG-045.
+**Tests:** 23. **Case IDs:** UT-WEB-025, REG-045, REG-047.
 
 **Run it by hand:**
 
@@ -3822,6 +3825,9 @@ npx vitest run src/features/editor/routes/adFlow.test.tsx
 - help from the AI: [UT-WEB-025] writes one text again, and says when it cannot
 - help from the AI: [UT-WEB-025] paints a background in the chosen mood, which can be taken back
 - the photo, the logo and the post: [UT-WEB-025] shows the photo without its background only when the person keeps it
+- the photo, the logo and the post: [REG-047] says what to do about a photo that is too small, and keeps the form
+- the photo, the logo and the post: [REG-047] makes the ad with a small photo and says that it may look blurry
+- the photo, the logo and the post: [REG-047] does not blame the photo for a refused logo, or a small photo for a later failure
 - the photo, the logo and the post: [UT-WEB-025] makes the ad with the photo that was kept without its background
 - the photo, the logo and the post: [UT-WEB-025] makes the ad with the original photo when the server refuses the cutout, and says so
 - the photo, the logo and the post: [UT-WEB-025] takes the background out of a saved ad's photo, puts it back, and works it out only once
@@ -4197,7 +4203,7 @@ npx vitest run src/features/briefs/schemas.test.ts
 
 **What it checks:** The products page, its form and photo, in both languages.
 
-**Tests:** 6 test functions. **Case IDs:** UT-WEB-027.
+**Tests:** 8 test functions, 10 runs with parameters. **Case IDs:** UT-WEB-027, REG-047.
 
 **Run it by hand:**
 
@@ -4213,6 +4219,8 @@ npx vitest run src/features/products/products.test.tsx
 - sends a person without a brand to the brands page first
 - makes a product under an active brand, with its photo
 - opens a product as it was saved, and names the box the server refused
+- [REG-047] says that a photo is too small, and keeps what was typed (English and Bangla)
+- [REG-047] saves a small photo and says what would be better (English and Bangla)
 - says that the brand has to come back before its product can
 
 </details>
@@ -4830,7 +4838,7 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 
 **What it checks:** The post text writes the price the same way the ad does.
 
-**Tests:** 2 test functions, 2 runs with parameters. **Case IDs:** REG-004, UT-FMT-004, REG-045.
+**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** REG-004, UT-FMT-004, REG-045, REG-047, UT-IMG-006.
 
 **Run it by hand:**
 
@@ -4844,6 +4852,7 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 
 - `test_the_post_text_writes_the_price_as_the_ad_does`: The post text writes the price as the ad does (REG-004, UT-FMT-004)
 - `test_a_hidden_added_text_is_there_after_a_reload`: A hidden added text is there after a reload (REG-045)
+- `test_a_small_photo_is_refused_or_remarked_and_the_form_stays`: A small photo is refused or remarked and the form stays (REG-047, UT-IMG-006)
 
 </details>
 

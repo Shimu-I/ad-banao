@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Changed (P5-18)
+- A product photo with a short side under 320 pixels is refused, because no ad can look right with it. From 320 to 599 pixels it is accepted, with a remark that it may look blurry.
+- Both messages say what to do, in English and Bangla: send the original photo, not a screenshot. The create page shows them under the photo, and what you typed stays.
+
 ### Fixed (P5-17)
 - A text you added to an ad and then hid is no longer lost: it is still there after a reload and can be shown again.
 - Rude words are refused in added texts too, as in the headline.
