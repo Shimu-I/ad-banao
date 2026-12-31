@@ -315,7 +315,7 @@ class AdService:
                 painted = StorageService(self._storage).save(data, inspect_image(data), FileKind.BACKGROUND)
         except (ai_background.AiBackgroundError, ImageRejected) as exc:
             raise UpstreamError(str(exc)) from exc
-        drawing = self._draw({**snapshot.scene, "background": "ai:" + painted.storage_key})
+        drawing = self._draw({**snapshot.scene, "background": ai_background.STORED_PREFIX + painted.storage_key})
         drawing = replace(drawing, background=painted)
         name, kind = snapshot.product_name, AdEventKind.BACKGROUND_PAINTED
         happened = _Happened(events.AD_AI_BACKGROUND, name, kind, {"mood": command.mood})

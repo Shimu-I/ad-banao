@@ -12,7 +12,8 @@ Each brief goes through five steps, all with the app's own code:
     draft     an AI reads the same words
     copy      an AI writes the ad's texts, which are checked against the facts (how the app makes ads until P5-15)
     plan      an AI plans three variants with their texts and choices, which are checked too
-    render    the three variants of the plan are drawn, each in its arrangement; without a plan, one ad with the copy
+    render    the three variants of the plan are drawn, each in its arrangement, on a library picture or one drawn
+              by code; without a plan, one ad with the copy
 
 Writes reports/evaluation/summary.md (rates and times) and results.json (every brief). An AI step ends as `first` (the
 first reply was valid), `repaired` (the second reply of the same service), `later` (more replies, or another service
@@ -40,6 +41,7 @@ from datetime import date
 from decimal import Decimal
 from functools import lru_cache, partial
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from PIL import Image, ImageDraw
@@ -54,7 +56,7 @@ from app.ai.planner.spec import DesignSpec
 from app.ai.router import AiRouter, AiTask, CallsInMemory
 from app.ai.schemas import CopyReply
 from app.ai.setup import daily_budgets
-from app.core.config import AiSettings
+from app.core.config import AiSettings, Settings
 from app.domain.ads import SceneError, build_scene
 from app.domain.briefs import BriefField, basic_draft
 from app.domain.catalog import CopySource, Currency, Language, Template
@@ -64,6 +66,9 @@ from app.providers.llm import providers_from_settings
 from app.rendering.drawing import render_scene
 from app.rendering.render import can_read_photo
 from app.rendering.scene import SIZES
+from app.services.backgrounds import BackgroundService
+from app.services.uow import UnitOfWork
+from app.storage.local import LocalStorage
 
 ROOT = Path(__file__).resolve().parents[1]
 BRIEFS = ROOT / "backend" / "tests" / "evaluation" / "briefs.jsonl"
@@ -71,7 +76,7 @@ REPORTS = ROOT / "reports" / "evaluation"
 VALID_TARGET = 0.95  # the exit gate of P5: valid at first or after one repair
 SECONDS_TARGET = 20.0  # the exit gate of P5: 95 of 100 ads are made faster than this
 PAUSE = 5.0  # seconds between briefs in a real run: the free plans also limit the calls per minute
-PHOTO_KEY = "photo"
+PHOTO_KEY = "products/photo.jpg"
 AI_STEPS = ("draft", "copy", "plan")
 WRITERS = ("copy", "plan")  # the last one that ran decides what is drawn
 OUTCOMES = ("first", "repaired", "later", "basic", "no_reply")
@@ -329,7 +334,7 @@ def draw(case: Case, texts: dict[str, str], template: str) -> StepResult:
     """The ad with these texts and the one arrangement of today's create page, in the brief's format."""
     return _drawn(
         case,
-        lambda: [
+        lambda _: [
             build_scene(
                 case.product,
                 case.brand,
@@ -345,28 +350,38 @@ def draw(case: Case, texts: dict[str, str], template: str) -> StepResult:
 
 
 def draw_plan(case: Case, design: dict[str, Any]) -> StepResult:
-    """The three variants of a plan, each in its own arrangement."""
+    """The three variants of a plan, each in its own arrangement and on a background that needs no AI."""
     plan = DesignSpec.model_validate(design)
-    return _drawn(
-        case,
-        lambda: [
+
+    def scenes(store: LocalStorage) -> list[dict[str, Any]]:
+        service = BackgroundService(_no_database, store, AiRouter({}, {}), Settings(_env_file=None))
+        return [
             variant_scene(plan, number, case.product, case.brand, copy_source=CopySource.MIXED)
-            for number in range(len(plan.variants))
-        ],
-    )
+            | {"background": backdrop.key}
+            for number, backdrop in enumerate(service.choose(0, plan))
+        ]
+
+    return _drawn(case, scenes)
 
 
-def _drawn(case: Case, scenes: Callable[[], list[dict[str, Any]]]) -> StepResult:
+def _no_database() -> UnitOfWork:
+    raise RuntimeError("without a painter nothing is counted")
+
+
+def _drawn(case: Case, scenes: Callable[[LocalStorage], list[dict[str, Any]]]) -> StepResult:
     """Draw the scenes and look at the size of each picture."""
     photo = product_photo()
     if not can_read_photo(photo):  # the renderer would draw a placeholder
         return StepResult("render", "failed", problem="the photo cannot be read")
     wanted, problems = SIZES[case.brief["size"]][:2], []
     try:
-        for scene in scenes():
-            with Image.open(io.BytesIO(render_scene(scene, _OnePhoto(photo)))) as picture:
-                if picture.size != wanted:
-                    problems.append(f"the picture is {picture.size}, not {wanted}")
+        with TemporaryDirectory() as folder:
+            store = LocalStorage(folder)
+            store.put(PHOTO_KEY, photo)
+            for scene in scenes(store):
+                with Image.open(io.BytesIO(render_scene(scene, store))) as picture:
+                    if picture.size != wanted:
+                        problems.append(f"the picture is {picture.size}, not {wanted}")
     except SceneError as exc:
         problems.append(str(exc))
     return StepResult("render", "failed" if problems else "ok", problem="; ".join(problems))
@@ -382,22 +397,6 @@ def product_photo() -> bytes:
     out = io.BytesIO()
     photo.save(out, "JPEG", quality=90)
     return out.getvalue()
-
-
-class _OnePhoto:
-    """A store that holds only the product photo."""
-
-    def __init__(self, photo: bytes) -> None:
-        self._files = {PHOTO_KEY: photo}
-
-    def get(self, key: str) -> bytes | None:
-        return self._files.get(key)
-
-    def exists(self, key: str) -> bool:
-        return key in self._files
-
-    def put(self, key: str, data: bytes, content_type: str) -> None:
-        self._files[key] = data
 
 
 def _filled(values: Mapping[str, object]) -> dict[str, object]:

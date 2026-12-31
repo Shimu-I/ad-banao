@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P5-13)
+- Planned ads get a background: a ready picture that fits their colours and style, one painted by an AI, or one the app draws in the ad's colours. A painted picture with writing in it is not used.
+  No page uses it yet.
+
 ### Added (P5-12)
 - Post text for Instagram, next to Facebook, WhatsApp and Reels. Every text fits its platform, and the editor shows how long it is.
 

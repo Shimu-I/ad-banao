@@ -43,6 +43,12 @@ class PhotoVerdict(BaseModel):
     hateful_symbols: StrictBool = False
 
 
+class TextVerdict(BaseModel):
+    """Whether a painted picture has writing in it."""
+
+    text: StrictBool
+
+
 class PlanCopyReply(BaseModel):
     """The words of a planned variant in one language."""
 

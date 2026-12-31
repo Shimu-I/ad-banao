@@ -56,6 +56,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0049](0049-planner-one-call-then-code.md) | One AI call plans an ad, code checks it and decides the rest | Proposed (P5-10) |
 | [0050](0050-designed-ads-have-their-own-compositor.md) | Designed ads have their own compositor and name their design | Proposed (P5-11) |
 | [0051](0051-one-price-format-and-post-text-rules.md) | One way to write a price, and rules for the post text | Proposed (P5-12) |
+| [0052](0052-backgrounds-library-painter-drawing.md) | A background comes from the library, a painter or the app itself | Proposed (P5-13) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

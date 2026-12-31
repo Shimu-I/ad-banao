@@ -13,7 +13,7 @@ from PIL import Image
 from pydantic import ValidationError
 
 from app.ai.router import AiRequest, AiRouter, AiTask, VisionProvider
-from app.ai.schemas import PhotoVerdict
+from app.ai.schemas import PhotoVerdict, TextVerdict
 from app.core.config import AiSettings, Settings, chain_names
 from app.domain.catalog import CopySource
 from app.domain.generation import ProviderError, json_object
@@ -32,6 +32,11 @@ PROMPT = (
     "pointed at people, self-harm or other upsetting imagery. "
     "hateful_symbols = hate symbols or slurs written in the picture. "
     "Normal products, food, clothes (including swimwear in a catalogue style), people and places are all false."
+)
+TEXT_PROMPT = (
+    "Look closely at this picture, also at its edges and its background. Is there any text in it: words, letters, "
+    "numbers, signs that look like writing in any script, a signature, a logo or a watermark? "
+    'Answer with JSON only: {"text": true|false}. Answer true when you are not sure.'
 )
 MAX_SIDE = 768
 _REFUSALS = ("SAFETY", "PROHIBITED_CONTENT", "IMAGE_SAFETY")
@@ -127,3 +132,12 @@ def judge_photo(checkers: AiRouter | Settings | AiSettings, data: bytes) -> str:
     except Exception as exc:  # bad image, unexpected reply: the upload is not stopped by a broken checker
         logger.warning("photo check could not run: %s", type(exc).__name__)
         return FAILED
+
+
+def shows_text(router: AiRouter, data: bytes) -> bool | None:
+    """Whether a picture has writing in it; None when no AI could look or gave a clear answer."""
+    try:
+        return router.run(AiTask.VISION, AiRequest(TEXT_PROMPT, _shrink(data)), TextVerdict).value.text
+    except (ProviderError, OSError) as exc:  # OSError: Pillow cannot read the picture
+        logger.warning("nobody could look for text in a picture: %s", type(exc).__name__)
+        return None

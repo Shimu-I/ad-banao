@@ -25,7 +25,7 @@ Tag = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9 -]*$", max_len
 
 
 class BackgroundSource(StrEnum):
-    """Where the background should come from; P5-13 falls back to the next one when there is none."""
+    """Where the background should come from. app.services.backgrounds takes the next one when there is none."""
 
     LIBRARY = "library"
     GENERATED = "generated"

@@ -120,6 +120,16 @@ such ads yet (P5-15). Decision record: [ADR 0050](adr/0050-designed-ads-have-the
 - **Scrim:** a soft patch behind words whose backdrop leaves less contrast than 4.5 to 1, measured on the pixels.
 - **Product:** a photo with a clear background is shown whole, with a soft edge and a shadow; other photos are cropped to their box.
 
+## Backgrounds of designed ads
+
+`BackgroundService` in `app/services/backgrounds.py` gives each variant of a plan a background. No page uses it yet (P5-15). Decision record:
+[ADR 0052](adr/0052-backgrounds-library-painter-drawing.md).
+
+1. **Library:** a ready picture with the ad's tone, colours and occasion that shares its look or a tag (`app/domain/backdrops.py`).
+2. **Painter:** FLUX, within the person's daily allowance. The prompt asks for an empty surface where the product goes. A vision AI looks for writing; with writing, or with nobody to look, the
+   painting is not used.
+3. **Drawing:** a gradient, soft shapes and grain in the ad's colours (`app/rendering/backdrop.py`). It needs no service.
+
 ## Price and post text
 
 `format_price` in `app/domain/money.py` writes every price on an ad; `web/src/shared/lib/money.ts` does the same for the editor and the post text: ৳1,000, or ৳১,০০০ in Bangla.

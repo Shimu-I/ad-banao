@@ -146,6 +146,23 @@ The tests are in web/src/features/ads/postLimits.test.ts and web/src/features/ed
 | UT-POST-005 | No invented delivery | P5 | no delivery text; "Dhaka only" | no delivery line; the seller's words | P1 |
 | UT-POST-006 | Length in the editor | P5 | change the platform; type | the length and the limit of the platform; the box takes no more | P2 |
 
+## To approve: P5-13
+
+The tests are in backend/tests/unit/test_backdrops.py and backend/tests/integration/test_backgrounds.py, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-BG-001 | Colour families | P5 | reds, yellows, greens, blues, greys and tints | warm, green, cool or none | P2 |
+| UT-BG-002 | A library picture that fits | P5 | other tone, colours, look, tags or occasion; two that fit; one already taken; the picture like a flag | only a fitting one, the best first, never twice; the flag-like one never by itself | P1 |
+| UT-BG-003 | The painter's prompt | P5 | every size and variant | an empty surface where the product goes; no writing asked for; no product name, number or colour code | P1 |
+| UT-BG-004 | Drawn backgrounds | P5 | every size; every look and occasion | size of the ad; same picture for the same seed; words can be read anywhere | P1 |
+| UT-BG-005 | Writing in a painting | P5 | clear and vague answers; nobody to ask; a broken picture | yes, no, or no answer | P1 |
+| UT-BG-006 | On the ad | P5 | a variant with a stored background | it is drawn behind the ad | P1 |
+| IT-BG-001 | Order | P5 | a fitting library picture, a free allowance, a plan that wants it plain | library, painting, drawing; no transaction open while an AI works | P1 |
+| IT-BG-002 | No usable painting | P5 | no painter; nobody to look; writing; vague answer; allowance used up; painter fails | a drawing each time; failures cost nothing; nothing is painted that nobody can check | P1 |
+| IT-BG-003 | Files | P5 | paint and draw, then register | bytes stored; rows of kind background only with an ad | P1 |
+| IT-BG-004 | A refused painting | P5 | a painting with writing | it is not stored | P1 |
+
 ## To approve: P5-10
 
 The tests are in backend/tests/unit/test_planner.py and backend/tests/integration/test_design_specs.py, which are in the baseline until the rows are approved.

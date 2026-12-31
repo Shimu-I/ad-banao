@@ -240,6 +240,37 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_backdrops.py`
+
+**What it checks:** What stands behind a designed ad: which library picture fits, the prompt for the painter, backgrounds drawn by code, and the look for writing in a painting.
+
+**Tests:** 13 test functions. **Case IDs:** none yet (proposed: UT-BG-001..006).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_backdrops.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_backdrops.py::test_a_colour_belongs_to_a_family_and_a_grey_or_a_tint_to_none" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_colour_belongs_to_a_family_and_a_grey_or_a_tint_to_none`: A colour belongs to a family and a grey or a tint to none
+- `test_a_picture_fits_in_tone_colour_and_style`: A picture fits in tone colour and style
+- `test_the_picture_of_the_occasion_is_only_for_it_and_the_best_one_wins`: The picture of the occasion is only for it and the best one wins
+- `test_the_library_knows_the_looks_and_occasions_of_the_playbook_and_its_pictures_load`: The library knows the looks and occasions of the playbook and its pictures load
+- `test_the_picture_like_a_flag_is_never_chosen_by_the_app`: The picture like a flag is never chosen by the app
+- `test_what_a_variant_wants_comes_from_its_colours_look_occasion_and_tags`: What a variant wants comes from its colours look occasion and tags
+- `test_the_prompt_leaves_an_empty_surface_where_the_product_goes`: The prompt leaves an empty surface where the product goes
+- `test_the_prompt_never_names_the_product_or_its_price`: The prompt never names the product or its price
+- `test_a_drawn_background_has_the_size_of_the_ad_and_is_the_same_every_time`: A drawn background has the size of the ad and is the same every time
+- `test_words_can_be_read_anywhere_on_a_drawn_background`: Words can be read anywhere on a drawn background
+- `test_an_ai_says_whether_a_picture_has_text_and_a_vague_answer_is_none`: An ai says whether a picture has text and a vague answer is none
+- `test_nobody_to_look_or_a_broken_picture_is_no_answer`: Nobody to look or a broken picture is no answer
+- `test_a_variant_is_drawn_on_the_background_it_got`: A variant is drawn on the background it got
+
+</details>
+
 #### `backend/tests/unit/test_bangla_rendering.py`
 
 **What it checks:** Bangla on an ad: joined letters against golden pictures, the taka sign, which font each part of a text uses, shortening, and reading the words back with Tesseract (skipped without its Bangla data, never in CI).
@@ -2455,6 +2486,30 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_change_password`: Change password (API-AUTH-009)
 - `test_users_cannot_see_each_other`: Users cannot see each other (API-AUTH-015)
 - `test_cors_allows_the_frontend_with_cookies`: Cors allows the frontend with cookies (SEC-HDR-002)
+
+</details>
+
+#### `backend/tests/integration/test_backgrounds.py`
+
+**What it checks:** The background service: library, painter, drawing; the daily allowance; what is stored.
+
+**Tests:** 6 test functions. **Case IDs:** none yet (proposed: IT-BG-001..004).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_backgrounds.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_backgrounds.py::test_the_library_comes_first_then_the_painter_and_a_plain_wish_is_drawn" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_library_comes_first_then_the_painter_and_a_plain_wish_is_drawn`: The library comes first then the painter and a plain wish is drawn
+- `test_the_real_library_serves_a_plain_brief_without_any_ai`: The real library serves a plain brief without any ai
+- `test_without_a_painting_that_is_known_to_have_no_text_the_app_draws`: Without a painting that is known to have no text the app draws
+- `test_a_painter_that_fails_costs_nothing_and_its_secrets_stay_out_of_the_log`: A painter that fails costs nothing and its secrets stay out of the log
+- `test_painted_and_drawn_backgrounds_are_stored_as_backgrounds`: Painted and drawn backgrounds are stored as backgrounds
+- `test_a_painting_with_text_is_not_kept`: A painting with text is not kept
 
 </details>
 
