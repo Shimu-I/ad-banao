@@ -14,27 +14,32 @@ the models, so it is only in the table below.
 
 ```mermaid
 erDiagram
+    ad_versions |o--o{ ad_events : "ad_version_id (cascade)"
     ad_versions |o--o{ ad_versions : "ad_id, parent_version_id (no action)"
-    ad_versions ||--o{ ad_events : "ad_version_id (cascade)"
     ad_versions ||--o{ ad_post_texts : "ad_version_id (cascade)"
     ad_versions ||--o{ ad_renders : "workspace_id, ad_version_id (cascade)"
     ad_versions ||--o{ verification_runs : "ad_version_id (cascade)"
     ad_versions ||--o| ad_approvals : "ad_version_id (cascade)"
     ad_versions ||--o| ads : "id, current_version_id (no action)"
-    ads ||--o{ ad_events : "ad_id (cascade)"
+    ads |o--o{ ad_events : "ad_id (cascade)"
+    ads |o--o{ ad_variants : "ad_id (set null)"
     ads ||--o{ ad_versions : "workspace_id, ad_id (cascade)"
     audiences |o--o{ briefs : "workspace_id, audience_id (restrict)"
     brands ||--o{ brand_colors : "brand_id (cascade)"
     brands ||--o{ brand_traits : "brand_id (cascade)"
     brands ||--o{ brand_word_rules : "brand_id (cascade)"
     brands ||--o{ products : "workspace_id, brand_id (restrict)"
+    briefs |o--o{ ad_events : "brief_id (cascade)"
     briefs ||--o{ design_specs : "workspace_id, brief_id (restrict)"
     check_rules ||--o{ verification_findings : "rule_code (restrict)"
     currencies ||--o{ products : "currency (restrict)"
     design_specs |o--o{ ad_versions : "workspace_id, design_spec_id (restrict)"
+    design_specs ||--o{ ad_variants : "workspace_id, design_spec_id (cascade)"
+    files |o--o{ ad_variants : "workspace_id, background_file_id (restrict)"
     files |o--o{ brands : "workspace_id, logo_file_id (restrict)"
     files |o--o{ users : "avatar_file_id (restrict)"
     files ||--o{ ad_renders : "workspace_id, file_id (restrict)"
+    files ||--o{ ad_variants : "workspace_id, picture_file_id (restrict)"
     files ||--o{ product_images : "workspace_id, file_id (restrict)"
     files ||--o| library_backgrounds : "file_id (cascade)"
     products ||--o{ ads : "workspace_id, product_id (restrict)"
@@ -74,8 +79,9 @@ erDiagram
     }
     ad_events {
         bigint id PK
-        bigint ad_id FK
-        bigint ad_version_id FK
+        bigint ad_id FK "may be empty"
+        bigint ad_version_id FK "may be empty"
+        bigint brief_id FK "may be empty"
         varchar(20) event
         jsonb metadata
         bigint created_by FK "may be empty"
@@ -91,6 +97,20 @@ erDiagram
         varchar(10) size PK
         bigint workspace_id FK
         bigint file_id FK
+    }
+    ad_variants {
+        bigint id PK
+        bigint workspace_id FK
+        bigint design_spec_id FK
+        smallint number
+        jsonb scene
+        varchar(64) content_hash
+        integer renderer_version
+        varchar(20) background_source
+        bigint picture_file_id FK
+        bigint background_file_id FK "may be empty"
+        bigint ad_id FK "may be empty"
+        timestamptz created_at
     }
     ad_versions {
         bigint id PK
@@ -454,7 +474,7 @@ erDiagram
 | `user_sessions` | Sign-in sessions | `token_hash` (SHA-256 of the cookie token), `expires_at` (14 days), `last_seen_at` (written at most once an hour; 7 idle days end the session), `user_agent`, `ip_hash` (needs the session token, so an address cannot be looked up), `admin_verified_at` (made on the admin sign-in page) |
 | `one_time_codes` | One email that confirms an address or resets a password | `user_id`, `purpose` (`email_verify` or `password_reset`, CHECK), `token_hash` (the link, SHA-256, unique), `code_hash` (the typed code, SHA-256), `attempts`, `sent_at`, `expires_at` (link 30 min; the code works 10 min after `sent_at`), `consumed_at` (single use) |
 | `audit_events` | Who did what to which thing ([ADR 0033](adr/0033-audit-log-and-ad-events.md)) | `occurred_at`, `actor_user_id` (set null), `workspace_id` (set null), `subject_type` (`user`, `brand`, `product`, `ad`, `audience`, `brief`, CHECK), `subject_public_id` (no foreign key), `action`, `metadata` (JSON; `detail` is the cleaned text), `request_id`; row-level security on PostgreSQL |
-| `ad_events` | The steps of an ad, for product analytics | `ad_id` (cascade), `ad_version_id` (cascade), `event` (`created`, `edited`, `rewritten`, `background_painted`, `reverted`, `checked`, `approved`, `downloaded`, CHECK), `metadata` (JSON), `created_by` (set null), `occurred_at`; row-level security on PostgreSQL |
+| `ad_events` | The steps of an ad, for product analytics | `ad_id` and `ad_version_id` (cascade; empty when it is about a brief alone, CHECK), `brief_id` (cascade), `event` (`created`, `picked`, `regenerated`, `edited`, `rewritten`, `background_painted`, `reverted`, `checked`, `approved`, `downloaded`, CHECK), `metadata` (JSON), `created_by` (set null), `occurred_at`; row-level security on PostgreSQL |
 | `workspaces` | The tenant: it owns brands, products and ads | `public_id`, `name`, `slug` (unique, random for now), `phone`, `default_locale`, `created_by` (set null), `archived_at`; row-level security on PostgreSQL |
 | `workspace_members` | Who may work in a workspace | `workspace_id`, `user_id` (together the key), `role` (`owner`, `editor`, `viewer`, CHECK), `joined_at`; row-level security on PostgreSQL |
 | `brands` | A seller's brand | `workspace_id`, `name` (unique among the active ones of a workspace, in any case), `logo_file_id`, `tone_notes`, `vision`, `style_text`, `type_pair` (an id of the playbook), `whatsapp` (E.164, CHECK), `page_name`, `delivery_area`, `fonts` (JSON, no ad uses it), `archived_at` ([ADR 0046](adr/0046-brand-profile.md)) |
@@ -472,8 +492,9 @@ erDiagram
 | `audiences` | A seller's own group of buyers | `workspace_id`, `name` (unique among the active ones of a workspace, in any case), `age_min`, `age_max` (13 to 100, CHECK), `gender_focus`, `location_type`, `language`, `reading_level`, `spending`, `interests`, `archived_at` ([ADR 0047](adr/0047-audiences-and-briefs.md)) |
 | `briefs` | What an ad for a product should do, and for whom | `workspace_id`, `product_id`, `goal`, `segment` or `audience_id` (exactly one, CHECK), `occasion`, `offer_text`, `offer_ends_on`, `language`, `size`, `notes`, `archived_at`. The price is in the product |
 | `design_specs` | What was planned for a brief: three variants with texts, layout, colours, fonts, background and reasons; never updated ([ADR 0049](adr/0049-planner-one-call-then-code.md)) | `workspace_id`, `brief_id` (restrict), `playbook_version`, `source` (CHECK: the AI service, or `basic` for the rules), `spec` (JSON, checked by `app/ai/planner/spec.py`), `created_by` |
+| `ad_variants` | The three ads drawn for a design, kept for a day ([ADR 0054](adr/0054-suggestions-are-not-ads-until-picked.md)) | `workspace_id`, `design_spec_id` (cascade), `number` (1 to 3, unique per design, CHECK), `scene` (JSON), `content_hash`, `renderer_version`, `background_source` (CHECK), `picture_file_id` and `background_file_id` (restrict), `ad_id` (set null; the ad it became), `created_at`; row-level security on PostgreSQL |
 | `ads` | One ad | `workspace_id`, `product_id`, `current_version_id` (required, one of its own versions; checked at commit); its words and status are read from there |
-| `ad_versions` | What an ad was after one change; never updated ([ADR 0011](adr/0011-immutable-ad-versions.md), [ADR 0030](adr/0030-ad-versions-in-practice.md)) | `workspace_id`, `ad_id` (cascade), `version_no` (unique per ad), `parent_version_id` (made from), `design_spec_id` (the design it was made from; empty until P5-15), `scene` (JSON), `scene_schema_version`, `renderer_version`, `content_hash`, `copy_source` (CHECK), `created_by`; row-level security on PostgreSQL, like the next three |
+| `ad_versions` | What an ad was after one change; never updated ([ADR 0011](adr/0011-immutable-ad-versions.md), [ADR 0030](adr/0030-ad-versions-in-practice.md)) | `workspace_id`, `ad_id` (cascade), `version_no` (unique per ad), `parent_version_id` (made from), `design_spec_id` (the design it was made from; empty for ads made without a brief), `scene` (JSON), `scene_schema_version`, `renderer_version`, `content_hash`, `copy_source` (CHECK), `created_by`; row-level security on PostgreSQL, like the next three |
 | `ad_renders` | The finished picture of a version | `ad_version_id`, `size` (together the key), `file_id` (RESTRICT) |
 | `ad_post_texts` | The text to post with a version | `ad_version_id`, `platform` (`facebook`, `whatsapp`, `fbreels`, `igreels`, `instagram`; together the key), `body` |
 | `ad_approvals` | Who approved a version | `ad_version_id` (unique), `approved_by`, `approved_at` |
@@ -484,9 +505,9 @@ erDiagram
 | `pending_signups` | A sign-up waiting for its emailed code (no account yet) | `email`, `password_hash`, `code_hash`, `attempts`, `expires_at` |
 | `notifications` | Notices under the bell | `user_id` (cascade), `title` (160), `body` (text, 5000 used), `kind` (`message`, `signup`, `report`), `read_at`; row-level security on PostgreSQL |
 | `issue_reports` | A problem reported from the ad maker | `user_id` (set null), `message`, `page`, `status` (`open`, `resolved`), `reply`, `resolved_at` |
-| `jobs` | Long work for the job worker ([ADR 0012](adr/0012-postgres-job-queue.md), [ADR 0019](adr/0019-jobs-on-request-and-final-refusals.md)) | `user_id` (cascade; empty for the app's own jobs), `kind` (`ad.generate_copy`, `ad.ai_background`, `ad.render`, `files.gc`, `library.fill`), `payload`, `status` (`queued`, `running`, `succeeded`, `failed`, CHECK), `attempts`, `max_attempts`, `run_after`, `locked_by` (the claim), `heartbeat_at`, `result`, `error`, `finished_at` (deleted 7 days later, when the person queues again); row-level security on PostgreSQL |
+| `jobs` | Long work for the job worker ([ADR 0012](adr/0012-postgres-job-queue.md), [ADR 0019](adr/0019-jobs-on-request-and-final-refusals.md)) | `user_id` (cascade; empty for the app's own jobs), `kind` (`ad.generate_copy`, `ad.ai_background`, `ad.render`, `ad.variants`, `files.gc`, `library.fill`, `variants.discard`), `payload`, `status` (`queued`, `running`, `succeeded`, `failed`, CHECK), `attempts`, `max_attempts`, `run_after`, `locked_by` (the claim), `heartbeat_at`, `result`, `error`, `finished_at` (deleted 7 days later, when the person queues again); row-level security on PostgreSQL |
 | `rate_limit_buckets` | Counters of the rate limits ([ADR 0020](adr/0020-rate-limits-in-postgres.md)) | `bucket` (group, kind and a digest, never the address or email), `window_start` (together the key), `count`; deleted after about a day; row-level security on PostgreSQL |
-| `ai_usage` | What a person used of a daily AI allowance ([ADR 0032](adr/0032-daily-ai-allowance-in-the-database.md)) | `user_id` (cascade), `day` (UTC), `kind` (`ai_background`, CHECK; together the key), `units` (not negative, CHECK); row-level security on PostgreSQL |
+| `ai_usage` | What a person used of a daily AI allowance ([ADR 0032](adr/0032-daily-ai-allowance-in-the-database.md)) | `user_id` (cascade), `day` (UTC), `kind` (`ai_background`, `ad_variants`, CHECK; together the key), `units` (not negative, CHECK); row-level security on PostgreSQL |
 | `ai_provider_usage` | How many calls each AI provider got, for the whole site ([ADR 0048](adr/0048-ai-calls-counted-in-the-database.md)); painted backgrounds are counted as `cloudflare_paintings` | `day` (UTC), `provider` (together the key), `calls` (not negative, CHECK) |
 | `stored_files` | Uploaded bytes when `STORAGE_BACKEND=database` | `key`, `content_type`, `data`, `size_bytes` |
 
@@ -560,6 +581,7 @@ Made by `make erd` from the first line of each file in `backend/alembic/versions
 | `0057` | Designs planned for a brief, and the link from an ad version to the design it was made from (P5-10, ADR 0049) |
 | `0058` | Allow a post text for Instagram, next to the ones for its Reels (P5-12, ADR 0051) |
 | `0059` | The library of ready backgrounds that the nightly job fills (P5-14, ADR 0053) |
+| `0060` | Three drawn suggestions for a brief, and the events of picking one or asking for others (P5-15, ADR 0054) |
 
 <!-- migrations:end -->
 

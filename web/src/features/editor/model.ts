@@ -5,6 +5,8 @@ import i18n from "@/shared/i18n";
 import { currencyMark, digitsOf, formatPrice } from "@/shared/lib/money";
 import { readPrice } from "@/shared/lib/price";
 
+import type { components } from "@/shared/api/schema";
+
 import type { AdSize, RenderSpec } from "./api";
 
 export type Size = AdSize;
@@ -31,8 +33,12 @@ export type Texts = Record<string, string>;
 export const UNSUP = ["best in bangladesh", "বাংলাদেশের সেরা", "number 1", "#1", "cheapest"];
 /** The text boxes under "Edit the words"; each is called `editor.word.<key>` in the locales. */
 export const FIELDS = ["desc", "headline", "tagline", "button"];
-/** The pieces every ad has; each is called `editor.piece.<key>` in the locales. */
-export const PIECES = ["photo", "logo", "headline", "tagline", "price", "button"];
+/** The pieces an ad can have, besides added texts; each is called `editor.piece.<key>` in the locales. */
+export const PIECES = ["photo", "logo", "badge", "headline", "tagline", "price", "button", "contact"];
+/** The pieces that only an ad picked from suggestions can have. Their words come from the offer and the brand. */
+export const isFixed = (k: string) => k === "badge" || k === "contact";
+/** The pieces with a shape behind their words. */
+export const isFilled = (k: string) => ["price", "button", "badge"].includes(k);
 
 export const isText = (k: string) => ["headline", "tagline", "button"].includes(k) || k.startsWith("ex_");
 export const isExtra = (k: string) => k.startsWith("ex_");
@@ -47,8 +53,29 @@ export function showPrice(typed: string, currency: string, lang: Lang): string {
     : formatPrice(String(amount), currency, lang);
 }
 
+/** How a suggested ad was designed; ads made in the editor have none. */
+export type Look = Pick<components["schemas"]["AdDesign"], "archetype" | "playbook_version" | "colors" | "slots">;
+
+const arrangementOf = (spec: RenderSpec, look: Look) =>
+  spec.arrangements.find((one) => one.key === look.archetype && one.playbook_version === look.playbook_version);
+
+/** The design of an ad, when the server still knows its arrangement. */
+export const lookOf = (spec: RenderSpec, design: Look | null | undefined): Look | undefined =>
+  design && arrangementOf(spec, design) ? design : undefined;
+
+/** Whether the lines of the words are centred in their boxes. */
+export const isCentred = (spec: RenderSpec, look: Look | undefined) =>
+  (look && arrangementOf(spec, look)?.centred) ?? false;
+
 /** The pieces in their starting places for one size, as the server's renderer has them. */
-export function startPieces(spec: RenderSpec, size: Size): Pieces {
+export function startPieces(spec: RenderSpec, size: Size, look?: Look): Pieces {
+  const places = look && arrangementOf(spec, look)?.layouts[size];
+  if (places)
+    return Object.fromEntries(
+      Object.entries(places)
+        .filter(([k]) => look.slots.includes(k))
+        .map(([k, { x, y, w, h, fs }]) => [k, { x, y, w, h: h ?? undefined, ...(fs ? { fs } : {}) }]),
+    );
   const slots = spec.archetypes[0].layouts[size];
   return Object.fromEntries(
     Object.entries(slots).map(([k, { x, y, w, h, fs }]) => [
@@ -56,6 +83,11 @@ export function startPieces(spec: RenderSpec, size: Size): Pieces {
       k === "photo" ? { x, y, w, h: h ?? undefined } : { x, y, w: w || null, fs: fs ?? undefined },
     ]),
   );
+}
+
+/** The piece with letters of this size. A piece whose place has a height keeps its shape, as on the finished ad. */
+export function withFontSize(piece: Piece, fs: number): Piece {
+  return { ...piece, fs, ...(piece.h && piece.fs ? { h: (piece.h * fs) / piece.fs } : {}) };
 }
 
 /** The first risky phrase in the words that the user did not allow, if any. */
@@ -133,7 +165,7 @@ export function buildLayout(
         : { x: e.x, y: e.y, fs: e.fs };
     if (k !== "photo" && e.w) o.w = e.w;
     if (e.color) o.color = e.color;
-    if (e.fill && (k === "price" || k === "button")) o.fill = e.fill;
+    if (e.fill && isFilled(k)) o.fill = e.fill;
     if (e.hidden) o.hidden = true;
     out[k] = o;
   });
@@ -156,6 +188,7 @@ export function loadLayout(
     const o = Lo[k];
     if (!o || !(k in els)) return;
     const el = els[k];
+    if (typeof o.fs === "number" && k !== "photo") el.h = withFontSize(el, o.fs).h;
     (["x", "y", "w", "h", "fs"] as const).forEach((f) => {
       if (
         typeof o[f] === "number" &&
@@ -190,6 +223,22 @@ export function loadLayout(
 /** The colour set with this key; the first one when the server no longer has it. */
 export const templateOf = (spec: RenderSpec, key: string) =>
   spec.templates.find((template) => template.key === key) ?? spec.templates[0];
+
+/** The standard colours of an ad: those of its design, else those of its colour set. */
+export function coloursOf(spec: RenderSpec, { template, look }: { template: string; look?: Look }) {
+  if (look) {
+    const { background, text, accent, on_accent: onAccent } = look.colors;
+    return { background, text, accent, onAccent };
+  }
+  const { background, text, accent } = templateOf(spec, template);
+  return { background, text, accent, onAccent: background };
+}
+
+/** The standard colour of the words of a piece. A designed ad has no shape behind its price. */
+export function inkOf(k: string, colours: ReturnType<typeof coloursOf>, look: Look | undefined): string {
+  if (look && k === "price") return colours.accent;
+  return isFilled(k) ? colours.onAccent : colours.text;
+}
 
 /** A length as CSS has it, in percent of the ad. */
 export const percent = (value: number) => `${String(value)}%`;

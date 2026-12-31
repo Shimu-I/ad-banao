@@ -16,6 +16,7 @@ import {
   computeChecks,
   isExtra,
   loadLayout,
+  lookOf,
   showPrice,
   startPieces,
   stripClaims,
@@ -357,13 +358,17 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
       tagline: ad.tagline ?? "",
       button: ad.cta ?? "",
       desc: ad.description ?? "",
+      ...(ad.badge ? { badge: ad.badge } : {}),
+      ...(ad.contact ? { contact: ad.contact } : {}),
     };
-    const pieces = startPieces(spec, size);
+    const look = lookOf(spec, ad.design);
+    const pieces = startPieces(spec, size, look);
     const layout = loadLayout(ad.layout, pieces, words); // puts the saved places and the added texts in both
     apply({
       type: "open",
       design: {
         size,
+        look,
         template: templateOf(spec, ad.template).key,
         background: known(ad.background) ? ad.background : null,
         adColour: layout?.bgColor ?? null,

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { RenderSpec } from "../api";
-import { isExtra, isText, smoothly, templateOf } from "../model";
+import { coloursOf, inkOf, isExtra, isFilled, isFixed, isText, smoothly } from "../model";
 import type { Session } from "../session";
 import { picker, slider, wordsBox } from "./controls";
 
@@ -11,24 +11,25 @@ function TextPanel({ ed, spec, piece }: { ed: Session; spec: RenderSpec; piece: 
   const { t } = useTranslation();
   const { design } = ed.s.doc;
   const shown = design.pieces[piece];
-  const template = templateOf(spec, design.template);
+  const colours = coloursOf(spec, design);
   const isPrice = piece === "price";
-  const fillable = isPrice || piece === "button";
+  const typed = !isPrice && !isFixed(piece);
+  const fillable = isFilled(piece);
   return (
     <div id="tpanel" className="tpanel">
-      <label className="lbl" htmlFor="tpText" id="tpTextL" hidden={isPrice}>
+      <label className="lbl" htmlFor="tpText" id="tpTextL" hidden={!typed}>
         {t("editor.piece.text")}
       </label>
       <input
         id="tpText"
         className="inp"
         aria-label={t("editor.piece.text")}
-        hidden={isPrice}
+        hidden={!typed}
         value={design.words[piece] ?? ""}
         {...wordsBox(ed, piece)}
       />
-      <p id="tpPriceNote" className="sec-t" hidden={!isPrice}>
-        {t("editor.edit.price")}
+      <p id="tpPriceNote" className="sec-t" hidden={typed}>
+        {t(isFixed(piece) ? `editor.edit.${piece}` : "editor.edit.price")}
       </p>
       <div className="tp-grid">
         <label className="tp-size">
@@ -38,7 +39,7 @@ function TextPanel({ ed, spec, piece }: { ed: Session; spec: RenderSpec; piece: 
             type="color"
             aria-label={t("editor.colour.text")}
             className="tp-color"
-            value={shown.color ?? (fillable ? template.background : template.text)}
+            value={shown.color ?? inkOf(piece, colours, design.look)}
             {...picker(ed, (value) => ({ type: "colour", piece, part: "color", value, live: true }))}
           />
         </label>
@@ -49,7 +50,7 @@ function TextPanel({ ed, spec, piece }: { ed: Session; spec: RenderSpec; piece: 
             type="color"
             aria-label={t("editor.colour.behindText")}
             className="tp-color"
-            value={shown.fill ?? template.accent}
+            value={shown.fill ?? colours.accent}
             {...picker(ed, (value) => ({ type: "colour", piece, part: "fill", value, live: true }))}
           />
         </label>
@@ -192,7 +193,9 @@ export function PieceEditor({ ed, spec }: { ed: Session; spec: RenderSpec }) {
       <p id="noSel" className="sec-t" hidden={piece !== null}>
         {t("editor.edit.none")}
       </p>
-      {piece !== null && (isText(piece) || piece === "price") && <TextPanel ed={ed} spec={spec} piece={piece} />}
+      {piece !== null && (isText(piece) || isFixed(piece) || piece === "price") && (
+        <TextPanel ed={ed} spec={spec} piece={piece} />
+      )}
       {piece === "photo" && <PhotoPanel ed={ed} />}
       {piece !== null && (
         <button

@@ -1,7 +1,7 @@
 """PlannerService: plans the ads for a brief and keeps the plan (P5-10, ADR 0049).
 
 Built like BriefService: what the AI needs is read first, the AI is asked with no transaction open, then the plan is
-stored. No route uses it yet; P5-15 does.
+stored. VariantService draws the ads of the plan.
 """
 
 from collections.abc import Callable

@@ -66,6 +66,13 @@ def build_scene(
     }
 
 
+def contact_line(brand: BrandRecord) -> str:
+    """The WhatsApp number of the brand, or else the name of its page."""
+    if number := getattr(brand, "whatsapp", None):
+        return f"WhatsApp {number}"
+    return getattr(brand, "page_name", None) or ""
+
+
 def with_texts(scene: dict[str, Any], texts: dict[str, str], copy_source: str) -> dict[str, Any]:
     """The scene with its four texts and their source replaced (texts must name every field in TEXT_FIELDS)."""
     return {**scene, **{name: texts[name] for name in TEXT_FIELDS}, "copy_source": copy_source}

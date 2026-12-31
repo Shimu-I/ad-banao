@@ -271,6 +271,30 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_designed_ad_rules.py`
+
+**What it checks:** What the checks, the render spec and a plan know about the badge, the contact and the reading level of suggested ads.
+
+**Tests:** 6 test functions. **Case IDs:** none yet (proposed: UT-VER-020, UT-RND-029, UT-RND-030, UT-PLAN-012).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_designed_ad_rules.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_designed_ad_rules.py::test_the_badge_and_the_contact_are_checked_like_the_headline" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_badge_and_the_contact_are_checked_like_the_headline`: The badge and the contact are checked like the headline
+- `test_the_offer_of_the_brief_supports_a_number`: The offer of the brief supports a number
+- `test_the_render_spec_lists_every_arrangement_with_its_places`: The render spec lists every arrangement with its places
+- `test_bigger_letters_get_a_higher_place`: Bigger letters get a higher place
+- `test_an_own_audience_gets_the_number_of_texts_it_can_read`: An own audience gets the number of texts it can read
+- `test_a_plan_from_before_the_level_was_stored_still_reads`: A plan from before the level was stored still reads
+
+</details>
+
 #### `backend/tests/unit/test_background_library.py`
 
 **What it checks:** What the library of backgrounds should hold (themes, prompts, tags), and how a painted picture is judged: tone, colours, and whether it is there already.
@@ -2790,6 +2814,46 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 </details>
 
+#### `backend/tests/integration/test_variants.py`
+
+**What it checks:** Three ads for a brief: made in one job, picked as version 1, thrown away after a day, their events, checks, backup and table.
+
+**Tests:** 22 test functions. **Case IDs:** none yet (proposed: IT-VAR-001..008, IT-DB-021).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_variants.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_variants.py::test_one_job_makes_three_different_ads_with_their_reasons" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_one_job_makes_three_different_ads_with_their_reasons`: One job makes three different ads with their reasons
+- `test_the_request_itself_can_make_them_too`: The request itself can make them too
+- `test_a_reason_about_another_background_than_the_real_one_is_left_out`: A reason about another background than the real one is left out
+- `test_no_transaction_is_open_while_an_ad_is_drawn`: No transaction is open while an ad is drawn
+- `test_a_pick_is_version_one_of_a_new_ad_with_its_design`: A pick is version one of a new ad with its design
+- `test_the_same_pick_twice_is_the_same_ad_and_another_one_is_another_ad`: The same pick twice is the same ad and another one is another ad
+- `test_later_versions_keep_the_design_and_a_picked_ad_can_be_approved`: Later versions keep the design and a picked ad can be approved
+- `test_unknown_foreign_and_old_suggestions_are_not_found`: Unknown foreign and old suggestions are not found
+- `test_an_archived_brief_and_a_product_without_a_price_get_no_suggestions`: An archived brief and a product without a price get no suggestions
+- `test_a_day_has_a_limit`: A day has a limit
+- `test_picks_and_regenerations_are_recorded`: Picks and regenerations are recorded
+- `test_an_event_is_about_an_ad_or_a_brief`: An event is about an ad or a brief
+- `test_after_a_day_only_what_was_picked_is_left`: After a day only what was picked is left
+- `test_a_picture_that_a_suggestion_shows_is_no_leftover`: A picture that a suggestion shows is no leftover
+- `test_the_worker_discards_once_a_day`: The worker discards once a day
+- `test_the_offer_of_the_brief_supports_the_words_of_its_ad`: The offer of the brief supports the words of its ad
+- `test_a_changed_contact_is_found`: A changed contact is found
+- `test_an_ad_says_how_it_was_designed`: An ad says how it was designed
+- `test_the_badge_and_the_contact_can_be_moved_but_not_written`: The badge and the contact can be moved but not written
+- `test_a_backup_keeps_the_link_from_an_ad_to_its_design`: A backup keeps the link from an ad to its design
+- `test_the_database_keeps_suggestions_in_their_workspace`: The database keeps suggestions in their workspace
+- `test_the_migration_goes_up_down_and_up`: The migration goes up down and up
+
+</details>
+
 #### `backend/tests/integration/test_library_fill.py`
 
 **What it checks:** The nightly job that fills the library of backgrounds: themes, budgets, what is not kept, when it stops and runs, how ads use the pictures, and the clean-up.
@@ -3960,6 +4024,74 @@ npx vitest run src/features/briefs/briefs.test.tsx
 
 </details>
 
+#### `web/src/features/briefs/variants.test.tsx`
+
+**What it checks:** The page with the three suggested ads of a brief.
+
+**Tests:** 6 test functions. **Case IDs:** none yet (proposed: UT-WEB-054).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/briefs/variants.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- makes three in one job and shows each with its reasons
+- says that it is working, and why a job failed
+- opens the ad that a pick made, and leads back to one that was picked before
+- says why a pick was refused and asks which suggestions are left
+- names the real background when the plan had hoped for another, and says who planned
+- has a page for a brief that is not there, and works in Bangla
+
+</details>
+
+#### `web/src/features/editor/designedAd.test.ts`
+
+**What it checks:** A suggested ad in the editor: its own places and colours, its badge and its contact.
+
+**Tests:** 5 test functions. **Case IDs:** none yet (proposed: UT-WEB-055).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/designedAd.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- starts with the pieces its design shows, in the places of its arrangement
+- takes its colours from the design, not from a colour set
+- saves and loads the badge and the contact like the other pieces
+- keeps its arrangement in another size
+- falls back to the usual places when the server no longer knows the arrangement
+
+</details>
+
+#### `web/src/shared/api/jobs.test.ts`
+
+**What it checks:** Waiting for work the server does outside the request.
+
+**Tests:** 3 test functions. **Case IDs:** none yet (proposed: UT-WEB-056).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/shared/api/jobs.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- asks until it is finished, also over a short failure of the server
+- throws at once what the job failed with, also when that is a server error
+- gives up when the job is not there, the server stays away or it takes too long
+
+</details>
+
 #### `web/src/features/briefs/schemas.test.ts`
 
 **What it checks:** What the brief and audience forms accept and send.
@@ -4575,6 +4707,18 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 
 ```bash
 .venv/bin/python -m pytest tests/e2e/test_catalogue.py -v                    # stack must answer at http://localhost:8001
+```
+
+#### `tests/e2e/test_variants.py`
+
+**What it checks:** A brief is filled in, three ads with reasons are made, one is picked, checked and opened in the editor, on a computer and a phone.
+
+**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** E2E-AD-007.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_variants.py -v                    # stack must answer at http://localhost:8001
 ```
 
 #### `tests/e2e/test_i18n.py`

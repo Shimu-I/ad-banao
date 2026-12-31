@@ -144,7 +144,7 @@ def test_a_preview_needs_the_ads_own_workspace(user_a, user_b, anonymous):
 def test_previews_have_a_limit_of_their_own(user_a, api_app, clock, monkeypatch):
     ad = _ad(user_a)
     del api_app.dependency_overrides[get_rate_limiter]
-    monkeypatch.setattr("app.services.ads.render_scene", lambda *args, **kwargs: b"\x89PNG")
+    monkeypatch.setattr("app.services.drawings.render_scene", lambda *args, **kwargs: b"\x89PNG")
 
     answers = [_preview(user_a, ad).status_code for _ in range(PREVIEW.per_account.times)]
     refused = _preview(user_a, ad)

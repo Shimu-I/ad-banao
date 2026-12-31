@@ -44,6 +44,7 @@ abbreviations except id, url, api, ai, db).
 | Segment | One of the playbook's ready-made groups of buyers |
 | Brief | What an ad for a product should do (goal) and for whom (a segment or an audience), with offer, occasion, language and format |
 | Draft of a brief | The brief form filled in from the seller's own words; it is not stored |
+| Suggested ad (variant) | One of three ads drawn for a brief; it becomes an ad when the seller picks it and is deleted after a day otherwise |
 | Segment | A group of buyers in the playbook, such as family shoppers. It steers look and tone |
 | Goal | What an ad has to achieve, such as "sell now" or "get messages" |
 | Archetype | A tested arrangement of an ad's pieces, with a layout for every size |

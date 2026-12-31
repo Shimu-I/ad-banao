@@ -5,7 +5,7 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, replace
 
-from app.ai.planner.inputs import PlanInput
+from app.ai.planner.inputs import PlanInput, reading_level
 from app.ai.planner.options import Options, options_for
 from app.ai.planner.prompt import plan_prompt
 from app.ai.planner.spec import (
@@ -13,10 +13,8 @@ from app.ai.planner.spec import (
     MAX_REASON,
     MAX_TAG,
     MAX_TAGS,
-    VARIANTS,
     AdCopy,
     Background,
-    BackgroundSource,
     DesignSpec,
     PaletteRoles,
     Rationale,
@@ -28,7 +26,7 @@ from app.ai.playbook.model import Words
 from app.ai.router import AiRequest, AiRouter, AiTask
 from app.ai.schemas import BackgroundReply, PlanCopyReply, PlanReply, VariantReply
 from app.domain.briefs import has_phrase
-from app.domain.catalog import AdSize, CopySource, GoalId, Language, OccasionId, SegmentId
+from app.domain.catalog import VARIANTS, AdSize, BackgroundSource, CopySource, GoalId, Language, OccasionId, SegmentId
 from app.domain.generation import ProviderError, basic_copy
 from app.domain.grounding import Facts, check_generated_text
 
@@ -141,6 +139,7 @@ def _spec(reply: PlanReply, wanted: PlanInput, options: Options) -> DesignSpec:
         occasion=OccasionId(options.occasion.id) if options.occasion else None,
         language=Language(wanted.language),
         size=AdSize(wanted.size),
+        reading_level=reading_level(wanted.buyers, options.segment.reading_level),
         strategy=Strategy(
             angle=_reason(reply.strategy.angle, angle, wanted),
             message=_reason(reply.strategy.message, Words(en=wanted.facts.name, bn=wanted.facts.name), wanted),

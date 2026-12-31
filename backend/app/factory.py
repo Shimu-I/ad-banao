@@ -54,6 +54,7 @@ from app.services.ad_jobs import ad_job_handler
 from app.services.file_cleanup import FileCleanup, with_file_cleanup
 from app.services.library_fill import LibraryFill, with_library_fill
 from app.services.uow import UnitOfWork
+from app.services.variants import VariantDiscard, VariantService, with_variant_discard, with_variants
 
 log = logging.getLogger(__name__)
 
@@ -103,12 +104,20 @@ def job_worker(resources: AppResources) -> JobWorker:
     def units() -> UnitOfWork:
         return UnitOfWork(resources.sessionmaker)
 
-    ads = ad_job_handler(resources.sessionmaker, resources.storage, resources.providers, resources.settings)
-    cleanup = FileCleanup(units, resources.storage)
-    fill = LibraryFill(units, resources.storage, resources.ai_router, resources.settings)
-    handler = with_file_cleanup(cleanup, with_library_fill(fill, ads), delete=resources.settings.storage.gc_delete)
-    daily = [SystemJobKind.FILES_GC, *([SystemJobKind.LIBRARY_FILL] if fill.switched_on else [])]
-    return JobWorker(resources.sessionmaker, handler, daily=daily)
+    sessions, storage, settings = resources.sessionmaker, resources.storage, resources.settings
+    ads = ad_job_handler(sessions, storage, resources.providers, settings)
+    people = with_variants(sessions, lambda units: VariantService(units, storage, resources.ai_router, settings), ads)
+    cleanup = FileCleanup(units, storage)
+    fill = LibraryFill(units, storage, resources.ai_router, settings)
+    own = with_variant_discard(VariantDiscard(units), with_library_fill(fill, people))
+    handler = with_file_cleanup(cleanup, own, delete=settings.storage.gc_delete)
+    # The discard comes first, so that the clean-up of the files counts what it marked.
+    daily = [
+        SystemJobKind.VARIANTS_DISCARD,
+        SystemJobKind.FILES_GC,
+        *([SystemJobKind.LIBRARY_FILL] if fill.switched_on else []),
+    ]
+    return JobWorker(sessions, handler, daily=daily)
 
 
 def _start_job_worker(resources: AppResources) -> JobWorker | None:

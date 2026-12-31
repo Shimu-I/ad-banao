@@ -20,8 +20,14 @@ export function Stage({ ed, spec }: { ed: Session; spec: RenderSpec }) {
       </h2>
       <div className="cr-card cr-canvas-card">
         <div className="cr-bar">
-          <div id="tpls" className="tpls" role="group" aria-label={text("editor.colours")}>
-            {spec.templates.map((t, i) => (
+          <div
+            id="tpls"
+            className="tpls"
+            role="group"
+            hidden={design.look !== undefined}
+            aria-label={text("editor.colours")}
+          >
+            {(design.look ? [] : spec.templates).map((t, i) => (
               <button
                 type="button"
                 key={t.key}

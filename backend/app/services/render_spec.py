@@ -6,6 +6,8 @@ from functools import lru_cache
 
 from PIL import Image
 
+from app.ai.playbook.loader import load_playbook
+from app.ai.playbook.model import Align
 from app.core.errors import NotFoundError
 from app.domain.catalog import AdSize
 from app.rendering import layout
@@ -15,6 +17,7 @@ from app.rendering.render import PREVIEW_MAX_SIDE
 from app.rendering.scene import FONT_PCT, LAYOUTS, RENDERER_VERSION, SIZES, TEMPLATES
 from app.schemas.render import (
     ArchetypeSpec,
+    ArrangementSpec,
     BackgroundSpec,
     FontSpec,
     LimitsSpec,
@@ -47,6 +50,7 @@ def build_spec() -> RenderSpec:
         archetypes=[
             ArchetypeSpec(key="classic", label="Classic", layouts={AdSize(size): _slots(size) for size in LAYOUTS})
         ],
+        arrangements=_arrangements(),
         templates=[
             TemplateSpec(key=key, label=key.capitalize(), background=background, text=text, accent=accent)
             for key, (background, text, accent) in TEMPLATES.items()
@@ -70,6 +74,25 @@ def build_spec() -> RenderSpec:
     )
     version = hashlib.sha256(spec.model_dump_json().encode()).hexdigest()[:16]
     return spec.model_copy(update={"version": version})
+
+
+def _arrangements() -> list[ArrangementSpec]:
+    playbook = load_playbook()
+    return [
+        ArrangementSpec(
+            key=one.id,
+            playbook_version=playbook.version,
+            centred=one.align == Align.CENTER,
+            layouts={
+                size: {
+                    slot.value: SlotSpec(x=box.x, y=box.y, w=box.w, h=box.h, fs=box.font_size)
+                    for slot, box in slots.items()
+                }
+                for size, slots in one.layouts.items()
+            },
+        )
+        for one in playbook.archetypes
+    ]
 
 
 def _slots(size: str) -> SlotsSpec:

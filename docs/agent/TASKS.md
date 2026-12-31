@@ -122,7 +122,7 @@ new numbers: end of P5.md.
 | P5-12 | done | P5-03,P5-10 | Post text per platform from spec; one price formatter | tests |
 | P5-13 | done | P2-08,P5-05,P5-10,P5-11 | Background service: library-first, FLUX job, procedural fallback | service tests |
 | P5-14 | done | P5-08,P5-13 | Nightly background-library fill job with tags | job test |
-| P5-15 | todo | P3-07,P5-10,P5-11,P5-12,P5-13 | Three variants with rationale; pick -> version | e2e generate |
+| P5-15 | done | P3-07,P5-10,P5-11,P5-12,P5-13 | Three variants with rationale; pick -> version | e2e generate |
 | P5-16 | todo | P4-07 | In-browser cutout with u2netp (Apache-2.0) | cutout test; memory ok |
 | P5-17 | todo | - | Keep a hidden added text after a reload (approved by the user, 2026-12-29) | hide a text, save, reload, show it: the words are there |
 | P5-18 | todo | - | Product photos: refuse under 320 px, warn below 600 px, and say what to do, in English and Bangla (UT-IMG-006, approved 2026-12-29) | UT-IMG-006 as approved |

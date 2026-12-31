@@ -13,6 +13,8 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
+from pydantic import ValidationError
+
 from app.core.config import Settings
 from app.core.errors import (
     ConflictError,
@@ -39,7 +41,6 @@ from app.domain.ads import (
     TEXT_FIELDS,
     SceneError,
     build_scene,
-    content_hash,
     edited_scene,
     rewritten_scene,
     scene_size,
@@ -50,19 +51,20 @@ from app.domain.catalog import AdSize, CopySource, FileKind, Language, Template
 from app.domain.check_rules import RULESET_VERSION, rule_for
 from app.domain.events import AdEventKind, AdMoment, DomainEvent, Subject, SubjectType
 from app.domain.generation import Provider, generate_copy
-from app.domain.grounding import facts_from_product
+from app.domain.grounding import facts_from_product, offer_facts
 from app.domain.images import ImageRejected, inspect_image
 from app.domain.pagination import cut_page
 from app.domain.profile_checks import blocked_for, check_product
 from app.domain.quotas import QuotaKind
 from app.providers import backgrounds
-from app.rendering.drawing import check_choices, preview_scene, render_scene
+from app.rendering.drawing import check_choices, preview_scene
 from app.rendering.render import can_read_photo
-from app.rendering.scene import RENDERER_VERSION, SIZES
-from app.repositories import AdRepository, ProductRepository
+from app.rendering.scene import RENDERER_VERSION
+from app.repositories import AdRepository, DesignSpecRepository, ProductRepository
 from app.schemas.ads import (
     AdAiBackground,
     AdCreate,
+    AdDesign,
     AdListQuery,
     AdPage,
     AdPreview,
@@ -76,7 +78,8 @@ from app.schemas.ads import (
 )
 from app.schemas.pagination import CursorQuery
 from app.services.ad_versions import VersionContent, add_version
-from app.services.files import StorageService, StoredImage, register
+from app.services.drawings import Drawing, draw_scene
+from app.services.files import StorageService, register
 from app.services.paintings import paint
 from app.services.quotas import QuotaService
 from app.services.text_checks import reject_bad_words
@@ -89,16 +92,6 @@ from app.verification.ads import Outcome, overall, verify_ad
 NOT_CHECKED = ["Reading the words back out of the finished picture (OCR) is not built yet."]
 NO_SCENE = "This ad has no saved design and cannot be edited"
 CHANGED_MEANWHILE = "This ad was changed while it was being drawn. Reload it and try again."
-
-
-@dataclass(frozen=True)
-class Drawing:
-    """A scene drawn and stored, ready to be saved on an ad."""
-
-    scene: dict[str, Any]
-    image: StoredImage
-    content_hash: str
-    background: StoredImage | None = None  # painted for this scene
 
 
 @dataclass(frozen=True)
@@ -339,7 +332,11 @@ class AdService:
                 raise ConflictError(CHANGED_MEANWHILE)
             product = ad.product
             outcomes = verify_ad(
-                ad.scene, product, product.brand, photo_is_stored=photo is not None, photo_is_readable=readable
+                {**ad.scene, "offer": _offer(uow, ad)},
+                product,
+                product.brand,
+                photo_is_stored=photo is not None,
+                photo_is_readable=readable,
             )
             result = overall(outcomes)
             run = VerificationRun(
@@ -427,15 +424,7 @@ class AdService:
     # --- helpers -------------------------------------------------------------------------------------------------
 
     def _draw(self, scene: dict[str, Any]) -> Drawing:
-        """Render the scene and store the PNG; runs with no transaction open."""
-        try:
-            with self._drawing_turn:
-                png = render_scene(scene, self._storage)
-        except SceneError as exc:
-            raise ValidationFailedError(str(exc)) from exc
-        width, height, _ = SIZES[scene["size"]]
-        image = StorageService(self._storage).save_render(png, width, height)
-        return Drawing(scene, image, content_hash(scene, png))
+        return draw_scene(scene, self._storage, self._drawing_turn)
 
     def _save_edit(self, user_id: int, snapshot: _Snapshot, drawing: Drawing, happened: _Happened) -> AdRead:
         with self._units() as uow:
@@ -531,6 +520,13 @@ def _save_drawing(uow: UnitOfWork, ad: Ad, user_id: int, drawing: Drawing) -> No
     add_version(ad, user_id, VersionContent(drawing.scene, drawing.content_hash, picture, RENDERER_VERSION))
 
 
+def _offer(uow: UnitOfWork, ad: Ad) -> str:
+    """The offer of the brief the ad was made for, as it is now: the ad may speak of it. Empty for other ads."""
+    design_id = ad.current_version.design_spec_id if ad.current_version else None
+    brief = DesignSpecRepository(uow.session).brief_of(ad.workspace_id, design_id) if design_id else None
+    return offer_facts(brief.offer_text or "", brief.offer_ends_on) if brief else ""
+
+
 def _take_back_approval(ad: Ad) -> None:
     if ad.current_version is not None:
         ad.current_version.approval = None
@@ -570,6 +566,9 @@ def ad_read(ad: Ad) -> AdRead:
         template=scene_text(scene, "template") or Template.FOREST,
         background=scene.get("background"),
         layout=scene.get("layout"),
+        design=_design_read(scene.get("design")),
+        badge=scene_text(scene, "badge") or None,
+        contact=scene_text(scene, "contact") or None,
         post=scene.get("post"),
         copy_source=scene.get("copy_source", CopySource.BASIC),
         image_url=f"/api/v1/ads/{ad.id}/image",
@@ -577,6 +576,14 @@ def ad_read(ad: Ad) -> AdRead:
         created_at=ad.created_at,
         updated_at=ad.updated_at,
     )
+
+
+def _design_read(stored: object) -> AdDesign | None:
+    """The design of a scene; None for older ads, and for a damaged one from a backup, which cannot be drawn either."""
+    try:
+        return AdDesign.model_validate(stored) if stored else None
+    except ValidationError:
+        return None
 
 
 def version_read(version: AdVersion, ad: Ad) -> AdVersionRead:

@@ -8,6 +8,7 @@ from .dashboard import DashboardPage
 from .home import HomePage
 from .password import PasswordResetPage
 from .signup import SignUpPage
+from .variants import VariantsPage
 
 __all__ = [
     "AdPage",
@@ -19,4 +20,5 @@ __all__ = [
     "HomePage",
     "PasswordResetPage",
     "SignUpPage",
+    "VariantsPage",
 ]

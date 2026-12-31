@@ -4,8 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, StrictBool, StringConstraints
 
-from app.ai.planner.spec import VARIANTS, BackgroundSource
-from app.domain.catalog import AdSize, GoalId, Language, OccasionId, SegmentId
+from app.domain.catalog import VARIANTS, AdSize, BackgroundSource, GoalId, Language, OccasionId, SegmentId
 
 Words = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 

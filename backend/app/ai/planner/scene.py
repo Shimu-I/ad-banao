@@ -5,7 +5,7 @@ from typing import Any
 from app.ai.planner.spec import DesignSpec
 from app.ai.playbook.loader import load_playbook
 from app.ai.playbook.model import PICTURE_SLOTS, Goal, Slot
-from app.domain.ads import build_scene
+from app.domain.ads import build_scene, contact_line
 from app.domain.catalog import Language, Template
 from app.domain.records import BrandRecord, ProductRecord
 
@@ -40,10 +40,10 @@ def variant_scene(
         texts={name: getattr(copy, name) for name in ("headline", "tagline", "cta", "description")},
         copy_source=copy_source,
     )
-    scene |= {"badge": copy.badge or "", "contact": _contact(brand)}
+    scene |= {"badge": copy.badge or "", "contact": contact_line(brand)}
     empty = {slot for slot in (Slot.TAGLINE, Slot.BADGE, Slot.CONTACT) if not scene[slot]}
     empty |= set() if scene["logo_key"] else {Slot.LOGO}
-    most = playbook.copy_rules.reading_levels[segment.reading_level].text_pieces
+    most = playbook.copy_rules.reading_levels[plan.reading_level or segment.reading_level].text_pieces
     scene["design"] = {
         "playbook_version": plan.playbook_version,
         "archetype": variant.archetype_id,
@@ -73,10 +73,3 @@ def shown_slots(goal: Goal, filled: frozenset[Slot], most: int) -> tuple[Slot, .
             room -= 1
         shown.append(slot)
     return tuple(shown)
-
-
-def _contact(brand: BrandRecord) -> str:
-    """The WhatsApp number of the brand, or else the name of its page."""
-    if number := getattr(brand, "whatsapp", None):
-        return f"WhatsApp {number}"
-    return getattr(brand, "page_name", None) or ""

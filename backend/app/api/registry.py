@@ -17,6 +17,7 @@ from app.api.v1 import (
     render,
     reports,
     testing,
+    variants,
 )
 from app.api.v1.common import refuse_nul_characters
 from app.core.config import Settings
@@ -36,6 +37,7 @@ VERSIONED_ROUTERS: tuple[APIRouter, ...] = (
     products.router,
     audiences.router,
     briefs.router,
+    variants.router,
     ads.router,
     render.router,
     jobs.router,

@@ -285,7 +285,9 @@ def test_it_is_off_by_a_setting_and_without_keys(tmp_path, clock, choices, queue
         worker.queue_daily()
         with sessions() as session:
             kinds = set(session.scalars(select(Job.kind)))
-        assert kinds == {SystemJobKind.FILES_GC} | ({SystemJobKind.LIBRARY_FILL} if queued else set())
+        assert kinds == {SystemJobKind.FILES_GC, SystemJobKind.VARIANTS_DISCARD} | (
+            {SystemJobKind.LIBRARY_FILL} if queued else set()
+        )
     finally:
         with sessions() as session:
             session.execute(delete(Job))

@@ -91,6 +91,16 @@ function BriefList() {
               .join(" · ")}
           </p>
           {brief.offer_text ? <p className="break-words">{brief.offer_text}</p> : null}
+          {brief.is_archived ? null : (
+            <a
+              href={`/briefs/${String(brief.id)}`}
+              className={buttonStyles({ variant: "secondary", className: "self-start" })}
+              aria-label={t("briefs.adsFor", { name: brief.name })}
+              data-testid="brief-ads"
+            >
+              {t("briefs.ads")}
+            </a>
+          )}
         </>
       )}
       form={(brief, close) => (

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 
 from app.domain.catalog import AdSize, GenderFocus, Language, ReadingLevel
-from app.domain.grounding import Facts
+from app.domain.grounding import Facts, offer_facts
 
 
 @dataclass(frozen=True)
@@ -87,8 +87,7 @@ class PlanInput:
 
     def all_facts(self) -> Facts:
         """The product's facts together with the offer, whose words and last day the seller wrote too."""
-        ends = f" until {self.offer_ends_on.isoformat()}" if self.offer_ends_on else ""
-        return replace(self.facts, offer=f"{self.offer_text}{ends}".strip())
+        return replace(self.facts, offer=offer_facts(self.offer_text, self.offer_ends_on))
 
 
 def reading_level(buyers: Buyers, usual: ReadingLevel) -> ReadingLevel:

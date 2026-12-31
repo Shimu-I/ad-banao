@@ -43,6 +43,15 @@ class ArchetypeSpec(BaseModel):
     layouts: dict[AdSize, SlotsSpec]
 
 
+class ArrangementSpec(BaseModel):
+    """One arrangement of the playbook, for ads that have a design. Only its slots that a design names are drawn."""
+
+    key: str
+    playbook_version: int
+    centred: bool  # the lines of its texts are centred in their boxes
+    layouts: dict[AdSize, dict[str, SlotSpec]]  # by the names of a saved layout
+
+
 class TemplateSpec(BaseModel):
     """One colour set, as #rrggbb. The accent is behind the price and the button, whose words use the background."""
 
@@ -88,7 +97,8 @@ class RenderSpec(BaseModel):
     version: str  # changes whenever anything below does
     renderer_version: int
     sizes: list[SizeSpec]
-    archetypes: list[ArchetypeSpec]
+    archetypes: list[ArchetypeSpec]  # for ads without a design
+    arrangements: list[ArrangementSpec]
     templates: list[TemplateSpec]
     backgrounds: list[BackgroundSpec]
     fonts: list[FontSpec]

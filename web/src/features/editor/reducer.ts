@@ -2,7 +2,7 @@
 here knows about the page, the pointer or the server. */
 
 import type { AdSize, RenderSpec } from "./api";
-import { isExtra, startPieces, type Piece, type Pieces, type Texts } from "./model";
+import { isExtra, startPieces, withFontSize, type Look, type Piece, type Pieces, type Texts } from "./model";
 
 /** How many steps can be taken back. */
 export const MAX_UNDO = 50;
@@ -10,6 +10,8 @@ export const MAX_UNDO = 50;
 /** Everything about an ad that can be edited, and so undone. The price is a fact of the product and is not here. */
 export interface AdDesign {
   size: AdSize;
+  /** How it was designed, for an ad picked from suggestions: its places and colours take that of the colour set. */
+  look?: Look;
   /** The key of the colour set. */
   template: string;
   /** The key of the background picture, "ai:..." for one an AI painted; null for the plain colour. */
@@ -110,11 +112,12 @@ export const canUndo = (state: EditorState) => state.step > 0 || !same(state.des
 /** Whether "redo" would change anything. */
 export const canRedo = (state: EditorState) => state.step < state.steps.length - 1;
 
-/** The photo stays whole on the ad; any other piece may reach over the edge, as far as the server allows. */
+/** What has a height stays whole on the ad, such as the photo; other pieces may reach over the edge, as far as the server allows. */
 function placed(name: string, piece: Piece, x: number, y: number, limits: Limits): Piece {
   const [width, height] = sides(piece);
-  const right = name === "photo" ? 100 - width : limits.max_position;
-  const bottom = name === "photo" ? 100 - height : limits.max_position;
+  const whole = name === "photo" || piece.h !== undefined;
+  const right = whole ? 100 - width : limits.max_position;
+  const bottom = whole ? 100 - height : limits.max_position;
   return { ...piece, x: clamp(x, 0, Math.max(0, right)), y: clamp(y, 0, Math.max(0, bottom)) };
 }
 
@@ -143,8 +146,7 @@ function resized(action: Extract<EditorAction, { type: "resize" }>, piece: Piece
     limits.max_font_size / from.fs,
   );
   return {
-    ...piece,
-    fs: from.fs * factor,
+    ...withFontSize({ ...piece, fs: from.fs, h: from.h }, from.fs * factor),
     ...(from.w ? { w: clamp(from.w * factor, limits.min_text_width, 100) } : {}),
     x: right ? from.x : Math.max(0, from.x - box.w * (factor - 1)),
     y: bottom ? from.y : Math.max(0, from.y - box.h * (factor - 1)),
@@ -180,7 +182,7 @@ function changedPiece(piece: Piece, action: EditorAction, limits: Limits): Piece
     case "standardColours":
       return without(piece, "color", "fill");
     case "fontSize":
-      return { ...piece, fs: clamp(action.value, limits.min_font_size, limits.max_font_size) };
+      return withFontSize(piece, clamp(action.value, limits.min_font_size, limits.max_font_size));
     case "hide":
       return { ...piece, hidden: true };
     case "show":
@@ -222,7 +224,7 @@ function changedDesign(design: AdDesign, action: EditorAction, spec: RenderSpec)
       return { ...design, template: action.template, pieces: Object.fromEntries(pieces) as Pieces };
     }
     case "size":
-      return { ...design, size: action.size, pieces: startPieces(spec, action.size) };
+      return { ...design, size: action.size, pieces: startPieces(spec, action.size, design.look) };
     case "background":
       return { ...design, background: action.background };
     case "adColour":

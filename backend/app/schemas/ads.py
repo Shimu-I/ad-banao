@@ -59,7 +59,7 @@ class PieceLayout(BaseModel):
     h: float | None = Field(default=None, ge=5, le=100)
     fs: float | None = Field(default=None, ge=1, le=12)  # text size, percent of the picture width
     color: Color | None = None  # the colour of the words
-    fill: Color | None = None  # price badge and button only: the colour behind the words
+    fill: Color | None = None  # price, badge and button only: the colour behind the words
     hidden: bool | None = None
     fx: float | None = Field(default=None, ge=0, le=100)  # photo only: which part shows, left to right
     fy: float | None = Field(default=None, ge=0, le=100)  # photo only: top to bottom
@@ -91,6 +91,8 @@ class AdLayout(BaseModel):
     tagline: PieceLayout | None = None
     price: PieceLayout | None = None
     button: PieceLayout | None = None
+    badge: PieceLayout | None = None  # this one and the contact: only ads made from a suggestion have them
+    contact: PieceLayout | None = None
     bg_color: Color | None = None  # the colour of the ad itself (and of the soft panel behind the words)
     panel: bool = True  # the soft panel of the colour behind the words when a picture is the background
     extras: list[ExtraText] = Field(default_factory=list, max_length=6)
@@ -147,6 +149,16 @@ class AdRewrite(BaseModel):
     field: Literal["headline", "tagline", "cta", "description"]
 
 
+class AdDesign(BaseModel):
+    """How a suggested ad was designed: its arrangement, fonts and colours, by their names in the playbook."""
+
+    archetype: str  # see `arrangements` in GET /render/spec
+    playbook_version: int
+    type_pair: str
+    colors: dict[str, str]  # by their role: background, surface, text, accent, on_accent
+    slots: list[str]  # the pieces it shows, the most important one first
+
+
 class AdRead(BaseModel):
     """An ad as the API returns it."""
 
@@ -165,6 +177,9 @@ class AdRead(BaseModel):
     template: str
     background: str | None
     layout: dict[str, Any] | None = None  # the user's own placement, as saved
+    design: AdDesign | None = None  # none for ads that were not picked from suggestions
+    badge: str | None = None  # the offer in a few words; it cannot be edited
+    contact: str | None = None  # how to reach the brand, from its profile
     post: dict[str, Any] | None = None  # the social-media post texts and their extra details, as saved
     copy_source: str  # "you", "basic", or the name of the AI provider that wrote the text
     image_url: str

@@ -10,13 +10,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from app.ai.planner.backdrop import painting_prompt, wanted_backdrop
-from app.ai.planner.spec import BackgroundSource, DesignSpec
+from app.ai.planner.spec import DesignSpec
 from app.ai.router import AiRouter, AiTask
 from app.core.config import Settings
 from app.core.errors import QuotaExceededError
 from app.domain.ai_background import STORED_PREFIX, AiBackgroundError
 from app.domain.backdrops import LibraryPicture, best_match
-from app.domain.catalog import FileKind
+from app.domain.catalog import BackgroundSource, FileKind
 from app.domain.images import ImageInfo, ImageRejected, inspect_image
 from app.domain.palette import Palette
 from app.domain.quotas import QuotaKind

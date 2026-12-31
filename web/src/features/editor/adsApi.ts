@@ -7,6 +7,7 @@ import i18n from "@/shared/i18n";
 import { apiFetch } from "@/shared/api/client";
 import { readServerError, type ServerError } from "@/shared/api/apiError";
 import { allPages, type Page } from "@/shared/api/pages";
+import type { components } from "@/shared/api/schema";
 
 const { t } = i18n;
 
@@ -39,6 +40,9 @@ export type Ad = {
   template: string;
   background: string | null;
   layout?: Record<string, unknown> | null; // the user's own placement, as the server keeps it
+  design?: components["schemas"]["AdDesign"] | null; // how a suggested ad was designed
+  badge?: string | null; // these two only on suggested ads; their words cannot be edited
+  contact?: string | null;
   post?: PostSaved | null; // the post texts the user wrote or edited, and the details they are written from
   copy_source: string;
   image_url: string;

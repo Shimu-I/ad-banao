@@ -158,6 +158,7 @@ def backup_document(owned: OwnedRows) -> dict[str, Any]:
                 "scene": a.scene,
                 "status": a.status.value,
                 "content_hash": a.content_hash,
+                "design_id": a.current_version.design_spec_id if a.current_version else None,
             }
             for a in owned.ads
         ],
@@ -174,7 +175,9 @@ def backup_document(owned: OwnedRows) -> dict[str, Any]:
             }
             for b in owned.briefs
         ],
-        "design_specs": [{"brief_id": d.brief_id, "source": d.source, "spec": d.spec} for d in owned.designs],
+        "design_specs": [
+            {"id": d.id, "brief_id": d.brief_id, "source": d.source, "spec": d.spec} for d in owned.designs
+        ],
     }
 
 
@@ -410,6 +413,8 @@ def _add_contents(
         session.flush()
         product_map[item.get("id")] = product.id
 
+    briefs = _add_briefs(session, workspace_id, doc, product_map)
+    designs = _add_designs(session, workspace_id, user_id, doc, briefs)
     added_ads = 0
     for item in [i for i in doc.get("ads", []) if isinstance(i, dict)]:
         if item.get("product_id") not in product_map:
@@ -427,10 +432,14 @@ def _add_contents(
                 scene.pop("product_id", None)
         ad = Ad(workspace_id=workspace_id, product_id=product_map[item["product_id"]])
         session.add(ad)
-        add_version(ad, user_id, VersionContent(scene, None, pictures.file(item.get("rendered_image_key")), None))
+        old_design = item.get("design_id")
+        add_version(
+            ad,
+            user_id,
+            VersionContent(scene, None, pictures.file(item.get("rendered_image_key")), None),
+            design_id=designs.get(old_design) if isinstance(old_design, int) else None,
+        )
         added_ads += 1
-    briefs = _add_briefs(session, workspace_id, doc, product_map)
-    _add_designs(session, workspace_id, user_id, doc, briefs)
     return {"brands": len(brand_map), "products": len(product_map), "ads": added_ads}
 
 
@@ -487,9 +496,14 @@ def _add_briefs(
 
 def _add_designs(
     session: Session, workspace_id: int, user_id: int, doc: dict[str, Any], briefs: dict[Any, Brief]
-) -> None:
-    """Add the document's designs whose brief came back; a damaged one is left out. An older backup has none."""
+) -> dict[int, int]:
+    """Add the document's designs whose brief came back; a damaged one is left out. An older backup has none.
+
+    Returns:
+        The new ids of the designs by their ids in the document.
+    """
     designs = DesignSpecRepository(session)
+    added: dict[int, int] = {}
     for item in [i for i in doc.get("design_specs") or [] if isinstance(i, dict)]:
         brief_id, source = item.get("brief_id"), item.get("source")
         if not isinstance(brief_id, int) or brief_id not in briefs or source not in list(CopySource):
@@ -498,9 +512,11 @@ def _add_designs(
             spec = DesignSpec.model_validate(item.get("spec"))
         except ValidationError:
             continue
-        row = design_row(briefs[brief_id].id, user_id, source, spec)
-        designs.add(workspace_id, row)
-    session.flush()
+        row = designs.add(workspace_id, design_row(briefs[brief_id].id, user_id, source, spec))
+        session.flush()
+        if isinstance(old_id := item.get("id"), int):  # a backup from before P5-15 has none
+            added[old_id] = row.id
+    return added
 
 
 class AccountDataService:

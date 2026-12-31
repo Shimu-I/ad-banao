@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import type { RenderSpec } from "../api";
-import { templateOf } from "../model";
+import { coloursOf } from "../model";
 import type { Session } from "../session";
 import { picker } from "./controls";
 
@@ -10,7 +10,7 @@ export function BackgroundCard({ ed, spec }: { ed: Session; spec: RenderSpec }) 
   const { t } = useTranslation();
   const { s } = ed;
   const { design } = s.doc;
-  const template = templateOf(spec, design.template);
+  const colours = coloursOf(spec, design);
   return (
     <details className="cr-card fold" id="secLook">
       <summary>{t("editor.background")}</summary>
@@ -22,7 +22,7 @@ export function BackgroundCard({ ed, spec }: { ed: Session; spec: RenderSpec }) 
             type="color"
             aria-label={t("editor.background.colourAria")}
             className="tp-color"
-            value={design.adColour ?? template.background}
+            value={design.adColour ?? colours.background}
             {...picker(ed, (value) => ({ type: "adColour", value, live: true }))}
           />
         </label>
@@ -53,7 +53,7 @@ export function BackgroundCard({ ed, spec }: { ed: Session; spec: RenderSpec }) 
             ed.setBackground(null);
           }}
         >
-          <span className="bg-sw" style={{ background: template.background }} />
+          <span className="bg-sw" style={{ background: colours.background }} />
           {t("editor.background.none")}
         </button>
         {spec.backgrounds.map((b, i) => (

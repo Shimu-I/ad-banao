@@ -141,10 +141,60 @@
         "title": "AdCreate",
         "type": "object"
       },
+      "AdDesign": {
+        "description": "How a suggested ad was designed: its arrangement, fonts and colours, by their names in the playbook.",
+        "properties": {
+          "archetype": {
+            "title": "Archetype",
+            "type": "string"
+          },
+          "colors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Colors",
+            "type": "object"
+          },
+          "playbook_version": {
+            "title": "Playbook Version",
+            "type": "integer"
+          },
+          "slots": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Slots",
+            "type": "array"
+          },
+          "type_pair": {
+            "title": "Type Pair",
+            "type": "string"
+          }
+        },
+        "required": [
+          "archetype",
+          "playbook_version",
+          "type_pair",
+          "colors",
+          "slots"
+        ],
+        "title": "AdDesign",
+        "type": "object"
+      },
       "AdLayout": {
         "additionalProperties": false,
         "description": "The user's own placement. Sent whole: what is left out goes back to the default.",
         "properties": {
+          "badge": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PieceLayout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "bg_color": {
             "anyOf": [
               {
@@ -158,6 +208,16 @@
             "title": "Bg Color"
           },
           "button": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PieceLayout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contact": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/PieceLayout"
@@ -390,6 +450,28 @@
             ],
             "title": "Background"
           },
+          "badge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Badge"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact"
+          },
           "copy_source": {
             "title": "Copy Source",
             "type": "string"
@@ -420,6 +502,16 @@
               }
             ],
             "title": "Description"
+          },
+          "design": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdDesign"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "headline": {
             "anyOf": [
@@ -1436,6 +1528,44 @@
         "title": "ArchetypeSpec",
         "type": "object"
       },
+      "ArrangementSpec": {
+        "description": "One arrangement of the playbook, for ads that have a design. Only its slots that a design names are drawn.",
+        "properties": {
+          "centred": {
+            "title": "Centred",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "layouts": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/SlotSpec"
+              },
+              "type": "object"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/AdSize"
+            },
+            "title": "Layouts",
+            "type": "object"
+          },
+          "playbook_version": {
+            "title": "Playbook Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "playbook_version",
+          "centred",
+          "layouts"
+        ],
+        "title": "ArrangementSpec",
+        "type": "object"
+      },
       "AudienceCreate": {
         "additionalProperties": false,
         "description": "The form of a new audience. Only the name is needed; no place or spending means any.",
@@ -1734,6 +1864,16 @@
         },
         "title": "AudienceUpdate",
         "type": "object"
+      },
+      "BackgroundSource": {
+        "description": "Where a background comes from. app.services.backgrounds takes the next one when there is none.",
+        "enum": [
+          "library",
+          "generated",
+          "procedural"
+        ],
+        "title": "BackgroundSource",
+        "type": "string"
       },
       "BackgroundSpec": {
         "description": "One picture that can go behind an ad.",
@@ -3208,6 +3348,54 @@
         "title": "DayCount",
         "type": "object"
       },
+      "DesignRead": {
+        "description": "Three suggested ads for a brief. They can be picked until they expire.",
+        "properties": {
+          "brief_id": {
+            "title": "Brief Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "strategy": {
+            "$ref": "#/components/schemas/StrategyRead"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/VariantRead"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "brief_id",
+          "source",
+          "strategy",
+          "variants",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "DesignRead",
+        "type": "object"
+      },
       "EmailCode": {
         "additionalProperties": false,
         "description": "The six-digit email verification code.",
@@ -3687,7 +3875,8 @@
         "enum": [
           "ad.generate_copy",
           "ad.ai_background",
-          "ad.render"
+          "ad.render",
+          "ad.variants"
         ],
         "title": "JobKind",
         "type": "string"
@@ -3761,11 +3950,18 @@
         "type": "object"
       },
       "JobResult": {
-        "description": "What a finished ad job made: the ad, and the exact content it had then.",
+        "description": "What a finished job made: an ad with the exact content it had then, or suggestions for a brief.",
         "properties": {
           "ad_id": {
-            "title": "Ad Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ad Id"
           },
           "content_hash": {
             "anyOf": [
@@ -3777,12 +3973,19 @@
               }
             ],
             "title": "Content Hash"
+          },
+          "design_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Design Id"
           }
         },
-        "required": [
-          "ad_id",
-          "content_hash"
-        ],
         "title": "JobResult",
         "type": "object"
       },
@@ -4915,6 +5118,42 @@
         "title": "ReadingLevel",
         "type": "string"
       },
+      "ReasonsRead": {
+        "description": "Why each choice fits, in the language of the person who asked.",
+        "properties": {
+          "background": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background"
+          },
+          "fonts": {
+            "title": "Fonts",
+            "type": "string"
+          },
+          "layout": {
+            "title": "Layout",
+            "type": "string"
+          },
+          "palette": {
+            "title": "Palette",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layout",
+          "palette",
+          "fonts",
+          "background"
+        ],
+        "title": "ReasonsRead",
+        "type": "object"
+      },
       "RenderSpec": {
         "description": "What the renderer can draw and where it puts things. The first of each list is the default.",
         "properties": {
@@ -4923,6 +5162,13 @@
               "$ref": "#/components/schemas/ArchetypeSpec"
             },
             "title": "Archetypes",
+            "type": "array"
+          },
+          "arrangements": {
+            "items": {
+              "$ref": "#/components/schemas/ArrangementSpec"
+            },
+            "title": "Arrangements",
             "type": "array"
           },
           "backgrounds": {
@@ -4970,6 +5216,7 @@
           "renderer_version",
           "sizes",
           "archetypes",
+          "arrangements",
           "templates",
           "backgrounds",
           "fonts",
@@ -5377,6 +5624,25 @@
         "title": "Stat",
         "type": "object"
       },
+      "StrategyRead": {
+        "description": "The idea behind all three.",
+        "properties": {
+          "angle": {
+            "title": "Angle",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "angle",
+          "message"
+        ],
+        "title": "StrategyRead",
+        "type": "object"
+      },
       "TemplateSpec": {
         "description": "One colour set, as #rrggbb. The accent is behind the price and the button, whose words use the background.",
         "properties": {
@@ -5653,6 +5919,77 @@
           }
         },
         "title": "UserUpdate",
+        "type": "object"
+      },
+      "VariantRead": {
+        "description": "One suggested ad.",
+        "properties": {
+          "ad_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ad Id"
+          },
+          "background_source": {
+            "$ref": "#/components/schemas/BackgroundSource"
+          },
+          "badge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Badge"
+          },
+          "cta": {
+            "title": "Cta",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "image_url": {
+            "title": "Image Url",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "reasons": {
+            "$ref": "#/components/schemas/ReasonsRead"
+          },
+          "tagline": {
+            "title": "Tagline",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "headline",
+          "tagline",
+          "cta",
+          "badge",
+          "description",
+          "reasons",
+          "background_source",
+          "image_url",
+          "ad_id"
+        ],
+        "title": "VariantRead",
         "type": "object"
       },
       "VerificationRead": {
@@ -11120,6 +11457,357 @@
         "summary": "Restore Brief",
         "tags": [
           "briefs"
+        ]
+      }
+    },
+    "/api/v1/briefs/{brief_id}/variants": {
+      "get": {
+        "description": "The newest suggestions for a brief, or null when there are none from the last 24 hours.",
+        "operationId": "get_variants",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brief_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Brief Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/DesignRead"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Variants"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Get Variants",
+        "tags": [
+          "variants"
+        ]
+      },
+      "post": {
+        "description": "Plan and draw three ads for a brief. It takes a while: ask with `Prefer: respond-async`.",
+        "operationId": "create_variants",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brief_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Brief Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "prefer",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prefer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted"
+                }
+              }
+            },
+            "description": "Asked with `Prefer: respond-async`: queued; poll GET /jobs/{job_id}."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Create Variants",
+        "tags": [
+          "variants"
+        ]
+      }
+    },
+    "/api/v1/designs/{design_id}/variants/{number}/image": {
+      "get": {
+        "description": "Return the picture of one suggestion.",
+        "operationId": "get_variant_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Design Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "maximum": 3,
+              "minimum": 1,
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The suggested ad."
+          },
+          "307": {
+            "description": "The file is in a bucket; the address works for 5 minutes.",
+            "headers": {
+              "Location": {
+                "description": "The signed address.",
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Get Variant Image",
+        "tags": [
+          "variants"
+        ]
+      }
+    },
+    "/api/v1/designs/{design_id}/variants/{number}/pick": {
+      "post": {
+        "description": "Make an ad from one suggestion: a draft whose version 1 is what was shown. The same pick gives the same ad.",
+        "operationId": "pick_variant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Design Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "maximum": 3,
+              "minimum": 1,
+              "title": "Number",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Pick Variant",
+        "tags": [
+          "variants"
         ]
       }
     },

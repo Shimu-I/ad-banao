@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P5-15)
+- Three suggested ads for a brief, each with its reasons for the layout, colours, letters and background. Pick one and it becomes a draft ad, exactly as shown. The others go after 24 hours.
+- The badge and the contact of such an ad can be moved, coloured and hidden in the editor.
+
+### Changed (P5-15)
+- The check of an ad also reads the badge and the contact, and knows the offer of its brief.
+
 ### Added (P5-14)
 - The server paints backgrounds for planned ads at night with what is left of Cloudflare's free allowance: six for every look and every occasion. Pictures with writing, in the wrong colours or
   like one that is there are not kept. `AI_LIBRARY_FILL=false` switches it off.

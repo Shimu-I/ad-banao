@@ -3,14 +3,12 @@
 The price block of an ad is not in it: that is drawn from the product. Colours are, worked out from the brand of today.
 """
 
-from enum import StrEnum
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.domain.catalog import AdSize, GoalId, Language, OccasionId, SegmentId
+from app.domain.catalog import VARIANTS, AdSize, BackgroundSource, GoalId, Language, OccasionId, ReadingLevel, SegmentId
 
-VARIANTS = 3
 BRAND_COLOURS = "brand"
 """The palette of a brand that has its own colours; every other palette is a look of the playbook."""
 MAX_TAGS = 5
@@ -22,14 +20,6 @@ Id = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*$", max_length=4
 Colour = Annotated[str, StringConstraints(pattern=r"^#[0-9a-f]{6}$")]
 Reason = Annotated[str, Field(min_length=1, max_length=MAX_REASON)]
 Tag = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9 -]*$", max_length=MAX_TAG)]
-
-
-class BackgroundSource(StrEnum):
-    """Where the background should come from. app.services.backgrounds takes the next one when there is none."""
-
-    LIBRARY = "library"
-    GENERATED = "generated"
-    PROCEDURAL = "procedural"
 
 
 class _Part(BaseModel):
@@ -110,5 +100,6 @@ class DesignSpec(_Part):
     occasion: OccasionId | None
     language: Language
     size: AdSize
+    reading_level: ReadingLevel | None = None  # none in plans from before it was kept: that of the group
     strategy: Strategy
     variants: Annotated[tuple[Variant, ...], Field(min_length=VARIANTS, max_length=VARIANTS)]

@@ -140,6 +140,8 @@ class DesignedPage(Page):
         places = {slot.value: (box.x, box.y, box.w, box.h) for slot, box in slots.items()}
         sizes = {slot.value: box.font_size for slot, box in slots.items() if box.font_size is not None}
         layout, font_pct, changes = apply_layout(places, sizes, scene.layout)
+        for slot, size in sizes.items():
+            layout[slot][3] *= font_pct[slot] / size  # bigger letters need a higher place, else they shrink back
         changes.hidden |= {slot.value for slot in Slot if slot not in design.shown}
         width, height, _ = SIZES[scene.size]
         image = Image.new("RGB", (width * SCALE, height * SCALE), changes.bg_color or design.palette.background)

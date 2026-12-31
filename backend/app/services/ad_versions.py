@@ -18,7 +18,14 @@ class VersionContent:
     renderer_version: int | None
 
 
-def add_version(ad: Ad, user_id: int, content: VersionContent, *, made_from: AdVersion | None = None) -> AdVersion:
+def add_version(
+    ad: Ad,
+    user_id: int,
+    content: VersionContent,
+    *,
+    made_from: AdVersion | None = None,
+    design_id: int | None = None,
+) -> AdVersion:
     """Add the next version and make it the current one. It has no check and no approval yet, so the ad is a draft.
 
     The ad must be in its workspace already and, unless it is new, locked: two requests must not take one number.
@@ -28,6 +35,7 @@ def add_version(ad: Ad, user_id: int, content: VersionContent, *, made_from: AdV
         user_id: Who made the version.
         content: What the version holds.
         made_from: The version it was made from, when that is not the current one.
+        design_id: The plan a new ad was made from; later versions take it from the one they were made from.
     """
     before = ad.current_version
     parent = made_from or before
@@ -36,6 +44,7 @@ def add_version(ad: Ad, user_id: int, content: VersionContent, *, made_from: AdV
         workspace_id=ad.workspace_id,
         version_no=before.version_no + 1 if before else 1,
         parent_version_id=parent.id if parent else None,
+        design_spec_id=parent.design_spec_id if parent else design_id,
         scene=content.scene,
         content_hash=content.content_hash,
         renderer_version=content.renderer_version,

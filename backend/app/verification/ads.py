@@ -3,16 +3,17 @@
 Each check says one of three things: verified, issue found, or cannot verify. Nothing here is a guess:
 - price: the price on the ad is the product's price now (and the unit matches).
 - claims: the words add no number, price, currency, contact or risky claim that the product details do not support.
-- brand: the brand name on the ad is the brand's name now.
+- brand: the brand name on the ad, and the contact when it shows one, are those of the brand now.
 - integrity: the ad is drawn from the product's own photo, and that photo is still stored unchanged
   and can be read (otherwise the ad shows a drawn stand-in).
 Reading the words back out of the finished picture (OCR) is not built yet, so it is not listed and not claimed.
 Pure logic: no database or web imports.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
+from app.domain.ads import contact_line
 from app.domain.catalog import Language
 from app.domain.grounding import check_generated_text, facts_from_product
 from app.domain.money import format_price
@@ -81,9 +82,9 @@ def _extra_texts(scene: dict[str, Any]) -> dict[str, str]:
 
 
 def _claims(scene: dict[str, Any], product: ProductRecord, brand: BrandRecord) -> list[Outcome]:
-    texts = {name: scene.get(name, "") for name in ("headline", "tagline", "cta", "description")}
+    texts = {name: scene.get(name, "") for name in ("headline", "tagline", "cta", "description", "badge", "contact")}
     texts.update(_extra_texts(scene))  # REG-025: words drawn on the picture are checked like the headline
-    issues = check_generated_text(texts, facts_from_product(product, brand))
+    issues = check_generated_text(texts, replace(facts_from_product(product, brand), offer=scene.get("offer", "")))
     if not issues:
         return [
             Outcome(
@@ -114,6 +115,15 @@ def _brand(scene: dict[str, Any], brand: BrandRecord) -> Outcome:
             "warning",
             f"The ad says {scene.get('brand_name')!r} but the brand is now {brand.name!r}.",
             "Create the ad again.",
+        )
+    contact = scene.get("contact")
+    if contact and contact != contact_line(brand):
+        return Outcome(
+            "brand",
+            ISSUE,
+            "warning",
+            f"The ad says {contact!r}, which is not how the brand is reached now.",
+            "Hide the contact, or create the ad again.",
         )
     return Outcome("brand", VERIFIED, None, f"Brand name {brand.name!r} matches.")
 
@@ -161,7 +171,7 @@ def verify_ad(
     """Run every built check on an ad's scene against the product and brand facts.
 
     Args:
-        scene: The saved ad.
+        scene: The saved ad, with the "offer" of its brief when it was made for one: its words may repeat that.
         product: The product's details now.
         brand: The brand's details now.
         photo_is_stored: Whether the scene's photo is still in storage.

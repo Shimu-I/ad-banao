@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1.common import UPLOADED_IMAGE, PathId, binary_route, picture_response
 from app.api.v1.deps import Ads, Background, SignedIn, Verified
+from app.api.v1.job_answers import JOB_ANSWER, accepted
 from app.api.v1.limits import by_user, limit
 from app.db.models import User
 from app.domain.rate_limits import AI
@@ -25,19 +26,9 @@ from app.schemas.ads import (
     AdVersionPage,
     VerificationRead,
 )
-from app.schemas.jobs import JobAccepted
 from app.schemas.pagination import CursorQuery
 
 router = APIRouter(tags=["ads"])
-
-JOB_ANSWER: dict[int | str, dict[str, Any]] = {
-    202: {"model": JobAccepted, "description": "Asked with `Prefer: respond-async`: queued; poll GET /jobs/{job_id}."}
-}
-
-
-def _accepted(job: JobAccepted) -> JSONResponse:
-    headers = {"Location": f"/api/v1/jobs/{job.job_id}", "Preference-Applied": "respond-async"}
-    return JSONResponse(job.model_dump(mode="json"), status_code=202, headers=headers)
 
 
 @router.post(
@@ -54,7 +45,7 @@ def create_ad(
     """Write the ad text from the product's facts (unless the user gave it), draw the ad and save it as a draft."""
     command = payload or AdCreate()
     if background is not None:
-        return _accepted(background.create_draft(user.id, product_id, command))
+        return accepted(background.create_draft(user.id, product_id, command))
     return ads.create_draft(user.id, product_id, command)
 
 
@@ -87,7 +78,7 @@ def update_ad(
 ) -> AdRead | JSONResponse:
     """Change the words or the choices and draw the ad again. An approved ad goes back to draft."""
     if background is not None:
-        return _accepted(background.edit(user.id, ad_id, payload))
+        return accepted(background.edit(user.id, ad_id, payload))
     return ads.edit(user.id, ad_id, payload)
 
 
@@ -111,7 +102,7 @@ def make_ai_background(
 ) -> AdRead | JSONResponse:
     """Paint a creative background for this ad with an AI and use it. The photo, words and price are not touched."""
     if background is not None:
-        return _accepted(background.set_ai_background(user.id, ad_id, payload))
+        return accepted(background.set_ai_background(user.id, ad_id, payload))
     return ads.set_ai_background(user.id, ad_id, payload)
 
 
@@ -142,7 +133,7 @@ def rewrite_ad_text(
     the basic template text is never passed off as a rewrite. The ad goes back to draft like any other edit.
     """
     if background is not None:
-        return _accepted(background.rewrite_field(user.id, ad_id, payload))
+        return accepted(background.rewrite_field(user.id, ad_id, payload))
     return ads.rewrite_field(user.id, ad_id, payload)
 
 

@@ -183,6 +183,30 @@ which are in the baseline until the rows are approved.
 | IT-LIB-008 | Paintings are counted | P5 | paint for a plan; paint in the editor | one more for the site each time | P1 |
 | IT-DB-020 | Table library_backgrounds | P5 | migration 0059 up, down, up; a look and an occasion together | table there, gone, there; refused | P1 |
 
+## To approve: P5-15
+
+E2E-AD-007 has its row and its test (tests/e2e/test_variants.py). The tests of the rows below are in backend/tests/integration/test_variants.py, backend/tests/unit/test_designed_ad_rules.py,
+web/src/features/briefs/variants.test.tsx, web/src/features/editor/designedAd.test.ts and web/src/shared/api/jobs.test.ts, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| IT-VAR-001 | One job, three ads | P5 | ask with and without `Prefer: respond-async` | three ads with different layouts, pictures and reasons; no ad is made; no transaction open while drawing; a reason about another background is left out | P1 |
+| IT-VAR-002 | A pick | P5 | pick 2; pick it again; pick another; check, approve, edit, revert; after 25 hours; as another person; number 0, 4 or 2^31 | version 1 with the picture that was shown and its design; the same ad; another ad; every version keeps the design; 404; 404; 422 | P1 |
+| IT-VAR-003 | Refused | P5 | an archived brief; a product without a price; too many in a day | 409, 422, 429; the first two cost nothing | P1 |
+| IT-VAR-004 | Events | P5 | make twice, pick | one `regenerated` about the brief, one `picked` about the ad; an event about neither is refused | P1 |
+| IT-VAR-005 | Thrown away | P5 | the daily job after 23 and 26 hours | nothing; all suggestions and the plans no ad was made from; the picked ad keeps its picture | P1 |
+| IT-VAR-006 | Offer and contact in the check | P5 | an ad with the offer's number; change the offer; change the WhatsApp number | verified; issue; issue | P1 |
+| IT-VAR-007 | What the editor gets | P5 | read a picked ad and an older one; move the badge; send words for it | design, badge and contact, or none; saved; 422 | P1 |
+| IT-VAR-008 | Backup | P5 | back up and restore, also a damaged one | the ad names the restored design; a damaged link is left out | P1 |
+| IT-DB-021 | Table ad_variants | P5 | migration 0060 up, down, up; rows that break its rules; delete the account | there, gone, there; refused; gone | P1 |
+| UT-VER-020 | Badge and contact are checked | P5 | an invented number, a claim, another contact; a number of the offer | issues; none | P1 |
+| UT-RND-029 | Arrangements in the render spec | P5 | build the spec | every arrangement of the playbook with its places | P1 |
+| UT-RND-030 | Bigger letters | P5 | a headline of two lines at one and a half times the size | the letters grow with their place | P2 |
+| UT-PLAN-012 | Reading level of an own audience | P5 | each level; a plan from before it was stored | as many texts as the level allows; still readable | P1 |
+| UT-WEB-054 | The page of the suggestions | P5 | make, wait, fail, pick, pick too late, no AI, no brief, Bangla | the three with reasons; a message for each problem; the picked ad opens | P1 |
+| UT-WEB-055 | A suggested ad in the editor | P5 | open, move the badge, change the size; an unknown arrangement | places and colours of its design; saved and loaded; the usual places | P1 |
+| UT-WEB-056 | Waiting for a job | P5 | a short failure; a failed job; a missing one; one that never ends | goes on; says why; stops | P1 |
+
 ## To approve: P5-10
 
 The tests are in backend/tests/unit/test_planner.py and backend/tests/integration/test_design_specs.py, which are in the baseline until the rows are approved.

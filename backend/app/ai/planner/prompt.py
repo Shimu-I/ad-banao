@@ -5,8 +5,8 @@ from collections.abc import Iterable, Mapping
 
 from app.ai.planner.inputs import PlanInput
 from app.ai.planner.options import Options
-from app.ai.planner.spec import BRAND_COLOURS, MAX_BACKGROUND_PROMPT, MAX_TAGS, VARIANTS, BackgroundSource
-from app.domain.catalog import AdSize, GenderFocus
+from app.ai.planner.spec import BRAND_COLOURS, MAX_BACKGROUND_PROMPT, MAX_TAGS
+from app.domain.catalog import VARIANTS, AdSize, BackgroundSource, GenderFocus
 from app.domain.generation import LANGUAGES, prompt_facts
 from app.domain.grounding import hide_contacts
 

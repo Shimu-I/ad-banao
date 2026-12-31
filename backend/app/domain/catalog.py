@@ -6,6 +6,9 @@ values keep their plain strings, and code names the member instead of repeating 
 
 from enum import StrEnum
 
+VARIANTS = 3
+"""How many ads are suggested for a brief."""
+
 
 class AdSize(StrEnum):
     """Where the ad will be posted; each size has its own picture dimensions and layout (app/rendering/scene.py)."""
@@ -200,6 +203,14 @@ class CopySource(StrEnum):
     OPENROUTER = "openrouter"
     CLOUDFLARE = "cloudflare"
     FAKE = "fake"
+
+
+class BackgroundSource(StrEnum):
+    """Where a background comes from. app.services.backgrounds takes the next one when there is none."""
+
+    LIBRARY = "library"
+    GENERATED = "generated"
+    PROCEDURAL = "procedural"
 
 
 class PostPlatform(StrEnum):

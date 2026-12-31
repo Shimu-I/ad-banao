@@ -23,6 +23,7 @@ class JobKind(StrEnum):
     AD_GENERATE_COPY = "ad.generate_copy"
     AD_AI_BACKGROUND = "ad.ai_background"
     AD_RENDER = "ad.render"
+    AD_VARIANTS = "ad.variants"
 
 
 class SystemJobKind(StrEnum):
@@ -30,6 +31,7 @@ class SystemJobKind(StrEnum):
 
     FILES_GC = "files.gc"
     LIBRARY_FILL = "library.fill"
+    VARIANTS_DISCARD = "variants.discard"
 
 
 _STARTS_AT = {SystemJobKind.LIBRARY_FILL: 20}

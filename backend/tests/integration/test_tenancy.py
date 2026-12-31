@@ -7,6 +7,7 @@ or fails `test_every_route_that_changes_something_is_known` until somebody decid
 import hashlib
 import inspect
 import re
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import func, select
@@ -18,6 +19,7 @@ from app.cli import openapi_document
 from app.core.errors import BadRequestError
 from app.db.models import (
     Ad,
+    AdVariant,
     Audience,
     Brand,
     Brief,
@@ -127,12 +129,15 @@ def shop(user_a, api_app, db_session):  # noqa: F811
     audience_id = client.post("/api/v1/audiences", json={"name": "Mothers"}).json()["id"]
     brief = {"product_id": product_id, "goal": "sell_now", "audience_id": audience_id}
     brief_id = client.post("/api/v1/briefs", json=brief).json()["id"]
+    suggested = client.post(f"/api/v1/briefs/{brief_id}/variants")
+    assert suggested.status_code == 201, suggested.text
     note = Notification(user_id=user_a.user["id"], title="Hello")
     db_session.add(note)
     db_session.commit()
     return {
         "brand_id": brand_id, "product_id": product_id, "ad_id": ad_id, "job_id": queued.json()["job_id"],
         "notification_id": note.id, "version_no": 1, "audience_id": audience_id, "brief_id": brief_id,
+        "design_id": suggested.json()["id"], "number": 1,
     }  # fmt: skip
 
 
@@ -153,7 +158,7 @@ def _content(session):
     session.expire_all()
     return {
         model.__name__: session.execute(select(*model.__table__.columns).order_by(model.id)).all()
-        for model in (Brand, Product, Ad, Audience, Brief, DesignSpecRecord)
+        for model in (Brand, Product, Ad, Audience, Brief, DesignSpecRecord, AdVariant)
     }
 
 
@@ -335,9 +340,10 @@ def test_an_archived_workspace_is_not_found(user_a, user_b, db_session):  # noqa
 # --- repositories -------------------------------------------------------------------------------------------------
 
 
-def _asked_for_the_ids_of(ad, audience, brief):
+def _asked_for_the_ids_of(ad, audience, design):
     """Arguments that find A's rows, for every method of every tenant repository."""
-    product, brand = ad.product, ad.product.brand
+    product, brand, brief = ad.product, ad.product.brand, design.brief
+    long_ago = datetime(2020, 1, 1, tzinfo=UTC)
     page = {"limit": 10}
     return {
         BrandRepository: {
@@ -358,7 +364,11 @@ def _asked_for_the_ids_of(ad, audience, brief):
             "version": ((ad.id, 1), {}),
             "versions": ((ad.id,), {**page, "before": None}),
         },
-        DesignSpecRepository: {},  # only adds
+        DesignSpecRepository: {
+            "latest_drawn": ((brief.id, long_ago), {}),
+            "variant": ((design.id, 1, long_ago), {}),
+            "brief_of": ((design.id,), {}),
+        },
         AudienceRepository: {
             "get": ((audience.id,), {}),
             "list_page": ((), {**page, "include_archived": True, "after": None}),
@@ -383,9 +393,18 @@ def test_no_repository_method_finds_a_row_of_another_workspace(db_session, model
     db_session.flush()
     wanted = Brief(product=product, goal="sell_now", audience_id=audience.id, language="bn", size="fb")
     brief = BriefRepository(db_session).add(ad.workspace_id, wanted)
+    db_session.flush()
+    plan = DesignSpecRecord(brief_id=brief.id, source="basic", playbook_version=1, spec={})
+    design = DesignSpecRepository(db_session).add(ad.workspace_id, plan)
+    db_session.flush()
+    shown = {"scene": {}, "content_hash": "a" * 64, "renderer_version": 1, "background_source": "library"}
+    picture = model_factories.FileFactory.create_sync(workspace_id=ad.workspace_id)
+    db_session.add(
+        AdVariant(workspace_id=ad.workspace_id, design_spec_id=design.id, number=1, picture=picture, **shown)
+    )
     db_session.commit()
     empty = WorkspaceRepository(db_session).open(model_factories.UserFactory.create_sync())
-    calls = _asked_for_the_ids_of(ad, audience, brief)
+    calls = _asked_for_the_ids_of(ad, audience, design)
 
     assert set(TenantRepository.__subclasses__()) == set(calls)
     for repository, methods in calls.items():

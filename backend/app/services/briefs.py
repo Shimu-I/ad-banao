@@ -160,7 +160,7 @@ class BriefService:
     def get_brief(self, user_id: int, brief_id: int) -> BriefRead:
         """One of the workspace's briefs."""
         with self._units() as uow:
-            return BriefRead.model_validate(_owned_brief(uow, scope(uow, user_id), brief_id))
+            return BriefRead.model_validate(owned_brief(uow, scope(uow, user_id), brief_id))
 
     def update_brief(self, user_id: int, brief_id: int, command: BriefUpdate) -> BriefRead:
         """Change the fields of a brief that were sent. A segment takes the place of an audience, and the reverse."""
@@ -184,14 +184,14 @@ class BriefService:
     def archive_brief(self, user_id: int, brief_id: int) -> BriefRead:
         """Archive a brief: hidden from lists, nothing is lost."""
         with self._units() as uow:
-            brief = _owned_brief(uow, scope(uow, user_id), brief_id)
+            brief = owned_brief(uow, scope(uow, user_id), brief_id)
             brief.is_archived = True
             return _commit_brief(uow, brief, user_id, events.BRIEF_ARCHIVED)
 
     def restore_brief(self, user_id: int, brief_id: int) -> BriefRead:
         """Bring an archived brief back, once its product is active."""
         with self._units() as uow:
-            brief = _owned_brief(uow, scope(uow, user_id), brief_id)
+            brief = owned_brief(uow, scope(uow, user_id), brief_id)
             if brief.is_archived and brief.product.is_archived:
                 raise ConflictError(PRODUCT_ARCHIVED)
             brief.is_archived = False
@@ -286,7 +286,7 @@ def _chosen_audience(uow: UnitOfWork, workspace_id: int, audience_id: int | None
     return None if audience_id is None else _editable_audience(uow, workspace_id, audience_id)
 
 
-def _owned_brief(uow: UnitOfWork, workspace_id: int, brief_id: int, *, lock: bool = False) -> Brief:
+def owned_brief(uow: UnitOfWork, workspace_id: int, brief_id: int, *, lock: bool = False) -> Brief:
     """Another workspace's brief looks exactly like a missing one (404)."""
     brief = BriefRepository(uow.session).get(workspace_id, brief_id, lock=lock)
     if brief is None:
@@ -296,7 +296,7 @@ def _owned_brief(uow: UnitOfWork, workspace_id: int, brief_id: int, *, lock: boo
 
 def open_brief(uow: UnitOfWork, workspace_id: int, brief_id: int, *, lock: bool = False) -> Brief:
     """A brief of the workspace that is not archived."""
-    brief = _owned_brief(uow, workspace_id, brief_id, lock=lock)
+    brief = owned_brief(uow, workspace_id, brief_id, lock=lock)
     if brief.is_archived:
         raise ConflictError(BRIEF_ARCHIVED)
     return brief

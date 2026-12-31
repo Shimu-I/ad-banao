@@ -14,7 +14,7 @@ from app.domain.quotas import QuotaKind, quota_day, seconds_to_next_day
 from app.repositories import QuotaRepository
 from app.services.uow import UnitOfWork
 
-NAMES = {QuotaKind.AI_BACKGROUND: "AI backgrounds"}
+NAMES = {QuotaKind.AI_BACKGROUND: "AI backgrounds", QuotaKind.AD_VARIANTS: "sets of suggested ads"}
 
 
 class QuotaService:
@@ -68,4 +68,8 @@ class QuotaService:
                 self.refund(user_id, kind, day)
 
     def _limit(self, kind: QuotaKind) -> int:
-        return {QuotaKind.AI_BACKGROUND: self._settings.ai.background_daily_limit}[kind]
+        ai = self._settings.ai
+        return {
+            QuotaKind.AI_BACKGROUND: ai.background_daily_limit,
+            QuotaKind.AD_VARIANTS: ai.variants_daily_limit,
+        }[kind]

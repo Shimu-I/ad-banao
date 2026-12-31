@@ -122,6 +122,7 @@ def test_no_guessable_or_ai_route_is_forgotten():
         "/ads/{ad_id}/ai-background",
         "/render/preview",
         "/briefs/draft",
+        "/briefs/{brief_id}/variants",
     }
 
 

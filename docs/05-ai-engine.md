@@ -96,7 +96,7 @@ Decision record: [ADR 0044](adr/0044-playbook-as-versioned-data.md).
 ## Planner
 
 `PlannerService.plan` (`app/services/planner.py`) turns a brief into a `DesignSpec`: three variants with texts in English and Bangla, layout, colours, fonts,
-background and the reasons. It is stored in `design_specs`. No page uses it yet (P5-15). Decision record: [ADR 0049](adr/0049-planner-one-call-then-code.md).
+background and the reasons. It is stored in `design_specs`. Decision record: [ADR 0049](adr/0049-planner-one-call-then-code.md).
 
 | File in `app/ai/planner/` | What it does |
 | --- | --- |
@@ -112,10 +112,18 @@ background and the reasons. It is stored in `design_specs`. No page uses it yet 
 - **Never asked of the AI:** colours, the discount on the badge, the translation of the button.
 - `make evaluate ARGS="--real --ask plan"` measures it ([Evaluation](08-testing.md#evaluation)).
 
+## Suggested ads
+
+`VariantService` in `app/services/variants.py` makes three ads for a brief in one job: the planner, `BackgroundService`, then the compositor. The page `/briefs/<id>` shows them with their reasons; a
+pick becomes version 1 of a new ad. After 24 hours the others are gone. Decision record: [ADR 0054](adr/0054-suggestions-are-not-ads-until-picked.md).
+
+- `AI_VARIANTS_DAILY_LIMIT` (default 20) sets a day per person; one set is at most three calls for the plan and three paintings from the person's daily allowance.
+- Without any AI the rules plan and the app draws the backgrounds, and the page says so.
+
 ## Designed ads
 
-`variant_scene` in `app/ai/planner/scene.py` turns a planned variant into a stored scene, and `app/rendering/compositor.py` draws it in its arrangement. No page makes
-such ads yet (P5-15). Decision record: [ADR 0050](adr/0050-designed-ads-have-their-own-compositor.md).
+`variant_scene` in `app/ai/planner/scene.py` turns a planned variant into a stored scene, and `app/rendering/compositor.py` draws it in its arrangement.
+Decision record: [ADR 0050](adr/0050-designed-ads-have-their-own-compositor.md).
 
 - **Pieces:** those the goal needs, then its optional ones until the reading level's limit. A piece without content is left out.
 - **Text:** smaller first, down to 55%, then broken or cut. The price only gets smaller.
@@ -124,7 +132,7 @@ such ads yet (P5-15). Decision record: [ADR 0050](adr/0050-designed-ads-have-the
 
 ## Backgrounds of designed ads
 
-`BackgroundService` in `app/services/backgrounds.py` gives each variant of a plan a background. No page uses it yet (P5-15). Decision record:
+`BackgroundService` in `app/services/backgrounds.py` gives each variant of a plan a background. Decision record:
 [ADR 0052](adr/0052-backgrounds-library-painter-drawing.md).
 
 1. **Library:** a ready picture with the ad's tone, colours and occasion that shares its look or a tag (`app/domain/backdrops.py`).
