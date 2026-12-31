@@ -71,20 +71,19 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
 
 ## P5-03 Bangla rendering (done 2026-12-29)
 - A person has to look at the 11 new Bangla pictures in backend/tests/goldens/render/ (P8-15, point 1); the agent approved them by eye.
-- Hind Siliguri is bundled but no ad uses it until the font pairs (P5-04, P5-11). Tesseract misreads some of its conjuncts, so it has goldens only.
-- `MissingLettersNotice` stays in the editor but never shows, because the spec now lists fonts with "bn". P5-11 can delete it.
-- One word that is wider than its box is not shortened (`_lines` never splits a word); it was so before. P5-11 owns the text fitting.
+- Hind Siliguri is used by the font pairs of designed ads (P5-11). Tesseract misreads some of its conjuncts, so it has goldens only.
+- `MissingLettersNotice` stays in the editor but never shows, because the spec now lists fonts with "bn". It can be deleted with its test in renderSpec.test.tsx, which needs the user's yes. Owner: P5-15.
 
 ## P5-04 Playbook (done 2026-12-29)
 - A person has to review playbook v1 (P8-15, point 4): the segments, the layouts and the Bangla. The agent wrote what the plan does not give: font pairs, all
   colour values, places and sizes of the layouts, limits for reading levels, and most Bangla labels.
 - The plan's Bangla button for "restock" had a typing mistake; the playbook says "এসেছে".
 - `banned_claims` has Bangla claims ("সেরা"), but `check_generated_text` finds only English ones. Owner: P6-03.
-- `/render/spec` still lists only "classic"; the archetypes come with P5-11.
+- `/render/spec` still lists only "classic". Owner: P5-15 (see P5-11).
 
 ## P5-06 Brand profile (done 2026-12-30)
 - Vision, traits, style, font pair, and words to use or avoid are only stored. The planner follows them (P5-10), but no page uses a plan yet (P5-15), and the
-  texts of today's create page do not follow them. P5-11 draws the font pair. The ads show the contact with P5-11 (slot `contact`).
+  texts of today's create page do not follow them. Designed ads have the font pair and the contact (P5-11).
 - `brands.fonts` and its API field have no use any more. Removing them changes the approved cases UT-SCH-002 and UT-SCH-005, so the team has to decide.
 - The API still takes 12 colours in each list (UT-SCH-002); only the form stops at five in all, and ads use the first five.
 - Edited existing tests, allowed by the user (2026-12-30, for P5 to P8): two migration tests assumed that the schema stops at 0053. No expected result changed.
@@ -107,7 +106,7 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
   95 of 100 ads took less than 11.8 s. The AI read 182 facts correctly, missed 2 and got 19 wrong (11 of them offer words). By hand: `make evaluate ARGS=--real`.
 - On the 50 briefs the plain rules read 128 facts correctly, miss 55 and get 8 wrong. Wrong ones: "cover" of a phone, laptop or video is taken for the banner
   format, "for the family at home" for family buyers, "new mums" for a new product. No task owns better rules; a person sees every value before it is saved.
-- P5-11 draws with the archetypes, P6-10 adds the rules, the fixes and the rating sheet.
+- P6-10 adds the rules, the fixes and the rating sheet.
 - Today's copy step does not use the goal, the buyers or the offer words of a brief. The planner does; it takes the place of that step with P5-15.
 
 ## P5-10 Planner (done 2026-12-31)
@@ -121,9 +120,20 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
 - Edited existing tests, allowed by the user (2026-12-31): test_tenancy.py lists the new table and repository, test_evaluate.py the new step. No expected result
   changed for what was there. Both go into the text of PR #203 with the push of P5.
 
+## P5-11 Archetypes and compositor (done 2026-12-31)
+- Measured with Gemini and Groq on the 50 briefs, all three variants drawn: 48 of 50 plans valid at first or after one repair (96%), no ad failed, 95 of 100 took less than
+  6.3 s (longest 7.9 s). Drawing three variants takes about 0.3 s on this computer.
+- Before a page makes designed ads (owner: P5-15): the checks and the bad-word filter have to read `badge` and `contact` (`verify_ad` does not), the API's `AdLayout` and the
+  editor need both pieces, and `/render/spec` has to list the arrangements (test_render_spec.py expects exactly one, so that edit needs the user's yes).
+- `variant_scene` takes the number of texts from the plan's group. An own audience with its own reading level needs that level in the plan. Owner: P5-15.
+- A square photo loses its top or bottom in wide photo slots ("Hero product" on Instagram: 76 x 40%), and the product can be cut. A cutout is shown whole (P5-16); for
+  normal photos version 2 of the playbook needs higher slots. Owner: P8-15, point 4.
+- A slot without content stays empty, and a short headline leaves room under it. Moving pieces up would need rules for each arrangement. Owner: P8-15 (rating), if people mind.
+- A person has to look at the 33 new pictures (P8-15, point 1); the agent approved them by eye.
+
 ## P5-05 Palette engine (done 2026-12-29)
 - The red of Victory Day becomes light, almost pink, on its green, because red and green are equally dark. Other colours need playbook version 2 (P8-15, point 4).
-- The engine makes sure of colours only. A background picture or photo behind the words is P5-11 (scrim) and P6-02 (sampled pixels).
+- The engine makes sure of colours only. Behind the words of a designed ad a scrim does the rest (P5-11); P6-02 checks the sampled pixels.
 
 ## P0-06 Memory check (done locally 2026-12-16)
 - API image (backend/Dockerfile) with --memory=512m --memory-swap=512m, Postgres 19, STORAGE_BACKEND=database,

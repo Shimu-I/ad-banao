@@ -118,6 +118,21 @@ The tests are in backend/tests/unit/test_evaluate.py, which is in the baseline u
 | UT-EVAL-005 | Times and targets | P5 | 95th percentile; targets with a real AI, the stand-in and no number | a measured time; met or not met; "cannot say" for the other two | P1 |
 | UT-EVAL-006 | A whole run | P5 | all briefs with the stand-in; a broken photo; a stopped run; a real run without keys | every ad drawn; exit 1; results so far are kept; exit 2 and no report | P1 |
 
+## To approve: P5-11
+
+The tests are in backend/tests/unit/test_designed_ads.py, which is in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-RND-022 | Golden pictures of the arrangements | P5 | draw 8 arrangements in 4 sizes, and a Bangla ad with a cutout on a picture | mean abs diff vs goldens < 1.5 | P1 |
+| UT-RND-023 | Words stay in their slots | P5 | English and Bangla words in the 32 layouts; a price of 8 digits; centred layouts; high Bangla marks; empty pieces | inside the slot, whole, nothing overlaps; the price is never shortened; in the middle; below the slot's top; not drawn | P1 |
+| UT-RND-024 | Scrim | P5 | dark, grey and striped pictures behind the words; plain and light ones; panel off; a colour of the seller's | contrast of 4.5 or more beside the letters; none where it is readable or switched off; the photo is not covered | P1 |
+| UT-RND-025 | Shadow | P5 | a photo that stands free; one at the edge of the ad | darker right under it; nothing | P1 |
+| UT-RND-026 | Cutout | P5 | a product with a clear background; the same format without clear parts | whole, clear parts stay clear, soft edge of 1 to 4 pixels, shadow under it, bytes unchanged; a normal photo | P1 |
+| UT-RND-027 | Changes and damaged pictures | P5 | move, hide and recolour pieces, add a text; damaged photo, logo and background; draw twice; preview | as asked, inside the picture; three warnings and an ad; same bytes; 600 px | P1 |
+| UT-RND-028 | From a stored scene to the picture | P5 | three variants of a plan as JSON, in both languages; unknown arrangement, fonts or version | three different pictures in the right size; SceneError | P1 |
+| UT-PLAN-011 | What a variant shows | P5 | each goal with each reading level; brand with number, with page only, with neither | needed pieces always, optional ones in the goal's order up to the limit; number, page, nothing | P1 |
+
 ## To approve: P5-10
 
 The tests are in backend/tests/unit/test_planner.py and backend/tests/integration/test_design_specs.py, which are in the baseline until the rows are approved.

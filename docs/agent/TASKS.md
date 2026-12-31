@@ -118,7 +118,7 @@ new numbers: end of P5.md.
 | P5-08 | done | P3-09 | AI router: calls per provider and day in the database | budget survives restart test |
 | P5-09 | done | P5-07 | Evaluation harness, first part: 50 briefs and the script that measures validity and latency | harness runs with fakes in the gate |
 | P5-10 | done | P2-11,P5-02,P5-05,P5-07,P5-09 | Planner: one structured call -> DesignSpec; repair; rules fallback | 50-brief harness valid >= 95% |
-| P5-11 | todo | P4-06,P5-03,P5-04,P5-05 | Layout archetypes (8 per size), auto-fit, scrim, shadow, feather | golden images |
+| P5-11 | done | P4-06,P5-03,P5-04,P5-05 | Layout archetypes (8 per size), auto-fit, scrim, shadow, feather | golden images |
 | P5-12 | todo | P5-03,P5-10 | Post text per platform from spec; one price formatter | tests |
 | P5-13 | todo | P2-08,P5-05,P5-10,P5-11 | Background service: library-first, FLUX job, procedural fallback | service tests |
 | P5-14 | todo | P5-08,P5-13 | Nightly background-library fill job with tags | job test |

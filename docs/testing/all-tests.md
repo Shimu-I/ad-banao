@@ -502,6 +502,48 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_designed_ads.py`
+
+**What it checks:** Ads drawn in the playbook's arrangements: golden pictures, words in their slots, the scrim, shadows and cutouts, and the way from a plan to the picture.
+
+**Tests:** 24 test functions. **Case IDs:** none yet (proposed: UT-RND-022..028, UT-PLAN-011).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_designed_ads.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_designed_ads.py::test_every_arrangement_matches_its_golden" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_every_arrangement_matches_its_golden`: Every arrangement matches its golden
+- `test_a_bangla_ad_with_a_cutout_on_a_picture_matches_its_golden`: A bangla ad with a cutout on a picture matches its golden
+- `test_the_words_stay_in_their_slots_and_are_whole`: The words stay in their slots and are whole
+- `test_a_long_price_gets_smaller_and_is_never_shortened`: A long price gets smaller and is never shortened
+- `test_the_high_marks_of_a_bangla_line_stay_below_the_piece_above`: The high marks of a bangla line stay below the piece above
+- `test_centred_arrangements_centre_their_words`: Centred arrangements centre their words
+- `test_pieces_without_words_or_that_the_goal_leaves_out_are_not_drawn`: Pieces without words or that the goal leaves out are not drawn
+- `test_words_on_a_picture_that_is_too_close_get_a_scrim`: Words on a picture that is too close get a scrim
+- `test_a_scrim_measures_the_place_and_not_the_average`: A scrim measures the place and not the average
+- `test_there_is_no_scrim_where_the_words_can_be_read`: There is no scrim where the words can be read
+- `test_the_seller_can_turn_the_scrim_off_and_a_colour_of_their_own_gets_one`: The seller can turn the scrim off and a colour of their own gets one
+- `test_a_scrim_never_covers_the_product`: A scrim never covers the product
+- `test_a_free_standing_photo_has_a_shadow_under_it_and_one_at_the_edge_has_none`: A free standing photo has a shadow under it and one at the edge has none
+- `test_a_cutout_is_shown_whole_with_a_soft_edge_and_a_shadow_where_it_stands`: A cutout is shown whole with a soft edge and a shadow where it stands
+- `test_a_clear_format_without_clear_parts_is_a_normal_photo`: A clear format without clear parts is a normal photo
+- `test_the_sellers_own_placement_works_on_an_arrangement`: The sellers own placement works on an arrangement
+- `test_damaged_pictures_are_named_and_the_ad_is_drawn`: Damaged pictures are named and the ad is drawn
+- `test_the_same_scene_gives_the_same_bytes_and_a_preview_is_smaller`: The same scene gives the same bytes and a preview is smaller
+- `test_each_variant_of_a_plan_is_drawn_from_plain_data`: Each variant of a plan is drawn from plain data
+- `test_a_design_nobody_knows_is_a_clear_error`: A design nobody knows is a clear error
+- `test_a_variant_becomes_a_scene_with_its_words_and_choices`: A variant becomes a scene with its words and choices
+- `test_a_reader_never_gets_more_texts_than_the_reading_level_allows`: A reader never gets more texts than the reading level allows
+- `test_optional_pieces_go_in_the_order_of_the_goal_and_empty_ones_take_no_place`: Optional pieces go in the order of the goal and empty ones take no place
+- `test_without_a_number_the_page_is_the_contact_and_without_both_there_is_none`: Without a number the page is the contact and without both there is none
+
+</details>
+
 #### `backend/tests/unit/test_evaluate.py`
 
 **What it checks:** The 50 briefs and `scripts/evaluate.py`: every brief fits the form, what counts as a valid reply, times and targets, and a whole run with a stand-in AI.
@@ -1392,9 +1434,9 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 #### `backend/tests/unit/test_render_cases.py`
 
-**What it checks:** The UT-RND catalogue cases: long headlines fit or shorten, layouts are clamped, a hidden price is not drawn.
+**What it checks:** The UT-RND catalogue cases: long headlines fit or shorten, layouts are clamped, a hidden price is not drawn, a word wider than its box is broken.
 
-**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** UT-RND-001, UT-RND-002, UT-RND-003.
+**Tests:** 4 test functions, 5 runs with parameters. **Case IDs:** UT-RND-001, UT-RND-002, UT-RND-003, REG-043.
 
 **Run it by hand:**
 
@@ -1408,6 +1450,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_a_long_headline_fits_its_box_or_is_shortened_at_the_size_floor`: A long headline fits its box or is shortened at the size floor (UT-RND-001)
 - `test_the_layout_is_clamped_and_bad_values_ignored`: The layout is clamped and bad values ignored (UT-RND-002)
 - `test_a_hidden_price_is_not_drawn`: A hidden price is not drawn (UT-RND-003)
+- `test_a_word_wider_than_its_box_gets_smaller_and_is_then_broken`: A word wider than its box gets smaller and is then broken (2 cases; REG-043)
 
 </details>
 

@@ -74,7 +74,7 @@ settings. Decision record: [ADR 0021](adr/0021-ai-router-with-daily-budgets-and-
 ## Playbook
 
 `app/ai/playbook/v1.json` is the marketing and design knowledge the planner chooses from: segments of buyers, goals with button texts in English and
-Bangla, looks, occasions, font pairs, colour and copy rules, safe zones, and 8 arrangements with a layout for every ad size. No ad is drawn from it yet (P5-11).
+Bangla, looks, occasions, font pairs, colour and copy rules, safe zones, and 8 arrangements with a layout for every ad size.
 Decision record: [ADR 0044](adr/0044-playbook-as-versioned-data.md).
 
 - `model.py` says what the file must contain and `loader.py` reads it; a mistake stops the start of the app and names the entry.
@@ -110,11 +110,21 @@ background and the reasons. It is stored in `design_specs`. No page uses it yet 
 - **Never asked of the AI:** colours, the discount on the badge, the translation of the button.
 - `make evaluate ARGS="--real --ask plan"` measures it ([Evaluation](08-testing.md#evaluation)).
 
+## Designed ads
+
+`variant_scene` in `app/ai/planner/scene.py` turns a planned variant into a stored scene, and `app/rendering/compositor.py` draws it in its arrangement. No page makes
+such ads yet (P5-15). Decision record: [ADR 0050](adr/0050-designed-ads-have-their-own-compositor.md).
+
+- **Pieces:** those the goal needs, then its optional ones until the reading level's limit. A piece without content is left out.
+- **Text:** smaller first, down to 55%, then broken or cut. The price only gets smaller.
+- **Scrim:** a soft patch behind words whose backdrop leaves less contrast than 4.5 to 1, measured on the pixels.
+- **Product:** a photo with a clear background is shown whole, with a soft edge and a shadow; other photos are cropped to their box.
+
 ## Palette engine
 
 `app/domain/palette.py` makes the colours of an ad from 1 to 5 swatches and, if there is one, an occasion: background, surface, text, accent and the words on the
 accent. Plain code, no AI. Whatever the swatches, text has a contrast of at least 4.5 to 1 and the accent 3 to 1 (WCAG); a colour that is too close only gets
-lighter or darker. Decision record: [ADR 0045](adr/0045-palettes-in-oklch.md). The planner uses it; no ad is drawn with it yet (P5-11).
+lighter or darker. Decision record: [ADR 0045](adr/0045-palettes-in-oklch.md). The planner uses it, and designed ads are drawn with it.
 
 ## Photo check (vision)
 

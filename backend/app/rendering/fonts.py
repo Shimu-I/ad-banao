@@ -95,6 +95,10 @@ class TextFont:
         """The width of the text in pixels."""
         return sum(font.getlength(part) for part, font in self.runs(text))
 
+    def rise(self, text: str) -> float:
+        """How far the text really reaches above the line it stands on; Bangla marks can go beyond the ascent."""
+        return max((-font.getbbox(part, anchor="ls")[1] for part, font in self.runs(text)), default=0)
+
     def draw(self, canvas: ImageDraw.ImageDraw, start: tuple[float, float], text: str, fill: str) -> None:
         """Draw the text with its left end at start, whose second number is the line the letters stand on."""
         x, baseline = start
@@ -108,8 +112,13 @@ class TextFont:
 
     def draw_centred(self, canvas: ImageDraw.ImageDraw, start: tuple[float, float], text: str, fill: str) -> None:
         """Draw the text from start to the right, with the middle of its line at start's height."""
+        self.draw(canvas, (start[0], start[1] + self.below_middle), text, fill)
+
+    @property
+    def below_middle(self) -> float:
+        """How far under the middle of a line its letters stand."""
         ascent, descent = self.latin.getmetrics()
-        self.draw(canvas, (start[0], start[1] + (ascent - descent) / 2), text, fill)
+        return (ascent - descent) / 2
 
 
 @lru_cache(maxsize=64)

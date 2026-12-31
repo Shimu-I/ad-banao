@@ -264,7 +264,7 @@ template and compares it with `backend/tests/goldens/render/` (mean absolute dif
 changed picture fails and leaves a candidate and a diff in `reports/goldens/`. Approval step: `make goldens-review`
 (side-by-side page `reports/goldens/review.html`), then `make goldens-approve REASON="..."`, which copies the
 candidates and adds a row (date, approver, pictures, scores, reason) to `backend/tests/goldens/APPROVALS.md`. Never
-copy a golden by hand.
+copy a golden by hand. `test_designed_ads.py` does the same for the 8 arrangements of the playbook in every size.
 
 **Version numbers.** Ad versions and check runs keep `RENDERER_VERSION` and `RULESET_VERSION`.
 `backend/tests/unit/test_version_numbers.py` fails when the golden pictures, the layout tables or the decisions of the
@@ -279,11 +279,12 @@ killed; results in `reports/mutation/` (`summary.json`, `survivors.txt`; `mutmut
 ## Evaluation
 
 `scripts/evaluate.py` sends the 50 briefs of `backend/tests/evaluation/briefs.jsonl` through the app's own code: the plain rules and an AI read the
-seller's words, an AI writes the texts, an AI plans three variants, the ad is drawn. The archetypes join with P5-11, the checks and their fixes with P6-10.
+seller's words, an AI writes the texts, an AI plans three variants, and all three are drawn in their arrangements. The checks and their
+fixes join with P6-10.
 
 | Command | What it does |
 | --- | --- |
-| `make evaluate` | a stand-in AI, no network, about 6 seconds; shows that every step runs. `make verify` runs it as a test |
+| `make evaluate` | a stand-in AI, no network, about 20 seconds; shows that every step runs. `make verify` runs it as a test |
 | `make evaluate ARGS=--real` | the AI services with a key in `.env`, by hand; 5 seconds between briefs. `--limit 5` takes only the first five, `--ask plan` only that AI step |
 
 It writes `reports/evaluation/summary.md` and `results.json`. How to read them:

@@ -10,24 +10,23 @@ and named in the result's warnings. Any other fault is raised.
 
 import io
 import logging
-import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import cast
 
 from PIL import Image, ImageDraw, ImageFilter, ImageOps, features
 
+from app.rendering import fitting
 from app.rendering.fonts import TextFont, text_font
 from app.rendering.layout import ExtraText, Overrides, apply_layout
 from app.rendering.result import RenderResult, RenderWarning, WarningCode
 from app.rendering.scene import FONT_PCT, LAYOUTS, SIZES, TEMPLATES, AdScene
 
 SCALE = 2
+MIN_SHRINK = fitting.MIN_SHRINK
 PREVIEW_MAX_SIDE = 600  # pixels: sharp enough to edit on, and a tenth of the bytes of the finished picture
-MIN_SHRINK = 0.55
 _PROBE_SIDE = 64  # pixels: large enough to decode the whole file, small enough to be quick
 _FULL_WIDTH = 100  # percent: a photo this wide leaves no room beside it for the panel
-_JOINERS = ("\u09cd", "\u200d")  # Bangla: the letter after one of these is part of the same shape
 _MESSAGES = {
     WarningCode.BACKGROUND_UNREADABLE: "The background could not be read, so the plain colour is shown.",
     WarningCode.PHOTO_UNREADABLE: "The product photo could not be read, so a drawing is shown in its place.",
@@ -45,53 +44,11 @@ def shapes_complex_text() -> bool:
     return bool(features.check("raqm"))
 
 
-def _lines(text: str, font: TextFont, width: float) -> list[str]:
-    lines: list[str] = []
-    line = ""
-    for word in text.split():
-        trial = f"{line} {word}".strip()
-        if font.getlength(trial) <= width or not line:
-            line = trial
-        else:
-            lines.append(line)
-            line = word
-    if line:
-        lines.append(line)
-    return lines
-
-
-def _without_last_letter(text: str) -> str:
-    """The text without its last letter; in Bangla a letter goes with its vowel signs and the letters joined to it."""
-    start = len(text) - 1
-    while start > 0 and (_belongs_to_the_letter_before(text[start]) or text[start - 1] in _JOINERS):
-        start -= 1
-    return text[: max(start, 0)]
-
-
-def _belongs_to_the_letter_before(char: str) -> bool:
-    return char in _JOINERS or unicodedata.category(char).startswith("M")
-
-
 def _fit(
     text: str, px: int, weight: int, width: float, height: float, leading: float
 ) -> tuple[TextFont, list[str], float]:
-    """The biggest size, down to a floor, at which the wrapped text fits the box."""
-    size = float(px)
-    while True:
-        font = text_font(round(size), weight)
-        lines = _lines(text, font, width)
-        line_h = round(size) * leading
-        if len(lines) * line_h <= height or size <= px * MIN_SHRINK:
-            break
-        size *= 0.94
-    max_lines = max(int(height // line_h), 1)
-    if len(lines) > max_lines:
-        lines = lines[:max_lines]
-        last = lines[-1]
-        while last and font.getlength(last + "...") > width:
-            last = _without_last_letter(last).rstrip()
-        lines[-1] = last + "..."
-    return font, lines, line_h
+    """fitting.fit() with plain values."""
+    return fitting.fit(text, fitting.TextStyle(px, weight, leading), width, height)
 
 
 def _focus_offset(img: Image.Image, excess: int, horizontal: bool) -> int:
@@ -190,7 +147,7 @@ def render(scene: AdScene, max_side: int | None = None) -> RenderResult:
 
     Several pictures at once can use up a small server's memory: the caller decides how many run (see AdService).
     """
-    page = _Page.start(scene)
+    page = Page.start(scene)
     page.draw_background()
     page.draw_photo()
     page.draw_logo()
@@ -207,8 +164,11 @@ def render_ad(scene: AdScene) -> bytes:
 
 
 @dataclass
-class _Page:
-    """One ad while it is drawn: the big canvas, where each piece goes, and what went wrong so far."""
+class Page:
+    """One ad while it is drawn: the big canvas, where each piece goes, and what went wrong so far.
+
+    app.rendering.compositor draws the arrangements of the playbook on the same page.
+    """
 
     scene: AdScene
     image: Image.Image
@@ -219,7 +179,8 @@ class _Page:
     warnings: list[RenderWarning]
 
     @classmethod
-    def start(cls, scene: AdScene) -> "_Page":
+    def start(cls, scene: AdScene) -> "Page":
+        """An empty page in the template's colour, with the seller's changes to the standard places."""
         width, height, _ = SIZES[scene.size]
         layout, font_pct, changes = apply_layout(LAYOUTS[scene.size], FONT_PCT[scene.size], scene.layout)
         plain = changes.bg_color or TEMPLATES[scene.template][0]
@@ -230,19 +191,24 @@ class _Page:
 
     @property
     def width(self) -> int:
+        """The width of the canvas in pixels."""
         return self.image.width
 
     @property
     def height(self) -> int:
+        """The height of the canvas in pixels."""
         return self.image.height
 
     def shown(self, piece: str) -> bool:
+        """Whether the piece is drawn at all."""
         return piece not in self.changes.hidden
 
     def font_size(self, piece: str) -> int:
+        """The wanted size of its words in pixels."""
         return round(self.font_pct[piece] / 100 * self.width)
 
     def position(self, piece: str) -> tuple[int, int]:
+        """Its top left corner."""
         left, top = self.layout[piece][:2]
         return round(left / 100 * self.width), round(top / 100 * self.height)
 
@@ -270,15 +236,20 @@ class _Page:
             return None
 
     def draw_background(self) -> None:
+        """The scene's own background, with a panel for the words unless the seller wants none."""
+        if self.paste_background() and self.changes.panel:
+            self.draw_panel()
+
+    def paste_background(self) -> bool:
+        """Put the scene's own background on the canvas; False when there is none that can be read."""
         data = self.scene.background
         if not data:
-            return
+            return False
         picture = self.readable(WarningCode.BACKGROUND_UNREADABLE, lambda: _cover(data, self.width, self.height))
         if picture is None:
-            return
+            return False
         self.image.paste(picture, (0, 0))
-        if self.changes.panel:
-            self.draw_panel()
+        return True
 
     def draw_panel(self) -> None:
         """A soft panel of the ad's colour behind the words, so they stay readable on any picture."""
@@ -295,23 +266,27 @@ class _Page:
         self.image.paste(panel, (left, top), panel)
 
     def draw_photo(self) -> None:
+        """The product photo, cropped to its box."""
         if not self.shown("photo"):
             return
-        data = self.scene.photo
         left, top, width, height = self.photo_box()
+        self.image.paste(self.photo_or_stand_in(width, height), (left, top))
+
+    def photo_or_stand_in(self, width: int, height: int) -> Image.Image:
+        """The photo made ready for a box, or the drawn stand-in when there is none that can be read."""
+        data = self.scene.photo
         picture = None
         if data:
-            picture = self.readable(
-                WarningCode.PHOTO_UNREADABLE, lambda: _cover(data, width, height, self.changes.photo_focus)
-            )
-        self.image.paste(picture or _placeholder(width, height), (left, top))
+            picture = self.readable(WarningCode.PHOTO_UNREADABLE, lambda: self.displayed_photo(data, width, height))
+        return picture or _placeholder(width, height)
+
+    def displayed_photo(self, data: bytes, width: int, height: int) -> Image.Image:
+        """The copy of the photo that is shown: cropped to the box."""
+        return _cover(data, width, height, self.changes.photo_focus)
 
     def draw_logo(self) -> None:
         """The brand's own logo; nothing is drawn when the brand has none."""
-        data = self.scene.logo
-        if not data or not self.shown("logo"):
-            return
-        mark = self.readable(WarningCode.LOGO_UNREADABLE, lambda: _logo(data))
+        mark = self.read_logo()
         if mark is None:
             return
         ratio = min(max(round(self.font_size("logo") * 2.6), 8) / mark.height, self.width * 0.3 / mark.width)
@@ -319,9 +294,17 @@ class _Page:
         mark = mark.resize(size, Image.Resampling.LANCZOS)
         self.image.paste(mark, self.position("logo"), mark)
 
+    def read_logo(self) -> Image.Image | None:
+        """The logo in its own size; None when it is hidden, missing or cannot be read."""
+        data = self.scene.logo
+        if not data or not self.shown("logo"):
+            return None
+        return self.readable(WarningCode.LOGO_UNREADABLE, lambda: _logo(data))
+
     # --- words ---------------------------------------------------------------------------------------------------
 
     def draw_headline_and_tagline(self) -> None:
+        """Both texts, each with the room down to the next piece."""
         price_top = self.position("price")[1]
         gap, floor = self.height * 0.02, self.height * 0.95
         below_headline = self.position("tagline")[1] if self.shown("tagline") else floor
@@ -331,6 +314,7 @@ class _Page:
         self.draw_block("tagline", 400, 1.3, price_top - gap if price_is_below else floor)
 
     def draw_block(self, piece: str, weight: int, leading: float, bottom: float) -> None:
+        """Wrapped words from the place of the piece down to a lower edge."""
         if not self.shown(piece):
             return
         left, top = self.position(piece)
@@ -371,6 +355,7 @@ class _Page:
         return box
 
     def draw_button(self, price: Box | None) -> None:
+        """The button; it moves under the price where the two would touch."""
         if not self.shown("button"):
             return
         paper, _, accent = TEMPLATES[self.scene.template]

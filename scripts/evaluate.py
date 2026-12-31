@@ -12,7 +12,7 @@ Each brief goes through five steps, all with the app's own code:
     draft     an AI reads the same words
     copy      an AI writes the ad's texts, which are checked against the facts (how the app makes ads until P5-15)
     plan      an AI plans three variants with their texts and choices, which are checked too
-    render    the ad is drawn, with the texts of the plan's first variant, or those of the copy without a plan
+    render    the three variants of the plan are drawn, each in its arrangement; without a plan, one ad with the copy
 
 Writes reports/evaluation/summary.md (rates and times) and results.json (every brief). An AI step ends as `first` (the
 first reply was valid), `repaired` (the second reply of the same service), `later` (more replies, or another service
@@ -49,6 +49,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from app.ai.briefs import read_words
 from app.ai.planner.inputs import Buyers, PlanInput
 from app.ai.planner.plan import make_plan
+from app.ai.planner.scene import variant_scene
+from app.ai.planner.spec import DesignSpec
 from app.ai.router import AiRouter, AiTask, CallsInMemory
 from app.ai.schemas import CopyReply
 from app.ai.setup import daily_budgets
@@ -71,7 +73,7 @@ SECONDS_TARGET = 20.0  # the exit gate of P5: 95 of 100 ads are made faster than
 PAUSE = 5.0  # seconds between briefs in a real run: the free plans also limit the calls per minute
 PHOTO_KEY = "photo"
 AI_STEPS = ("draft", "copy", "plan")
-WRITERS = ("copy", "plan")  # the last one that ran writes the texts of the picture
+WRITERS = ("copy", "plan")  # the last one that ran decides what is drawn
 OUTCOMES = ("first", "repaired", "later", "basic", "no_reply")
 VALID = ("first", "repaired")
 NO_KEY = 2
@@ -324,29 +326,50 @@ def make_design(case: Case, services: Services) -> StepResult:
 
 
 def draw(case: Case, texts: dict[str, str], template: str) -> StepResult:
-    """The ad with these texts, in the brief's format."""
-    size = case.brief["size"]
+    """The ad with these texts and the one arrangement of today's create page, in the brief's format."""
+    return _drawn(
+        case,
+        lambda: [
+            build_scene(
+                case.product,
+                case.brand,
+                size=case.brief["size"],
+                template=template,
+                background=None,
+                language=case.brief["language"],
+                texts=texts,
+                copy_source=CopySource.MIXED,
+            )
+        ],
+    )
+
+
+def draw_plan(case: Case, design: dict[str, Any]) -> StepResult:
+    """The three variants of a plan, each in its own arrangement."""
+    plan = DesignSpec.model_validate(design)
+    return _drawn(
+        case,
+        lambda: [
+            variant_scene(plan, number, case.product, case.brand, copy_source=CopySource.MIXED)
+            for number in range(len(plan.variants))
+        ],
+    )
+
+
+def _drawn(case: Case, scenes: Callable[[], list[dict[str, Any]]]) -> StepResult:
+    """Draw the scenes and look at the size of each picture."""
     photo = product_photo()
     if not can_read_photo(photo):  # the renderer would draw a placeholder
         return StepResult("render", "failed", problem="the photo cannot be read")
+    wanted, problems = SIZES[case.brief["size"]][:2], []
     try:
-        scene = build_scene(
-            case.product,
-            case.brand,
-            size=size,
-            template=template,
-            background=None,
-            language=case.brief["language"],
-            texts=texts,
-            copy_source=CopySource.MIXED,
-        )
-        with Image.open(io.BytesIO(render_scene(scene, _OnePhoto(photo)))) as picture:
-            drawn = picture.size
+        for scene in scenes():
+            with Image.open(io.BytesIO(render_scene(scene, _OnePhoto(photo)))) as picture:
+                if picture.size != wanted:
+                    problems.append(f"the picture is {picture.size}, not {wanted}")
     except SceneError as exc:
-        return StepResult("render", "failed", problem=str(exc))
-    wanted = SIZES[size][:2]
-    problem = "" if drawn == wanted else f"the picture is {drawn}, not {wanted}"
-    return StepResult("render", "failed" if problem else "ok", problem=problem)
+        problems.append(str(exc))
+    return StepResult("render", "failed" if problems else "ok", problem="; ".join(problems))
 
 
 @lru_cache(maxsize=1)
@@ -402,8 +425,11 @@ def run_case(case: Case, services: Services, template: str, asked: Sequence[str]
     steps = [_timed(lambda: read_by_rules(case))]
     for name in (name for name in AI_STEPS if name in asked):
         steps.append(_timed(partial(ai_steps[name], case, services)))
-    if steps[-1].name in WRITERS:
-        steps.append(_timed(partial(draw, case, steps[-1].found, template)))
+    last = steps[-1]
+    if last.design is not None:
+        steps.append(_timed(partial(draw_plan, case, last.design)))
+    elif last.name in WRITERS:
+        steps.append(_timed(partial(draw, case, last.found, template)))
     return CaseResult(case.id, steps)
 
 

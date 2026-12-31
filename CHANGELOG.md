@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P5-11)
+- Ads can be drawn in the eight arrangements of the playbook, in every size, with the colours and fonts of a plan, a badge and the seller's contact. A soft patch keeps words readable on a picture, a product with a clear background stands whole on the ad, and products get a shadow. No page makes such ads yet; ads made today look as before.
+
+### Fixed (P5-11)
+- A word that is wider than its place on the ad, such as a long web address, gets smaller and then goes on in the next line. It ran over the edge.
+
 ### Added (P5-10)
 - The app can plan three ads for a brief: texts in English and Bangla, layout, colours, fonts, background and the reasons, all from the product's facts, the brand and the playbook. Without an AI, plain rules plan them. No page shows the plans yet. They are part of the backup.
 
