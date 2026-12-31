@@ -1402,6 +1402,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/products/{product_id}/cutout": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Product Cutout
+     * @description The product's photo without its background.
+     */
+    get: operations["get_product_cutout"];
+    put?: never;
+    /**
+     * Upload Product Cutout
+     * @description Remove the background of the product's photo. Only the clear parts of the upload count, not its colours.
+     */
+    post: operations["upload_product_cutout"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/products/{product_id}/generate-copy": {
     parameters: {
       query?: never;
@@ -1840,6 +1864,11 @@ export interface components {
       background?: string | null;
       /** Cta */
       cta?: string | null;
+      /**
+       * Cutout
+       * @default false
+       */
+      cutout: boolean;
       /** Description */
       description?: string | null;
       /** Headline */
@@ -1924,6 +1953,8 @@ export interface components {
       background?: string | null;
       /** Cta */
       cta?: string | null;
+      /** Cutout */
+      cutout?: boolean | null;
       /** Description */
       description?: string | null;
       /** Headline */
@@ -1958,6 +1989,11 @@ export interface components {
       created_at: string;
       /** Cta */
       cta: string | null;
+      /**
+       * Cutout
+       * @default false
+       */
+      cutout: boolean;
       /** Description */
       description: string | null;
       design?: components["schemas"]["AdDesign"] | null;
@@ -2021,6 +2057,8 @@ export interface components {
       background?: string | null;
       /** Cta */
       cta?: string | null;
+      /** Cutout */
+      cutout?: boolean | null;
       /** Description */
       description?: string | null;
       /** Headline */
@@ -2460,6 +2498,16 @@ export interface components {
     Body_upload_brand_logo: {
       /** File */
       file: string;
+    };
+    /** Body_upload_product_cutout */
+    Body_upload_product_cutout: {
+      /** File */
+      file: string;
+      /**
+       * Photo Sha256
+       * @description `image_sha256` of the photo it was made from.
+       */
+      photo_sha256: string;
     };
     /** Body_upload_product_image */
     Body_upload_product_image: {
@@ -3454,6 +3502,8 @@ export interface components {
       currency: string;
       /** Description */
       description: string | null;
+      /** Has Cutout */
+      has_cutout: boolean;
       /** Id */
       id: number;
       /** Image Path */
@@ -7512,6 +7562,103 @@ export interface operations {
       };
     };
   };
+  get_product_cutout: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        product_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The photo without its background. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/png": string;
+        };
+      };
+      /** @description The file is in a bucket; the address works for 5 minutes. */
+      307: {
+        headers: {
+          /** @description The signed address. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  upload_product_cutout: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        product_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_upload_product_cutout"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProductRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   generate_product_copy: {
     parameters: {
       query?: never;
@@ -7606,7 +7753,10 @@ export interface operations {
   };
   get_product_photo: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Always send the bytes, never a link to the bucket. */
+        direct?: boolean;
+      };
       header?: never;
       path: {
         product_id: number;

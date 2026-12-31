@@ -10,6 +10,7 @@ and named in the result's warnings. Any other fault is raised.
 
 import io
 import logging
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import cast
@@ -17,6 +18,7 @@ from typing import cast
 from PIL import Image, ImageDraw, ImageFilter, ImageOps, features
 
 from app.rendering import fitting
+from app.rendering.cutout import cut_out
 from app.rendering.fonts import TextFont, text_font
 from app.rendering.layout import ExtraText, Overrides, apply_layout
 from app.rendering.result import RenderResult, RenderWarning, WarningCode
@@ -27,6 +29,9 @@ MIN_SHRINK = fitting.MIN_SHRINK
 PREVIEW_MAX_SIDE = 600  # pixels: sharp enough to edit on, and a tenth of the bytes of the finished picture
 _PROBE_SIDE = 64  # pixels: large enough to decode the whole file, small enough to be quick
 _FULL_WIDTH = 100  # percent: a photo this wide leaves no room beside it for the panel
+_AIR = 0.08  # of the photo's box: a cutout without a frame of its own keeps this far from the box's edges
+_SHADOW_WIDTH, _SHADOW_HEIGHT = 0.86, 0.024  # of the product's width, and of the picture's
+_SHADOW_STRENGTH = 110  # of 255
 _MESSAGES = {
     WarningCode.BACKGROUND_UNREADABLE: "The background could not be read, so the plain colour is shown.",
     WarningCode.PHOTO_UNREADABLE: "The product photo could not be read, so a drawing is shown in its place.",
@@ -266,22 +271,55 @@ class Page:
         self.image.paste(panel, (left, top), panel)
 
     def draw_photo(self) -> None:
-        """The product photo, cropped to its box."""
+        """The product photo, cropped to its box, or the product without its background standing in it."""
         if not self.shown("photo"):
             return
         left, top, width, height = self.photo_box()
-        self.image.paste(self.photo_or_stand_in(width, height), (left, top))
+        if self.scene.cutout:
+            air_x, air_y = round(width * _AIR), round(height * _AIR)
+            left, top, width, height = left + air_x, top + air_y, width - 2 * air_x, height - 2 * air_y
+        picture = self.photo_or_stand_in(max(width, 1), max(height, 1))
+        if picture.mode == "RGBA":
+            self.stand(picture, left, top)
+        else:
+            self.image.paste(picture, (left, top))
+
+    def stand(self, product: Image.Image, left: int, top: int) -> None:
+        """Paint a cutout with its shadow under it."""
+        if seen := product.getchannel("A").getbbox():
+            self.draw_shadow(left + seen[0], left + seen[2], top + seen[3])
+        self.image.paste(product, (left, top), product)
+
+    def draw_shadow(self, left: float, right: float, ground: float) -> None:
+        """A soft dark ellipse where the product touches the ground."""
+        half_width, half_height = (right - left) * _SHADOW_WIDTH / 2, self.width * _SHADOW_HEIGHT / 2
+        middle, blur = (left + right) / 2, half_height / 3
+        mask = Image.new("L", self.image.size)
+        ellipse = (middle - half_width, ground - half_height, middle + half_width, ground + half_height)
+        ImageDraw.Draw(mask).ellipse(ellipse, fill=_SHADOW_STRENGTH)
+        self.paste_soft("#000000", mask, ellipse, blur)
+
+    def paste_soft(self, colour: str, mask: Image.Image, box: Box, blur: float) -> None:
+        """Paint a colour through a mask with blurred edges; only the part around the box is worked on."""
+        reach = 3 * blur
+        left, top = max(math.floor(box[0] - reach), 0), max(math.floor(box[1] - reach), 0)
+        right, bottom = min(math.ceil(box[2] + reach), self.width), min(math.ceil(box[3] + reach), self.height)
+        if left < right and top < bottom:
+            soft = mask.crop((left, top, right, bottom)).filter(ImageFilter.GaussianBlur(blur))
+            self.image.paste(colour, (left, top, right, bottom), soft)
 
     def photo_or_stand_in(self, width: int, height: int) -> Image.Image:
         """The photo made ready for a box, or the drawn stand-in when there is none that can be read."""
-        data = self.scene.photo
+        data = self.scene.cutout or self.scene.photo
         picture = None
         if data:
             picture = self.readable(WarningCode.PHOTO_UNREADABLE, lambda: self.displayed_photo(data, width, height))
         return picture or _placeholder(width, height)
 
     def displayed_photo(self, data: bytes, width: int, height: int) -> Image.Image:
-        """The copy of the photo that is shown: cropped to the box."""
+        """The copy of the photo that is shown: cropped to the box, or whole when it has no background."""
+        if self.scene.cutout and (product := cut_out(data, width, height, self.changes.photo_focus)):
+            return product
         return _cover(data, width, height, self.changes.photo_focus)
 
     def draw_logo(self) -> None:

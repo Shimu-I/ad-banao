@@ -42,6 +42,16 @@ class CreatePage(Page):
         self.type("product-name", name)
         self.type("product-price", price)
 
+    def remove_background(self) -> None:
+        """Press "Remove background" and wait for the preview; the model and its runtime are loaded the first time."""
+        self.click("remove-background")
+        self.wait(90).until(lambda d: d.find_element(*tid("keep-cutout")).is_displayed())
+
+    def keep_cutout(self) -> None:
+        """Keep the picture without its background."""
+        self.click("keep-cutout")
+        self.wait(30).until(lambda d: d.find_element(*tid("undo-cutout")).is_displayed())
+
     def choose_language(self, language: str) -> None:
         """Pick the language of the ad: "en" or "bn" (under "More options")."""
         button = (By.CSS_SELECTOR, f'[data-lang="{language}"]')

@@ -27,12 +27,13 @@ from app.db.catalogue_values import SPEC_NAME_LENGTH
 from app.db.models import Ad, Audience, Brand, Brief, File, Product, User
 from app.domain import events
 from app.domain.ads import scene_text
-from app.domain.catalog import CopySource, Currency, Language, Role
+from app.domain.catalog import CopySource, Currency, FileKind, Language, Role
 from app.domain.events import DomainEvent
 from app.domain.images import ImageRejected, inspect_image
 from app.domain.naming import numbered_name
 from app.domain.normalize import price_pair_problem
 from app.domain.security import DUMMY_HASH, verify_password
+from app.rendering.cutout import is_cutout_of
 from app.repositories import (
     AccountDataRepository,
     AudienceRepository,
@@ -58,8 +59,8 @@ from app.storage import Storage
 FORMAT = "adbanao-backup"
 VERSION = 1
 JSON_NAME = "adbanao-backup.json"
-FILE_KEY = re.compile(r"^(avatars|brands|products|backgrounds|ads)/[0-9a-f]{64}\.(jpg|png|webp)$")
-SCENE_KEYS = ("photo_key", "logo_key", "background")
+FILE_KEY = re.compile(r"^(avatars|brands|products|cutouts|backgrounds|ads)/[0-9a-f]{64}\.(jpg|png|webp)$")
+SCENE_KEYS = ("photo_key", "cutout_key", "logo_key", "background")
 BRAND_PROFILE = (
     "vision",
     "style_text",
@@ -92,6 +93,7 @@ def _scene_files(scene: dict[str, Any] | None) -> list[str]:
 def file_keys(owned: OwnedRows) -> list[str]:
     """Every stored picture this account uses, once each."""
     keys = [owned.user.avatar_path, *(b.logo_path for b in owned.brands), *(p.image_path for p in owned.products)]
+    keys.extend(p.cutout_path for p in owned.products)
     for ad in owned.ads:
         keys.append(ad.rendered_image_path)
         keys.extend(_scene_files(ad.scene))
@@ -141,6 +143,7 @@ def backup_document(owned: OwnedRows) -> dict[str, Any]:
                 "key_features": p.key_features,
                 "image_key": p.image_path,
                 "image_sha256": p.image_sha256,
+                "cutout_key": p.cutout_path,
                 "is_archived": p.is_archived,
             }
             for p in owned.products
@@ -337,6 +340,23 @@ def _good_pictures(files: dict[str, bytes], storage: Storage) -> dict[str, Store
     return good
 
 
+def _without_forged_cutouts(
+    good: dict[str, StoredImage], doc: dict[str, Any], files: dict[str, bytes]
+) -> dict[str, StoredImage]:
+    """The good pictures without the cutouts that were not cut from the photo of their product.
+
+    A cutout never goes back to an ad on somebody's word: it shows the seller's product, unchanged (invariant 1).
+    """
+    real = set()
+    for item in [i for i in doc.get("products", []) if isinstance(i, dict)]:
+        photo, cutout = item.get("image_key"), item.get("cutout_key")
+        if not (isinstance(photo, str) and isinstance(cutout, str) and photo in good and cutout in good):
+            continue
+        if is_cutout_of(files[cutout], files[photo]):
+            real.add(cutout)
+    return {key: image for key, image in good.items() if image.kind != FileKind.CUTOUT or key in real}
+
+
 class _Pictures:
     """The backup's good pictures; one that is used becomes a file of the workspace."""
 
@@ -355,6 +375,15 @@ class _Pictures:
     def key(self, key: object) -> str | None:
         file = self.file(key)
         return file.storage_key if file else None
+
+
+def _add_photo(product: Product, item: dict[str, Any], pictures: _Pictures) -> None:
+    """Put the photo back on the product, and with it the one without its background."""
+    photo, cutout = pictures.file(item.get("image_key")), pictures.file(item.get("cutout_key"))
+    if photo is not None:
+        product.photo = photo
+        if cutout is not None:
+            product.cutout = cutout
 
 
 def _add_contents(
@@ -406,9 +435,7 @@ def _add_contents(
             is_archived=archived,
         )
         product.allow_claims(_strings(item.get("allowed_claims")), user_id)
-        photo = pictures.file(item.get("image_key"))
-        if photo is not None:
-            product.photo = photo
+        _add_photo(product, item, pictures)
         session.add(product)
         session.flush()
         product_map[item.get("id")] = product.id
@@ -422,7 +449,7 @@ def _add_contents(
         scene = item.get("scene") if isinstance(item.get("scene"), dict) else None
         if scene is not None:
             scene = dict(scene)
-            for name in ("photo_key", "logo_key", "background"):
+            for name in SCENE_KEYS:
                 value = scene.get(name)
                 if isinstance(value, str) and pictures.key(value.removeprefix("ai:")) is None:
                     scene[name] = None
@@ -557,7 +584,7 @@ class AccountDataService:
             ConflictError: Somebody took one of the names while the backup was being added.
         """
         doc, files = _read_zip(raw)
-        good = _good_pictures(files, self._storage)
+        good = _without_forged_cutouts(_good_pictures(files, self._storage), doc, files)
         with self._units() as uow:
             try:
                 workspace_id = scope(uow, user_id)

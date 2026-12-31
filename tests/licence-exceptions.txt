@@ -16,3 +16,4 @@ npm @isaacs/nonrecursive-glob-match | BlueOak-1.0.0 | Blue Oak Model License: pe
 npm minimatch | BlueOak-1.0.0 | Blue Oak Model License: permissive (OSI approved), dev only (ESLint, P4-01)
 npm caniuse-lite | CC-BY-4.0 | browser support data, attribution only; dev only, never shipped (eslint-plugin-react-hooks, P4-01)
 npm argparse | Python-2.0 | Python Software Foundation License 2.0: permissive, dev only (js-yaml, pulled in by openapi-typescript, P4-02)
+npm @rmbg/model-u2netp | | no licence field; it only holds u2netp.onnx, byte for byte the model of U-2-Net (SHA-256 309c8469...ddd8), which is Apache-2.0 (P5-16)

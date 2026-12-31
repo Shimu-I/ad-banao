@@ -43,6 +43,10 @@ def app_csp(index_html: Path | None, image_origin: str = "") -> str:
             not built.
         image_origin: Where signed picture addresses point to (the bucket); empty when the app serves every picture.
     """
-    hashes = inline_script_hashes(index_html.read_text(encoding="utf-8")) if index_html and index_html.is_file() else []
+    built = index_html is not None and index_html.is_file()
+    allowed = inline_script_hashes(index_html.read_text(encoding="utf-8")) if index_html and built else []
+    if index_html and any(index_html.parent.glob("assets/*.wasm")):
+        # Compiling WebAssembly, for removing a photo's background (P5-16). It does not allow eval() of scripts.
+        allowed.append("'wasm-unsafe-eval'")
     images = " ".join(filter(None, ("img-src 'self' data: blob:", image_origin)))
-    return "; ".join(("script-src " + " ".join(["'self'", *hashes]), images, *_COMMON))
+    return "; ".join(("script-src " + " ".join(["'self'", *allowed]), images, *_COMMON))

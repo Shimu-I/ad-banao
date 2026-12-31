@@ -41,10 +41,12 @@ from app.domain.ads import (
     TEXT_FIELDS,
     SceneError,
     build_scene,
+    cutout_of,
     edited_scene,
     rewritten_scene,
     scene_size,
     scene_text,
+    with_cutout,
     with_texts,
 )
 from app.domain.catalog import AdSize, CopySource, FileKind, Language, Template
@@ -91,6 +93,7 @@ from app.verification.ads import Outcome, overall, verify_ad
 
 NOT_CHECKED = ["Reading the words back out of the finished picture (OCR) is not built yet."]
 NO_SCENE = "This ad has no saved design and cannot be edited"
+NO_CUTOUT = "The background of this photo was not removed yet."
 CHANGED_MEANWHILE = "This ad was changed while it was being drawn. Reload it and try again."
 
 
@@ -213,6 +216,8 @@ class AdService:
                     details={"issues": [asdict(i) for i in issues if i.blocks in ("generation", "rendering")]},
                 )
             _check_choices(command.size, command.template, command.background)
+            if command.cutout and not product.has_cutout:
+                raise ValidationFailedError(NO_CUTOUT)
             reject_bad_words("ad text", *given.values())
             facts = facts_from_product(product, product.brand)
             blank = build_scene(
@@ -224,6 +229,7 @@ class AdService:
                 language=command.language,
                 texts=dict.fromkeys(TEXT_FIELDS, ""),
                 copy_source=CopySource.YOU,
+                cutout=command.cutout,
             )
             product_name = product.name
         texts, source = dict(given), str(CopySource.YOU)
@@ -251,7 +257,7 @@ class AdService:
             snapshot = _snapshot(ad)
             if not changes:
                 return ad_read(ad)
-            scene = edited_scene(snapshot.scene, changes, logo_key=ad.product.brand.logo_path)
+            scene = _edited(snapshot.scene, changes, ad.product)
         if command.post is not None:
             reject_bad_words("post text", command.post.texts, command.post.info)
         _check_choices(scene["size"], scene["template"], scene.get("background"))
@@ -264,7 +270,7 @@ class AdService:
         changes.pop("ad_id")
         with self._units() as uow:
             ad = _owned_ad(uow, scope(uow, user_id), command.ad_id)
-            scene = edited_scene(_snapshot(ad).scene, changes, logo_key=ad.product.brand.logo_path)
+            scene = _edited(_snapshot(ad).scene, changes, ad.product)
         try:
             with self._drawing_turn:
                 return Picture(preview_scene(scene, self._storage), "image/png")
@@ -322,10 +328,11 @@ class AdService:
             ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             if ad.scene is None:
                 raise ConflictError("This ad has no saved design and cannot be checked")
-            expected, photo_key = ad.current_version_id, ad.scene.get("photo_key")
-        photo = self._storage.get(photo_key) if photo_key else None
+            expected, scene = ad.current_version_id, ad.scene
+        photos = [self._storage.get(scene[name]) for name in ("photo_key", "cutout_key") if scene.get(name)]
+        stored = bool(photos) and None not in photos
         with self._drawing_turn:  # decoding a photo takes as much memory as drawing it
-            readable = photo is not None and can_read_photo(photo)
+            readable = stored and all(can_read_photo(photo) for photo in photos if photo is not None)
         with self._units() as uow:
             ad = _owned_ad(uow, scope(uow, user_id), ad_id, lock=True)
             if ad.current_version_id != expected or ad.scene is None:
@@ -335,7 +342,7 @@ class AdService:
                 {**ad.scene, "offer": _offer(uow, ad)},
                 product,
                 product.brand,
-                photo_is_stored=photo is not None,
+                photo_is_stored=stored,
                 photo_is_readable=readable,
             )
             result = overall(outcomes)
@@ -495,11 +502,29 @@ def _changes(command: AdUpdate | AdPreview) -> dict[str, Any]:
     changes = command.model_dump(exclude_unset=True)
     if "layout" in changes:
         changes["layout"] = command.layout.model_dump(exclude_none=True) if command.layout is not None else None
-    for name in (*TEXT_FIELDS, "size", "template", "language"):
+    for name in (*TEXT_FIELDS, "size", "template", "language", "cutout"):
         if name in changes and changes[name] is None:
             raise ValidationFailedError(f"{name} cannot be empty")
     reject_bad_words("ad text", *[changes.get(name) for name in TEXT_FIELDS])
     return changes
+
+
+def _edited(scene: dict[str, Any], changes: dict[str, Any], product: Product) -> dict[str, Any]:
+    """The scene after an edit, with the cutout of its own photo when the seller wants that.
+
+    Raises:
+        ConflictError: The product has another photo by now, so its cutout is not of the photo in this ad.
+        ValidationFailedError: There is no cutout.
+    """
+    wanted = changes.pop("cutout", None)
+    edited = edited_scene(scene, changes, logo_key=product.brand.logo_path)
+    if wanted is None:
+        return edited
+    if wanted and scene.get("photo_key") != product.image_path:
+        raise ConflictError("The product has a new photo. Create the ad again to use it.")
+    if wanted and not product.has_cutout:
+        raise ValidationFailedError(NO_CUTOUT)
+    return with_cutout(edited, cutout_of(product) if wanted else None)
 
 
 def _check_choices(size: str, template: str, background: str | None) -> None:
@@ -565,6 +590,7 @@ def ad_read(ad: Ad) -> AdRead:
         size=scene.get("size", AdSize.FB),
         template=scene_text(scene, "template") or Template.FOREST,
         background=scene.get("background"),
+        cutout=bool(scene.get("cutout_key")),
         layout=scene.get("layout"),
         design=_design_read(scene.get("design")),
         badge=scene_text(scene, "badge") or None,

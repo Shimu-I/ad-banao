@@ -99,6 +99,12 @@ Decision record: [ADR 0042](adr/0042-editor-reducer.md).
   from the logo, also from one that is not saved yet; the person decides with Save.
 - `prepareForUpload` in `shared/lib/photoPrep.ts` makes a picture smaller only when it is over the upload limit.
 
+### Remove background
+
+- `features/editor/cutout.ts` runs the model; `session.ts` shows the result, and Keep sends it to the server, which cuts the stored photo itself ([ADR 0055](adr/0055-the-browser-finds-the-outline-the-server-cuts.md)).
+- The runtime and the model are lazy chunks: nothing is loaded before the button is pressed. A build without the feature: `VITE_FEATURE_CUTOUT=false npm run build`.
+- A photo that is not saved yet is cut when the ad is made; if the server refuses, the ad shows the original photo and the page says so.
+
 ### Briefs and audiences
 
 - `features/briefs` uses the same `CollectionPage` in two tabs. The price in the brief form belongs to the product: a changed one is saved there first.

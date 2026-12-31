@@ -194,7 +194,7 @@ the browser or on our free hosting.
 | Ad words | Gemini, Groq, OpenRouter (`:free` models) and Cloudflare Workers AI free tiers | Hosting our own model |
 | Render the ad | Pillow on the server, from the scene | |
 | Backgrounds | Template colours, built-in pictures, optional FLUX schnell | Licences that need a paid "extended" plan |
-| Background removal | BiRefNet-lite (MIT) in the browser; off unless the build sets `VITE_FEATURE_CUTOUT=true` (220 MB first download; hidden since P0-05) | RMBG 2.0 (non-commercial), IMG.LY (AGPL) |
+| Background removal | u2netp (Apache-2.0) with ONNX Runtime Web (MIT) in the browser, only to find the outline; the server cuts the stored photo ([ADR 0055](adr/0055-the-browser-finds-the-outline-the-server-cuts.md)) | RMBG 2.0 (non-commercial), IMG.LY (AGPL), BiRefNet-lite (MIT, but too big for phones) |
 | Fonts | SIL Open Font License fonts, bundled: DM Sans, Noto Sans Bengali, Hind Siliguri ([ADR 0043](adr/0043-one-text-two-fonts.md)) | |
 | Icons | Lucide (ISC), in the interface only | Baking icons into exported ads |
 | Reading text in the image (OCR) | Only in the tests (Tesseract with Bangla); Tesseract.js in the browser is P6-05 | Paid cloud OCR |

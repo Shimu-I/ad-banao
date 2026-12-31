@@ -92,6 +92,7 @@ Settings online (secret values are typed into Render, never committed):
 | `STORAGE_GC_DELETE` | `true` lets the daily clean-up delete unused pictures; default `false`, it only logs them ([below](#unused-pictures)) |
 | `AI_LIBRARY_FILL` | `false` stops the nightly painting of backgrounds; default `true`, and it needs the Cloudflare keys ([below](#library-of-backgrounds)) |
 | `AI_VARIANTS_DAILY_LIMIT` | How many sets of three suggested ads a person gets a day; default `20` |
+| `VITE_FEATURE_CUTOUT` | Read when the web app is built, not by the server: `true` (default) shows "Remove background"; any other value hides it, and nothing is downloaded for it |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Mail: [below](#sending-email) |
 | `APP_CLIENT_IP_HEADER` | The header in which the host's proxy writes the visitor's address, used by the rate limits. Check at go-live that a made-up value is overwritten (Render sits behind Cloudflare, whose header is `CF-Connecting-IP`); empty = the first `X-Forwarded-For` entry |
 | `SENTRY_DSN` | Optional: where error reports go (a free Sentry project). Empty = none. What is sent: [10-security-and-privacy.md](10-security-and-privacy.md#privacy) |

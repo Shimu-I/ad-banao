@@ -16,6 +16,8 @@ export interface AdDesign {
   template: string;
   /** The key of the background picture, "ai:..." for one an AI painted; null for the plain colour. */
   background: string | null;
+  /** Whether the product is shown without its background. */
+  cutout?: boolean;
   /** The colour of the ad when it is not the one of the colour set. */
   adColour: string | null;
   /** Whether a solid panel lies behind the words. */
@@ -82,6 +84,7 @@ export type EditorAction =
   | { type: "template"; template: string }
   | { type: "size"; size: AdSize }
   | { type: "background"; background: string | null }
+  | { type: "cutout"; on: boolean }
   | ({ type: "adColour"; value: string | null } & Live)
   | { type: "panel"; on: boolean };
 
@@ -227,6 +230,8 @@ function changedDesign(design: AdDesign, action: EditorAction, spec: RenderSpec)
       return { ...design, size: action.size, pieces: startPieces(spec, action.size, design.look) };
     case "background":
       return { ...design, background: action.background };
+    case "cutout":
+      return { ...design, cutout: action.on };
     case "adColour":
       return { ...design, adColour: action.value };
     case "panel":

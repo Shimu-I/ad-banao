@@ -34,6 +34,7 @@ from app.services.ads import AdService
 from app.services.auth import AuthService
 from app.services.briefs import BriefService
 from app.services.catalogue import CatalogueService
+from app.services.cutouts import CutoutService
 from app.services.email_policy import build_email_policy
 from app.services.jobs import JobService
 from app.services.notifications import NotificationService
@@ -204,6 +205,15 @@ def get_catalogue_service(
 
 
 Catalogue = Annotated[CatalogueService, Depends(get_catalogue_service)]
+
+
+def get_cutout_service(resources: Resources, workspace: Workspace, db: Session = Depends(get_db)) -> CutoutService:
+    """Photos without their background, on this request's session."""
+    units = request_units(db, activity_log(db), workspace.workspace_id)
+    return CutoutService(units, resources.storage, resources.drawing_turn)
+
+
+Cutouts = Annotated[CutoutService, Depends(get_cutout_service)]
 
 
 def get_brief_service(resources: Resources, workspace: Workspace, db: Session = Depends(get_db)) -> BriefService:

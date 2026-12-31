@@ -29,7 +29,7 @@ function PhotoArt({ ed }: { ed: Session }) {
     );
   return (
     <img
-      src={s.cutKept || s.photoUrl}
+      src={ed.thumb() ?? undefined}
       alt={t("editor.photo.yours")}
       draggable={false}
       style={{ width: "100%", height: "100%", objectFit: "cover" }}
@@ -115,8 +115,9 @@ export function ProductForm({ ed }: { ed: Session }) {
             <button
               type="button"
               id="rmBg"
+              data-testid="remove-background"
               className="btn-line sm"
-              hidden={!!(s.cutPend || s.cutKept)}
+              hidden={!!s.cutPend || ed.cutOn()}
               disabled={s.cutBusy}
               onClick={() => void ed.removeBg()}
             >
@@ -125,7 +126,14 @@ export function ProductForm({ ed }: { ed: Session }) {
             <div id="cutPrev" className="cut-prev" hidden={!s.cutPend}>
               <img id="cutImg" alt={t("editor.cut.alt")} src={s.cutPend?.url} />
               <div className="cut-actions">
-                <button type="button" id="cutKeep" className="btn sm" onClick={ed.cutKeep}>
+                <button
+                  type="button"
+                  id="cutKeep"
+                  data-testid="keep-cutout"
+                  className="btn sm"
+                  disabled={s.cutBusy}
+                  onClick={() => void ed.cutKeep()}
+                >
                   {t("editor.cut.keep")}
                 </button>
                 <button type="button" id="cutUndo" className="btn-line sm" onClick={ed.cutUndo}>
@@ -133,10 +141,17 @@ export function ProductForm({ ed }: { ed: Session }) {
                 </button>
               </div>
             </div>
-            <button type="button" id="cutRevert" className="btn-line sm" hidden={!s.cutKept} onClick={ed.cutRevert}>
+            <button
+              type="button"
+              id="cutRevert"
+              data-testid="undo-cutout"
+              className="btn-line sm"
+              hidden={!ed.cutOn()}
+              onClick={ed.cutRevert}
+            >
               {t("editor.cut.revert")}
             </button>
-            <p id="cutMsg" className="sec-t" aria-live="polite">
+            <p id="cutMsg" data-testid="cutout-message" className="sec-t" aria-live="polite">
               {s.cutMsg}
             </p>
           </div>

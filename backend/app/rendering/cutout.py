@@ -1,16 +1,81 @@
-"""The displayed copy of a product photo whose surroundings are clear: shown whole, with a soft edge.
+"""A product without its surroundings: cutting it out of its photo, and showing it whole with a soft edge.
 
-The stored bytes are never changed, and no colour of the product is.
+The outline comes from the browser, where a model finds the product (P5-16, ADR 0055). Every colour comes from the
+stored photo, so neither the model nor the browser can change the product. The photo's bytes are never changed.
 """
 
 import io
 
-from PIL import Image, ImageFilter, ImageOps
+from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 FEATHER = 1.2
 """How far the edge is softened, in pixels of the big canvas: one to two pixels of the finished ad."""
 _EDGE = 3  # pixels: this window takes one pixel off the edge, where the old surroundings still shine through
 _OPAQUE = 255
+MAX_SIDE = 1600
+"""The longest side of a stored cutout in pixels; an ad shows it smaller."""
+_SAME_SHAPE = 0.02  # how far the outline's sides may be off, as a part: browsers round when they make a photo smaller
+_LEAST, _MOST = 0.01, 0.99  # how much of the photo a product covers
+
+
+class CutoutError(Exception):
+    """The outline cannot be used. The message is safe to show."""
+
+    def __init__(self, code: str, message: str) -> None:
+        """Keep a code for the page and a sentence for the person."""
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def make_cutout(photo: bytes, outline: bytes) -> bytes:
+    """The product of this photo on a clear ground, as PNG bytes, at most MAX_SIDE pixels long.
+
+    Args:
+        photo: The bytes of the original photo.
+        outline: A picture of the same shape whose clear parts say what to leave out. Its colours are not looked at.
+
+    Raises:
+        CutoutError: The outline has another shape than the photo, or leaves out nothing or nearly everything.
+    """
+    with Image.open(io.BytesIO(outline)) as src:
+        if not src.has_transparency_data:
+            raise CutoutError("no_outline", "This picture has no clear background.")
+        kept = src.convert("RGBA").getchannel("A")
+    img = _upright(photo)
+    if abs(kept.width * img.height / (kept.height * img.width) - 1) > _SAME_SHAPE:
+        raise CutoutError("wrong_shape", "This cut-out was made from another photo.")
+    alpha = ImageChops.multiply(kept.resize(img.size, Image.Resampling.BILINEAR), img.getchannel("A"))
+    covered = sum(alpha.histogram()[_OPAQUE // 2 :]) / (alpha.width * alpha.height)
+    if covered < _LEAST:
+        raise CutoutError("no_product", "No product was found in this photo.")
+    if covered > _MOST:
+        raise CutoutError("nothing_removed", "No background was found in this photo.")
+    img.putalpha(alpha)
+    clear = Image.new("RGBA", img.size)
+    clear.paste(img, mask=alpha.point(lambda level: _OPAQUE if level else 0))
+    out = io.BytesIO()
+    clear.save(out, "PNG")
+    return out.getvalue()
+
+
+def is_cutout_of(cutout: bytes, photo: bytes) -> bool:
+    """Whether make_cutout() made this picture from this photo: a backup could hold any picture in its place."""
+    try:
+        again = make_cutout(photo, cutout)
+        with Image.open(io.BytesIO(cutout)) as given, Image.open(io.BytesIO(again)) as right:
+            return given.size == right.size and given.convert("RGBA").tobytes() == right.tobytes()
+    except (CutoutError, OSError, ValueError, SyntaxError):  # what Pillow raises for damaged files
+        return False
+
+
+def _upright(photo: bytes) -> Image.Image:
+    """The photo the right way up, not longer than MAX_SIDE, with the parts that are clear already."""
+    with Image.open(io.BytesIO(photo)) as src:
+        src.draft("RGB", (MAX_SIDE, MAX_SIDE))  # a big JPEG is decoded smaller, which saves memory
+        img = ImageOps.exif_transpose(src).convert("RGBA")
+    img.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
+    return img
 
 
 def cut_out(photo: bytes, box_w: int, box_h: int, focus: tuple[float, float, float] | None) -> Image.Image | None:

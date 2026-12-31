@@ -32,8 +32,11 @@ def build_scene(
     language: str,
     texts: dict[str, str],
     copy_source: str,
+    cutout: bool = False,
 ) -> dict[str, Any]:
     """Everything needed to draw the ad.
+
+    With cutout the product is shown without its background, when the seller has such a picture of it.
 
     Prices are written as text now, so a later price change does not rewrite an old ad. They have the digits of the
     ad's language.
@@ -43,7 +46,7 @@ def build_scene(
     """
     if product.price is None:
         raise SceneError("The product has no price. Add the price first.")
-    return {
+    scene = {
         "version": SCENE_VERSION,
         "product_id": product.id,
         "size": size,
@@ -64,6 +67,18 @@ def build_scene(
         "photo_key": product.image_path,
         "logo_key": brand.logo_path,
     }
+    return with_cutout(scene, cutout_of(product) if cutout else None)
+
+
+def cutout_of(product: ProductRecord) -> str | None:
+    """Storage key of the product's photo without its background, if there is one."""
+    return getattr(product, "cutout_path", None)
+
+
+def with_cutout(scene: dict[str, Any], key: str | None) -> dict[str, Any]:
+    """The scene showing this cutout of its photo, or with None the photo itself. The photo stays named either way."""
+    rest = {name: value for name, value in scene.items() if name != "cutout_key"}
+    return {**rest, "cutout_key": key} if key else rest
 
 
 def contact_line(brand: BrandRecord) -> str:

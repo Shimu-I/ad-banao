@@ -10,7 +10,7 @@ every app in a test run shares one engine (an in-memory SQLite database lives on
 import logging
 import mimetypes
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from http import HTTPStatus
 from pathlib import Path
 from threading import Thread
@@ -21,6 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Receive, Scope, Send
 
@@ -161,6 +162,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 mimetypes.add_type("application/manifest+json", ".webmanifest")  # Python does not know the type
 
 
+# Big files of the cutout (ADR 0055). The web build puts a compressed copy (.gz) next to each: compressing 15 MB for
+# each download would keep a small server busy for seconds.
+COMPRESSED_BY_THE_BUILD = {".wasm": "application/wasm", ".onnx": "application/octet-stream"}
+
+
 class SPAStaticFiles(StaticFiles):
     """Serves the built React app.
 
@@ -170,6 +176,12 @@ class SPAStaticFiles(StaticFiles):
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         """Serve the file, or index.html for a page route without a file so the app's router can handle it."""
+        kind = COMPRESSED_BY_THE_BUILD.get(Path(path).suffix)
+        if kind and "gzip" in Headers(scope=scope).get("accept-encoding", ""):
+            with suppress(StarletteHTTPException):  # not every build has the compressed copy
+                ready = await super().get_response(f"{path}.gz", scope)
+                ready.headers.update({"Content-Type": kind, "Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
+                return _page_headers(ready, path)
         try:
             response = await super().get_response(path, scope)
         except StarletteHTTPException as exc:

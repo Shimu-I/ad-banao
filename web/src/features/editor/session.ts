@@ -6,7 +6,16 @@ time, and each must see the latest values, whatever finishes first. */
 import { flushSync } from "react-dom";
 
 import { cutoutEnabled, cutoutSupported, removeBackground } from "./cutout";
-import { approvalState, createAdsApi, errorText, errorWithRequestId, type Ad, type Verification } from "./adsApi";
+import {
+  ApiError,
+  approvalState,
+  createAdsApi,
+  errorText,
+  errorWithRequestId,
+  type Ad,
+  type Product,
+  type Verification,
+} from "./adsApi";
 import i18n from "@/shared/i18n";
 import { prepareForUpload } from "@/shared/lib/photoPrep";
 import { pictureName, saveFile } from "@/shared/lib/saveFile";
@@ -64,7 +73,11 @@ const newState = (spec: RenderSpec) => ({
   aiInfo: { available: false, daily_limit: 5, moods: [] } as AiInfo,
   aiBusy: false,
   photoFile: null as File | null, // the original file is never changed; a cut-out is a separate picture
-  cutKept: null as string | null,
+  photoStored: null as File | null, // the file that is the product's photo now; a newer one waits for the next ad
+  photoSha: "", // names the product's photo to the server
+  hasCutout: false, // the product has a photo without its background
+  cutVersion: "",
+  cutKept: null as { blob: Blob; url: string } | null, // for a photo that is not on the server yet
   cutPend: null as { blob: Blob; url: string } | null,
   cutBusy: false,
   cutMsg: "",
@@ -266,6 +279,7 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
       size: design.size,
       template: design.template,
       background: design.background,
+      ...(s.hasCutout ? { cutout: !!design.cutout } : {}),
       layout: buildLayout(design.pieces, design.words, design.panel, design.adColour) as PreviewChange["layout"],
       ...(Object.fromEntries(words) as { headline?: string; tagline?: string; cta?: string }),
     };
@@ -371,6 +385,7 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
         look,
         template: templateOf(spec, ad.template).key,
         background: known(ad.background) ? ad.background : null,
+        cutout: !!ad.cutout,
         adColour: layout?.bgColor ?? null,
         panel: layout?.panelOn ?? true,
         pieces,
@@ -433,6 +448,7 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
       return;
     }
     s.creating = true;
+    const cutBefore = photoOnAd() && cutOn();
     if (saveTimer) clearTimeout(saveTimer);
     setSave(() => "");
     const before = s.phase;
@@ -454,23 +470,28 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
         allowed_claims: s.claims,
       });
       s.brandId = brand.id;
+      knowPhoto(product);
       if (s.logoFile) {
         await api.uploadLogo(brand.id, s.logoFile);
         s.logoFile = null;
       }
-      // the original file (a big one is shrunk to a smaller copy first), never the cut-out
-      if (s.photoFile) await api.uploadPhoto(product.id, await prepareForUpload(s.photoFile));
+      // the original file (a big one is shrunk to a smaller copy first); the cut-out is a picture of its own
+      if (s.photoFile) knowPhoto((await api.uploadPhoto(product.id, await prepareForUpload(s.photoFile))).product);
+      const cut = s.cutKept ? await storeCut(product.id, s.cutKept.blob) : cutBefore && s.hasCutout;
       const ad = await api.createAd(product.id, {
         size: s.doc.design.size,
         template: s.doc.design.template,
         background: s.doc.design.background,
         language: s.lang,
+        ...(cut ? { cutout: true } : {}),
       });
+      s.photoStored = s.photoFile;
       stopProgress();
       s.productNote = false;
       applyAd(ad);
       void runChecks();
-      toast(s.cutKept ? t("editor.say.draftOriginal") : t("editor.say.draft"));
+      toast(s.cutKept && !cut ? t("editor.say.draftOriginal") : t("editor.say.draft"));
+      dropCut();
     } catch (e) {
       console.warn(e);
       s.phase = s.adId ? "done" : before === "done" ? "done" : "empty";
@@ -504,6 +525,7 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
       s.claims.splice(0, s.claims.length, ...p.allowed_claims);
       s.photoUrl = api.photoUrl(p.id);
       s.hasPhoto = !!p.image_path;
+      knowPhoto(p);
       applyAd(ad);
       const saved = await api.getVerification(ad.id).catch(() => null);
       s.report = saved;
@@ -605,45 +627,93 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
     }
   }
 
-  /* ---------- remove background (BiRefNet-lite in the browser; only when the user presses the button) ---------- */
+  /* ---------- remove background (u2netp in the browser; only when the user presses the button) ---------- */
+  /** What the server says about the product's photo. */
+  function knowPhoto(product: Product | undefined) {
+    s.photoSha = product?.image_sha256 ?? "";
+    s.hasCutout = !!product?.has_cutout;
+    s.cutVersion = product?.updated_at ?? "";
+  }
+  /** Whether the photo in the form is the one of the saved ad; a newly chosen one is not on the server yet. */
+  const photoOnAd = () => s.phase === "done" && s.productId != null && (!s.photoFile || s.photoFile === s.photoStored);
+  /** Whether the photo is shown without its background. */
+  const cutOn = () => (photoOnAd() ? s.hasCutout && !!s.doc.design.cutout : !!s.cutKept);
+  /** The photo for the form, with or without its background. */
+  const thumb = () =>
+    photoOnAd() && s.productId != null && cutOn()
+      ? api.cutoutUrl(s.productId, s.cutVersion)
+      : (s.cutKept?.url ?? s.photoUrl);
   function dropCut() {
-    if (s.cutKept) URL.revokeObjectURL(s.cutKept);
+    if (s.cutKept) URL.revokeObjectURL(s.cutKept.url);
     if (s.cutPend) URL.revokeObjectURL(s.cutPend.url);
     s.cutKept = null;
     s.cutPend = null;
     s.cutBusy = false;
   }
-  const cutShown = () => cutoutEnabled() && cutoutSupported() && s.hasPhoto && !!s.photoFile;
+  const cutShown = () => cutoutEnabled() && cutoutSupported() && s.hasPhoto && (!!s.photoFile || photoOnAd());
   const cutMsg = (m: string) => {
     s.cutMsg = m || "";
     paint();
   };
+  const cutFailed = (e: unknown) => {
+    console.warn(e);
+    const reason = e instanceof ApiError ? errorText(e) : e instanceof Error ? e.message : String(e);
+    cutMsg(t("editor.cut.failed", { reason: reason.slice(0, 140) }));
+  };
+  /** Send the kept cut-out of a photo that was just uploaded; without it the ad shows the original photo. */
+  async function storeCut(productId: number, cutout: Blob): Promise<boolean> {
+    try {
+      knowPhoto(await api.uploadCutout(productId, cutout, s.photoSha));
+      return true;
+    } catch (e) {
+      cutFailed(e);
+      return false;
+    }
+  }
   async function removeBg() {
-    if (!s.photoFile || s.cutBusy) return;
+    if (s.cutBusy) return;
+    if (photoOnAd() && s.hasCutout) {
+      s.cutMsg = t("editor.cut.done");
+      dispatch({ type: "cutout", on: true }); // it was removed before: nothing to work out again
+      return;
+    }
     s.cutBusy = true;
     cutMsg(t("editor.cut.ready"));
     const file = s.photoFile;
     try {
-      const blob = await removeBackground(file, cutMsg);
+      const photo = file ?? (await api.photoFile(s.productId ?? 0));
+      const blob = await removeBackground(photo, cutMsg);
       if (file !== s.photoFile) return; // the user picked another photo meanwhile
       s.cutPend = { blob, url: URL.createObjectURL(blob) };
       cutMsg(t("editor.cut.ask"));
     } catch (e) {
-      console.warn(e);
-      const reason = (e instanceof Error ? e.message : String(e)).slice(0, 140);
-      cutMsg(t("editor.cut.failed", { reason }));
+      cutFailed(e);
     }
     s.cutBusy = false;
     paint();
   }
-  function cutKeep() {
-    if (!s.cutPend) return;
-    if (s.cutKept) URL.revokeObjectURL(s.cutKept);
-    s.cutKept = s.cutPend.url;
-    s.cutPend = null;
-    s.cutMsg = t("editor.cut.done");
-    if (s.phase === "done") edited();
-    paint();
+  async function cutKeep() {
+    if (!s.cutPend || s.cutBusy) return;
+    if (!photoOnAd() || s.productId == null) {
+      if (s.cutKept) URL.revokeObjectURL(s.cutKept.url);
+      s.cutKept = s.cutPend;
+      s.cutPend = null;
+      s.cutMsg = t("editor.cut.done");
+      if (s.phase === "done") edited();
+      paint();
+      return;
+    }
+    s.cutBusy = true;
+    cutMsg(t("editor.save.saving"));
+    try {
+      knowPhoto(await api.uploadCutout(s.productId, s.cutPend.blob, s.photoSha));
+      dropCut();
+      s.cutMsg = t("editor.cut.done");
+      dispatch({ type: "cutout", on: true });
+    } catch (e) {
+      s.cutBusy = false;
+      cutFailed(e);
+    }
   }
   function cutUndo() {
     if (!s.cutPend) return;
@@ -652,10 +722,13 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
     cutMsg(t("editor.cut.nothing"));
   }
   function cutRevert() {
-    if (!s.cutKept) return;
-    URL.revokeObjectURL(s.cutKept);
-    s.cutKept = null;
+    if (!cutOn()) return;
     s.cutMsg = t("editor.cut.back");
+    if (photoOnAd()) {
+      dispatch({ type: "cutout", on: false });
+      return;
+    }
+    dropCut();
     if (s.phase === "done") edited();
     paint();
   }
@@ -812,6 +885,8 @@ export function makeSession(redraw: () => void, spec: RenderSpec) {
     approval,
     localIssues,
     cutShown,
+    cutOn,
+    thumb,
     toast,
     dispatch,
     undo,

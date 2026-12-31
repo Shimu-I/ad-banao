@@ -87,6 +87,11 @@
             ],
             "title": "Cta"
           },
+          "cutout": {
+            "default": false,
+            "title": "Cutout",
+            "type": "boolean"
+          },
           "description": {
             "anyOf": [
               {
@@ -357,6 +362,17 @@
             ],
             "title": "Cta"
           },
+          "cutout": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutout"
+          },
           "description": {
             "anyOf": [
               {
@@ -491,6 +507,11 @@
               }
             ],
             "title": "Cta"
+          },
+          "cutout": {
+            "default": false,
+            "title": "Cutout",
+            "type": "boolean"
           },
           "description": {
             "anyOf": [
@@ -677,6 +698,17 @@
               }
             ],
             "title": "Cta"
+          },
+          "cutout": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutout"
           },
           "description": {
             "anyOf": [
@@ -1953,6 +1985,27 @@
           "file"
         ],
         "title": "Body_upload_brand_logo",
+        "type": "object"
+      },
+      "Body_upload_product_cutout": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "photo_sha256": {
+            "description": "`image_sha256` of the photo it was made from.",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Photo Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photo_sha256",
+          "file"
+        ],
+        "title": "Body_upload_product_cutout",
         "type": "object"
       },
       "Body_upload_product_image": {
@@ -4759,6 +4812,10 @@
             ],
             "title": "Description"
           },
+          "has_cutout": {
+            "title": "Has Cutout",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -4858,6 +4915,7 @@
           "key_features",
           "image_path",
           "image_sha256",
+          "has_cutout",
           "is_archived",
           "created_at",
           "updated_at"
@@ -12628,6 +12686,169 @@
         ]
       }
     },
+    "/api/v1/products/{product_id}/cutout": {
+      "get": {
+        "description": "The product's photo without its background.",
+        "operationId": "get_product_cutout",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Product Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The photo without its background."
+          },
+          "307": {
+            "description": "The file is in a bucket; the address works for 5 minutes.",
+            "headers": {
+              "Location": {
+                "description": "The signed address.",
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Get Product Cutout",
+        "tags": [
+          "products"
+        ]
+      },
+      "post": {
+        "description": "Remove the background of the product's photo. Only the clear parts of the upload count, not its colours.",
+        "operationId": "upload_product_cutout",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Product Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_product_cutout"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Upload Product Cutout",
+        "tags": [
+          "products"
+        ]
+      }
+    },
     "/api/v1/products/{product_id}/generate-copy": {
       "post": {
         "description": "Write the description, headline, tagline and button text from the entered facts.\n\nNothing is saved: the user reviews the text first. If AI writing is unavailable\nor invents facts, plain template text is returned and labelled source \"basic\".",
@@ -12811,6 +13032,18 @@
               "minimum": 1,
               "title": "Product Id",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Always send the bytes, never a link to the bucket.",
+            "in": "query",
+            "name": "direct",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Always send the bytes, never a link to the bucket.",
+              "title": "Direct",
+              "type": "boolean"
             }
           },
           {

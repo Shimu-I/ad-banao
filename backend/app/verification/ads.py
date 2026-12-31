@@ -13,7 +13,7 @@ Pure logic: no database or web imports.
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from app.domain.ads import contact_line
+from app.domain.ads import contact_line, cutout_of
 from app.domain.catalog import Language
 from app.domain.grounding import check_generated_text, facts_from_product
 from app.domain.money import format_price
@@ -133,14 +133,16 @@ def _integrity(
 ) -> Outcome:
     if not scene.get("photo_key"):
         return Outcome("integrity", CANNOT, None, "The ad has no product photo to check.")
+    cutout, changed = scene.get("cutout_key"), None
     if scene["photo_key"] != product.image_path:
-        return Outcome(
-            "integrity",
-            ISSUE,
-            "warning",
-            "The product photo was changed after this ad was made.",
-            "Create the ad again to use the new photo.",
+        changed = ("The product photo was changed after this ad was made.", "Create the ad again to use the new photo.")
+    elif cutout and cutout != cutout_of(product):
+        changed = (
+            "The photo without its background was changed after this ad was made.",
+            "Show the original photo, then remove the background again.",
         )
+    if changed:
+        return Outcome("integrity", ISSUE, "warning", *changed)
     if not photo_is_stored:
         return Outcome(
             "integrity",
@@ -157,7 +159,10 @@ def _integrity(
             "The product photo could not be read.",
             "Upload the product photo again, then create the ad again.",
         )
-    return Outcome("integrity", VERIFIED, None, "The ad uses your original photo, unchanged.")
+    message = "The ad uses your original photo, unchanged."
+    if cutout:
+        message = "The ad shows your original photo without its background; the product itself is unchanged."
+    return Outcome("integrity", VERIFIED, None, message)
 
 
 def verify_ad(

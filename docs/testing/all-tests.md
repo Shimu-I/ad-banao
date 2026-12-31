@@ -271,6 +271,31 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_cutout_picture.py`
+
+**What it checks:** Cutting a product out of its own photo along an outline: colours only from the photo, refused outlines, a forged cut, and how an ad shows it.
+
+**Tests:** 7 test functions. **Case IDs:** none yet (proposed: UT-CUT-001..003).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_cutout_picture.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_cutout_picture.py::test_only_the_outline_is_taken_and_every_colour_comes_from_the_photo" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_only_the_outline_is_taken_and_every_colour_comes_from_the_photo`: Only the outline is taken and every colour comes from the photo
+- `test_a_big_photo_is_made_smaller_and_a_turned_one_stands_upright`: A big photo is made smaller and a turned one stands upright
+- `test_parts_that_were_clear_in_the_photo_stay_clear`: Parts that were clear in the photo stay clear
+- `test_an_outline_that_cannot_be_right_is_refused`: An outline that cannot be right is refused
+- `test_a_cutout_is_recognised_and_a_changed_one_is_not`: A cutout is recognised and a changed one is not
+- `test_a_plain_ad_shows_the_cutout_whole_on_its_own_colour`: A plain ad shows the cutout whole on its own colour
+- `test_a_damaged_cutout_is_reported_like_a_damaged_photo`: A damaged cutout is reported like a damaged photo
+
+</details>
+
 #### `backend/tests/unit/test_designed_ad_rules.py`
 
 **What it checks:** What the checks, the render spec and a plan know about the badge, the contact and the reading level of suggested ads.
@@ -2814,6 +2839,34 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 </details>
 
+#### `backend/tests/integration/test_cutouts.py`
+
+**What it checks:** A photo without its background: kept next to the photo, switched on and off on an ad, checked, backed up, and its migration.
+
+**Tests:** 10 test functions. **Case IDs:** none yet (proposed: IT-CUT-001..006, IT-DB-022).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_cutouts.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_cutouts.py::test_a_cutout_is_kept_next_to_the_photo_which_never_changes" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_cutout_is_kept_next_to_the_photo_which_never_changes`: A cutout is kept next to the photo which never changes
+- `test_what_cannot_be_used_is_refused`: What cannot be used is refused
+- `test_a_new_photo_or_cutout_takes_the_place_of_the_old_one`: A new photo or cutout takes the place of the old one
+- `test_an_ad_shows_the_cutout_when_asked_and_can_go_back`: An ad shows the cutout when asked and can go back
+- `test_an_ad_whose_photo_or_cutout_was_changed_is_told`: An ad whose photo or cutout was changed is told
+- `test_suggestions_use_the_cutout_the_seller_kept`: Suggestions use the cutout the seller kept
+- `test_a_backup_brings_the_cutout_back_and_leaves_out_a_forged_one`: A backup brings the cutout back and leaves out a forged one
+- `test_the_photo_can_be_read_through_the_app_for_the_page_that_cuts_it`: The photo can be read through the app for the page that cuts it
+- `test_the_page_may_run_webassembly_only_when_the_build_has_some`: The page may run webassembly only when the build has some
+- `test_the_migration_goes_up_down_and_up`: The migration goes up down and up
+
+</details>
+
 #### `backend/tests/integration/test_variants.py`
 
 **What it checks:** Three ads for a brief: made in one job, picked as version 1, thrown away after a day, their events, checks, backup and table.
@@ -3069,9 +3122,9 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 #### `backend/tests/integration/test_serving_web.py`
 
-**What it checks:** The built React app is served at /, page routes get index.html, addresses under /next/ from before the app moved lead to the same page of this site and never to another one, assets are cached for a year, big answers are compressed, and every picture the app points at exists.
+**What it checks:** The built React app is served at /, page routes get index.html, addresses under /next/ from before the app moved lead to the same page of this site and never to another one, assets are cached for a year, big answers are compressed, the runtime and model of the cutout are sent as the build compressed them, and every picture the app points at exists.
 
-**Tests:** 12 test functions. **Case IDs:** IT-WEB-001.
+**Tests:** 14 test functions. **Case IDs:** IT-WEB-001.
 
 **Run it by hand:**
 
@@ -3094,6 +3147,8 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_big_text_answers_are_compressed`: Big text answers are compressed (IT-WEB-001)
 - `test_every_picture_the_app_points_at_is_in_the_public_folder`: Every picture the app points at is in the public folder (IT-WEB-001)
 - `test_the_manifest_has_its_own_type_so_browsers_offer_to_install_the_app`: The manifest has its own type so browsers offer to install the app (IT-WEB-001)
+- `test_the_big_files_of_the_cutout_are_sent_as_the_build_compressed_them`: The big files of the cutout are sent as the build compressed them (IT-WEB-001)
+- `test_a_big_file_without_a_compressed_copy_is_still_sent`: A big file without a compressed copy is still sent (IT-WEB-001)
 
 </details>
 
@@ -3306,9 +3361,9 @@ npx vitest run src/features/profile/avatarCrop.test.ts -t "shows the whole short
 
 #### `web/src/features/editor/cutout.test.ts`
 
-**What it checks:** Remove background: applying the mask, scaling, and the VITE_FEATURE_CUTOUT flag that keeps it off by default.
+**What it checks:** Remove background: applying the mask, scaling, and the VITE_FEATURE_CUTOUT flag that keeps it off by default, what goes into the model and comes out, when the graphics card is used, and what happens when something fails (proposed: UT-WEB-057..059).
 
-**Tests:** 7. **Case IDs:** UT-WEB-043, UT-WEB-044.
+**Tests:** 14. **Case IDs:** UT-WEB-043, UT-WEB-044.
 
 **Run it by hand:**
 
@@ -3327,6 +3382,13 @@ npx vitest run src/features/editor/cutout.test.ts -t "writes the mask into the a
 - the VITE_FEATURE_CUTOUT flag: [UT-WEB-043] is off unless it is exactly "true"
 - the VITE_FEATURE_CUTOUT flag: [UT-WEB-043] is off by default and on when the build sets it
 - the VITE_FEATURE_CUTOUT flag: [UT-WEB-044] when off, removeBackground refuses before loading the library or the model
+- what goes into the model and what comes out: gives the colours one after the other, around zero, and leaves out the alpha
+- what goes into the model and what comes out: stretches the answer to a mask, and says so when no product was found
+- the way the model is run: uses the graphics card only when there is a real one and enough memory
+- the way the model is run: on a photo: gives a smaller picture with the mask as its clear parts and frees the memory
+- the way the model is run: on a photo: goes on without the graphics card when that fails
+- the way the model is run: on a photo: says why when nothing works, and never runs a broken download
+- the way the model is run: is offered only where WebAssembly runs
 
 </details>
 
@@ -3731,7 +3793,7 @@ npx vitest run src/features/editor/reducer.test.ts
 
 **What it checks:** The create page from an empty form to the download, a saved ad, help from the AI, and what the page says when the server refuses.
 
-**Tests:** 15. **Case IDs:** UT-WEB-025.
+**Tests:** 19. **Case IDs:** UT-WEB-025.
 
 **Run it by hand:**
 
@@ -3754,6 +3816,10 @@ npx vitest run src/features/editor/routes/adFlow.test.tsx
 - help from the AI: [UT-WEB-025] writes one text again, and says when it cannot
 - help from the AI: [UT-WEB-025] paints a background in the chosen mood, which can be taken back
 - the photo, the logo and the post: [UT-WEB-025] shows the photo without its background only when the person keeps it
+- the photo, the logo and the post: [UT-WEB-025] makes the ad with the photo that was kept without its background
+- the photo, the logo and the post: [UT-WEB-025] makes the ad with the original photo when the server refuses the cutout, and says so
+- the photo, the logo and the post: [UT-WEB-025] takes the background out of a saved ad's photo, puts it back, and works it out only once
+- the photo, the logo and the post: [UT-WEB-025] keeps the photo of a saved ad when the cutout is refused
 - the photo, the logo and the post: [UT-WEB-025] saves a logo for the brand, or says why not
 - the photo, the logo and the post: [UT-WEB-025] copies the text for the chosen platform
 - the photo, the logo and the post: [UT-WEB-025] keeps the language of an ad that is written, and says how to change it
@@ -4719,6 +4785,18 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 
 ```bash
 .venv/bin/python -m pytest tests/e2e/test_variants.py -v                    # stack must answer at http://localhost:8001
+```
+
+#### `tests/e2e/test_cutout.py`
+
+**What it checks:** The background of a photo is removed in the browser with the real model, kept on the ad and taken back, on a computer and a phone. The photo itself stays as it was.
+
+**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** none yet (proposed: E2E-AD-010).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_cutout.py -v                    # stack must answer at http://localhost:8001
 ```
 
 #### `tests/e2e/test_i18n.py`

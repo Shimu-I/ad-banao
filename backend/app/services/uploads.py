@@ -26,11 +26,12 @@ class Picture:
     link: str | None = None
 
 
-def stored_picture(storage: Storage, key: str | None, missing: str, etag: str = "") -> Picture:
+def stored_picture(storage: Storage, key: str | None, missing: str, etag: str = "", *, direct: bool = False) -> Picture:
     """A stored picture for showing; storage may be remote, so never call it inside a transaction.
 
     With a bucket the answer is a link, made without asking the bucket: a key with no file behind it then fails when
-    the browser follows the link.
+    the browser follows the link. With direct the app always serves the bytes, for a page that reads the pixels: its
+    policy lets it show pictures from the bucket, not fetch them.
 
     Raises:
         NotFoundError: There is no key, or the app serves the file and it is not there; the message is `missing`.
@@ -38,7 +39,7 @@ def stored_picture(storage: Storage, key: str | None, missing: str, etag: str = 
     if not key:
         raise NotFoundError(missing)
     media_type = CONTENT_TYPES.get("." + key.rsplit(".", 1)[-1], "application/octet-stream")
-    link = storage.link(key)
+    link = None if direct else storage.link(key)
     data = b"" if link else storage.get(key)
     if data is None:
         raise NotFoundError(missing)

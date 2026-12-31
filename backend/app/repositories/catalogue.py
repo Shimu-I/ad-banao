@@ -33,7 +33,10 @@ def brand_details() -> list[ORMOption]:
 def product_details() -> list[ORMOption]:
     """Load the pictures, features, claims and specs together with the products."""
     lists = (Product.features, Product.claims, Product.spec_rows)
-    return [selectinload(Product.images).joinedload(ProductImage.file), *(selectinload(one) for one in lists)]
+    return [
+        *(selectinload(Product.images).joinedload(one) for one in (ProductImage.file, ProductImage.cutout)),
+        *(selectinload(one) for one in lists),
+    ]
 
 
 def ad_details(*, picture: bool = False) -> list[ORMOption]:

@@ -37,6 +37,7 @@ class AdCreate(_AdText):
     template: str = "forest"
     background: str | None = None  # a key from app.rendering.backgrounds, or none for the plain colour
     language: Language = Language.EN
+    cutout: bool = False  # show the product without its background; it needs a cutout
 
 
 AdState = Literal["draft", "needs_fix", "verified", "approved"]
@@ -126,6 +127,7 @@ class _AdLook(_AdText):
     template: str | None = None
     background: str | None = None
     layout: AdLayout | None = None
+    cutout: bool | None = None  # the product without its background, or the photo as it is
 
 
 class AdUpdate(_AdLook):
@@ -176,6 +178,7 @@ class AdRead(BaseModel):
     size: str
     template: str
     background: str | None
+    cutout: bool = False  # True when it shows the product without its background
     layout: dict[str, Any] | None = None  # the user's own placement, as saved
     design: AdDesign | None = None  # none for ads that were not picked from suggestions
     badge: str | None = None  # the offer in a few words; it cannot be edited

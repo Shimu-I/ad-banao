@@ -16,6 +16,7 @@ export const AD: Ad = {
   size: "fb",
   template: "forest",
   background: null,
+  cutout: false,
   layout: null,
   post: null,
   copy_source: "basic",

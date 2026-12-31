@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P5-16)
+- "Remove background" works: the browser finds the product, you look at the result, and Keep puts it on the ad. The first time it downloads about 8 MB. The original photo stays, and every ad can go
+  back to it. Every point of the picture comes from your own photo.
+- Suggested ads use the photo without its background when you kept one.
+
+### Changed (P5-16)
+- The web app is built with background removal on; `VITE_FEATURE_CUTOUT=false` switches it off.
+
 ### Added (P5-15)
 - Three suggested ads for a brief, each with its reasons for the layout, colours, letters and background. Pick one and it becomes a draft ad, exactly as shown. The others go after 24 hours.
 - The badge and the contact of such an ad can be moved, coloured and hidden in the editor.

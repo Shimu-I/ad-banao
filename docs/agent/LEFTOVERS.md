@@ -50,7 +50,7 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
 ## P0-05 Hide background removal
 - "Button absent when flag off" is enforced in create.ts renderCut(), but no test renders the live create page
   (legacy @ts-nocheck file) and the P0 Selenium suite has no cutout check; belongs in P1-15.
-- To switch it on later: set VITE_FEATURE_CUTOUT=true at web build time (Dockerfile `npm run build` / Render env). Not done.
+- Switched on by P5-16 with another model (ADR 0055).
 
 ## P0-04 Verification and approval in the create page
 - Proven in unit tests (adsApi.test.ts) and, end to end, by E2E-AD-003/004 (headed and headless); live try is P8-13.
@@ -115,6 +115,20 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
 - The word "treat" for sweets counts as a health claim (RISKY_PHRASES); it cost brief-15 a repair of the copy step. Owner: P6-03.
 - Edited existing tests, allowed by the user (2026-12-31): test_tenancy.py lists the new table and repository, test_evaluate.py the new step. No expected result
   changed for what was there. Both go into the text of PR #203 with the push of P5.
+
+## P5-16 Cutout (done 2027-01-01)
+- To try on a real phone with 2 GB: the first download, the memory and the time. Also WebGPU on a real graphics card: here it ran only on one imitated in software (right picture, 33 seconds, so such
+  a card is no longer used). Owner: P8-13. If a phone fails, `VITE_FEATURE_CUTOUT=false` hides the button (P8-04 has that decision).
+- After the work the browser keeps about 300 MB for the page until it is closed: WebAssembly memory never shrinks. A worker that is ended would give it back; only worth it if the phone needs it.
+- Safari cannot write WebP and sends a PNG; not tried, there is no Safari here.
+- A person looks at cutouts of real photos in P8-15, point 1. Four pictures of the home page were tried: cake, headphones with a cable and cosmetics are good (the stand stays with the cosmetics); a
+  shirt in a box lost its collar.
+- The products page has no such button: a cutout is made in the editor.
+- `tests/licence-exceptions.txt` has a new row: the npm package `@rmbg/model-u2netp` names no licence. Its model is, byte for byte, the one of U-2-Net (Apache-2.0), whose text is in
+  web/public/licences/u2netp.txt. For the text of PR #203.
+- Edited existing tests, allowed by the user (2026-12-30, for P5 to P8), set-up only: the new address in test_api_rate_limits.py (API-RATE-001), the new route's request and a cutout in the shop of
+  test_tenancy.py (SEC-AUTHZ-001), and `cutout: false` in features/ads/testing/records.ts. New tests were added to adFlow.test.tsx, cutout.test.ts and test_serving_web.py. No expected result changed.
+  They go into the text of PR #203 with the push of P5.
 
 ## P5-15 Suggested ads (done 2026-12-31)
 - Only the rules and the stand-in AI were used here, no real painter (no Cloudflare key). A person looks at real suggestions in P8-15, point 1.

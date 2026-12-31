@@ -39,6 +39,7 @@ def variant_scene(
         language=plan.language,
         texts={name: getattr(copy, name) for name in ("headline", "tagline", "cta", "description")},
         copy_source=copy_source,
+        cutout=True,
     )
     scene |= {"badge": copy.badge or "", "contact": contact_line(brand)}
     empty = {slot for slot in (Slot.TAGLINE, Slot.BADGE, Slot.CONTACT) if not scene[slot]}

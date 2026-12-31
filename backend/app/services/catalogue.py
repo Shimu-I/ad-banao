@@ -216,7 +216,7 @@ class CatalogueService:
             claims = fields.pop("allowed_claims")
             product = ProductRepository(uow.session).add(brand.workspace_id, Product(**fields))
             product.allow_claims(claims, user_id)
-            return _commit_product(uow, product, user_id, events.PRODUCT_CREATED)
+            return commit_product(uow, product, user_id, events.PRODUCT_CREATED)
 
     def list_products(self, user_id: int, query: ProductListQuery) -> ProductPage:
         """One page of the workspace's products in creation order, for one brand when brand_id is given."""
@@ -255,14 +255,14 @@ class CatalogueService:
                 product.allow_claims(changes.pop("allowed_claims"), user_id)
             for field, value in changes.items():
                 setattr(product, field, value)
-            return _commit_product(uow, product, user_id, events.PRODUCT_UPDATED)
+            return commit_product(uow, product, user_id, events.PRODUCT_UPDATED)
 
     def archive_product(self, user_id: int, product_id: int) -> ProductRead:
         """Archive a product: hidden from lists, kept for the ads that point at it."""
         with self._units() as uow:
             product = owned_product(uow, scope(uow, user_id), product_id)
             product.is_archived = True
-            return _commit_product(uow, product, user_id, events.PRODUCT_ARCHIVED)
+            return commit_product(uow, product, user_id, events.PRODUCT_ARCHIVED)
 
     def restore_product(self, user_id: int, product_id: int) -> ProductRead:
         """Bring an archived product back, once its brand is active and its name is still free."""
@@ -275,13 +275,13 @@ class CatalogueService:
                 if products.name_taken(product.workspace_id, product.brand_id, product.name, exclude_id=product.id):
                     raise ConflictError(PRODUCT_NAME_TAKEN)
             product.is_archived = False
-            return _commit_product(uow, product, user_id, events.PRODUCT_RESTORED)
+            return commit_product(uow, product, user_id, events.PRODUCT_RESTORED)
 
-    def product_photo(self, user_id: int, product_id: int) -> Picture:
-        """The original photo exactly as it was uploaded."""
+    def product_photo(self, user_id: int, product_id: int, *, direct: bool = False) -> Picture:
+        """The original photo exactly as it was uploaded; with direct its bytes, never a link to the bucket."""
         with self._units() as uow:
             key = owned_product(uow, scope(uow, user_id), product_id).image_path
-        return stored_picture(self._storage, key, "This product has no photo")
+        return stored_picture(self._storage, key, "This product has no photo", direct=direct)
 
     def upload_product_photo(self, user_id: int, product_id: int, data: bytes) -> ProductImageResult:
         """Check the photo, store the original bytes untouched and put them on the product.
@@ -301,10 +301,12 @@ class CatalogueService:
             if duplicate is not None:
                 message = f"The same photo is already used by product #{duplicate.id} ({duplicate.name})."
                 warnings.insert(len(upload.info.warnings), ImageWarningRead(code="duplicate_image", message=message))
-            old, product.photo = product.photo, register(uow, product.workspace_id, user_id, upload.image)
+            old, cutout = product.photo, product.cutout
+            product.photo = register(uow, product.workspace_id, user_id, upload.image)
             replaced(uow, old, product.photo)
+            replaced(uow, cutout, product.cutout)
             return ProductImageResult(
-                product=_commit_product(uow, product, user_id, events.PRODUCT_PHOTO_UPLOADED), warnings=warnings
+                product=commit_product(uow, product, user_id, events.PRODUCT_PHOTO_UPLOADED), warnings=warnings
             )
 
     def readiness(self, user_id: int, product_id: int) -> Readiness:
@@ -456,7 +458,7 @@ def _commit_brand(uow: UnitOfWork, brand: Brand, user_id: int, event: str) -> Br
     return BrandRead.model_validate(brand)
 
 
-def _commit_product(uow: UnitOfWork, product: Product, user_id: int, event: str) -> ProductRead:
+def commit_product(uow: UnitOfWork, product: Product, user_id: int, event: str) -> ProductRead:
     """Save the product with the event that says what was done to it."""
     with unique_name(PRODUCT_NAME_TAKEN):
         uow.session.flush()  # a new product gets its public id here

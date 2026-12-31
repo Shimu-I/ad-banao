@@ -57,6 +57,7 @@ from tests.api.conftest import (  # noqa: F401  (fixtures)
     user_a,
     user_b,
 )
+from tests.unit.test_cutout_picture import outline
 
 HEADER = "X-Workspace"
 ROLES = ("owner", "editor", "viewer")
@@ -72,6 +73,10 @@ BODIES = {
     "upload_brand_logo": {"files": {"file": ("l.jpg", photo_bytes(), "image/jpeg")}},
     "find_logo_colors": {"files": {"file": ("l.jpg", photo_bytes(), "image/jpeg")}},
     "upload_product_image": {"files": {"file": ("p.jpg", photo_bytes(), "image/jpeg")}},
+    "upload_product_cutout": {
+        "files": {"file": ("c.png", outline(size=(800, 800)), "image/png")},
+        "data": {"photo_sha256": hashlib.sha256(photo_bytes()).hexdigest()},
+    },
     "create_audience": {"json": {"name": "Another audience"}},
     "update_audience": {"json": {"interests": ["home"]}},
     "update_brief": {"json": {"notes": "Bright"}},
@@ -114,6 +119,8 @@ def shop(user_a, api_app, db_session):  # noqa: F811
     brand_id, product_id = user_a.brand["id"], user_a.product["id"]
     logo = client.post(f"/api/v1/brands/{brand_id}/logo", **BODIES["upload_brand_logo"])
     assert logo.status_code == 200, logo.text
+    cutout = client.post(f"/api/v1/products/{product_id}/cutout", **BODIES["upload_product_cutout"])
+    assert cutout.status_code == 200, cutout.text
     ad_id = client.post(f"/api/v1/products/{product_id}/ads", json={}).json()["id"]
     backdrop = photo_bytes(color=(1, 2, 3))
     key = f"backgrounds/{hashlib.sha256(backdrop).hexdigest()}.jpg"

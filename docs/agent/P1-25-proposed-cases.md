@@ -183,6 +183,28 @@ which are in the baseline until the rows are approved.
 | IT-LIB-008 | Paintings are counted | P5 | paint for a plan; paint in the editor | one more for the site each time | P1 |
 | IT-DB-020 | Table library_backgrounds | P5 | migration 0059 up, down, up; a look and an occasion together | table there, gone, there; refused | P1 |
 
+## To approve: P5-16
+
+The tests are in backend/tests/unit/test_cutout_picture.py, backend/tests/integration/test_cutouts.py, tests/e2e/test_cutout.py and web/src/features/editor/cutout.test.ts, which are in the baseline
+until the rows are approved. The page's own behaviour is tested under UT-WEB-025, the compressed files under IT-WEB-001.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-CUT-001 | Only the outline is used | P5 | an outline with its own colours; a big and a turned photo | every visible point is the photo's; at most 1600 pixels, upright | P1 |
+| UT-CUT-002 | Refused outlines | P5 | no clear parts, another shape, nothing left, nothing removed | each with its own reason | P1 |
+| UT-CUT-003 | A real cut or a forged one | P5 | a cut of the photo; one with other colours | yes; no | P1 |
+| IT-CUT-001 | A cutout next to the photo | P5 | upload an outline for a product | a file of the kind `cutout`, linked; the photo's bytes and hash unchanged | P1 |
+| IT-CUT-002 | Refused | P5 | no picture, a wrong shape, an old photo, an archived product, another person | 422, 409, 404; nothing stored | P1 |
+| IT-CUT-003 | A new photo or cutout | P5 | replace the photo; replace the cutout | the cutout is gone; the old one is a leftover for the clean-up | P1 |
+| IT-CUT-004 | On an ad | P5 | make one with it, switch it off and on, check | another picture and a new version each time; checks verified; a changed photo or cutout is an issue | P1 |
+| IT-CUT-005 | Suggested ads | P5 | suggestions for a product with a cutout | they show it | P1 |
+| IT-CUT-006 | Backup | P5 | back up and restore, also with a forged cutout | it is back; the forged one is left out | P1 |
+| IT-DB-022 | Column cutout_file_id | P5 | migration 0061 up, down, up | there, gone, there | P1 |
+| UT-WEB-057 | Into and out of the model | P5 | pixels; answers of the model, also empty ones | the numbers it was trained with; a mask from 0 to 255; "no product was found" | P1 |
+| UT-WEB-058 | Which way to run it | P5 | no card, an imitated one, little memory, a real one; no WebAssembly | WebGPU only for the last; no button | P1 |
+| UT-WEB-059 | Remove background | P5 | a photo; WebGPU fails; both fail; a broken download | a smaller picture with clear parts, memory freed; the other way is used; a reason; it is not run | P1 |
+| E2E-AD-010 | Remove a background with the real model | P5 | a saved ad: remove, keep, undo, on a computer and a phone | the background is clear, the product has the photo's colours, the photo is unchanged; checks verified each time | P1 |
+
 ## To approve: P5-15
 
 E2E-AD-007 has its row and its test (tests/e2e/test_variants.py). The tests of the rows below are in backend/tests/integration/test_variants.py, backend/tests/unit/test_designed_ad_rules.py,

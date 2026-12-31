@@ -355,6 +355,95 @@ describe("the photo, the logo and the post", () => {
     expect(await screen.findByText(/no memory.*Your photo is unchanged/)).toBeInTheDocument();
   });
 
+  const cutProduct = { ...product, image_sha256: "abc", has_cutout: true, updated_at: "v2" };
+  const cutAsked = () => asked.filter(({ what }) => what.endsWith("/cutout"));
+  const shownPhoto = () => screen.getByRole("img", { name: "Your product" }).getAttribute("src");
+  const keep = async () => {
+    press("Remove background");
+    fireEvent.click(await screen.findByRole("button", { name: "Keep" }));
+  };
+  const fillAndCreate = () => {
+    type("product-name", "Oil");
+    type("product-price", "285");
+    press("Create my ad");
+  };
+
+  it("[UT-WEB-025] makes the ad with the photo that was kept without its background", async () => {
+    vi.mocked(removeBackground).mockResolvedValue(new Blob(["cut"]));
+    server["POST /products/3/image"] = { product: { ...product, image_sha256: "abc" } };
+    server["POST /products/3/cutout"] = cutProduct;
+    server["POST /products/3/ads"] = { ...ad, cutout: true };
+    await openPage();
+    pickPhoto();
+    await keep();
+    fillAndCreate();
+    await screen.findByTestId("piece-headline");
+    const order = asked.map(({ what }) => what).filter((what) => what.startsWith("POST /products/3/"));
+    expect(order).toEqual(["POST /products/3/image", "POST /products/3/cutout", "POST /products/3/ads"]);
+    expect(bodyOf("POST /products/3/ads")).toMatchObject({ cutout: true });
+    expect(shownPhoto()).toContain("/products/3/cutout?v=v2");
+  });
+
+  it("[UT-WEB-025] makes the ad with the original photo when the server refuses the cutout, and says so", async () => {
+    vi.mocked(removeBackground).mockResolvedValue(new Blob(["cut"]));
+    server["POST /products/3/image"] = { product: { ...product, image_sha256: "abc" } };
+    server["POST /products/3/cutout"] = refuse(422, "No product was found in the photo.");
+    await openPage();
+    pickPhoto();
+    await keep();
+    fillAndCreate();
+    await screen.findByTestId("piece-headline");
+    expect(bodyOf("POST /products/3/ads")).not.toHaveProperty("cutout");
+    expect(screen.getByTestId("cutout-message")).toHaveTextContent("No product was found in the photo.");
+    expect(toast()).toHaveTextContent(/original photo/i);
+  });
+
+  it("[UT-WEB-025] takes the background out of a saved ad's photo, puts it back, and works it out only once", async () => {
+    vi.mocked(removeBackground)
+      .mockClear()
+      .mockResolvedValue(new Blob(["cut"]));
+    server["GET /products/3"] = { ...product, image_sha256: "abc" };
+    server["GET /products/3/photo"] = new Response("the photo");
+    server["POST /products/3/cutout"] = cutProduct;
+    await openAd();
+    const saved = () => asked.filter(({ what }) => what === "PATCH /ads/7").map(({ body }) => body);
+    await keep();
+    await waitFor(
+      () => {
+        expect(saved().at(-1)).toMatchObject({ cutout: true });
+      },
+      { timeout: 3000 },
+    );
+    expect(shownPhoto()).toContain("/products/3/cutout");
+    press("Undo remove background");
+    expect(shownPhoto()).toContain("/products/3/photo");
+    await waitFor(
+      () => {
+        expect(saved().at(-1)).toMatchObject({ cutout: false });
+      },
+      { timeout: 3000 },
+    );
+    press("Remove background"); // kept on the server: shown again at once
+    expect(shownPhoto()).toContain("/products/3/cutout");
+    expect(removeBackground).toHaveBeenCalledTimes(1);
+    expect(cutAsked()).toHaveLength(1);
+  });
+
+  it("[UT-WEB-025] keeps the photo of a saved ad when the cutout is refused", async () => {
+    vi.mocked(removeBackground).mockResolvedValue(new Blob(["cut"]));
+    server["GET /products/3"] = { ...product, image_sha256: "abc" };
+    server["GET /products/3/photo"] = new Response("the photo");
+    server["POST /products/3/cutout"] = refuse(409, "The photo was changed.");
+    await openAd();
+    const original = shownPhoto();
+    await keep();
+    await waitFor(() => {
+      expect(screen.getByTestId("cutout-message")).toHaveTextContent("The photo was changed.");
+    });
+    expect(shownPhoto()).toBe(original);
+    expect(screen.getByRole("button", { name: "Keep" })).toBeEnabled();
+  });
+
   it("[UT-WEB-025] saves a logo for the brand, or says why not", async () => {
     server["POST /brands/2/logo"] = { brand };
     await openAd();

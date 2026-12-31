@@ -59,6 +59,7 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0052](0052-backgrounds-library-painter-drawing.md) | A background comes from the library, a painter or the app itself | Proposed (P5-13) |
 | [0053](0053-nightly-library-of-backgrounds.md) | The job worker fills the library of backgrounds at the end of the day | Proposed (P5-14) |
 | [0054](0054-suggestions-are-not-ads-until-picked.md) | Three suggestions for a brief are not ads until one is picked | Proposed (P5-15) |
+| [0055](0055-the-browser-finds-the-outline-the-server-cuts.md) | The browser finds the outline of the product, the server cuts it out of the stored photo | Proposed (P5-16) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

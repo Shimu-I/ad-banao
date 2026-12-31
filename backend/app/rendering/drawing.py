@@ -72,6 +72,9 @@ def _ad_scene(scene: dict[str, Any], storage: BlobStore) -> AdScene:
     photo = storage.get(scene["photo_key"]) if scene.get("photo_key") else None
     if photo is None:
         raise SceneError("The product photo is missing. Add the photo again.")
+    cutout = storage.get(scene["cutout_key"]) if scene.get("cutout_key") else None
+    if cutout is None and scene.get("cutout_key"):
+        raise SceneError("The photo without its background is missing. Show the original photo again.")
     background = _background_bytes(scene.get("background"), storage)
     logo = storage.get(scene["logo_key"]) if scene.get("logo_key") else None
     plain = AdScene(
@@ -85,6 +88,7 @@ def _ad_scene(scene: dict[str, Any], storage: BlobStore) -> AdScene:
         size=scene["size"],
         template=scene["template"],
         photo=photo,
+        cutout=cutout,
         background=background,
         logo=logo,
         layout=scene.get("layout"),

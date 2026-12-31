@@ -50,7 +50,7 @@ every ad looks. Libraries such as scikit-image and imageio read images but do no
 | i18next, react-i18next | English and Bangla text (`web/src/shared/i18n/locales/`) | A test keeps the English and Bangla keys equal |
 | lucide-react, clsx, class-variance-authority, tailwind-merge | Icons and class handling | Small, tree-shaken |
 | Browser View Transition API | Slide and fade between pages | No library, no delay; skipped when "reduce motion" is set |
-| Hugging Face Transformers.js (from a CDN, in the browser) | Optional background removal on the Create page | Runs on the person's own device, so photos are not sent to an AI service |
+| ONNX Runtime Web with the u2netp model (served by the app, run in the browser) | Finds the product in a photo for "Remove background" | Runs on the person's own device, so photos are not sent to an AI service |
 | DM Sans, Noto Sans Bengali (Fontsource packages) | Page fonts | Served by the app, so no other company sees the visitors |
 
 ## AI and image services (all free tiers)

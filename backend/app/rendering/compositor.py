@@ -33,8 +33,6 @@ _LEADING = 1.2  # the playbook's boxes have room for lines of this height
 _STRONG = 700
 _CELL = 16 * SCALE  # pixels: the backdrop is measured in squares of about the size of a letter
 _SCRIM_BLUR = 6 * SCALE
-_SHADOW_WIDTH, _SHADOW_HEIGHT = 0.86, 0.024  # of the product's width, and of the picture's
-_SHADOW_STRENGTH = 110  # of 255
 _SMALLEST_PRICE = 4  # pixels: a price only ever gets smaller, it is never shortened
 
 
@@ -164,9 +162,7 @@ class DesignedPage(Page):
         left, top, width, height = self.photo_box()
         picture = self.photo_or_stand_in(width, height)
         if picture.mode == "RGBA":  # a cutout
-            if seen := picture.getchannel("A").getbbox():
-                self.draw_shadow(left + seen[0], left + seen[2], top + seen[3])
-            self.image.paste(picture, (left, top), picture)
+            self.stand(picture, left, top)
             return
         if left > 0 and top > 0 and left + width < self.width and top + height < self.height:
             self.draw_shadow(left, left + width, top + height)
@@ -175,24 +171,6 @@ class DesignedPage(Page):
     def displayed_photo(self, data: bytes, width: int, height: int) -> Image.Image:
         """The product standing in the box when its surroundings are clear, else the cropped photo."""
         return cut_out(data, width, height, self.changes.photo_focus) or super().displayed_photo(data, width, height)
-
-    def draw_shadow(self, left: float, right: float, ground: float) -> None:
-        """A soft dark ellipse where the product touches the ground."""
-        half_width, half_height = (right - left) * _SHADOW_WIDTH / 2, self.width * _SHADOW_HEIGHT / 2
-        middle, blur = (left + right) / 2, half_height / 3
-        mask = Image.new("L", self.image.size)
-        ellipse = (middle - half_width, ground - half_height, middle + half_width, ground + half_height)
-        ImageDraw.Draw(mask).ellipse(ellipse, fill=_SHADOW_STRENGTH)
-        self.paste_soft("#000000", mask, ellipse, blur)
-
-    def paste_soft(self, colour: str, mask: Image.Image, box: Box, blur: float) -> None:
-        """Paint a colour through a mask with blurred edges; only the part around the box is worked on."""
-        reach = 3 * blur
-        left, top = max(math.floor(box[0] - reach), 0), max(math.floor(box[1] - reach), 0)
-        right, bottom = min(math.ceil(box[2] + reach), self.width), min(math.ceil(box[3] + reach), self.height)
-        if left < right and top < bottom:
-            soft = mask.crop((left, top, right, bottom)).filter(ImageFilter.GaussianBlur(blur))
-            self.image.paste(colour, (left, top, right, bottom), soft)
 
     def draw_decoration(self) -> None:
         """The frame of the arrangement, in the space that its layouts leave at the edges."""

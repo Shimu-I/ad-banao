@@ -61,6 +61,7 @@ def _unlinked() -> ColumnElement[bool]:
     """No row links to the file."""
     return and_(
         ~select(ProductImage.file_id).where(ProductImage.file_id == File.id).exists(),
+        ~select(ProductImage.cutout_file_id).where(ProductImage.cutout_file_id == File.id).exists(),
         ~select(AdRender.file_id).where(AdRender.file_id == File.id).exists(),
         ~select(AdVariant.id).where(AdVariant.picture_file_id == File.id).exists(),
         ~select(AdVariant.id).where(AdVariant.background_file_id == File.id).exists(),

@@ -748,10 +748,32 @@ class Product(PublicIdMixin, TimestampMixin, _Archivable, Base):
             place = max((image.position for image in self.images), default=-1) + 1
             self.images.append(ProductImage(workspace_id=file.workspace_id, position=place, is_primary=True, file=file))
         elif image.file is not file:
-            image.file = file
+            image.file, image.cutout = file, None
         else:
             return
         _touch(self)
+
+    @property
+    def cutout(self) -> "File | None":
+        """The photo without its background, if the seller removed it."""
+        return next((image.cutout for image in self.images if image.is_primary), None)
+
+    @cutout.setter
+    def cutout(self, file: "File") -> None:
+        image = next(image for image in self.images if image.is_primary)
+        if image.cutout is not file:
+            image.cutout = file
+            _touch(self)
+
+    @property
+    def cutout_path(self) -> str | None:
+        """Storage key of the photo without its background."""
+        return self.cutout.storage_key if self.cutout else None
+
+    @property
+    def has_cutout(self) -> bool:
+        """Whether there is a photo without its background."""
+        return self.cutout is not None
 
     @property
     def image_path(self) -> str | None:
@@ -813,6 +835,9 @@ class ProductImage(Base):
             ["workspace_id", "product_id"], ["products.workspace_id", "products.id"], ondelete="CASCADE"
         ),
         ForeignKeyConstraint(["workspace_id", "file_id"], ["files.workspace_id", "files.id"], ondelete="RESTRICT"),
+        ForeignKeyConstraint(
+            ["workspace_id", "cutout_file_id"], ["files.workspace_id", "files.id"], ondelete="RESTRICT"
+        ),
         UniqueConstraint("product_id", "file_id"),
         Index(
             "ix_product_images_product_id_primary",
@@ -829,7 +854,11 @@ class ProductImage(Base):
     file_id: Mapped[int] = mapped_column(BIG_ID, index=True)
     is_primary: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
 
+    # This picture without its background (P5-16, migration 0061). It belongs to `file` and goes when that changes.
+    cutout_file_id: Mapped[int | None] = mapped_column(BIG_ID, index=True)
+
     file: Mapped[File] = relationship(primaryjoin="File.id == foreign(ProductImage.file_id)")
+    cutout: Mapped[File | None] = relationship(primaryjoin="File.id == foreign(ProductImage.cutout_file_id)")
 
 
 class ProductFeature(Base):
