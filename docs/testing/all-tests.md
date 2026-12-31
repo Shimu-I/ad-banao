@@ -635,7 +635,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** Ads drawn in the playbook's arrangements: golden pictures, words in their slots, the scrim, shadows and cutouts, and the way from a plan to the picture.
 
-**Tests:** 24 test functions. **Case IDs:** none yet (proposed: UT-RND-022..028, UT-PLAN-011).
+**Tests:** 25 test functions. **Case IDs:** none yet (proposed: UT-RND-022..028, UT-PLAN-011); REG-045.
 
 **Run it by hand:**
 
@@ -670,6 +670,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_a_reader_never_gets_more_texts_than_the_reading_level_allows`: A reader never gets more texts than the reading level allows
 - `test_optional_pieces_go_in_the_order_of_the_goal_and_empty_ones_take_no_place`: Optional pieces go in the order of the goal and empty ones take no place
 - `test_without_a_number_the_page_is_the_contact_and_without_both_there_is_none`: Without a number the page is the contact and without both there is none
+- `test_a_hidden_added_text_is_not_drawn_on_an_arrangement`: A hidden added text is not drawn on an arrangement (REG-045)
 
 </details>
 
@@ -1481,7 +1482,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** The ad renderer: sizes, colours, photo placement and crop, long headlines, repeatable output, backgrounds and layouts.
 
-**Tests:** 19 test functions, 26 runs with parameters. **Case IDs:** UT-RND-007, UT-RND-008, UT-RND-009, UT-RND-010, UT-RND-001, UT-RND-011, UT-RND-013, UT-RND-014, UT-RND-015, UT-RND-002, UT-RND-003, UT-RND-016.
+**Tests:** 20 test functions, 27 runs with parameters. **Case IDs:** UT-RND-007, UT-RND-008, UT-RND-009, UT-RND-010, UT-RND-001, UT-RND-011, UT-RND-013, UT-RND-014, UT-RND-015, UT-RND-002, UT-RND-003, UT-RND-016, REG-045.
 
 **Run it by hand:**
 
@@ -1511,6 +1512,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_the_user_can_choose_which_part_of_the_photo_shows`: The user can choose which part of the photo shows (UT-RND-014)
 - `test_a_very_large_jpeg_is_still_cut_to_the_box_size`: A very large jpeg is still cut to the box size (UT-RND-014)
 - `test_the_user_can_colour_the_badge_the_button_and_the_ad`: The user can colour the badge the button and the ad (UT-RND-008)
+- `test_a_hidden_added_text_is_not_drawn`: A hidden added text is not drawn (REG-045)
 
 </details>
 
@@ -1908,7 +1910,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** The UT-VER catalogue cases for the ad check, including text added on the picture.
 
-**Tests:** 5 test functions, 7 runs with parameters. **Case IDs:** UT-VER-001, UT-VER-002, UT-VER-003, UT-VER-004, REG-025, SEC-AUTHZ-005.
+**Tests:** 6 test functions, 8 runs with parameters. **Case IDs:** UT-VER-001, UT-VER-002, UT-VER-003, UT-VER-004, REG-025, SEC-AUTHZ-005, REG-045.
 
 **Run it by hand:**
 
@@ -1924,6 +1926,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_a_changed_photo_warns_and_a_missing_photo_is_critical`: A changed photo warns and a missing photo is critical (UT-VER-003)
 - `test_the_overall_result`: The overall result (3 cases; UT-VER-004)
 - `test_extra_text_on_the_picture_is_checked_too`: Extra text on the picture is checked too (REG-025, SEC-AUTHZ-005)
+- `test_a_hidden_added_text_is_checked_as_soon_as_it_is_shown`: A hidden added text is checked as soon as it is shown (REG-045)
 
 </details>
 
@@ -2440,7 +2443,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** Ads saved to the account: drafts with text and picture, user choices, edits redraw and change the hash, approval cancelled by edits, privacy between users, AI rewrite and AI backgrounds (with daily limits), and the check report.
 
-**Tests:** 29 test functions, 33 runs with parameters. **Case IDs:** API-AD-001, API-AD-003, API-AD-002, API-AD-010, API-AD-006, API-AD-011, API-AD-004, SEC-AUTHZ-001, API-AUTH-014, API-AD-008, API-AD-007, API-VER-001, API-VER-003, API-VER-004, API-VER-002, API-AD-012, API-QUOTA-001, API-PROD-003, API-PROD-011, API-APPR-001, REG-002, API-APPR-002, SEC-AUTHZ-004.
+**Tests:** 31 test functions, 36 runs with parameters. **Case IDs:** API-AD-001, API-AD-003, API-AD-002, API-AD-010, API-AD-006, API-AD-011, API-AD-004, SEC-AUTHZ-001, API-AUTH-014, API-AD-008, API-AD-007, API-VER-001, API-VER-003, API-VER-004, API-VER-002, API-AD-012, API-QUOTA-001, API-PROD-003, API-PROD-011, API-APPR-001, REG-002, API-APPR-002, SEC-AUTHZ-004, REG-045, REG-046.
 
 **Run it by hand:**
 
@@ -2480,6 +2483,8 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_download_is_allowed_only_after_approval`: Download is allowed only after approval (API-APPR-002, REG-002)
 - `test_a_download_is_written_to_the_activity_log`: A download is written to the activity log (API-APPR-002)
 - `test_approval_cannot_be_bypassed`: Approval cannot be bypassed (SEC-AUTHZ-004, REG-002)
+- `test_a_hidden_added_text_is_saved_and_not_drawn`: A hidden added text is saved and not drawn (REG-045)
+- `test_a_rude_added_text_is_refused_like_a_rude_headline`: A rude added text is refused like a rude headline (REG-046)
 
 </details>
 
@@ -3733,7 +3738,7 @@ npx vitest run src/features/editor/routes/picture.test.tsx
 
 **What it checks:** The ad editor model: saved layouts round-trip, hidden extra texts are not saved, risky claims found and fixed, Bangla digits.
 
-**Tests:** 4. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 5. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25); REG-045.
 
 **Run it by hand:**
 
@@ -3746,9 +3751,10 @@ npx vitest run src/features/editor/model.test.ts -t "a saved layout comes back a
 <details><summary>Every test in this file</summary>
 
 - the ad editor's model: a saved layout comes back as the same pieces
-- the ad editor's model: hidden or empty extra texts are not saved
+- the ad editor's model: empty extra texts are not saved, shown or hidden
 - the ad editor's model: risky claims are found unless allowed, and Fix it takes them out
 - the ad editor's model: Bangla ads show Bangla digits
+- the ad editor's model: [REG-045] a hidden added text is saved with its place and words, and comes back hidden
 
 </details>
 
@@ -3793,7 +3799,7 @@ npx vitest run src/features/editor/reducer.test.ts
 
 **What it checks:** The create page from an empty form to the download, a saved ad, help from the AI, and what the page says when the server refuses.
 
-**Tests:** 19. **Case IDs:** UT-WEB-025.
+**Tests:** 20. **Case IDs:** UT-WEB-025, REG-045.
 
 **Run it by hand:**
 
@@ -3823,6 +3829,7 @@ npx vitest run src/features/editor/routes/adFlow.test.tsx
 - the photo, the logo and the post: [UT-WEB-025] saves a logo for the brand, or says why not
 - the photo, the logo and the post: [UT-WEB-025] copies the text for the chosen platform
 - the photo, the logo and the post: [UT-WEB-025] keeps the language of an ad that is written, and says how to change it
+- a saved ad: [REG-045] keeps a hidden added text: saved, gone from the ad, and shown again after a reload
 
 </details>
 
@@ -4823,7 +4830,7 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 
 **What it checks:** The post text writes the price the same way the ad does.
 
-**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** REG-004, UT-FMT-004.
+**Tests:** 2 test functions, 2 runs with parameters. **Case IDs:** REG-004, UT-FMT-004, REG-045.
 
 **Run it by hand:**
 
@@ -4836,6 +4843,7 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 <details><summary>Every test in this file</summary>
 
 - `test_the_post_text_writes_the_price_as_the_ad_does`: The post text writes the price as the ad does (REG-004, UT-FMT-004)
+- `test_a_hidden_added_text_is_there_after_a_reload`: A hidden added text is there after a reload (REG-045)
 
 </details>
 

@@ -139,7 +139,7 @@ export function buildLayout(
   const out: Record<string, unknown> = { panel: panelOn, extras, ...(bgColor ? { bg_color: bgColor } : {}) };
   Object.entries(els).forEach(([k, e]) => {
     if (isExtra(k)) {
-      if (!e.hidden && (txt[k] || "").trim())
+      if ((txt[k] || "").trim())
         extras.push({
           id: k.slice(3, 23),
           text: (txt[k] || "").trim().slice(0, 200),
@@ -148,6 +148,7 @@ export function buildLayout(
           w: e.w || 40,
           fs: e.fs,
           ...(e.color ? { color: e.color } : {}),
+          ...(e.hidden ? { hidden: true } : {}),
         });
       return;
     }
@@ -214,6 +215,7 @@ export function loadLayout(
       w: x.w as number,
       fs: x.fs as number,
       ...(x.color ? { color: x.color as string } : {}),
+      ...(x.hidden ? { hidden: true } : {}),
     };
     txt[k] = x.text as string;
   });

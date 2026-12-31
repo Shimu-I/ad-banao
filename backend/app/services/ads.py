@@ -505,7 +505,8 @@ def _changes(command: AdUpdate | AdPreview) -> dict[str, Any]:
     for name in (*TEXT_FIELDS, "size", "template", "language", "cutout"):
         if name in changes and changes[name] is None:
             raise ValidationFailedError(f"{name} cannot be empty")
-    reject_bad_words("ad text", *[changes.get(name) for name in TEXT_FIELDS])
+    added = [extra.text for extra in command.layout.extras] if command.layout is not None else []
+    reject_bad_words("ad text", *[changes.get(name) for name in TEXT_FIELDS], added)
     return changes
 
 

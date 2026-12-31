@@ -121,11 +121,14 @@ def _place_element(key: str, item: Mapping[str, Any], box: list[float], ov: Over
 
 
 def _extra(item: object) -> ExtraText | None:
-    """One added line of text with the missing numbers filled in, or None when it has no text."""
-    if not isinstance(item, dict) or not isinstance(item.get("text"), str) or not item["text"].strip():
+    """One added line of text with the missing numbers filled in, or None when it has no text or is hidden."""
+    if not isinstance(item, dict) or item.get("hidden") is True:
+        return None
+    text = item.get("text")
+    if not isinstance(text, str) or not text.strip():
         return None
     return {
-        "text": item["text"].strip()[:MAX_EXTRA_TEXT],
+        "text": text.strip()[:MAX_EXTRA_TEXT],
         "x": _or(_num(item.get("x"), 0, MAX_POSITION), 10),
         "y": _or(_num(item.get("y"), 0, MAX_POSITION), 50),
         "w": _or(_num(item.get("w"), MIN_TEXT_WIDTH, 100), 40),

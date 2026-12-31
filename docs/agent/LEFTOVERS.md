@@ -116,6 +116,13 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
 - Edited existing tests, allowed by the user (2026-12-31): test_tenancy.py lists the new table and repository, test_evaluate.py the new step. No expected result
   changed for what was there. Both go into the text of PR #203 with the push of P5.
 
+## P5-17 Hidden added text (done 2027-01-01)
+- Choosing another size starts from the places of that size, so added texts go, shown or hidden (API-AD-006 expects it); Undo brings them back until the page is left. Keeping them is a product
+  decision for the user.
+- An ad saved earlier with a rude added text keeps it until its next change of places, which is then refused with the reason.
+- Edited existing test, the only one in P5 whose expectation changed, because the task asks for the opposite: "hidden or empty extra texts are not saved" in features/editor/model.test.ts (no case
+  ID) is "empty extra texts are not saved, shown or hidden" now. For the text of PR #203 with the push of P5.
+
 ## P5-16 Cutout (done 2027-01-01)
 - To try on a real phone with 2 GB: the first download, the memory and the time. Also WebGPU on a real graphics card: here it ran only on one imitated in software (right picture, 33 seconds, so such
   a card is no longer used). Owner: P8-13. If a phone fails, `VITE_FEATURE_CUTOUT=false` hides the button (P8-04 has that decision).
@@ -702,7 +709,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Existing tests edited, approved by the user (2026-12-28); no expected result changed: the wait in REG-036 (editor.test.ts) is 1.6 s instead of 1.0 s, and
   the tests of the page and its model moved to features/editor with the code
   (imports, types and names such as makeSession only; editor.test.ts is session.test.ts now).
-- A hidden added text is not saved (the API has no field for it, and model.test.ts expects it), so it is gone after a reload.
 - An AI rewrite of a text starts a new undo history, as before.
 - The test plan's row for UT-WEB-001 is done; the page tests are proposed as UT-WEB-023, the other reducer tests as UT-WEB-024.
 

@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed (P5-17)
+- A text you added to an ad and then hid is no longer lost: it is still there after a reload and can be shown again.
+- Rude words are refused in added texts too, as in the headline.
+
 ### Added (P5-16)
 - "Remove background" works: the browser finds the product, you look at the result, and Keep puts it on the ad. The first time it downloads about 8 MB. The original photo stays, and every ad can go
   back to it. Every point of the picture comes from your own photo.

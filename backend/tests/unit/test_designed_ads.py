@@ -314,6 +314,13 @@ def test_the_sellers_own_placement_works_on_an_arrangement():
     assert render_design(scene).png != render_design(_scene(layout={**layout, "extras": []})).png
 
 
+@pytest.mark.tc("REG-045")
+def test_a_hidden_added_text_is_not_drawn_on_an_arrangement():
+    added = {"text": "Free gift", "x": 5, "y": 5, "w": 20, "fs": 2}
+    alone, hidden = (_scene(layout={"extras": extras}) for extras in ([], [{**added, "hidden": True}]))
+    assert render_design(hidden).png == render_design(alone).png
+
+
 def test_damaged_pictures_are_named_and_the_ad_is_drawn():
     result = render_design(_scene(photo=b"junk", logo=b"junk", background=b"junk"))
 

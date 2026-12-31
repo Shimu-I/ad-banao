@@ -79,6 +79,7 @@ class ExtraText(BaseModel):
     w: float = Field(default=40, ge=10, le=100)
     fs: float = Field(default=2.4, ge=1, le=12)
     color: Color | None = None
+    hidden: bool | None = None  # kept with the ad but not drawn
 
 
 class AdLayout(BaseModel):

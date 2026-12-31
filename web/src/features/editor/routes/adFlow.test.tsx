@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { removeBackground } from "../cutout";
@@ -228,6 +228,31 @@ describe("a saved ad", () => {
     expect(screen.getByTestId("post-text")).toHaveValue("My own words");
     expect(screen.getByLabelText("Delivery")).toHaveValue("Dhaka only");
     expect(screen.getByLabelText("Unit")).toHaveValue("500 g");
+  });
+
+  it("[REG-045] keeps a hidden added text: saved, gone from the ad, and shown again after a reload", async () => {
+    const added = { id: "a1", text: "Free delivery", x: 50, y: 90, w: 40, fs: 2.4 };
+    server["GET /ads/7"] = { ...ad, layout: { extras: [added] } };
+    await openPage("?ad=7");
+    await screen.findByTestId("piece-ex_a1");
+    press(/^Hide .*Free delivery/);
+    expect(screen.queryByTestId("piece-ex_a1")).toBeNull();
+    const saved = () => asked.filter(({ what }) => what === "PATCH /ads/7").at(-1)?.body as { layout: object };
+    await waitFor(
+      () => {
+        expect(saved().layout).toMatchObject({ extras: [{ ...added, hidden: true }] });
+      },
+      { timeout: 3000 },
+    );
+
+    server["GET /ads/7"] = { ...ad, layout: saved().layout };
+    cleanup();
+    queryClient.clear();
+    await openAd();
+    expect(screen.queryByTestId("piece-ex_a1")).toBeNull();
+    press(/^Show .*Free delivery/);
+    expect(screen.getByTestId("piece-ex_a1")).toHaveTextContent("Free delivery");
+    expect(screen.getByTestId("piece-ex_a1")).toHaveStyle({ left: "50%", top: "90%" });
   });
 
   it("[UT-WEB-025] says when it cannot be opened", async () => {

@@ -210,6 +210,44 @@ def test_the_users_own_layout_is_saved_and_drawn(people):
         assert rina.patch(f"/api/v1/ads/{ad['id']}", json={"layout": bad}).status_code == 422
 
 
+@pytest.mark.tc("REG-045")
+def test_a_hidden_added_text_is_saved_and_not_drawn(people):
+    rina, _ = people
+    ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
+    path = f"/api/v1/ads/{ad['id']}"
+    added = {"id": "a", "text": "Free delivery", "x": 20.0, "y": 70.0, "w": 30.0, "fs": 3.0}
+
+    def picture_with(*extras):
+        saved = rina.patch(path, json={"layout": {"extras": extras}})
+        assert saved.status_code == 200, saved.text
+        return rina.get(f"{path}/image").content
+
+    alone, shown = picture_with(), picture_with(added)
+    assert picture_with({**added, "hidden": True}) == alone
+    assert rina.get(path).json()["layout"]["extras"] == [{**added, "hidden": True}]
+    assert picture_with(added) == shown
+    many = [{**added, "id": str(n), "hidden": True} for n in range(7)]
+    assert rina.patch(path, json={"layout": {"extras": many}}).status_code == 422
+
+
+@pytest.mark.tc("REG-046")
+@pytest.mark.parametrize("hidden", [False, True])
+def test_a_rude_added_text_is_refused_like_a_rude_headline(people, hidden):
+    rina, _ = people
+    ad = rina.post(f"/api/v1/products/{_product(rina)['id']}/ads", json={}).json()
+    layout = {"extras": [{"id": "a", "text": "Fine"}, {"id": "b", "text": "Damn good", "hidden": hidden}]}
+    if not hidden:
+        layout["extras"][1].pop("hidden")
+
+    saved = rina.patch(f"/api/v1/ads/{ad['id']}", json={"layout": layout})
+    preview = rina.post("/api/v1/render/preview", json={"ad_id": ad["id"], "layout": layout})
+
+    assert [(one.status_code, one.json()["error"]["code"]) for one in (saved, preview)] == [
+        (422, "inappropriate_text")
+    ] * 2
+    assert rina.get(f"/api/v1/ads/{ad['id']}").json()["layout"] is None
+
+
 @pytest.mark.tc("API-AD-011")
 def test_the_post_text_is_saved_with_the_ad(people):
     rina, _ = people

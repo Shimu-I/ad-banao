@@ -162,6 +162,16 @@ class CreatePage(Page):
             dx - dx // 2, dy - dy // 2
         ).release().perform()
 
+    def has_piece(self, piece: str) -> bool:
+        """Whether a piece is on the ad."""
+        return bool(self.driver.find_elements(*tid(f"piece-{piece}")))
+
+    def switch_piece(self, piece: str) -> None:
+        """Hide a piece, or show it again, with its button in the list of pieces."""
+        before = self.has_piece(piece)
+        self.into_view(self.driver.find_element(By.CSS_SELECTOR, f'[data-vis="{piece}"]')).click()
+        self.wait().until(lambda _: self.has_piece(piece) != before)
+
     def choose_template(self, index: int) -> None:
         """Pick a colour template."""
         self.click(f"template-{index}")

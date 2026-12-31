@@ -3633,6 +3633,17 @@
             "title": "Fs",
             "type": "number"
           },
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
           "id": {
             "maxLength": 20,
             "title": "Id",

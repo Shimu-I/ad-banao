@@ -72,13 +72,19 @@ def _price(scene: dict[str, Any], product: ProductRecord) -> Outcome:
 
 
 def _extra_texts(scene: dict[str, Any]) -> dict[str, str]:
-    """The extra lines the user drew on the picture (layout extras), named "extra text 1", "extra text 2", ..."""
+    """The lines the user added to the picture (layout extras), named "extra text 1", "extra text 2", ...
+
+    A hidden one is not on the ad and is left out. Showing it is an edit, so the new version is checked with it.
+    """
     layout = scene.get("layout")
     extras = layout.get("extras") if isinstance(layout, dict) else None
     if not isinstance(extras, list):
         return {}
-    texts = (extra.get("text") for extra in extras if isinstance(extra, dict))
-    return {f"extra text {number}": text for number, text in enumerate(texts, start=1) if isinstance(text, str)}
+    return {
+        f"extra text {number}": extra["text"]
+        for number, extra in enumerate((one for one in extras if isinstance(one, dict)), start=1)
+        if isinstance(extra.get("text"), str) and extra.get("hidden") is not True
+    }
 
 
 def _claims(scene: dict[str, Any], product: ProductRecord, brand: BrandRecord) -> list[Outcome]:

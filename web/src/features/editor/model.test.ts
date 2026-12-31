@@ -27,13 +27,28 @@ describe("the ad editor's model", () => {
     expect(backTxt.ex_abc).toBe("Extra");
   });
 
-  it("hidden or empty extra texts are not saved", () => {
+  it("[REG-045] a hidden added text is saved with its place and words, and comes back hidden", () => {
+    const els = startPieces(testSpec, "fb");
+    els.ex_a = { x: 12, y: 34, w: 40, fs: 2, color: "#123456", hidden: true };
+    const layout = buildLayout(els, { ex_a: "Free delivery" }, true, null);
+    expect(layout.extras).toEqual([
+      { id: "a", text: "Free delivery", x: 12, y: 34, w: 40, fs: 2, color: "#123456", hidden: true },
+    ]);
+
+    const back = startPieces(testSpec, "fb");
+    const words: Record<string, string> = {};
+    loadLayout(layout, back, words);
+    expect(back.ex_a).toEqual(els.ex_a);
+    expect(words.ex_a).toBe("Free delivery");
+  });
+
+  it("empty extra texts are not saved, shown or hidden", () => {
     const els = startPieces(testSpec, "fb");
     els.ex_a = { x: 1, y: 1, w: 40, fs: 2, hidden: true };
     els.ex_b = { x: 1, y: 1, w: 40, fs: 2 };
     const layout = buildLayout(
       els,
-      { headline: "", tagline: "", button: "", desc: "", ex_a: "x", ex_b: "  " },
+      { headline: "", tagline: "", button: "", desc: "", ex_a: " ", ex_b: "  " },
       true,
       null,
     );

@@ -92,6 +92,18 @@ def test_extra_text_on_the_picture_is_checked_too():
     assert any(outcome.evidence.get("found") == "1" for outcome in claims)
 
 
+@pytest.mark.tc("REG-045")
+def test_a_hidden_added_text_is_checked_as_soon_as_it_is_shown():
+    def claims(**hidden):
+        extras = [{"text": "Fresh"}, {"text": "Now only ৳1", **hidden}]
+        return module(
+            verify_ad({**SCENE, "layout": {"extras": extras}}, product(), BRAND, photo_is_stored=True), "claims"
+        )
+
+    assert claims(hidden=True).result == VERIFIED
+    assert (claims().result, claims().evidence["field"]) == (ISSUE, "extra text 2")
+
+
 @pytest.mark.tc("UT-VER-003")
 def test_a_photo_that_cannot_be_read_is_critical():
     outcomes = verify_ad(SCENE, product(), BRAND, photo_is_stored=True, photo_is_readable=False)

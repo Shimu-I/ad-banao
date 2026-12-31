@@ -3020,6 +3020,8 @@ export interface components {
        * @default 2.4
        */
       fs: number;
+      /** Hidden */
+      hidden?: boolean | null;
       /** Id */
       id: string;
       /** Text */
