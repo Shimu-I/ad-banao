@@ -161,6 +161,11 @@ class AiSettings(BaseSettings):
     groq_daily_budget: int = Field(default=100, ge=0)
     openrouter_daily_budget: int = Field(default=50, ge=0)
     cloudflare_daily_budget: int = Field(default=60, ge=0)
+    # Paintings a day that fit in the other half (one 1024 px picture in 6 steps takes about 77 Neurons, checked
+    # 2026-12-31). Only the nightly job below stops at it; a person has background_daily_limit.
+    cloudflare_daily_paintings: int = Field(default=60, ge=0)
+    # From 20:00 UTC the job worker paints backgrounds for all ads with what is left of both Cloudflare budgets.
+    library_fill: bool = True
 
     @field_validator("copy_chain", "vision_chain")
     @classmethod

@@ -97,7 +97,7 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
   result changed for what was there.
 
 ## P5-08 AI budgets in the database (done 2026-12-30)
-- Backgrounds are not in the Cloudflare count, only the router's calls are. P5-14 has to leave room for them when it spends what is left.
+- Backgrounds are not in the Cloudflare count; since P5-14 they have one of their own (`cloudflare_paintings`).
 - No page shows the counts. `AiRouter.used_today` reads them.
 - Old days are never deleted: at most four small rows a day.
 
@@ -120,15 +120,21 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
 - Edited existing tests, allowed by the user (2026-12-31): test_tenancy.py lists the new table and repository, test_evaluate.py the new step. No expected result
   changed for what was there. Both go into the text of PR #203 with the push of P5.
 
+## P5-14 Library fill (done 2026-12-31)
+- Never run with the real painter: this computer has no Cloudflare key. The limits for tone and strong colours (app/rendering/picture_facts.py) are tried on drawn pictures only. Read `painted` and
+  `kept` in the log of the first nights; if few are kept, the limits or the prompts need a change. Owner: P8-15, point 1.
+- When a person's job waits, the job ends for that night and goes on the next evening.
+- No page shows the library or takes a picture out; docs/07-operations.md has the SQL line.
+- A new look or occasion in the playbook needs a motif in app/ai/planner/library.py; a test says so.
+
 ## P5-13 Backgrounds (done 2026-12-31)
 - Painting for real was not tried: this computer has no Cloudflare key. The look for writing was, with Gemini on four pictures (two with small English and Bangla words): all right, 2 to 7 s
   each. Owner: P8-15, point 1.
-- With plans made by rules, 8 of 150 backgrounds came from the library; it has three pictures, all light and for no occasion. Owner: P5-14, which also adds `background_library` files to
-  `LIBRARY`.
+- With plans made by rules, 8 of 150 backgrounds came from the library; it has three pictures, all light and for no occasion. P5-14 fills it.
 - P5-15 has to call `BackgroundService.choose` inside its job, put `key` into the scene, register `image` with the ad, and give the seller the real `source`, because the plan's reason for the
   background may speak of another one.
 - The create page's painter (moods) does not look for writing. Refusing there would need a decision for the case that no AI can look.
-- Paintings still do not count in the router's Cloudflare budget (see P5-08); P5-14 has to leave room for them.
+- Paintings have a count of their own since P5-14.
 
 ## P5-12 Post text (done 2026-12-31)
 - The delivery area and WhatsApp number of the brand (P5-06) are not used in the post text; the seller types them. Owner: P5-15, when a brief's words go to the post.

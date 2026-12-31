@@ -10,6 +10,7 @@ from app.repositories.design_specs import DesignSpecRepository
 from app.repositories.email_codes import OneTimeCodeRepository, PendingSignupRepository
 from app.repositories.files import FileRepository
 from app.repositories.health import HealthRepository
+from app.repositories.library import LibraryRepository
 from app.repositories.notifications import NotificationRepository
 from app.repositories.provider_calls import ProviderCallRepository
 from app.repositories.quotas import QuotaRepository
@@ -31,6 +32,7 @@ __all__ = [
     "DesignSpecRepository",
     "FileRepository",
     "HealthRepository",
+    "LibraryRepository",
     "NotificationRepository",
     "OneTimeCodeRepository",
     "OwnedRows",

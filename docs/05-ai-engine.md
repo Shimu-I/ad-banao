@@ -70,6 +70,8 @@ settings. Decision record: [ADR 0021](adr/0021-ai-router-with-daily-budgets-and-
 | `AI_GROQ_DAILY_BUDGET` | `100` | Groq's free limit for `gpt-oss-120b` (checked 2026-12-25) |
 | `AI_OPENROUTER_DAILY_BUDGET` | `50` | OpenRouter's free limit for an account that never bought credit |
 | `AI_CLOUDFLARE_DAILY_BUDGET` | `60` | About half of the free 10,000 Neurons; the rest is for backgrounds |
+| `AI_CLOUDFLARE_DAILY_PAINTINGS` | `60` | Paintings that fit in the other half, about 77 Neurons each ([prices](https://developers.cloudflare.com/workers-ai/platform/pricing/), checked 2026-12-31). Only the nightly job stops at it |
+| `AI_LIBRARY_FILL` | `true` | The nightly job that fills the library of backgrounds |
 
 ## Playbook
 
@@ -166,6 +168,13 @@ photo and price are drawn on top by the renderer, unchanged. Off until `CLOUDFLA
 `CLOUDFLARE_API_TOKEN` are set; `AI_BACKGROUND_DAILY_LIMIT` (default 5) per person per UTC day, counted in `ai_usage` by
 `app/services/quotas.py` ([ADR 0032](adr/0032-daily-ai-allowance-in-the-database.md)); a failed try does not
 count. The fallback is the plain template colour or a built-in picture. The moods and the prompt are in `app/domain/ai_background.py` (pure).
+
+## Library of backgrounds
+
+From 20:00 UTC the job worker paints backgrounds for the ads of everybody with what is left of the two Cloudflare budgets (`app/services/library_fill.py`,
+[ADR 0053](adr/0053-nightly-library-of-backgrounds.md)): six for each look and each occasion of the playbook. `app/ai/planner/library.py` has the themes, prompts and tags,
+`app/rendering/picture_facts.py` measures tone, colours and a fingerprint, and the router's vision task looks for writing. It leaves 10 paintings and 10 calls for people and stops
+as soon as a person's job waits.
 
 ## Free services and tools
 

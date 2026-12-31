@@ -6,7 +6,7 @@ one. Painting takes seconds: call this from a job, with no transaction open.
 
 import logging
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from app.ai.planner.backdrop import painting_prompt, wanted_backdrop
@@ -15,7 +15,7 @@ from app.ai.router import AiRouter, AiTask
 from app.core.config import Settings
 from app.core.errors import QuotaExceededError
 from app.domain.ai_background import STORED_PREFIX, AiBackgroundError
-from app.domain.backdrops import best_match
+from app.domain.backdrops import LibraryPicture, best_match
 from app.domain.catalog import FileKind
 from app.domain.images import ImageInfo, ImageRejected, inspect_image
 from app.domain.palette import Palette
@@ -24,7 +24,9 @@ from app.providers import backgrounds as painter
 from app.providers.vision import shows_text
 from app.rendering.backdrop import draw_backdrop
 from app.rendering.backgrounds import LIBRARY
+from app.repositories import LibraryRepository
 from app.services.files import StorageService, StoredImage
+from app.services.paintings import paint
 from app.services.quotas import QuotaService
 from app.services.uow import UnitOfWork
 from app.storage import Storage
@@ -59,12 +61,20 @@ class BackgroundService:
         storage: Where pictures are kept.
         ai_router: Looks for text in a painted picture.
         settings: The painter's keys and the allowance.
+        library: The ready pictures; without it, those that came with the app and those the nightly job painted.
     """
 
     def __init__(
-        self, units: Callable[[], UnitOfWork], storage: Storage, ai_router: AiRouter, settings: Settings
+        self,
+        units: Callable[[], UnitOfWork],
+        storage: Storage,
+        ai_router: AiRouter,
+        settings: Settings,
+        library: Sequence[LibraryPicture] | None = None,
     ) -> None:
         """Keep the resources."""
+        self._units = units
+        self._library = library
         self._files = StorageService(storage)
         self._ai_router = ai_router
         self._settings = settings
@@ -77,12 +87,13 @@ class BackgroundService:
         day like every picture that nothing uses.
         """
         found: list[Backdrop] = []
+        library = self._shuffled_library(plan)
         can_paint = painter.available(self._settings) and self._ai_router.is_set_up(AiTask.VISION)
         for number, variant in enumerate(plan.variants):
             if variant.background.source == BackgroundSource.PROCEDURAL:  # the plan wants it plain
                 found.append(self._drawn(plan, number))
                 continue
-            if picture := best_match(LIBRARY, wanted_backdrop(plan, number), {one.key for one in found}):
+            if picture := best_match(library, wanted_backdrop(plan, number), {one.key for one in found}):
                 found.append(Backdrop(picture.key, BackgroundSource.LIBRARY))
                 continue
             painted = None
@@ -95,6 +106,15 @@ class BackgroundService:
             found.append(painted or self._drawn(plan, number))
         return tuple(found)
 
+    def _shuffled_library(self, plan: DesignSpec) -> list[LibraryPicture]:
+        """The ready pictures in an order that is the plan's own, so equally good ones take turns between ads."""
+        pictures = self._library
+        if pictures is None:
+            with self._units() as uow:
+                pictures = (*LIBRARY, *LibraryRepository(uow.session).pictures())
+        words = plan.variants[0].copy_en.headline
+        return sorted(pictures, key=lambda one: zlib.crc32(f"{words} {one.key}".encode()))
+
     def _painted(self, user_id: int, prompt: str) -> Backdrop | None:
         """A painted picture without text; None when it has some.
 
@@ -105,7 +125,7 @@ class BackgroundService:
         """
         try:
             with self._quotas.turn(user_id, QuotaKind.AI_BACKGROUND):
-                data = painter.generate(self._settings, prompt)
+                data = paint(self._units, self._settings, prompt)
                 info = inspect_image(data)
         except QuotaExceededError as exc:
             raise _NoPaintingError("the person's allowance for today is used up") from exc

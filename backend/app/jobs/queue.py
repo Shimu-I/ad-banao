@@ -15,13 +15,14 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Job
 from app.domain.jobs import (
-    DAILY,
     KEEP_FINISHED,
     MAX_ATTEMPTS,
     STALE_AFTER,
     JobKind,
     JobStatus,
     SystemJobKind,
+    may_start,
+    not_queued_since,
     retry_wait,
 )
 from app.repositories.base import Repository
@@ -65,15 +66,21 @@ class JobQueue(Repository[Job]):
         return self.add(job)
 
     def enqueue_daily(self, kind: SystemJobKind) -> bool:
-        """Add the app's own daily job unless one waits, runs, or was queued within a day; True when it was added."""
+        """Add the app's own daily job unless one waits, runs, or had its turn already; True when it was added."""
         now = datetime.now(UTC)
         own = and_(Job.user_id.is_(None), Job.kind == kind)
         self.session.execute(delete(Job).where(own, Job.finished_at < now - KEEP_FINISHED))
-        if self.session.scalar(select(Job.id).where(own, Job.created_at > now - DAILY).limit(1)) is not None:
+        since = not_queued_since(kind, now)
+        if not may_start(kind, now) or self.session.scalar(select(Job.id).where(own, Job.created_at > since).limit(1)):
             return False
         dialect = postgresql if self.session.get_bind().dialect.name == "postgresql" else sqlite
         new = dialect.insert(Job).values(kind=kind, payload={}, run_after=now)
         return self.session.scalar(new.on_conflict_do_nothing().returning(Job.id)) is not None
+
+    def person_waits(self) -> bool:
+        """Whether a job that a person asked for could start now."""
+        due = Job.user_id.is_not(None), Job.status == JobStatus.QUEUED, Job.run_after <= datetime.now(UTC)
+        return self.session.scalar(select(Job.id).where(*due).limit(1)) is not None
 
     def get_owned(self, user_id: int, job_id: int) -> Job | None:
         """The job if this person asked for it, else None."""

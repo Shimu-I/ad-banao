@@ -77,6 +77,7 @@ from app.schemas.ads import (
 from app.schemas.pagination import CursorQuery
 from app.services.ad_versions import VersionContent, add_version
 from app.services.files import StorageService, StoredImage, register
+from app.services.paintings import paint
 from app.services.quotas import QuotaService
 from app.services.text_checks import reject_bad_words
 from app.services.uow import UnitOfWork
@@ -311,7 +312,7 @@ class AdService:
         try:
             # Only a failed painting is given back: once there is a picture, the free allowance is used.
             with self._quotas.turn(user_id, QuotaKind.AI_BACKGROUND):
-                data = backgrounds.generate(self._settings, prompt)
+                data = paint(self._units, self._settings, prompt)
                 painted = StorageService(self._storage).save(data, inspect_image(data), FileKind.BACKGROUND)
         except (ai_background.AiBackgroundError, ImageRejected) as exc:
             raise UpstreamError(str(exc)) from exc

@@ -52,6 +52,7 @@ from app.rendering.render import shapes_complex_text
 from app.resources import AppResources, build_resources
 from app.services.ad_jobs import ad_job_handler
 from app.services.file_cleanup import FileCleanup, with_file_cleanup
+from app.services.library_fill import LibraryFill, with_library_fill
 from app.services.uow import UnitOfWork
 
 log = logging.getLogger(__name__)
@@ -96,14 +97,25 @@ def _start_model_check(settings: Settings) -> None:
         Thread(target=log_missing_models, args=(settings,), name="model-check", daemon=True).start()
 
 
+def job_worker(resources: AppResources) -> JobWorker:
+    """The worker for the jobs of people and the app's own daily ones; it is not started."""
+
+    def units() -> UnitOfWork:
+        return UnitOfWork(resources.sessionmaker)
+
+    ads = ad_job_handler(resources.sessionmaker, resources.storage, resources.providers, resources.settings)
+    cleanup = FileCleanup(units, resources.storage)
+    fill = LibraryFill(units, resources.storage, resources.ai_router, resources.settings)
+    handler = with_file_cleanup(cleanup, with_library_fill(fill, ads), delete=resources.settings.storage.gc_delete)
+    daily = [SystemJobKind.FILES_GC, *([SystemJobKind.LIBRARY_FILL] if fill.switched_on else [])]
+    return JobWorker(resources.sessionmaker, handler, daily=daily)
+
+
 def _start_job_worker(resources: AppResources) -> JobWorker | None:
     """Start the thread that runs queued jobs; None on SQLite or when switched off, where jobs run in the request."""
     if resources.engine.dialect.name != "postgresql" or not resources.settings.app.job_worker:
         return None
-    ads = ad_job_handler(resources.sessionmaker, resources.storage, resources.providers, resources.settings)
-    cleanup = FileCleanup(lambda: UnitOfWork(resources.sessionmaker), resources.storage)
-    handler = with_file_cleanup(cleanup, ads, delete=resources.settings.storage.gc_delete)
-    worker = JobWorker(resources.sessionmaker, handler, daily=[SystemJobKind.FILES_GC])
+    worker = job_worker(resources)
     worker.start()
     return worker
 

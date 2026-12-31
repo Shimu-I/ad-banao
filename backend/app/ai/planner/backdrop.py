@@ -1,17 +1,17 @@
 """What a planned variant needs behind it: the wish for the library, and the prompt for the painter."""
 
-from app.ai.planner.spec import BRAND_COLOURS, DesignSpec, Variant
+from app.ai.planner.spec import BRAND_COLOURS, DesignSpec, PaletteRoles, Variant
 from app.ai.playbook.loader import load_playbook
 from app.ai.playbook.model import Box, Slot
 from app.domain.backdrops import WantedBackdrop, colour_family
 from app.domain.catalog import AdSize
-from app.domain.palette import from_hex
+from app.domain.palette import Palette, from_hex
 
 _SAYS_NOTHING = frozenset({"and", "background", "backdrop", "calm", "empty", "plain", "simple", "soft", "the", "with"})
 _THIRDS = (0.38, 0.62)  # where the left ends and the right starts
 _WIDE = (AdSize.FB, AdSize.BANNER)  # only a band of the square painting is seen, so its height says nothing
 _GREY = 0.04  # below this chroma a colour has no name of its own
-_DARK, _PALE = 0.4, 0.85  # lightness
+_DARK, _DEEP, _PALE = 0.4, 0.55, 0.85  # lightness
 _HUES = (
     (12, "pink"),
     (45, "red"),
@@ -22,6 +22,12 @@ _HUES = (
     (290, "blue"),
     (330, "purple"),
     (360, "pink"),
+)
+
+
+CALM_AND_EMPTY = (
+    "Calm and out of focus, with little detail, seen from the front. "
+    "It is only a background: no text, no letters, no numbers, no logos, no people, no products."
 )
 
 
@@ -46,14 +52,15 @@ def painting_prompt(plan: DesignSpec, number: int) -> str:
     Colours are named in words, because a painter may write a code such as #1a2b3c into the picture.
     """
     variant = plan.variants[number]
-    colours = variant.palette_roles
-    named = dict.fromkeys(_colour_name(one) for one in (colours.background, colours.surface, colours.accent))
     return (
-        f"{variant.background.prompt.rstrip('. ')}. Colours: {', '.join(named)}. "
-        f"A smooth empty surface {_place(_photo_box(plan, variant), plan.size)}. "
-        "Calm and out of focus, with little detail, seen from the front. "
-        "It is only a background: no text, no letters, no numbers, no logos, no people, no products."
+        f"{variant.background.prompt.rstrip('. ')}. Colours: {colours_in_words(variant.palette_roles)}. "
+        f"A smooth empty surface {_place(_photo_box(plan, variant), plan.size)}. {CALM_AND_EMPTY}"
     )
+
+
+def colours_in_words(palette: Palette | PaletteRoles) -> str:
+    """The colours of an ad for a painter, the background first."""
+    return ", ".join(dict.fromkeys(_colour_name(one) for one in (palette.background, palette.surface, palette.accent)))
 
 
 def _photo_box(plan: DesignSpec, variant: Variant) -> Box:
@@ -75,4 +82,7 @@ def _colour_name(colour: str) -> str:
     tone = "dark " if found.lightness < _DARK else "pale " if found.lightness > _PALE else ""
     if found.chroma < _GREY:
         return {"dark ": "near black", "pale ": "off-white"}.get(tone, "grey")
-    return tone + next(name for end, name in _HUES if found.hue < end)
+    name = next(name for end, name in _HUES if found.hue < end)
+    if name == "pink" and found.lightness < _DEEP:  # nobody calls the red of a wedding card pink
+        name = "crimson"
+    return tone + name

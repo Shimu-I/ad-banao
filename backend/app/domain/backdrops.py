@@ -8,6 +8,7 @@ from app.domain.palette import from_hex
 
 _COLOURED = 0.04  # below this chroma a colour is a grey or a tint and goes with everything
 _FAMILY_ENDS = ((115.0, "warm"), (215.0, "green"), (330.0, "cool"), (360.0, "warm"))  # degrees of hue in OKLCH
+_SAME_BITS = 8  # of the 128 of a fingerprint that may differ
 _OCCASION, _STYLE = 3, 2  # what a match is worth; a shared word is worth 1
 
 
@@ -41,6 +42,21 @@ class LibraryPicture:
 
 
 @dataclass(frozen=True)
+class PictureFacts:
+    """What was measured in a picture.
+
+    Attributes:
+        dark: Whether it needs light words; None when it is in between and suits neither.
+        strong_families: Colours that fill a large part of it.
+        fingerprint: 32 hex digits; those of similar shapes differ in few bits.
+    """
+
+    dark: bool | None
+    strong_families: frozenset[ColourFamily]
+    fingerprint: str
+
+
+@dataclass(frozen=True)
 class WantedBackdrop:
     """What an ad needs behind it.
 
@@ -65,6 +81,16 @@ def colour_family(colour: str) -> ColourFamily | None:
     if found.chroma < _COLOURED:
         return None
     return ColourFamily(next(name for end, name in _FAMILY_ENDS if found.hue < end))
+
+
+def is_as_asked(facts: PictureFacts, *, dark: bool, families: Collection[ColourFamily]) -> bool:
+    """Whether a painted picture has the tone, and no strong colour, other than the painter was asked for."""
+    return facts.dark is dark and facts.strong_families <= set(families)
+
+
+def alike(one: str, other: str) -> bool:
+    """Whether two fingerprints are those of the same picture, perhaps in another size or quality."""
+    return (int(one, 16) ^ int(other, 16)).bit_count() <= _SAME_BITS
 
 
 def best_match(

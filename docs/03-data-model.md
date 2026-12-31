@@ -36,6 +36,7 @@ erDiagram
     files |o--o{ users : "avatar_file_id (restrict)"
     files ||--o{ ad_renders : "workspace_id, file_id (restrict)"
     files ||--o{ product_images : "workspace_id, file_id (restrict)"
+    files ||--o| library_backgrounds : "file_id (cascade)"
     products ||--o{ ads : "workspace_id, product_id (restrict)"
     products ||--o{ briefs : "workspace_id, product_id (restrict)"
     products ||--o{ product_claims : "product_id (cascade)"
@@ -277,6 +278,15 @@ erDiagram
         timestamptz created_at
         timestamptz finished_at "may be empty"
     }
+    library_backgrounds {
+        bigint file_id PK, FK
+        varchar(40) look "may be empty"
+        varchar(40) occasion "may be empty"
+        boolean dark
+        jsonb families
+        jsonb tags
+        varchar(32) fingerprint
+    }
     notifications {
         bigint id PK
         bigint user_id FK
@@ -455,6 +465,7 @@ erDiagram
 | `products` | One product's facts | `workspace_id`, `brand_id`, `name` (unique among the active ones of a brand, in any case), `description`, `price` (not negative, CHECK), `compare_at_price` (above the price, CHECK; `original_price` in the API), `currency` (BDT), `unit`, `archived_at` |
 | `product_images` | A product's pictures | `product_id`, `position` (together the key), `file_id`, `is_primary` (at most one: the original photo) |
 | `files` | Every stored picture; the bytes are in the storage | `workspace_id` (empty for profile photos), `kind` (`product_photo`, `logo`, `avatar`, `ad_render`, `background`, `background_library`, `cutout`, CHECK), `storage_key` (unique in a workspace), `sha256`, `mime_type`, `byte_size`, `width`, `height`, `created_by` (set null), `deleted_at` |
+| `library_backgrounds` | What a painted background of the library suits; for all workspaces ([ADR 0053](adr/0053-nightly-library-of-backgrounds.md)) | `file_id` (key, cascade), `look` or `occasion` (ids of the playbook, exactly one, CHECK), `dark`, `families`, `tags` (JSON), `fingerprint`; row-level security on PostgreSQL |
 | `product_features` | Selling points | `product_id`, `position` (together the key), `text` |
 | `product_claims` | What ads may say about the product | `product_id`, `text`, `created_by` (set null), `created_at`; listed by `id` |
 | `product_specs` | Facts by name | `product_id`, `key` (together the key), `value` (JSON: text, number or boolean) |
@@ -473,10 +484,10 @@ erDiagram
 | `pending_signups` | A sign-up waiting for its emailed code (no account yet) | `email`, `password_hash`, `code_hash`, `attempts`, `expires_at` |
 | `notifications` | Notices under the bell | `user_id` (cascade), `title` (160), `body` (text, 5000 used), `kind` (`message`, `signup`, `report`), `read_at`; row-level security on PostgreSQL |
 | `issue_reports` | A problem reported from the ad maker | `user_id` (set null), `message`, `page`, `status` (`open`, `resolved`), `reply`, `resolved_at` |
-| `jobs` | Long work for the job worker ([ADR 0012](adr/0012-postgres-job-queue.md), [ADR 0019](adr/0019-jobs-on-request-and-final-refusals.md)) | `user_id` (cascade; empty for the app's own jobs), `kind` (`ad.generate_copy`, `ad.ai_background`, `ad.render`, `files.gc`), `payload`, `status` (`queued`, `running`, `succeeded`, `failed`, CHECK), `attempts`, `max_attempts`, `run_after`, `locked_by` (the claim), `heartbeat_at`, `result`, `error`, `finished_at` (deleted 7 days later, when the person queues again); row-level security on PostgreSQL |
+| `jobs` | Long work for the job worker ([ADR 0012](adr/0012-postgres-job-queue.md), [ADR 0019](adr/0019-jobs-on-request-and-final-refusals.md)) | `user_id` (cascade; empty for the app's own jobs), `kind` (`ad.generate_copy`, `ad.ai_background`, `ad.render`, `files.gc`, `library.fill`), `payload`, `status` (`queued`, `running`, `succeeded`, `failed`, CHECK), `attempts`, `max_attempts`, `run_after`, `locked_by` (the claim), `heartbeat_at`, `result`, `error`, `finished_at` (deleted 7 days later, when the person queues again); row-level security on PostgreSQL |
 | `rate_limit_buckets` | Counters of the rate limits ([ADR 0020](adr/0020-rate-limits-in-postgres.md)) | `bucket` (group, kind and a digest, never the address or email), `window_start` (together the key), `count`; deleted after about a day; row-level security on PostgreSQL |
 | `ai_usage` | What a person used of a daily AI allowance ([ADR 0032](adr/0032-daily-ai-allowance-in-the-database.md)) | `user_id` (cascade), `day` (UTC), `kind` (`ai_background`, CHECK; together the key), `units` (not negative, CHECK); row-level security on PostgreSQL |
-| `ai_provider_usage` | How many calls each AI provider got, for the whole site ([ADR 0048](adr/0048-ai-calls-counted-in-the-database.md)) | `day` (UTC), `provider` (together the key), `calls` (not negative, CHECK) |
+| `ai_provider_usage` | How many calls each AI provider got, for the whole site ([ADR 0048](adr/0048-ai-calls-counted-in-the-database.md)); painted backgrounds are counted as `cloudflare_paintings` | `day` (UTC), `provider` (together the key), `calls` (not negative, CHECK) |
 | `stored_files` | Uploaded bytes when `STORAGE_BACKEND=database` | `key`, `content_type`, `data`, `size_bytes` |
 
 What P3-02 to P3-10 replaced is gone since the revisions 0051 to 0053 ([ADR 0037](adr/0037-dropping-the-old-columns.md)). Every ad has a current version;
@@ -548,6 +559,7 @@ Made by `make erd` from the first line of each file in `backend/alembic/versions
 | `0056` | How many calls each AI provider got per day, for the whole site (P5-08, ADR 0048) |
 | `0057` | Designs planned for a brief, and the link from an ad version to the design it was made from (P5-10, ADR 0049) |
 | `0058` | Allow a post text for Instagram, next to the ones for its Reels (P5-12, ADR 0051) |
+| `0059` | The library of ready backgrounds that the nightly job fills (P5-14, ADR 0053) |
 
 <!-- migrations:end -->
 

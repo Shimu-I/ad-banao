@@ -444,6 +444,25 @@ class File(PublicIdMixin, Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class LibraryBackground(Base):
+    """A ready background for the ads of all workspaces: what it suits (migration 0059, ADR 0053).
+
+    It is for one look or for one occasion, both ids of the playbook. `families` are the colours it goes with, `tags`
+    single words, `fingerprint` 32 hex digits that say what its shapes look like. It goes with its file.
+    """
+
+    __tablename__ = "library_backgrounds"
+    __table_args__ = (CheckConstraint("(look IS NULL) <> (occasion IS NULL)", name="theme"),)
+
+    file_id: Mapped[int] = mapped_column(BIG_ID, ForeignKey("files.id", ondelete="CASCADE"), primary_key=True)
+    look: Mapped[str | None] = mapped_column(String(40))
+    occasion: Mapped[str | None] = mapped_column(String(40))
+    dark: Mapped[bool]
+    families: Mapped[list[str]] = mapped_column(JSON_DOCUMENT)
+    tags: Mapped[list[str]] = mapped_column(JSON_DOCUMENT)
+    fingerprint: Mapped[str] = mapped_column(String(32))
+
+
 class Workspace(PublicIdMixin, TimestampMixin, ArchiveMixin, Base):
     """The tenant: it owns brands, products and ads (ADR 0010). Everybody has their own; others can be members."""
 

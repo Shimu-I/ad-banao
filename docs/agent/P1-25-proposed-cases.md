@@ -163,6 +163,26 @@ The tests are in backend/tests/unit/test_backdrops.py and backend/tests/integrat
 | IT-BG-003 | Files | P5 | paint and draw, then register | bytes stored; rows of kind background only with an ad | P1 |
 | IT-BG-004 | A refused painting | P5 | a painting with writing | it is not stored | P1 |
 
+## To approve: P5-14
+
+The tests are in backend/tests/unit/test_background_library.py and backend/tests/integration/test_library_fill.py,
+which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-LIB-001 | Themes and prompts | P5 | every look and occasion of the playbook | one theme each; six different prompts with an empty surface, the tone and no writing asked for; tags of one word | P1 |
+| UT-LIB-002 | Tone and colours of a picture | P5 | dark, light, grey and coloured pictures | dark, light or in between; a strong colour that was not asked for is refused | P1 |
+| UT-LIB-003 | The same picture | P5 | a smaller copy of lower quality; 100 other pictures | the same; all different | P1 |
+| IT-LIB-001 | A night | P5 | three paintings left; a large budget | three pictures of three themes with tags, kind background_library, no workspace; six per theme, then nothing more is painted | P1 |
+| IT-LIB-002 | Room for people | P5 | sellers painted three; texts used the budget | their paintings count; ten paintings and ten calls stay | P1 |
+| IT-LIB-003 | Pictures not kept | P5 | writing; nobody can look; other colours; the same picture; a theme that keeps failing | nothing stored; the night ends when nobody can look; three tries per theme | P1 |
+| IT-LIB-004 | When it stops | P5 | the painter fails; a person waits; midnight UTC | it stops after that picture; no secret in the log | P1 |
+| IT-LIB-005 | When it runs | P5 | the hours of two days; the switch; no keys; nobody to look | once each evening from 20:00 UTC; never queued | P1 |
+| IT-LIB-006 | Ads use the library | P5 | an Eid plan with a full library; pictures taken out | three different Eid pictures, the same each time; none that was taken out | P1 |
+| IT-LIB-007 | The clean-up | P5 | a month later; one taken out eight days ago | the library stays; that one goes | P1 |
+| IT-LIB-008 | Paintings are counted | P5 | paint for a plan; paint in the editor | one more for the site each time | P1 |
+| IT-DB-020 | Table library_backgrounds | P5 | migration 0059 up, down, up; a look and an occasion together | table there, gone, there; refused | P1 |
+
 ## To approve: P5-10
 
 The tests are in backend/tests/unit/test_planner.py and backend/tests/integration/test_design_specs.py, which are in the baseline until the rows are approved.

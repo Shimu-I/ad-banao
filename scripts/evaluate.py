@@ -63,6 +63,7 @@ from app.domain.catalog import CopySource, Currency, Language, Template
 from app.domain.generation import Provider, generate_copy
 from app.domain.grounding import facts_from_product
 from app.providers.llm import providers_from_settings
+from app.rendering.backgrounds import LIBRARY
 from app.rendering.drawing import render_scene
 from app.rendering.render import can_read_photo
 from app.rendering.scene import SIZES
@@ -354,7 +355,7 @@ def draw_plan(case: Case, design: dict[str, Any]) -> StepResult:
     plan = DesignSpec.model_validate(design)
 
     def scenes(store: LocalStorage) -> list[dict[str, Any]]:
-        service = BackgroundService(_no_database, store, AiRouter({}, {}), Settings(_env_file=None))
+        service = BackgroundService(_no_database, store, AiRouter({}, {}), Settings(_env_file=None), LIBRARY)
         return [
             variant_scene(plan, number, case.product, case.brand, copy_source=CopySource.MIXED)
             | {"background": backdrop.key}

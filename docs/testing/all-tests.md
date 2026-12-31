@@ -271,6 +271,32 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_background_library.py`
+
+**What it checks:** What the library of backgrounds should hold (themes, prompts, tags), and how a painted picture is judged: tone, colours, and whether it is there already.
+
+**Tests:** 8 test functions. **Case IDs:** none yet (proposed: UT-LIB-001..003).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_background_library.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_background_library.py::test_the_painter_is_told_the_tone_and_the_right_red" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_painter_is_told_the_tone_and_the_right_red`: The painter is told the tone and the right red
+- `test_there_is_a_theme_for_every_look_and_every_occasion`: There is a theme for every look and every occasion
+- `test_a_theme_has_a_different_prompt_for_each_of_its_pictures`: A theme has a different prompt for each of its pictures
+- `test_tags_are_single_words_in_small_letters`: Tags are single words in small letters
+- `test_the_tone_and_the_colours_of_a_picture`: The tone and the colours of a picture
+- `test_a_picture_must_have_the_tone_and_no_strong_colour_nobody_asked_for`: A picture must have the tone and no strong colour nobody asked for
+- `test_a_smaller_or_harder_pressed_copy_is_the_same_picture`: A smaller or harder pressed copy is the same picture
+- `test_other_shapes_are_another_picture`: Other shapes are another picture
+
+</details>
+
 #### `backend/tests/unit/test_bangla_rendering.py`
 
 **What it checks:** Bangla on an ad: joined letters against golden pictures, the taka sign, which font each part of a text uses, shortening, and reading the words back with Tesseract (skipped without its Bangla data, never in CI).
@@ -2761,6 +2787,47 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_production_refuses_the_mail_sink`: Production refuses the mail sink (IT-INFRA-005)
 - `test_fake_identity_provider_full_exchange_over_http`: Fake identity provider full exchange over http (IT-INFRA-007)
 - `test_app_client_keeps_the_outer_transaction_open`: App client keeps the outer transaction open (IT-INFRA-002, REG-010)
+
+</details>
+
+#### `backend/tests/integration/test_library_fill.py`
+
+**What it checks:** The nightly job that fills the library of backgrounds: themes, budgets, what is not kept, when it stops and runs, how ads use the pictures, and the clean-up.
+
+**Tests:** 23 test functions. **Case IDs:** none yet (proposed: IT-LIB-001..008, IT-DB-020).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_library_fill.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_library_fill.py::test_a_night_adds_tagged_pictures_until_the_free_paintings_are_used" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_night_adds_tagged_pictures_until_the_free_paintings_are_used`: A night adds tagged pictures until the free paintings are used
+- `test_the_emptiest_themes_come_first_and_a_full_library_costs_nothing`: The emptiest themes come first and a full library costs nothing
+- `test_paintings_of_sellers_count_and_some_are_left_for_them`: Paintings of sellers count and some are left for them
+- `test_nothing_is_painted_when_the_texts_used_the_budget`: Nothing is painted when the texts used the budget
+- `test_a_picture_with_writing_is_not_kept`: A picture with writing is not kept
+- `test_when_nobody_can_look_the_night_ends_after_one_picture`: When nobody can look the night ends after one picture
+- `test_a_picture_in_other_colours_is_dropped_before_an_ai_looks_at_it`: A picture in other colours is dropped before an ai looks at it
+- `test_the_same_picture_again_is_dropped`: The same picture again is dropped
+- `test_a_theme_that_keeps_failing_is_left_for_another_night`: A theme that keeps failing is left for another night
+- `test_a_painter_that_fails_ends_the_night_without_secrets_in_the_log`: A painter that fails ends the night without secrets in the log
+- `test_a_person_who_waits_ends_the_night`: A person who waits ends the night
+- `test_the_next_day_is_not_touched`: The next day is not touched
+- `test_it_is_queued_once_a_day_and_only_in_the_evening`: It is queued once a day and only in the evening
+- `test_it_is_off_by_a_setting_and_without_keys`: It is off by a setting and without keys
+- `test_the_worker_runs_it_and_gives_other_jobs_on`: The worker runs it and gives other jobs on
+- `test_ads_get_pictures_of_the_library_and_never_one_twice`: Ads get pictures of the library and never one twice
+- `test_a_picture_that_was_taken_out_is_not_used_and_makes_room`: A picture that was taken out is not used and makes room
+- `test_the_clean_up_leaves_the_library_and_takes_what_was_taken_out`: The clean up leaves the library and takes what was taken out
+- `test_a_painting_for_a_plan_is_counted_for_the_site`: A painting for a plan is counted for the site
+- `test_a_background_painted_in_the_editor_is_counted_for_the_site`: A background painted in the editor is counted for the site
+- `test_a_picture_is_for_one_look_or_one_occasion`: A picture is for one look or one occasion
+- `test_the_repository_hands_out_what_the_matching_needs`: The repository hands out what the matching needs
+- `test_the_table_comes_goes_and_comes_back`: The table comes goes and comes back
 
 </details>
 

@@ -5,6 +5,13 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added (P5-14)
+- The server paints backgrounds for planned ads at night with what is left of Cloudflare's free allowance: six for every look and every occasion. Pictures with writing, in the wrong colours or
+  like one that is there are not kept. `AI_LIBRARY_FILL=false` switches it off.
+
+### Fixed (P5-14)
+- The painter is asked for crimson instead of pink when an ad has a deep red.
+
 ### Added (P5-13)
 - Planned ads get a background: a ready picture that fits their colours and style, one painted by an AI, or one the app draws in the ad's colours. A painted picture with writing in it is not used.
   No page uses it yet.
