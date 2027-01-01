@@ -5,6 +5,9 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Security (P5-19)
+- The browser now refuses styles written into a page, as it already did for scripts. Only the one style block of the app's own page is allowed, by its fingerprint. Nothing looks different.
+
 ### Changed (P5-18)
 - A product photo with a short side under 320 pixels is refused, because no ad can look right with it. From 320 to 599 pixels it is accepted, with a remark that it may look blurry.
 - Both messages say what to do, in English and Bangla: send the original photo, not a screenshot. The create page shows them under the photo, and what you typed stays.

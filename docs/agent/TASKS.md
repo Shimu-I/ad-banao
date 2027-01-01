@@ -126,7 +126,7 @@ new numbers: end of P5.md.
 | P5-16 | done | P4-07 | In-browser cutout with u2netp (Apache-2.0) | cutout test; memory ok |
 | P5-17 | done | - | Keep a hidden added text after a reload (approved by the user, 2026-12-29) | hide a text, save, reload, show it: the words are there |
 | P5-18 | done | - | Product photos: refuse under 320 px, warn below 600 px, and say what to do, in English and Bangla (UT-IMG-006, approved 2026-12-29) | UT-IMG-006 as approved |
-| P5-19 | todo | - | Page policy without inline styles (approved by the user, 2026-12-29) | no `'unsafe-inline'`; no page breaks; the two `zap:10055` rows are gone |
+| P5-19 | done | - | Page policy without inline styles (approved by the user, 2026-12-29) | no `'unsafe-inline'`; no page breaks; the two `zap:10055` rows are gone |
 | P6-01 | todo | P3-08 | Rule engine: pluggable checks, catalogue, severities, blocking | engine tests |
 | P6-02 | todo | P5-05,P5-11,P6-01 | Readability checks: contrast, size, busy bg, overlap, safe zones, density | rule tests |
 | P6-03 | todo | P5-07,P5-12,P6-01 | Fact checks: offer maths, claims vs product_claims, price consistency | rule tests |

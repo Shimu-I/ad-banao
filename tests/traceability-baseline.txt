@@ -41,3 +41,4 @@ web/src/shared/api/jobs.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-2
 backend/tests/integration/test_cutouts.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
 backend/tests/unit/test_cutout_picture.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
 tests/e2e/test_cutout.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+tests/e2e/test_page_policy.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md

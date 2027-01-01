@@ -13,6 +13,15 @@ from selenium.webdriver.support import expected_conditions as ec
 
 from .base import Page, tid
 
+# Whether an element stands where it stood 100 ms ago: the page scrolls smoothly, also after typing on the ad.
+STANDS_STILL = """
+const [element, done] = arguments, before = element.getBoundingClientRect();
+setTimeout(() => {
+  const now = element.getBoundingClientRect();
+  done(now.x === before.x && now.y === before.y);
+}, 100);
+"""
+
 
 class CreatePage(Page):
     """The ad maker."""
@@ -170,6 +179,7 @@ class CreatePage(Page):
     def drag(self, piece: str, dx: int, dy: int) -> None:
         """Drag a piece by a number of screen pixels."""
         element = self.into_view(self.visible(f"piece-{piece}"))
+        self.wait().until(lambda d: d.execute_async_script(STANDS_STILL, element))
         ActionChains(self.driver).click_and_hold(element).move_by_offset(dx // 2, dy // 2).move_by_offset(
             dx - dx // 2, dy - dy // 2
         ).release().perform()

@@ -765,3 +765,15 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Restoring an account does not look at the size of its photos, so an old small photo comes back.
 - Other refusals of a picture (damaged file, wrong kind) and those of logos are still in the server's English on the Bangla pages.
 - An existing test was changed as approved with the case: test_small_product_image_is_accepted_with_a_warning sends 400 px instead of 300 px.
+
+## P5-19 No inline styles in the page policy
+- ZAP has not run with the new policy: no Docker here, and pushes are held. After the push of P5, put the label `security` on PR #203 and see the `zap` job green; its two
+  exceptions (`zap:10055`) are gone, so it fails when the policy still allows inline styles.
+- Every browser test now ends with a look at the browser's log and fails when the policy refused something. Only Chrome was tried; Safari and Firefox: P8-13.
+- The page for the emailed code (/verify-email) was opened with a changed answer of the server, because a new account can no longer be unconfirmed.
+- The page object of the editor waits until a piece stands still before it drags it: the page was still scrolling after typing, and about half of such drags missed the piece.
+- Found, not changed: on a phone the first tap on a piece of the ad scrolls the page down to its tools (more than 1,000 px), so a quick second tap, which should start typing, misses it.
+  Once the piece is selected, two taps work. The user decides whether the page should stay where it is.
+- Found, not changed: test_library_fill.py::test_a_painting_for_a_plan_is_counted_for_the_site (P5-14) expects that the whole test database has no audit event. It failed once in `make verify-fast`,
+  where 146 events of other tests were there, and passed on the rerun; `make verify` and the PostgreSQL run pass. It should compare the count before and after. Changing an existing test needs the user's yes.
+- Chrome closed by itself once during E2E-AD-009 (`invalid session id`); the rerun, eight repeats and the next full run passed. Cause not found.

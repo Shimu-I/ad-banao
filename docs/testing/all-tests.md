@@ -2247,7 +2247,7 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 
 **What it checks:** Security headers on every answer (CSP, HSTS in production only, no framing, React inline script allowed by hash) and the CSRF double-submit token: cookie set, header required for signed-in changes, other sites refused.
 
-**Tests:** 17 test functions, 21 runs with parameters. **Case IDs:** SEC-HDR-001, SEC-CSRF-001.
+**Tests:** 20 test functions, 24 runs with parameters. **Case IDs:** SEC-HDR-001, SEC-CSRF-001 (proposed: SEC-HDR-003).
 
 **Run it by hand:**
 
@@ -2264,6 +2264,8 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 - `test_headers_hsts_is_sent_in_production_only`: Headers hsts is sent in production only (SEC-HDR-001)
 - `test_headers_inline_scripts_of_the_react_page_are_allowed_by_hash_only`: Headers inline scripts of the react page are allowed by hash only (SEC-HDR-001)
 - `test_headers_the_built_react_page_policy_covers_its_inline_script`: Headers the built react page policy covers its inline script (SEC-HDR-001)
+- `test_headers_inline_styles_of_the_react_page_are_allowed_by_hash_only`: Headers inline styles of the react page are allowed by hash only (SEC-HDR-001)
+- `test_headers_no_answer_allows_inline_styles`: Headers no answer allows inline styles (SEC-HDR-001)
 - `test_csrf_first_response_sets_a_readable_token_cookie`: Csrf first response sets a readable token cookie (SEC-CSRF-001)
 - `test_csrf_token_stays_the_same_once_set`: Csrf token stays the same once set (SEC-CSRF-001)
 - `test_csrf_signed_in_change_without_the_header_is_refused`: Csrf signed in change without the header is refused (3 cases; SEC-CSRF-001)
@@ -4812,6 +4814,18 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 
 ```bash
 .venv/bin/python -m pytest tests/e2e/test_cutout.py -v                    # stack must answer at http://localhost:8001
+```
+
+#### `tests/e2e/test_page_policy.py`
+
+**What it checks:** Every page works in a browser that refuses inline styles, in both languages and themes, and nothing a page needs is refused.
+
+**Tests:** 7 test functions. **Case IDs:** none yet (proposed: E2E-SEC-002).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_page_policy.py -v                    # stack must answer at http://localhost:8001
 ```
 
 #### `tests/e2e/test_i18n.py`

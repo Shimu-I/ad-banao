@@ -183,6 +183,16 @@ which are in the baseline until the rows are approved.
 | IT-LIB-008 | Paintings are counted | P5 | paint for a plan; paint in the editor | one more for the site each time | P1 |
 | IT-DB-020 | Table library_backgrounds | P5 | migration 0059 up, down, up; a look and an occasion together | table there, gone, there; refused | P1 |
 
+## To approve: P5-19
+
+The browser tests are in tests/e2e/test_page_policy.py, which is in the baseline until the row is approved. The API tests are in backend/tests/api/test_api_headers_csrf.py and carry
+SEC-HDR-001 until then. Both rows belong in the catalogue next to SEC-HDR-001 (security.md) and E2E-SEC-001 (e2e-selenium.md).
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| SEC-HDR-003 | No inline styles in the policy | P5 | read the policy of the app, of an API answer and of a server without the built app; a page with two style blocks and a style attribute | no `'unsafe-inline'` anywhere; each block by its hash, the attribute not | P1 |
+| E2E-SEC-002 | Every page works without inline styles | P5 | add a style block and a style attribute to a page by script; open every page signed out, as a seller and as an admin, in en and bn, light and dark; drag, type and change colours in the editor; crop a photo | the two added ones are refused and seen by the test; the browser reports nothing else as refused; a dragged piece moves on the screen | P1 |
+
 ## To approve: P5-16
 
 The tests are in backend/tests/unit/test_cutout_picture.py, backend/tests/integration/test_cutouts.py, tests/e2e/test_cutout.py and web/src/features/editor/cutout.test.ts, which are in the baseline
