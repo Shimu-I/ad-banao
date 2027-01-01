@@ -204,4 +204,4 @@ The full tool survey (licences checked, traps found) and the original options st
 
 ## Planned
 
-An advisory vision critic (P6-06).
+An advisory vision critic (P6-12). Objects in backgrounds drawn by code instead of painted (P6-11).

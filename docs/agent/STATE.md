@@ -5,7 +5,7 @@ active: none; P2-01..15, P3-01..14, P3-18, P4-01, P4-02, P4-03, P4-04, P4-05, P4
 branch: agent/work -> draft PR into step-01-repo-setup (CLAUDE.md HARD RULE); the user merges. Pushes are held: commit locally, push once per phase when the user says so
 last_green: 2027-01-01 backend suites (PostgreSQL 18 and SQLite), full gate, verify-e2e on local APIs PASS; verify-security PASS but for Trivy, ZAP and the image check, which need Docker (CI only)
 plan: local first (ADR 0013): P0-P7 on the local stack, go live once in P8; only agent/work is pushed; the user merges its draft PR (Render deploys after CI passes)
-next: P5 has no open row. Ask the user for the push of P5, then label PR #203 `security` so that ZAP runs (LEFTOVERS, P5-19); then P6-01. Do not merge PR #203 before P8-05 is rehearsed: a merge deploys and runs 0014+ on production; after the user merges, check the deploy branch (P8-14)
+next: P5 has no open row; the user wants it pushed on a branch of its own, `agent/p5-creative-engine` (2027-01-01), with ZAP run there. Then P6: ask the user for the API keys (P6-06), start P6-01; P6-11 (clean shapes) before P6-12. Do not merge PR #203 before P8-05 is rehearsed: a merge deploys and runs 0014+ on production; after the user merges, check the deploy branch (P8-14)
 
 ## notes (current task only)
 - Unfinished parts of done tasks: docs/agent/LEFTOVERS.md.

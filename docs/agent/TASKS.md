@@ -132,11 +132,13 @@ new numbers: end of P5.md.
 | P6-03 | todo | P5-07,P5-12,P6-01 | Fact checks: offer maths, claims vs product_claims, price consistency | rule tests |
 | P6-04 | todo | P5-10,P6-02,P6-03 | Auto-fix engine (max 2 rounds) | fix tests |
 | P6-05 | todo | P4-07,P5-03,P6-01 | Tier 2 OCR read-back in browser (tesseract.js, ben) | OCR test fixtures |
-| P6-06 | todo | P2-11,P5-07,P6-01 | Tier 3 vision critic, advisory | router fake tests |
+| P6-06 | todo | - | **The user adds API keys** (local): ask for Cloudflare, offer OpenRouter; say where each comes from and goes. Ask when P6 starts | `/health/providers` lists them; one real call each |
 | P6-07 | todo | P4-09,P6-04 | Scorecard UI, Fix buttons, approve gate | e2e |
 | P6-08 | todo | P5-11,P6-01 | Product region pixel-hash integrity check | rule test |
 | P6-09 | todo | P6-01 | Everything the server says (findings, refusals, notifications) in Bangla too | API codes all have an en and bn text |
 | P6-10 | todo | P5-09,P5-15,P6-07 | Evaluation, second part: blocking and auto-fix rates on the 50 briefs; rating sheet (the rating by people: P8-15) | report in docs |
+| P6-11 | todo | P5-11,P5-13,P5-14,P6-06 | Clean shapes: objects of a background are drawn by code, the AI paints only light, texture and blur; malformed objects are refused. Before P6-12 | shape goldens; prompt and refusal tests |
+| P6-12 | todo | P2-11,P5-07,P6-01,P6-11 | Tier 3 vision critic, advisory | router fake tests |
 | P7-01 | done | P3-05 | S3 storage (MinIO locally, Supabase Storage S3 API at go-live, ADR 0014); blob copy script; presigned GET | storage tests on local MinIO |
 | P7-02 | todo | P6-08,P7-01 | Shrink on upload, WebP renders, cache headers and ETags | image tests |
 | P7-03 | done | P4-12 | Static asset caching and compression; optional static host | caching and compression tests (Lighthouse: P7-10) |
@@ -151,8 +153,8 @@ new numbers: end of P5.md.
 | P7-12 | todo | P7-11 | Release candidate: changelog, docs, demo script, go-live checklist (tag: P8-17) | RC checklist complete locally |
 | P8-01 | todo | P7 | Go-live readiness: full verify, e2e and security green locally; production settings and data plan written | readiness checklist ticked |
 | P8-02 | todo | P8-01 | Push; CI green on GitHub; rename default branch to main (render.yaml, CI triggers); branch protection; SARIF upload | PR blocked without checks |
-| P8-03 | todo | P8-02 | Renovate on GitHub; revoke or rotate every key used during development | Renovate PR opens; keys rotated |
-| P8-04 | todo | P8-03 | Production settings: Render env, Supabase Storage bucket, Gmail mail sender, Sentry DSN | production settings check passes |
+| P8-03 | todo | P8-02 | Renovate on GitHub; **the user makes new API keys**: revoke or rotate every key used during development | Renovate PR opens; keys rotated |
+| P8-04 | todo | P8-03 | Production settings: **the user adds the new API keys on Render**; Render env, Supabase Storage bucket, Gmail mail sender, Sentry DSN | production settings check passes |
 | P8-05 | todo | P8-04 | Production data rehearsal: backup + restore drill; whole migration chain and blob copy on a restored copy of production (local Postgres or a second free Supabase project) | branch migrated; timings recorded |
 | P8-06 | todo | P8-05 | Go-live deploy: merge to the deploy branch, run migrations and blob copy, rollback plan ready | /health/ready green; rollback written |
 | P8-07 | todo | P8-06 | Live AI smoke (was P0-02's live run) | copy_source != basic on live |
