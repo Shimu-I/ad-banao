@@ -55,7 +55,7 @@ flowchart LR
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS, TanStack Router and Query, React Hook Form with Zod, i18next (English and Bangla). The app lives in `web/` |
 | Backend | Python, FastAPI, SQLAlchemy, Pydantic, Alembic (database migrations) |
 | Database | PostgreSQL (Docker locally, Supabase online). SQLite for a quick start without Docker |
-| AI / ML | Google Gemini and Groq for ad text. Pillow draws the ad images on the server. Optional: Cloudflare Workers AI (FLUX) for painted backgrounds, and in-browser background removal with u2netp through ONNX Runtime Web |
+| AI / ML | Google Gemini and Groq for ad text. Pillow draws the ad images on the server. Optional: Cloudflare Workers AI (FLUX) for painted backgrounds, and in-browser background removal with u2netp through ONNX Runtime Web. Tesseract.js reads the words of a finished ad back in the browser |
 | Tools & deployment | pytest, Ruff, mypy, Vitest, Selenium, Postman and Newman, GitHub Actions, SonarCloud, Docker, Render |
 
 Reasons for each choice are in [docs/02-architecture.md](docs/02-architecture.md#technology) and the [decision records](docs/adr/README.md).

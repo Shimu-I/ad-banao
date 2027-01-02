@@ -25,13 +25,16 @@ from app.domain.jobs import (
     not_queued_since,
     retry_wait,
 )
+from app.domain.sentences import say, words_of
 from app.repositories.base import Repository
 
+_CRASHED = say("server.job_error")
 INTERNAL_ERROR: dict[str, Any] = {
     "status": 500,
     "code": "internal_error",
-    "message": "Something went wrong on our side. Please try again.",
+    "message": _CRASHED,
     "details": None,
+    "words": words_of(_CRASHED),
 }
 """What the person is told when a job crashed; the log has the rest."""
 

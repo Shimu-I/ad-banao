@@ -23,6 +23,7 @@ from app.api.v1.limits import by_email, by_user, limit
 from app.core.config import Settings
 from app.db.models import User, UserSession
 from app.domain.rate_limits import ADMIN_SIGN_IN, EMAIL_CODE, PASSWORD_RESET, SIGN_IN, SIGN_UP
+from app.domain.sentences import say
 from app.domain.sessions import LIFETIME
 from app.schemas.auth import (
     AdminLoginRequest,
@@ -39,11 +40,12 @@ from app.schemas.auth import (
     UserRead,
     UserUpdate,
 )
+from app.schemas.words import MessageWords
 from app.services import auth as auth_service
 
 router = APIRouter(tags=["auth"])
 
-FORGOT_MESSAGE = "If an account uses this address, we emailed a link to set a new password. It works for 30 minutes."
+FORGOT_MESSAGE = say("auth.reset_sent")
 
 
 def link_base(request: Request, settings: RequestSettings) -> str:
@@ -243,7 +245,7 @@ def verify_link(auth: Auth, token: str = Query(max_length=200)) -> RedirectRespo
 def forgot_password(body: ForgotPasswordRequest, base_url: LinkBase, auth: Auth) -> MessageRead:
     """Email a reset link when the address has an account. The answer is the same either way, so it leaks nothing."""
     auth.request_password_reset(body.email, base_url)
-    return MessageRead(detail=FORGOT_MESSAGE)
+    return MessageRead(detail=FORGOT_MESSAGE, words=MessageWords.of(FORGOT_MESSAGE))
 
 
 @router.post(

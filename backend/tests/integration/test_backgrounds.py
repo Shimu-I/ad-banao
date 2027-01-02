@@ -28,7 +28,8 @@ from app.storage.local import LocalStorage
 from tests.unit.test_planner import BRIEF
 
 LIBRARY, GENERATED, PROCEDURAL = BackgroundSource.LIBRARY, BackgroundSource.GENERATED, BackgroundSource.PROCEDURAL
-NO_TEXT, TEXT = '{"text": false}', '{"text": true}'
+NO_TEXT = '{"text": false, "objects": false, "people": false, "flags": false}'
+TEXT = '{"text": true, "objects": false, "people": false, "flags": false}'
 
 
 def _painting(number):

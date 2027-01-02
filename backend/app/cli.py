@@ -7,6 +7,7 @@
     python -m app.cli clean-files [--delete]
     python -m app.cli copy-files
     python -m app.cli openapi [--write]
+    python -m app.cli messages [--write]
 
 This is the way to create the first admin in production, where the ADMIN_EMAILS list is ignored.
 The person must already have signed up. An admin signs in on the admin page with email,
@@ -18,6 +19,8 @@ command asks for it (typing is hidden), which keeps it out of your shell history
 `copy-files` copies the pictures kept in the database to the bucket and checks every copy (docs/07-operations.md).
 
 `openapi` prints the API's OpenAPI document as JSON; with --write (`make openapi`) it updates the reviewed copy.
+
+`messages` does the same with the list of every sentence of the API, which the web app must have a text for.
 """
 
 import argparse
@@ -25,6 +28,7 @@ import getpass
 import json
 import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
@@ -39,6 +43,7 @@ from app.domain.catalog import AccountStatus, Role
 from app.domain.events import DomainEvent
 from app.domain.roles import secret_word_problem
 from app.domain.security import hash_password, normalize_email
+from app.domain.sentences import FINDINGS, NO_ADVICE, PARTS, SENTENCES
 from app.factory import create_app
 from app.resources import build_resources
 from app.services.file_cleanup import FileCleanup
@@ -48,6 +53,8 @@ from app.storage import DatabaseStorage, build_bucket
 
 CONTRACT_FILE = ENV_FILE.parent / "tests" / "contract" / "openapi.json"
 """The reviewed OpenAPI document (LINT-API-014)."""
+MESSAGES_FILE = CONTRACT_FILE.with_name("messages.json")
+"""Every sentence of the API, for the tests of the web app (ADR 0063)."""
 
 
 def _open_session() -> Session:
@@ -184,13 +191,17 @@ def openapi_document() -> dict[str, Any]:
     return create_app(Settings(_env_file=None, app_env="development", sentry_dsn="")).openapi()
 
 
-def _export_openapi(*, write: bool) -> int:
-    text = json.dumps(openapi_document(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+def _export(document: dict[str, Any], file: Path, *, write: bool, sort: bool = False) -> int:
+    text = json.dumps(document, indent=2, sort_keys=sort, ensure_ascii=False) + "\n"
     if write:
-        CONTRACT_FILE.write_text(text, encoding="utf-8", newline="\n")
+        file.write_text(text, encoding="utf-8", newline="\n")
     else:
         sys.stdout.write(text)
     return 0
+
+
+def _messages() -> dict[str, Any]:
+    return {"sentences": SENTENCES, "findings": FINDINGS, "no_advice": list(NO_ADVICE), "parts": list(PARTS)}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -205,7 +216,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("list-admins")
     sub.add_parser("clean-files").add_argument("--delete", action="store_true")
     sub.add_parser("copy-files")
-    sub.add_parser("openapi").add_argument("--write", action="store_true")
+    for name in ("openapi", "messages"):
+        sub.add_parser(name).add_argument("--write", action="store_true")
     args = parser.parse_args(argv)
 
     commands: dict[str, Callable[[], int]] = {
@@ -215,7 +227,8 @@ def main(argv: list[str] | None = None) -> int:
         "list-admins": _list_admins,
         "clean-files": lambda: _clean_files(delete=args.delete),
         "copy-files": _copy_files,
-        "openapi": lambda: _export_openapi(write=args.write),
+        "openapi": lambda: _export(openapi_document(), CONTRACT_FILE, write=args.write, sort=True),
+        "messages": lambda: _export(_messages(), MESSAGES_FILE, write=args.write),
     }
     return commands[args.cmd]()
 

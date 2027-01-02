@@ -7,6 +7,7 @@ from app.core.errors import NotFoundError, QuotaExceededError, ValidationFailedE
 from app.db.models import IssueReport
 from app.domain import events
 from app.domain.events import DomainEvent
+from app.domain.sentences import say
 from app.repositories import ReportRepository, UserRepository
 from app.schemas.reports import ReportCreate, ReportThanks
 from app.services import notifications as notes
@@ -37,16 +38,16 @@ class ReportService:
         with self._units() as uow:
             reports = ReportRepository(uow.session)
             if reports.count_by_since(user_id, datetime.now(UTC) - timedelta(days=1)) >= PER_DAY:
-                raise QuotaExceededError("You have sent many reports today. We will look at them. Try again tomorrow.")
+                raise QuotaExceededError(say("limit.reports"))
             message = command.message.strip()
             if len(message) < MIN_LENGTH:
-                raise ValidationFailedError("Tell us a little more about the problem.")
+                raise ValidationFailedError(say("report.too_short"))
             writer = UserRepository(uow.session).get(user_id)
             if writer is None:
-                raise NotFoundError("User not found")
+                raise NotFoundError(say("missing.user"))
             report = reports.add(IssueReport(user_id=user_id, message=message, page=command.page.strip() or "create"))
             body = f"{writer.display_name}: {message[:300]}"
-            notes.notify_admins(uow.session, "New problem report", body, notes.KIND_REPORT)
+            notes.notify_admins(uow.session, say("notice.new_report"), body, notes.KIND_REPORT)
             uow.record(DomainEvent(events.ISSUE_REPORTED, user_id, message[:200]))
             uow.commit()
             return ReportThanks(id=report.id)

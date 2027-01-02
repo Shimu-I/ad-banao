@@ -19,11 +19,17 @@ address. Admin routes need a session made on the admin sign-in page.
 **One error format.**
 
 ```json
-{"error": {"code": "conflict", "message": "An account with this email already exists.", "details": null, "request_id": "3f1c9a..."}}
+{"error": {"code": "conflict", "message": "An account with this email already exists.", "details": null, "request_id": "3f1c9a...",
+           "words": {"code": "auth.email_taken", "values": {}}}}
 ```
 
 `message` is for the person, `details` holds extra fields for the page (such as `issues` or `suggestion`) or null. Every error
 has this body, also those of unknown addresses, the CSRF and size checks and bugs.
+
+**Words.** `words` names the sentence, so that a page can say it in its own language: `code` and the `values` it mentions, or null for a
+text without a code ([ADR 0063](adr/0063-a-sentence-of-the-server-has-a-code-and-values.md)). A value can be the words of another sentence. Programs decide by the error's `code`, not by these. `words` also stands beside each
+problem in the `details` of a `validation_error`, each of the `issues`, photo `warnings`, a job's `error` and the answer to a forgotten password; a check has
+`not_checked_words`, a notification `title_words` and `body_words` (null for what an admin wrote). Every code is in `tests/contract/messages.json`.
 
 | `code` | Status | Meaning |
 | --- | --- | --- |
@@ -96,8 +102,8 @@ names its `operation_id` (snake_case, unique); the generated web client uses the
 | Render | `GET /render/spec` (sizes, the arrangement of older ads and those of suggested ads with their slots in percent, colour sets, backgrounds, fonts, limits; no sign-in; `ETag` and 304), `GET /render/background?key=` (a small copy, for choosing), `POST /render/preview` (`ad_id` and the changes of `PATCH /ads/{id}`: a PNG of at most 600 pixels, nothing is stored; 150 in 5 minutes per person) ([ADR 0041](adr/0041-render-spec-and-server-previews.md)) |
 | AI background | `GET /ai/backgrounds` (moods), `POST /ads/{id}/ai-background`, `GET /ads/{id}/background` |
 | Jobs | `GET /jobs/{id}`: `status`, then `result` (`ad_id` and `content_hash`, or `design_id` for suggested ads) or `error` (`status`, `code`, `message`, `details`, as the request would have answered). Made by sending `Prefer: respond-async` with `POST /products/{id}/ads`, `PATCH /ads/{id}`, `POST /ads/{id}/rewrite` or `POST /ads/{id}/ai-background`: the answer is then 202 `{job_id, status}`. Without that header they answer with the ad, as before |
-| Checks and approval | `POST /ads/{id}/verify`, `GET /ads/{id}/verification`, `POST /ads/{id}/approve` (409 `not_verified` unless the latest check run is current and verified), `GET /ads/{id}/download` (409 `not_approved` unless the current version is approved) |
-| Ad history | `GET /ads/{id}/versions` (cursor pages, newest first: `version_no`, `headline`, `size`, `copy_source`, `current`, `approved`, `approved_at`, `created_at`), `GET /ads/{id}/versions/{version_no}/image` (the picture of that version), `POST /ads/{id}/versions/{version_no}/revert` (copies it into a new version, a draft; 404 unknown version, 409 when it is the current one) |
+| Checks and approval | `POST /ads/{id}/verify`, `POST /ads/{id}/fix` (`{rules?}` or no body: repairs the problems of all or the named rules; answers `{ad, verification, fixed}`; a repaired ad is a new version without approval, and none is made when nothing helps; AI limit, verified email; [ADR 0059](adr/0059-repairs-are-tried-on-a-copy.md)), `GET /ads/{id}/verification` (each check has its `module`, `rule`, `result`, `blocking` (else it is advice), `fixable` (`POST /ads/{id}/fix` can try it), the English `message`, and a `code` with `values` to say it in another language), `GET /ads/{id}/words` and `POST /ads/{id}/versions/{version_no}/findings` (a browser reads the words back: first where they are, `{version_no, words: [{piece, languages, left, top, width, height}]}` in percent, then what it read, `{words: [{piece, text}]}`; the server compares and adds its advice to the latest check; 409 when the version is not the current one or was not checked; [ADR 0060](adr/0060-the-browser-reads-the-server-judges.md)), `POST /ads/{id}/approve` (409 `not_verified` unless the latest check run is current and verified; `details.rules` names the rules that stop it, and is empty when this version was not checked), `GET /ads/{id}/download` (409 `not_approved` unless the current version is approved) |
+| Ad history | `GET /ads/{id}/versions` (cursor pages, newest first: `version_no`, `headline`, `size`, `copy_source`, `current`, `approved`, `approved_at`, `created_at`), `GET /ads/{id}/versions/{version_no}/image` (the picture of that version; `direct=true`: the bytes instead of a link to the bucket), `POST /ads/{id}/versions/{version_no}/revert` (copies it into a new version, a draft; 404 unknown version, 409 when it is the current one) |
 | Admin | `GET /admin/session` (204 when this session may use the console, else 401 or 403), `GET /admin/overview`, `GET /admin/users`, `GET`/`PATCH /admin/users/{id}`, `POST /admin/users/{id}/sign-out`, `GET /admin/activity`, `GET /admin/export/users.csv`, `GET /admin/export/activity.csv`, `POST /admin/notifications` (to one user or all), `GET /admin/notifications/sent`, `GET /admin/reports?status=`, `POST /admin/reports/{id}/resolve` |
 
 All paths above except health are under `/api/v1`. Every query on business data is filtered by the workspace of the request;
@@ -118,6 +124,8 @@ document yet, because nobody can join a second workspace yet.
 - Every new error case gets a stable `code`.
 - Request and response schemas are the contract for the generated web client: change them on purpose, with tests
   and `make openapi`.
+- What a person can read is made with `say("code", ...)` from `backend/app/domain/sentences.py`; then run `make messages` and add the Bangla and English
+  text to `web/src/shared/i18n/locales/server.*.ts`. The tests name what is missing.
 - Every route sets an `operation_id`.
 
 ## Logs

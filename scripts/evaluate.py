@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Run the 50 briefs of backend/tests/evaluation/briefs.jsonl through what the app has so far, and measure it (P5-09).
+"""Run the 50 briefs of backend/tests/evaluation/briefs.jsonl through the app's ad steps and measure it (P5-09, P6-10).
 
     python scripts/evaluate.py                     # make evaluate: stand-in AI, no network; checks that all of it runs
     python scripts/evaluate.py --real              # the AI services with a key in .env; uses their free daily quota
     python scripts/evaluate.py --real --limit 5    # only the first five briefs
     python scripts/evaluate.py --real --ask plan   # only this AI step (and the picture), to save quota
+    python scripts/evaluate.py --plans FILE        # the plans of an earlier run (its results.json); asks no AI
+    python scripts/evaluate.py --plans FILE --raters 10   # also the pictures and sheets for 10 people
 
-Each brief goes through five steps, all with the app's own code:
+Each brief goes through six steps, all with the app's own code:
 
     rules     the plain rules read the seller's words
     draft     an AI reads the same words
@@ -14,12 +16,14 @@ Each brief goes through five steps, all with the app's own code:
     plan      an AI plans three variants with their texts and choices, which are checked too
     render    the three variants of the plan are drawn, each in its arrangement, on a library picture or one drawn
               by code; without a plan, one ad with the copy
+    checks    the rules check the three ads, and the app repairs what they find; then known errors are put into the ads,
+              to see whether they are found and repaired (scripts/evaluation_checks.py)
 
 Writes reports/evaluation/summary.md (rates and times) and results.json (every brief). An AI step ends as `first` (the
 first reply was valid), `repaired` (the second reply of the same service), `later` (more replies, or another service
 after a bad reply), `basic` (no reply was valid, the app used its plain text or rules) or `no_reply` (no service
-answered). Validity is counted over the briefs that got a reply. Exit code: 0, 1 when an ad could not be drawn, 2 when
---real finds no key.
+answered). Validity is counted over the briefs that got a reply. Exit code: 0, 1 when an ad could not be drawn
+or an error that was put in was not found, 2 when --real finds no key or --plans no plans.
 
 Every brief starts with all services in good health, so two bad replies do not shut a service out for the rest of the
 run. The daily budgets of the settings hold for the run, but a run does not see the calls the app made that day.
@@ -36,17 +40,33 @@ import sys
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
-from datetime import date
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import asdict, dataclass, field, replace
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from functools import lru_cache, partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
 from typing import Any
 
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from evaluation_checks import (
+    AdCheck,
+    MadeAd,
+    Writer,
+    check_ads,
+    missed_errors,
+    repair_rate,
+    repairable,
+    summary_of_checks,
+)
+from evaluation_rating import RatedAd, write_rating
+from evaluation_set import PHOTO_KEY, Brand, Case, Product, load_cases
 
 from app.ai.briefs import read_words
 from app.ai.planner.inputs import Buyers, PlanInput
@@ -59,7 +79,7 @@ from app.ai.setup import daily_budgets
 from app.core.config import AiSettings, Settings
 from app.domain.ads import SceneError, build_scene
 from app.domain.briefs import BriefField, basic_draft
-from app.domain.catalog import CopySource, Currency, Language, Template
+from app.domain.catalog import CopySource, Language, Template
 from app.domain.generation import Provider, generate_copy
 from app.domain.grounding import facts_from_product
 from app.providers.llm import providers_from_settings
@@ -70,90 +90,20 @@ from app.rendering.scene import SIZES
 from app.services.backgrounds import BackgroundService
 from app.services.uow import UnitOfWork
 from app.storage.local import LocalStorage
+from app.verification.rules.base import NewWords
 
 ROOT = Path(__file__).resolve().parents[1]
-BRIEFS = ROOT / "backend" / "tests" / "evaluation" / "briefs.jsonl"
 REPORTS = ROOT / "reports" / "evaluation"
 VALID_TARGET = 0.95  # the exit gate of P5: valid at first or after one repair
+REPAIR_TARGET = 0.8  # the exit gate of P6: problems that stop the approval and are repaired
 SECONDS_TARGET = 20.0  # the exit gate of P5: 95 of 100 ads are made faster than this
 PAUSE = 5.0  # seconds between briefs in a real run: the free plans also limit the calls per minute
-PHOTO_KEY = "products/photo.jpg"
 AI_STEPS = ("draft", "copy", "plan")
 WRITERS = ("copy", "plan")  # the last one that ran decides what is drawn
 OUTCOMES = ("first", "repaired", "later", "basic", "no_reply")
 VALID = ("first", "repaired")
 NO_KEY = 2
 REFUSED = "Your last reply to the request below could not be used: "
-
-
-# --- the briefs ---------------------------------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class Product:
-    """A product of the set, with the attributes that the app reads from a stored one."""
-
-    name: str
-    price: Decimal
-    original_price: Decimal | None
-    unit: str
-    key_features: tuple[str, ...]
-    allowed_claims: tuple[str, ...]
-    id: int = 1
-    description: str | None = None
-    currency: str = Currency.BDT
-    specs: Mapping[str, Any] = field(default_factory=dict)
-    image_path: str = PHOTO_KEY
-    is_archived: bool = False
-
-
-@dataclass(frozen=True)
-class Brand:
-    """The shop of a product of the set."""
-
-    name: str
-    logo_path: str | None = None
-    primary_colors: tuple[str, ...] = ()
-    is_archived: bool = False
-
-
-@dataclass(frozen=True)
-class Case:
-    """One brief of the set.
-
-    Attributes:
-        id: Its name in the results.
-        words: How the seller asks for the ad.
-        said: What the words say, by the names of the brief's form; prices as text.
-        brief: The filled-in form, without the product.
-        product: What is sold.
-        brand: The shop.
-    """
-
-    id: str
-    words: str
-    said: dict[str, str]
-    brief: dict[str, str]
-    product: Product
-    brand: Brand
-
-
-def load_cases(path: Path = BRIEFS) -> list[Case]:
-    """The briefs of the set, in the order of the file."""
-    return [_case(json.loads(line)) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
-
-def _case(row: dict[str, Any]) -> Case:
-    facts = row["product"]
-    product = Product(
-        name=facts["name"],
-        price=Decimal(facts["price"]),
-        original_price=Decimal(facts["original_price"]) if facts["original_price"] else None,
-        unit=facts["unit"],
-        key_features=tuple(facts["key_features"]),
-        allowed_claims=tuple(facts["allowed_claims"]),
-    )
-    return Case(row["id"], row["words"], row["said"], row["brief"], product, Brand(facts["brand"]))
 
 
 # --- the AI services ----------------------------------------------------------------------------------------------
@@ -352,17 +302,44 @@ def draw(case: Case, texts: dict[str, str], template: str) -> StepResult:
 
 def draw_plan(case: Case, design: dict[str, Any]) -> StepResult:
     """The three variants of a plan, each in its own arrangement and on a background that needs no AI."""
+    return _drawn(case, partial(plan_scenes, case, design))
+
+
+def plan_scenes(case: Case, design: dict[str, Any], store: LocalStorage) -> list[dict[str, Any]]:
+    """The scenes of a plan's three variants; their backgrounds are put into the store."""
     plan = DesignSpec.model_validate(design)
+    service = BackgroundService(_no_database, store, AiRouter({}, {}), Settings(_env_file=None), LIBRARY)
+    return [
+        variant_scene(plan, number, case.product, case.brand, copy_source=CopySource.MIXED)
+        | {"background": backdrop.key}
+        for number, backdrop in enumerate(service.choose(0, plan))
+    ]
 
-    def scenes(store: LocalStorage) -> list[dict[str, Any]]:
-        service = BackgroundService(_no_database, store, AiRouter({}, {}), Settings(_env_file=None), LIBRARY)
-        return [
-            variant_scene(plan, number, case.product, case.brand, copy_source=CopySource.MIXED)
-            | {"background": backdrop.key}
-            for number, backdrop in enumerate(service.choose(0, plan))
-        ]
 
-    return _drawn(case, scenes)
+def check_plan(case: Case, design: dict[str, Any], write: Writer) -> list[AdCheck]:
+    """Check and repair the three ads of a plan, as they are and with errors put in."""
+    with TemporaryDirectory() as folder:
+        store = LocalStorage(folder)
+        store.put(PHOTO_KEY, product_photo())
+        ads = [MadeAd(case, number, scene) for number, scene in enumerate(plan_scenes(case, design, store))]
+        return check_ads(ads, store, write, today=datetime.now(UTC).date())
+
+
+def _words_for_repairs(case: Case, services: Services, steps: Sequence[StepResult]) -> Writer:
+    """New words for a repair, asked for once for each state of the facts; the copy step has those of the brief."""
+    lock = Lock()
+    kept = [(case.product, case.brand, step) for step in steps if step.name == "copy"]
+
+    def write(product: Product, brand: Brand) -> NewWords:
+        with lock:  # the ads of a brief are checked side by side
+            for known, shop, step in kept:
+                if (known, shop) == (product, brand):
+                    return NewWords(step.found, step.source)
+            step = write_copy(replace(case, product=product, brand=brand), services)
+            kept.append((product, brand, step))
+            return NewWords(step.found, step.source)
+
+    return write
 
 
 def _no_database() -> UnitOfWork:
@@ -417,20 +394,77 @@ class CaseResult:
 
     id: str
     steps: list[StepResult]
+    checks: list[AdCheck] = field(default_factory=list)
 
 
-def run_case(case: Case, services: Services, template: str, asked: Sequence[str] = AI_STEPS) -> CaseResult:
-    """Send one brief through every step; of the AI steps only those asked for."""
+def run_case(
+    case: Case,
+    services: Services,
+    template: str,
+    asked: Sequence[str] = AI_STEPS,
+    earlier: StepResult | None = None,
+) -> CaseResult:
+    """Send one brief through every step; of the AI steps only those asked for, or the plan of an earlier run."""
     ai_steps = {"draft": read_by_ai, "copy": write_copy, "plan": make_design}
     steps = [_timed(lambda: read_by_rules(case))]
     for name in (name for name in AI_STEPS if name in asked):
         steps.append(_timed(partial(ai_steps[name], case, services)))
+    if earlier is not None:
+        steps.append(earlier)
     last = steps[-1]
     if last.design is not None:
         steps.append(_timed(partial(draw_plan, case, last.design)))
     elif last.name in WRITERS:
         steps.append(_timed(partial(draw, case, last.found, template)))
-    return CaseResult(case.id, steps)
+    checks = []
+    if last.design is not None and steps[-1].outcome == "ok":  # an ad that cannot be drawn cannot be checked
+        checks = check_plan(case, last.design, _words_for_repairs(case, services, steps))
+    return CaseResult(case.id, steps, checks)
+
+
+def earlier_plans(path: Path) -> tuple[bool, list[str], dict[str, StepResult]]:
+    """Whether a real AI made the plans of an earlier run, which services did, and the plans by brief."""
+    report = json.loads(path.read_text(encoding="utf-8"))
+    plans = {
+        brief["id"]: StepResult(**step)
+        for brief in report["briefs"]
+        for step in brief["steps"]
+        if step["name"] == "plan" and step["design"]
+    }
+    return report["real"], report["services"], plans
+
+
+def rate_ads(results: Sequence[CaseResult], cases: Sequence[Case], folder: Path, raters: int) -> int:
+    """Write the pictures and sheets for the raters, one variant of each brief; returns how many pictures."""
+    by_id = {case.id: case for case in cases}
+    ads = []
+    with TemporaryDirectory() as scratch:
+        store = LocalStorage(scratch)
+        store.put(PHOTO_KEY, product_photo())
+        for number, result in enumerate(results):
+            plan = next((step for step in result.steps if step.design), None)
+            if plan is None or plan.design is None or not result.checks:
+                continue
+            variant, case = number % 3, by_id[result.id]  # each place in the plan is seen as often as the others
+            scene = plan_scenes(case, plan.design, store)[variant]
+            stops = any(one.variant == variant and not one.error and not one.approvable for one in result.checks)
+            ads.append(RatedAd(case, variant, scene, plan.source, stops))
+        write_rating(folder, ads, store, raters)
+    return len(ads)
+
+
+def _run_apart(
+    providers: Sequence[Provider], asked: Sequence[str], work: tuple[Case, str, StepResult | None]
+) -> CaseResult:
+    """run_case() in a process of its own, for a run without the network: nothing is counted there."""
+    logging.getLogger("app").setLevel(logging.ERROR)
+    case, template, earlier = work
+    return run_case(case, Services(providers, {}), template, asked, earlier)
+
+
+def _told(result: CaseResult) -> CaseResult:
+    print(f"  {result.id}: {', '.join(f'{step.name} {step.outcome}' for step in result.steps)}", flush=True)
+    return result
 
 
 def _timed(step: Callable[[], StepResult]) -> StepResult:
@@ -516,6 +550,15 @@ def render_summary(results: Sequence[CaseResult], total: int, services: Sequence
         f"{verdict(slowest, lambda seconds: seconds < SECONDS_TARGET, real=real)} |"
     )
 
+    checks = [one for result in results for one in result.checks]
+    lines += ["", *summary_of_checks(checks), "", "| Target of P6 | measured | |", "|---|---|---|"]
+    for name, group in (("all", checks), ("only kinds with a repair", repairable(checks))):
+        rate = repair_rate(group)
+        lines.append(
+            f"| problems that stop the approval and are repaired, {name}: {REPAIR_TARGET:.0%} | {_percent(rate)} | "
+            f"{verdict(rate, lambda share: share >= REPAIR_TARGET, real=real)} |"
+        )
+
     failed = [(result.id, step.problem) for result in results for step in result.steps if step.outcome == "failed"]
     lines += ["", f"Ads that could not be drawn: {len(failed)}", *(f"- {name}: {problem}" for name, problem in failed)]
     return "\n".join(lines) + "\n"
@@ -542,44 +585,69 @@ def real_settings() -> AiSettings:
     return AiSettings()
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Run the briefs, write both reports and return the exit code."""
+def _options(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Measure the app's ad steps with the 50 briefs.")
     parser.add_argument("--real", action="store_true", help="ask the AI services that have a key (uses their quota)")
     parser.add_argument("--limit", type=int, help="only the first N briefs")
     parser.add_argument("--pause", type=float, default=PAUSE, help="seconds between briefs in a real run")
     parser.add_argument("--out", type=Path, default=REPORTS, help="folder for the reports")
     parser.add_argument("--ask", nargs="+", choices=AI_STEPS, default=AI_STEPS, help="only these AI steps")
+    parser.add_argument("--plans", type=Path, help="results.json of an earlier run: use its plans and ask no AI")
+    parser.add_argument("--jobs", type=int, default=1, help="briefs at a time; the times say less then")
+    parser.add_argument("--raters", type=int, default=0, help="also write pictures and sheets for so many people")
     options = parser.parse_args(argv)
+    if options.real and (options.plans or options.jobs > 1):
+        parser.error("--real cannot be used with --plans, which asks no AI, or with --jobs")
+    return options
 
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the briefs, write both reports and return the exit code."""
+    options = _options(argv)
     ai = real_settings() if options.real else AiSettings(_env_file=None, fake=True)
     providers = providers_from_settings(ai)
     if options.real and (ai.fake or not providers):
         print("evaluate: no AI service has a key, or AI_FAKE is on; nothing was measured", file=sys.stderr)
         return NO_KEY
+    real, names, plans = options.real, [provider.name for provider in providers], dict[str, StepResult]()
+    if options.plans:
+        real, names, plans = earlier_plans(options.plans)
+        providers = []  # the repairs use the app's basic words
+        if not plans:
+            print(f"evaluate: no plans in {options.plans}; nothing was measured", file=sys.stderr)
+            return NO_KEY
+    asked = () if options.plans else options.ask
     services = Services(providers, daily_budgets(ai))
-    cases = load_cases()[: options.limit]
+    cases = [case for case in load_cases() if not plans or case.id in plans][: options.limit]
     templates = list(Template)
     results: list[CaseResult] = []
     log = logging.getLogger("app")
     level = log.level
     log.setLevel(logging.ERROR)  # every fallback is in the report
     try:
-        for number, case in enumerate(cases):
-            if options.real and number:
-                time.sleep(options.pause)
-            results.append(run_case(case, services, templates[number % len(templates)], options.ask))
-            print(f"  {case.id}: {', '.join(f'{step.name} {step.outcome}' for step in results[-1].steps)}", flush=True)
+        work = [(case, templates[number % len(templates)], plans.get(case.id)) for number, case in enumerate(cases)]
+        if options.jobs > 1:
+            with ProcessPoolExecutor(options.jobs) as pool:
+                for result in pool.map(partial(_run_apart, providers, asked), work):
+                    results.append(_told(result))
+        else:
+            for number, (case, template, earlier) in enumerate(work):
+                if options.real and number:
+                    time.sleep(options.pause)
+                results.append(_told(run_case(case, services, template, asked, earlier)))
     finally:  # a stopped run keeps what it measured: the quota is spent
         log.setLevel(level)
-        names = [provider.name for provider in providers]
-        summary = render_summary(results, len(cases), names, real=options.real)
+        summary = render_summary(results, len(cases), names, real=real)
         options.out.mkdir(parents=True, exist_ok=True)
-        report = {"real": options.real, "services": names, "briefs": [asdict(result) for result in results]}
+        report = {"real": real, "services": names, "briefs": [asdict(result) for result in results]}
         (options.out / "results.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
         (options.out / "summary.md").write_text(summary, encoding="utf-8")
     print(f"\n{summary}")
-    return 1 if any(step.outcome == "failed" for result in results for step in result.steps) else 0
+    if options.raters:
+        count = rate_ads(results, cases, options.out / "rating", options.raters)
+        print(f"{count} pictures and {options.raters} sheets for raters in {options.out / 'rating'}")
+    failed = any(step.outcome == "failed" for result in results for step in result.steps)
+    return 1 if failed or missed_errors([one for result in results for one in result.checks]) else 0
 
 
 if __name__ == "__main__":

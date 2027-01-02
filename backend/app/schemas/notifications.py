@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.pagination import CursorPage, CursorQuery
 from app.schemas.types import DbId, UtcDateTime
+from app.schemas.words import MessageWords
 
 
 class NotificationRead(BaseModel):
@@ -14,6 +15,8 @@ class NotificationRead(BaseModel):
     id: int
     title: str
     body: str
+    title_words: MessageWords | None  # empty for what an admin wrote
+    body_words: MessageWords | None
     kind: str
     created_at: UtcDateTime
     read: bool

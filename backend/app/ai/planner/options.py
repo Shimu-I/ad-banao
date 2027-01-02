@@ -18,8 +18,8 @@ from app.ai.playbook.model import (
     TypePair,
     Words,
 )
-from app.domain.briefs import has_phrase
 from app.domain.palette import MAX_SWATCHES, Palette, derive_palette
+from app.domain.phrases import has_phrase
 
 FESTIVE_LOOK = "festive"
 

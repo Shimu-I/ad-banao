@@ -11,6 +11,7 @@ the project folder (the one with `Makefile`, `backend` and `web`).
 | --- | --- | --- |
 | Once: virtual environment, packages, `.env` | `./apply-fix.sh` | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, then `.\apply-fix.ps1` |
 | Every day: start everything | `./start-adbanao.sh` | `.\start-adbanao.ps1` |
+| The same with a double click (Linux): starts Docker too and opens the browser | `run-adbanao.sh` | - |
 | Stop | `Ctrl+C`, or `./stop-adbanao.sh` | `Ctrl+C`, or `.\stop-adbanao.ps1` |
 | No Docker: SQLite quick start | `./apply-fix.sh --sqlite` | `.\apply-fix.ps1 -Sqlite` |
 
@@ -208,6 +209,7 @@ With Cloudflare keys, the server paints backgrounds for all ads between 20:00 UT
 - `AI_LIBRARY_FILL=false` switches it off. Do that on every server but one when several share a Cloudflare account.
 - To take a picture out: `UPDATE files SET deleted_at = now() WHERE storage_key = 'backgrounds/<name>' AND kind = 'background_library';`. New ads no longer get it, ads that show it keep
   it, and a new picture takes its place.
+- After an update that asks more about a painting (P6-11), the older pictures are looked at again first, one call each. Until then ads do not get them.
 
 ## Moving the photos to a bucket
 

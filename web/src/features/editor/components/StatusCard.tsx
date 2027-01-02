@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { findingText } from "@/shared/i18n/serverWords";
+
+import type { Check } from "../adsApi";
 import type { Session } from "../session";
 
 const AI_NAMES: Record<string, string> = {
@@ -31,6 +34,11 @@ export function StatusCard({ ed }: { ed: Session }) {
   const { s } = ed;
   /** The words for a check or a result; the server's own word when it sends one this page does not know. */
   const named = (group: string, word: string) => t(`editor.${group}.${word}`, word);
+  /** A passed check says what is fine in words of this page; a problem is the server's finding. */
+  const ours = (c: Check) => {
+    const key = [`ads.passed.${c.rule ?? ""}`, `ads.passed.${c.module}`].find((one) => i18n.exists(one));
+    return i18n.language === "bn" && c.result === "verified" && key ? t(key) : null;
+  };
   let note = "",
     noteCls = "ai-note";
   if (s.phase === "done") {
@@ -89,31 +97,34 @@ export function StatusCard({ ed }: { ed: Session }) {
           </div>
           {fixes}
           <ul className="st-checks" data-testid="checks">
-            {rep.checks.map((c) => (
-              <li
-                key={c.module}
-                className={`st-check ${c.result === "verified" ? "ok" : "warn"}`}
-                data-check={c.module}
-                data-result={c.result}
-              >
-                <b>{`${named("check", c.module)}: ${named("result", c.result)}${t("editor.stop")}`}</b>{" "}
-                {/* the server explains in English; a passed check has words of our own in both languages */}
-                {i18n.language === "bn" && c.result === "verified" && i18n.exists(`ads.passed.${c.module}`) ? (
-                  t(`ads.passed.${c.module}`)
-                ) : (
-                  <span lang="en">{c.message}</span>
-                )}
-                {c.suggestion && (
-                  <>
-                    {" "}
-                    <span className="st-sug" lang="en">
-                      {c.suggestion}
-                    </span>
-                  </>
-                )}
-              </li>
-            ))}
+            {rep.checks.map((c, index) => {
+              const found = findingText(c);
+              return (
+                <li
+                  key={index}
+                  className={`st-check ${c.result === "verified" ? "ok" : c.blocking ? "stop" : "warn"}`}
+                  data-check={c.module}
+                  data-result={c.result}
+                >
+                  <b>{`${named("check", c.module)}: ${named("result", c.result)}${t("editor.stop")}`}</b>{" "}
+                  {ours(c) ?? <span lang={found.ours ? undefined : "en"}>{found.message}</span>}
+                  {found.suggestion && (
+                    <>
+                      {" "}
+                      <span className="st-sug" lang={found.ours ? undefined : "en"}>
+                        {found.suggestion}
+                      </span>
+                    </>
+                  )}
+                </li>
+              );
+            })}
           </ul>
+          {rep.current && rep.checks.some((c) => c.fixable) && (
+            <a className="btn-line" href={`/ads/${String(rep.ad_id)}`} data-testid="fix-on-ad-page">
+              {t("editor.fixThere")}
+            </a>
+          )}
         </>
       );
     }

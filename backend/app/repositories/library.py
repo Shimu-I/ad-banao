@@ -1,13 +1,14 @@
 """The library of ready backgrounds (library_backgrounds). It belongs to the site, not to a workspace."""
 
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.db.models import File, LibraryBackground
 from app.domain.ai_background import STORED_PREFIX
-from app.domain.backdrops import ColourFamily, LibraryPicture
+from app.domain.backdrops import LOOK_VERSION, ColourFamily, LibraryPicture
 from app.repositories.base import Repository
 
 _IN_USE = File.deleted_at.is_(None)
@@ -33,12 +34,29 @@ class LibraryRepository(Repository[LibraryBackground]):
         rows = select(LibraryBackground).join(File, File.id == LibraryBackground.file_id).where(_IN_USE)
         return list(self.session.scalars(rows.order_by(LibraryBackground.file_id)))
 
+    def to_look_at_again(self) -> list[tuple[int, str]]:
+        """File id and storage key of the pictures that were asked about less than is asked now, the oldest first."""
+        rows = (
+            select(LibraryBackground.file_id, File.storage_key)
+            .join(File, File.id == LibraryBackground.file_id)
+            .where(_IN_USE, LibraryBackground.look_version < LOOK_VERSION)
+            .order_by(LibraryBackground.file_id)
+        )
+        return [(file_id, key) for file_id, key in self.session.execute(rows)]
+
+    def looked_at(self, file_id: int, *, taken_out: datetime | None) -> None:
+        """Keep that a picture was looked at again; with a time it is taken out, and ads that show it keep it."""
+        if taken_out:
+            self.session.execute(update(File).where(File.id == file_id).values(deleted_at=taken_out))
+        rows = update(LibraryBackground).where(LibraryBackground.file_id == file_id)
+        self.session.execute(rows.values(look_version=LOOK_VERSION))
+
     def pictures(self) -> list[LibraryPicture]:
-        """The same pictures as the matching wants them, under the key that a scene stores."""
+        """Those that an AI was asked everything about, as the matching wants them, by the key that a scene stores."""
         rows = (
             select(LibraryBackground, File.storage_key)
             .join(File, File.id == LibraryBackground.file_id)
-            .where(_IN_USE)
+            .where(_IN_USE, LibraryBackground.look_version == LOOK_VERSION)
             .order_by(LibraryBackground.file_id)
         )
         return [

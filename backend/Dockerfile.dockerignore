@@ -6,6 +6,7 @@
 !backend/app
 !backend/docker-entrypoint.sh
 !web
+!tests/contract/messages.json
 web/node_modules
 web/dist
 **/__pycache__

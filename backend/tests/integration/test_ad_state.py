@@ -15,7 +15,7 @@ from app.db.models import (
     VerificationFinding,
     VerificationRun,
 )
-from app.domain.check_rules import RULES, RULESET_VERSION, rule_for
+from app.domain.check_rules import RULES, RULESET_VERSION
 from app.services.ad_versions import VersionContent, add_version
 
 
@@ -104,7 +104,7 @@ def test_the_view_asks_with_the_rights_of_the_reader(db_session):
 def test_the_database_refuses_what_a_run_cannot_be(db_session, model_factories):
     version_id = model_factories.AdFactory.create_sync().current_version_id
     run = _run(db_session, version_id)
-    good = {"run_id": run.id, "rule_code": rule_for("price").code, "result": "verified", "message": "ok"}
+    good = {"run_id": run.id, "rule_code": "price_matches", "result": "verified", "message": "ok"}
     rows = [
         (VerificationRun, {"ad_version_id": version_id, "ruleset_version": 1, "outcome": "fine"}),
         (VerificationRun, {"ad_version_id": 0, "ruleset_version": 1, "outcome": "verified"}),
@@ -134,9 +134,7 @@ def test_every_rule_of_the_code_is_in_the_database(db_session):
 def test_deleting_an_ad_takes_its_runs_along(db_session, model_factories):
     ad = model_factories.AdFactory.create_sync()
     run = _run(db_session, ad.current_version_id)
-    run.findings.append(
-        VerificationFinding(rule_code=rule_for("price").code, result=CheckResult.VERIFIED, message="ok")
-    )
+    run.findings.append(VerificationFinding(rule_code="price_matches", result=CheckResult.VERIFIED, message="ok"))
     db_session.commit()
 
     db_session.delete(ad)

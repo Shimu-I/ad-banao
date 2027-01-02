@@ -1,7 +1,9 @@
 """Turns a planned variant into the scene of an ad: plain data that app.rendering.drawing can draw at any time."""
 
+import zlib
 from typing import Any
 
+from app.ai.planner.library import shapes_for
 from app.ai.planner.spec import DesignSpec
 from app.ai.playbook.loader import load_playbook
 from app.ai.playbook.model import PICTURE_SLOTS, Goal, Slot
@@ -52,6 +54,9 @@ def variant_scene(
         "colors": variant.palette_roles.model_dump(),
         "slots": [slot.value for slot in shown_slots(goal, frozenset(Slot) - empty, most)],
     }
+    if shapes := shapes_for(variant.palette, plan.occasion):
+        seed = zlib.crc32(f"{variant.archetype_id} {variant.palette} {number}".encode())
+        scene["design"]["shapes"] = {"names": [shape.value for shape in shapes], "seed": seed}
     return scene
 
 

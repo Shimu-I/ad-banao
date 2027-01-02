@@ -5,6 +5,66 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+- `run-adbanao.sh`: double-click it on Linux to run the app. It opens a terminal window, starts Docker when the database needs it, and opens the browser. `start-adbanao.sh` and `stop-adbanao.sh` also work with a Python folder named `venv`.
+
+### Added (P6-04)
+- Fix also repairs two more problems: it puts the product's new photo into an ad that shows the old one, and it draws an ad again when its finished picture is gone or shows another product. The result is a new version that has to be approved.
+
+### Fixed (P6-04)
+- Saving an ad whose picture was damaged in storage left the damaged file there when the new picture was the same; now it is replaced.
+
+### Added (P6-12)
+- "Ask an AI what it thinks" on the page of an ad: an AI looks at the finished picture and scores tone, focus, tidiness and how it suits the buyers, with a short reason in English and Bangla. It is advice and never stops or allows an approval. A small copy of the picture is sent to Cloudflare or Google Gemini, and only after the press; the privacy page says so.
+- `POST /ads/{id}/versions/{version_no}/opinion`, the job kind `ad.opinion`, and `can_ask_ai` in the answer of a check (rule `ai_opinion`, `RULESET_VERSION` 9, migration 0070, ADR 0065).
+
+### Added (P6-11)
+- Suggested ads have clean shapes over their background: lanterns and a moon for Eid, flowers, garlands, candles, pencils, leaves or confetti for other occasions and looks. The app draws them in the ad's colours, out of the way of the product and the words. Ads from before stay as they are.
+
+### Changed (P6-11)
+- AI backgrounds are asked for light, texture, colour and blur only. One that shows an object, a person, a flag or writing is not used. The prompt no longer names the product. Pictures of the library from before are looked at again before ads get them (migration 0069, ADR 0064).
+
+### Added (P6-10)
+- `make evaluate` also checks and repairs the ads of the 50 briefs, as they are and with ten kinds of errors put in, and writes the blocking and repair rates. `--plans` uses the plans of an earlier run, `--jobs` works on several briefs at once, and `--raters` writes pictures and sheets for people who rate the ads blind.
+
+### Added (P6-09)
+- On the Bangla pages, refusals, problems of a form, check results with their advice, and the site's own notifications are in Bangla. What a newer server says and the page does not know yet is shown in English.
+- Answers of the API carry `words` (`code` and `values`) next to each sentence: in errors, form problems, job errors, photo remarks, readiness issues, notifications and the answer of a forgotten password. `python -m app.cli messages` lists all sentences (migration 0068, ADR 0063).
+
+### Changed (P6-09)
+- A picture of an unknown kind is refused with "This kind of image is not supported" instead of "This images are not supported".
+
+### Fixed (P6-08)
+- A tap that comes while a page change is still animated is no longer lost: the animation ends and the button under the finger is pressed.
+
+### Added (P6-08)
+- The check opens the finished picture and compares the product in it with your photo. A product that looks different, or a picture that is gone, stops the approval (rule `product_pixels`, `RULESET_VERSION` 8, migration 0067).
+
+### Added (P6-07)
+- The checks on the page of an ad are grouped by category and say what stops the approval (red), what is advice (amber) and what passed (green). When only advice is left the page says so.
+- "Fix" and "Fix all" repair what the server can repair. The ad gets a new version, which is checked at once and has to be approved.
+- Each check result says whether it stops the approval (`blocking`) and whether a repair can be tried (`fixable`).
+
+### Added (P6-05)
+- "Read the words in the picture" on the page of an ad: the browser reads the finished picture and the server compares that with the ad's words. It runs on the person's device, loads a few MB the first time, and is advice: it never stops or allows an approval.
+- `GET /ads/{id}/words`, `POST /ads/{id}/versions/{version_no}/findings`, and `direct=true` for the picture of a version.
+
+### Added (P6-04)
+- `POST /ads/{id}/fix` repairs what the check finds: the price, unit, brand, contact and logo of today, the real discount, other words for an unsupported claim, readable colours, and words that lie on the product or too close to the edge. The repaired ad is a new version, checked and not approved.
+
+### Added (P6-03)
+- The check finds a discount in the words that does not fit the two prices (by more than one point), and an offer whose last day is over. Both stop the approval.
+- It advises when the ad lacks the brand's logo of today, or the stored logo is not the uploaded file.
+- Claims in Bangla ("সেরা", "গ্যারান্টি", ...) that the product details do not support are found in every ad, as the English ones are. A "sweet treat" is no health claim any more.
+
+### Added (P6-02)
+- The check now looks at the drawn ad: contrast, size of the letters, busy background, words on the product, the parts a platform covers, and how much of the picture is words. Words with too little contrast stop the approval; the other five are advice.
+- A refused approval names the rules that stop it (`details.rules`).
+
+### Changed (P6-01)
+- Each check of an ad is a rule of its own, and the table `check_rules` decides how serious a problem is and whether it stops the approval. What the checks decide is the same as before.
+- A check result names its rule and has a code and values next to the English sentence (`rule`, `code`, `values`), so that pages can say it in Bangla (P6-09).
+
 ### Security (P5-19)
 - The browser now refuses styles written into a page, as it already did for scripts. Only the one style block of the app's own page is allowed, by its fingerprint. Nothing looks different.
 

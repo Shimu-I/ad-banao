@@ -18,6 +18,7 @@ from app.domain.catalog import (
     SegmentId,
     SpendingLevel,
 )
+from app.domain.sentences import say
 from app.schemas.pagination import CursorPage, CursorQuery
 from app.schemas.profiles import clean_texts
 from app.schemas.types import DbId, UtcDateTime
@@ -27,7 +28,7 @@ MAX_AGE = 100
 MAX_INTERESTS = 10
 MAX_INTEREST = 40
 MAX_FREE_TEXT = 1000
-AGES_MIXED_UP = "the youngest age cannot be above the oldest"
+AGES_MIXED_UP = say("brief.ages_mixed_up")
 
 Age = Annotated[int, Field(ge=MIN_AGE, le=MAX_AGE)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -35,7 +36,7 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 
 def _given(value: object) -> object:
     if value is None:
-        raise ValueError("cannot be null")
+        raise ValueError(say("form.null"))
     return value
 
 
@@ -138,13 +139,13 @@ class BriefFields(BaseModel):
     def _not_over(cls, value: date | None) -> date | None:
         # The UTC day begins after the day in Bangladesh, so an offer that ends today is never refused there.
         if value is not None and value < datetime.now(UTC).date():
-            raise ValueError("the offer is already over on this day")
+            raise ValueError(say("brief.offer_over"))
         return value
 
     @model_validator(mode="after")
     def _one_kind_of_buyers(self) -> Self:
         if self.segment is not None and self.audience_id is not None:
-            raise ValueError("choose a segment or an audience, not both")
+            raise ValueError(say("brief.segment_or_audience"))
         return self
 
 

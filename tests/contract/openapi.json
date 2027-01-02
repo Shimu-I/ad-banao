@@ -186,6 +186,56 @@
         "title": "AdDesign",
         "type": "object"
       },
+      "AdFix": {
+        "additionalProperties": false,
+        "description": "Which problems of an ad to repair.",
+        "properties": {
+          "rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 50,
+                  "type": "string"
+                },
+                "maxItems": 16,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules"
+          }
+        },
+        "title": "AdFix",
+        "type": "object"
+      },
+      "AdFixRead": {
+        "description": "An ad after a repair. Without anything to repair it is the same version as before.",
+        "properties": {
+          "ad": {
+            "$ref": "#/components/schemas/AdRead"
+          },
+          "fixed": {
+            "items": {
+              "$ref": "#/components/schemas/FixedCheckRead"
+            },
+            "title": "Fixed",
+            "type": "array"
+          },
+          "verification": {
+            "$ref": "#/components/schemas/VerificationRead"
+          }
+        },
+        "required": [
+          "ad",
+          "verification",
+          "fixed"
+        ],
+        "title": "AdFixRead",
+        "type": "object"
+      },
       "AdLayout": {
         "additionalProperties": false,
         "description": "The user's own placement. Sent whole: what is left out goes back to the default.",
@@ -895,6 +945,28 @@
           "created_at"
         ],
         "title": "AdVersionRead",
+        "type": "object"
+      },
+      "AdWordsRead": {
+        "description": "Where to read the words back in the picture of the current version. What they should be is not said.",
+        "properties": {
+          "version_no": {
+            "title": "Version No",
+            "type": "integer"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/WordsPlace"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "version_no",
+          "words"
+        ],
+        "title": "AdWordsRead",
         "type": "object"
       },
       "AdminLoginRequest": {
@@ -3168,6 +3240,21 @@
       "CheckRead": {
         "description": "One check result as the API returns it.",
         "properties": {
+          "blocking": {
+            "title": "Blocking",
+            "type": "boolean"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "evidence": {
             "anyOf": [
               {
@@ -3180,6 +3267,10 @@
             ],
             "title": "Evidence"
           },
+          "fixable": {
+            "title": "Fixable",
+            "type": "boolean"
+          },
           "message": {
             "title": "Message",
             "type": "string"
@@ -3190,6 +3281,10 @@
           },
           "result": {
             "title": "Result",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
             "type": "string"
           },
           "severity": {
@@ -3213,6 +3308,18 @@
               }
             ],
             "title": "Suggestion"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values"
           }
         },
         "required": [
@@ -3221,7 +3328,12 @@
           "severity",
           "message",
           "suggestion",
-          "evidence"
+          "evidence",
+          "rule",
+          "blocking",
+          "fixable",
+          "code",
+          "values"
         ],
         "title": "CheckRead",
         "type": "object"
@@ -3508,6 +3620,16 @@
           "request_id": {
             "title": "Request Id",
             "type": "string"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageWords"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -3684,6 +3806,112 @@
         "title": "ExtraText",
         "type": "object"
       },
+      "FixedCheckRead": {
+        "description": "A problem that was repaired.",
+        "properties": {
+          "blocking": {
+            "title": "Blocking",
+            "type": "boolean"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "fixable": {
+            "title": "Fixable",
+            "type": "boolean"
+          },
+          "fixed_by": {
+            "title": "Fixed By",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "module": {
+            "title": "Module",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values"
+          }
+        },
+        "required": [
+          "module",
+          "result",
+          "severity",
+          "message",
+          "suggestion",
+          "evidence",
+          "rule",
+          "blocking",
+          "fixable",
+          "code",
+          "values",
+          "fixed_by"
+        ],
+        "title": "FixedCheckRead",
+        "type": "object"
+      },
       "FontSpec": {
         "description": "One font the renderer has. Letters of a language no font lists come out as empty boxes.",
         "properties": {
@@ -3830,6 +4058,16 @@
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageWords"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -3870,6 +4108,16 @@
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageWords"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -3923,6 +4171,16 @@
           "status": {
             "title": "Status",
             "type": "integer"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageWords"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -3940,7 +4198,8 @@
           "ad.generate_copy",
           "ad.ai_background",
           "ad.render",
-          "ad.variants"
+          "ad.variants",
+          "ad.opinion"
         ],
         "title": "JobKind",
         "type": "string"
@@ -4182,12 +4441,42 @@
           "detail": {
             "title": "Detail",
             "type": "string"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageWords"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "detail"
         ],
         "title": "MessageRead",
+        "type": "object"
+      },
+      "MessageWords": {
+        "description": "Names a sentence, so that a page can say it in its own language; a code it does not know shows the sentence.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "values": {
+            "additionalProperties": true,
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "values"
+        ],
+        "title": "MessageWords",
         "type": "object"
       },
       "NotificationList": {
@@ -4232,6 +4521,16 @@
             "title": "Body",
             "type": "string"
           },
+          "body_words": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageWords"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -4252,12 +4551,24 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "title_words": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageWords"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "id",
           "title",
           "body",
+          "title_words",
+          "body_words",
           "kind",
           "created_at",
           "read"
@@ -4443,6 +4754,25 @@
           "resend_after"
         ],
         "title": "PendingSignupRead",
+        "type": "object"
+      },
+      "PictureReading": {
+        "additionalProperties": false,
+        "description": "What a browser read in the picture of an ad. The server decides whether these are the ad's words.",
+        "properties": {
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/ReadWords"
+            },
+            "maxItems": 20,
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "words"
+        ],
+        "title": "PictureReading",
         "type": "object"
       },
       "PieceLayout": {
@@ -5070,6 +5400,28 @@
         "title": "ProductUpdate",
         "type": "object"
       },
+      "ReadWords": {
+        "additionalProperties": false,
+        "description": "What was read in one piece.",
+        "properties": {
+          "piece": {
+            "maxLength": 50,
+            "title": "Piece",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "piece",
+          "text"
+        ],
+        "title": "ReadWords",
+        "type": "object"
+      },
       "Readiness": {
         "description": "Whether a product has what an ad needs, and what is missing.",
         "properties": {
@@ -5165,6 +5517,16 @@
           "severity": {
             "title": "Severity",
             "type": "string"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageWords"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -6068,6 +6430,11 @@
             "title": "Ad Id",
             "type": "integer"
           },
+          "can_ask_ai": {
+            "default": false,
+            "title": "Can Ask Ai",
+            "type": "boolean"
+          },
           "checked_at": {
             "format": "date-time",
             "title": "Checked At",
@@ -6091,6 +6458,20 @@
             "title": "Not Checked",
             "type": "array"
           },
+          "not_checked_words": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MessageWords"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Checked Words"
+          },
           "result": {
             "title": "Result",
             "type": "string"
@@ -6105,6 +6486,48 @@
           "not_checked"
         ],
         "title": "VerificationRead",
+        "type": "object"
+      },
+      "WordsPlace": {
+        "description": "Where one piece of the ad has its words, in percent of the picture.",
+        "properties": {
+          "height": {
+            "title": "Height",
+            "type": "number"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/Language"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "left": {
+            "title": "Left",
+            "type": "number"
+          },
+          "piece": {
+            "title": "Piece",
+            "type": "string"
+          },
+          "top": {
+            "title": "Top",
+            "type": "number"
+          },
+          "width": {
+            "title": "Width",
+            "type": "number"
+          }
+        },
+        "required": [
+          "piece",
+          "languages",
+          "left",
+          "top",
+          "width",
+          "height"
+        ],
+        "title": "WordsPlace",
         "type": "object"
       }
     }
@@ -8407,6 +8830,94 @@
         ]
       }
     },
+    "/api/v1/ads/{ad_id}/fix": {
+      "post": {
+        "description": "Repair what the checks find, in at most two rounds: prices, discount, brand, unsupported claims, colours, places.\n\nA repaired ad is a new version, checked and not approved. Words that have to change are written by an AI when one\nis set up, else from the product's details; the price always comes from the product.",
+        "operationId": "fix_ad",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ad_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Ad Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AdFix"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdFixRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Fix Ad",
+        "tags": [
+          "ads"
+        ]
+      }
+    },
     "/api/v1/ads/{ad_id}/image": {
       "get": {
         "description": "Return the ad's rendered PNG.",
@@ -8843,6 +9354,98 @@
         ]
       }
     },
+    "/api/v1/ads/{ad_id}/versions/{version_no}/findings": {
+      "post": {
+        "description": "Add to the latest check what a browser read in the picture. The server compares it with the ad's words.\n\nIt is advice only: it changes neither the result of the check nor an approval.",
+        "operationId": "add_ad_findings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ad_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Ad Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_no",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Version No",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PictureReading"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Add Ad Findings",
+        "tags": [
+          "ads"
+        ]
+      }
+    },
     "/api/v1/ads/{ad_id}/versions/{version_no}/image": {
       "get": {
         "description": "Return the picture of one version of the ad.",
@@ -8868,6 +9471,18 @@
               "minimum": 1,
               "title": "Version No",
               "type": "integer"
+            }
+          },
+          {
+            "description": "Always send the bytes, never a link to the bucket.",
+            "in": "query",
+            "name": "direct",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Always send the bytes, never a link to the bucket.",
+              "title": "Direct",
+              "type": "boolean"
             }
           },
           {
@@ -8933,6 +9548,114 @@
           }
         },
         "summary": "Get Ad Version Image",
+        "tags": [
+          "ads"
+        ]
+      }
+    },
+    "/api/v1/ads/{ad_id}/versions/{version_no}/opinion": {
+      "post": {
+        "description": "Have an AI look at the finished picture and add its opinion to the latest check: tone, focus, tidiness, buyers.\n\nIt is advice only. 503 when no AI can answer now; nothing changes then. A version is asked about once.",
+        "operationId": "ask_ad_opinion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ad_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Ad Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version_no",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Version No",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "prefer",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Prefer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAccepted"
+                }
+              }
+            },
+            "description": "Asked with `Prefer: respond-async`: queued; poll GET /jobs/{job_id}."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Ask Ad Opinion",
         "tags": [
           "ads"
         ]
@@ -9015,6 +9738,77 @@
           }
         },
         "summary": "Revert Ad",
+        "tags": [
+          "ads"
+        ]
+      }
+    },
+    "/api/v1/ads/{ad_id}/words": {
+      "get": {
+        "description": "Where the ad's picture has words, for a browser that reads them back (POST .../findings).",
+        "operationId": "get_ad_words",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ad_id",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Ad Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "adbanao_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Adbanao Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdWordsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is not valid; `error.details` names the problems."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, such as 401, 403, 404, 409, 413, 429 or 503."
+          }
+        },
+        "summary": "Get Ad Words",
         "tags": [
           "ads"
         ]

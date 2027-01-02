@@ -52,8 +52,9 @@ def app_csp(index_html: Path | None, image_origin: str = "") -> str:
     built = index_html is not None and index_html.is_file()
     html = index_html.read_text(encoding="utf-8") if index_html and built else ""
     allowed = inline_script_hashes(html)
-    if index_html and any(index_html.parent.glob("assets/*.wasm")):
-        # Compiling WebAssembly, for removing a photo's background (P5-16). It does not allow eval() of scripts.
+    if index_html and any(index_html.parent.glob("assets/**/*.wasm")):
+        # Compiling WebAssembly: removing a photo's background (P5-16), reading an ad's words (P6-05). It does not
+        # allow eval() of scripts.
         allowed.append("'wasm-unsafe-eval'")
     images = " ".join(filter(None, ("img-src 'self' data: blob:", image_origin)))
     scripts = " ".join(["script-src 'self'", *allowed])

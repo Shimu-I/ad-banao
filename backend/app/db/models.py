@@ -65,6 +65,7 @@ from app.db.conventions import (
 )
 from app.db.session import Base
 from app.domain.ads import SCENE_VERSION
+from app.domain.backdrops import LOOK_VERSION
 from app.domain.catalog import (
     AccountStatus,
     AdSize,
@@ -109,6 +110,7 @@ class CheckModule(str, enum.Enum):
     BRAND = "brand"
     INTEGRITY = "integrity"
     QUALITY = "quality"
+    OPINION = "opinion"
 
 
 class CheckResult(str, enum.Enum):
@@ -468,6 +470,7 @@ class LibraryBackground(Base):
     families: Mapped[list[str]] = mapped_column(JSON_DOCUMENT)
     tags: Mapped[list[str]] = mapped_column(JSON_DOCUMENT)
     fingerprint: Mapped[str] = mapped_column(String(32))
+    look_version: Mapped[int] = mapped_column(default=LOOK_VERSION, server_default="1")  # what an AI was asked about it
 
 
 class Workspace(PublicIdMixin, TimestampMixin, ArchiveMixin, Base):
@@ -1277,6 +1280,9 @@ class VerificationFinding(Base):
     message: Mapped[str] = mapped_column(Text)
     suggestion: Mapped[str | None] = mapped_column(Text)
     evidence: Mapped[dict[str, Any] | None] = mapped_column(NULLABLE_JSON_DOCUMENT)  # e.g. expected vs found values
+    message_code: Mapped[str | None] = mapped_column(String(50))  # names the message, for other languages
+    message_values: Mapped[dict[str, Any] | None] = mapped_column(NULLABLE_JSON_DOCUMENT)  # what it mentions
+    fixed_by: Mapped[str | None] = mapped_column(String(20))  # who repaired it in the next version
 
     run: Mapped[VerificationRun] = relationship(back_populates="findings")
     rule: Mapped[CheckRule] = relationship()
@@ -1303,6 +1309,9 @@ class Notification(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(160))
     body: Mapped[str] = mapped_column(Text, default="")
+    # The code and values of a sentence of the site (ADR 0063); empty for what a person wrote.
+    title_words: Mapped[dict[str, Any] | None] = mapped_column(NULLABLE_JSON_DOCUMENT)
+    body_words: Mapped[dict[str, Any] | None] = mapped_column(NULLABLE_JSON_DOCUMENT)
     kind: Mapped[str] = mapped_column(String(30), default="message")  # message, signup, report
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

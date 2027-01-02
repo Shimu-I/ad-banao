@@ -307,12 +307,15 @@ erDiagram
         jsonb families
         jsonb tags
         varchar(32) fingerprint
+        integer look_version
     }
     notifications {
         bigint id PK
         bigint user_id FK
         varchar(160) title
         text body
+        jsonb title_words "may be empty"
+        jsonb body_words "may be empty"
         varchar(30) kind
         timestamptz created_at
         timestamptz read_at "may be empty"
@@ -437,6 +440,9 @@ erDiagram
         text message
         text suggestion "may be empty"
         jsonb evidence "may be empty"
+        varchar(50) message_code "may be empty"
+        jsonb message_values "may be empty"
+        varchar(20) fixed_by "may be empty"
     }
     verification_runs {
         bigint id PK
@@ -487,7 +493,7 @@ erDiagram
 | `products` | One product's facts | `workspace_id`, `brand_id`, `name` (unique among the active ones of a brand, in any case), `description`, `price` (not negative, CHECK), `compare_at_price` (above the price, CHECK; `original_price` in the API), `currency` (BDT), `unit`, `archived_at` |
 | `product_images` | A product's pictures | `product_id`, `position` (together the key), `file_id`, `is_primary` (at most one: the original photo), `cutout_file_id` (may be empty: the same photo without its background, [ADR 0055](adr/0055-the-browser-finds-the-outline-the-server-cuts.md)) |
 | `files` | Every stored picture; the bytes are in the storage | `workspace_id` (empty for profile photos), `kind` (`product_photo`, `logo`, `avatar`, `ad_render`, `background`, `background_library`, `cutout`, CHECK), `storage_key` (unique in a workspace), `sha256`, `mime_type`, `byte_size`, `width`, `height`, `created_by` (set null), `deleted_at` |
-| `library_backgrounds` | What a painted background of the library suits; for all workspaces ([ADR 0053](adr/0053-nightly-library-of-backgrounds.md)) | `file_id` (key, cascade), `look` or `occasion` (ids of the playbook, exactly one, CHECK), `dark`, `families`, `tags` (JSON), `fingerprint`; row-level security on PostgreSQL |
+| `library_backgrounds` | What a painted background of the library suits; for all workspaces ([ADR 0053](adr/0053-nightly-library-of-backgrounds.md)) | `file_id` (key, cascade), `look` or `occasion` (ids of the playbook, exactly one, CHECK), `dark`, `families`, `tags` (JSON), `fingerprint`, `look_version` (what an AI was asked about it; ads get only the current one, [ADR 0064](adr/0064-the-app-draws-objects-the-ai-paints-light.md)); row-level security on PostgreSQL |
 | `product_features` | Selling points | `product_id`, `position` (together the key), `text` |
 | `product_claims` | What ads may say about the product | `product_id`, `text`, `created_by` (set null), `created_at`; listed by `id` |
 | `product_specs` | Facts by name | `product_id`, `key` (together the key), `value` (JSON: text, number or boolean) |
@@ -500,12 +506,12 @@ erDiagram
 | `ad_renders` | The finished picture of a version | `ad_version_id`, `size` (together the key), `file_id` (RESTRICT) |
 | `ad_post_texts` | The text to post with a version | `ad_version_id`, `platform` (`facebook`, `whatsapp`, `fbreels`, `igreels`, `instagram`; together the key), `body` |
 | `ad_approvals` | Who approved a version | `ad_version_id` (unique), `approved_by`, `approved_at` |
-| `check_rules` | What ads are checked for; the rows come with the schema (`app/domain/check_rules.py`) | `code` (key), `module` (`price`, `ocr`, `claims`, `brand`, `integrity`, `quality`, CHECK), `tier` (1 rules, 2 reading the picture back, 3 an AI's opinion), `default_severity`, `blocking`, `description`; row-level security on PostgreSQL, like the next two |
-| `verification_runs` | One check run ([ADR 0031](adr/0031-check-runs-and-ad-state.md)) | `ad_version_id` (what was checked, cascade), `ruleset_version` (0 for runs from before P3-08), `outcome` (the worst result, CHECK), `started_at`, `finished_at` |
-| `verification_findings` | One result in a run | `run_id` (cascade), `rule_code` (RESTRICT), `result` (`verified`, `issue_found`, `cannot_verify`, CHECK), `severity` (`critical`, `warning`, `suggestion`, CHECK; empty when verified), `message`, `suggestion`, `evidence` (JSON) |
+| `check_rules` | What ads are checked for; the rows come with the schema (`app/domain/check_rules.py`) | `code` (key), `module` (`price`, `ocr`, `claims`, `brand`, `integrity`, `quality`, `opinion`, CHECK), `tier` (1 rules, 2 reading the picture back, 3 an AI's opinion), `default_severity`, `blocking`, `description`; row-level security on PostgreSQL, like the next two |
+| `verification_runs` | One check run ([ADR 0031](adr/0031-check-runs-and-ad-state.md), [ADR 0056](adr/0056-rules-as-objects-the-catalogue-decides.md)) | `ad_version_id` (what was checked, cascade), `ruleset_version` (0 for runs from before P3-08), `outcome` (the worst result of the blocking rules, CHECK), `started_at`, `finished_at` |
+| `verification_findings` | One result in a run | `run_id` (cascade), `rule_code` (RESTRICT), `result` (`verified`, `issue_found`, `cannot_verify`, CHECK), `severity` (`critical`, `warning`, `suggestion`, CHECK; empty when verified), `message`, `suggestion`, `evidence` (JSON), `message_code` and `message_values` (JSON; the message for other languages, empty before P6-01), `fixed_by` (`rules` or the AI that wrote new words; only for a problem that the next version no longer has, [ADR 0059](adr/0059-repairs-are-tried-on-a-copy.md)) |
 | `v_ad_state` (view) | The status of every ad, worked out when it is read | `ad_id`, `current_version_id`, `state`: `approved` when the current version has an approval, else from its latest run (`verified`, `needs_fix`), else `draft` |
 | `pending_signups` | A sign-up waiting for its emailed code (no account yet) | `email`, `password_hash`, `code_hash`, `attempts`, `expires_at` |
-| `notifications` | Notices under the bell | `user_id` (cascade), `title` (160), `body` (text, 5000 used), `kind` (`message`, `signup`, `report`), `read_at`; row-level security on PostgreSQL |
+| `notifications` | Notices under the bell | `user_id` (cascade), `title` (160), `body` (text, 5000 used), `title_words` and `body_words` (JSON; code and values of a sentence of the site, empty for what a person wrote), `kind` (`message`, `signup`, `report`), `read_at`; row-level security on PostgreSQL |
 | `issue_reports` | A problem reported from the ad maker | `user_id` (set null), `message`, `page`, `status` (`open`, `resolved`), `reply`, `resolved_at` |
 | `jobs` | Long work for the job worker ([ADR 0012](adr/0012-postgres-job-queue.md), [ADR 0019](adr/0019-jobs-on-request-and-final-refusals.md)) | `user_id` (cascade; empty for the app's own jobs), `kind` (`ad.generate_copy`, `ad.ai_background`, `ad.render`, `ad.variants`, `files.gc`, `library.fill`, `variants.discard`), `payload`, `status` (`queued`, `running`, `succeeded`, `failed`, CHECK), `attempts`, `max_attempts`, `run_after`, `locked_by` (the claim), `heartbeat_at`, `result`, `error`, `finished_at` (deleted 7 days later, when the person queues again); row-level security on PostgreSQL |
 | `rate_limit_buckets` | Counters of the rate limits ([ADR 0020](adr/0020-rate-limits-in-postgres.md)) | `bucket` (group, kind and a digest, never the address or email), `window_start` (together the key), `count`; deleted after about a day; row-level security on PostgreSQL |
@@ -585,6 +591,15 @@ Made by `make erd` from the first line of each file in `backend/alembic/versions
 | `0059` | The library of ready backgrounds that the nightly job fills (P5-14, ADR 0053) |
 | `0060` | Three drawn suggestions for a brief, and the events of picking one or asking for others (P5-15, ADR 0054) |
 | `0061` | The photo of a product without its background, next to the photo it was cut from (P5-16, ADR 0055) |
+| `0062` | The code and the values of a finding's message, so that a page can say it in Bangla (P6-01, ADR 0056) |
+| `0063` | Six rules about the readability of an ad (P6-02, ADR 0057) |
+| `0064` | Three rules about the facts of an ad: the discount, the last day of an offer, the logo (P6-03, ADR 0058) |
+| `0065` | Who repaired what a check found (P6-04, ADR 0059) |
+| `0066` | The rule for reading the words back out of the picture (P6-05, ADR 0060) |
+| `0067` | The rule for the product in the finished picture (P6-08, ADR 0062) |
+| `0068` | The code and values of the site's own notifications, so that the bell can say them in Bangla (P6-09, ADR 0063) |
+| `0069` | Which questions an AI answered about a picture of the library of backgrounds (P6-11, ADR 0064) |
+| `0070` | The rule for an AI's opinion on a finished ad, in a part of its own (P6-12, ADR 0065) |
 
 <!-- migrations:end -->
 

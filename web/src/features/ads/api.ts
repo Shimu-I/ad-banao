@@ -1,9 +1,12 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useIsMutating, useMutation, useQuery } from "@tanstack/react-query";
 
 import { API_BASE, client, unwrap } from "@/shared/api/client";
+import { finishedJob } from "@/shared/api/jobs";
 import { queryClient } from "@/shared/api/queryClient";
 import { queryKeys } from "@/shared/api/queryKeys";
 import type { components, operations } from "@/shared/api/schema";
+
+import { readPicture } from "./readPicture";
 
 type Schemas = components["schemas"];
 
@@ -13,6 +16,8 @@ export type Ad = Schemas["AdRead"];
 export type AdVersion = Schemas["AdVersionRead"];
 /** What the latest check run found. */
 export type Verification = Schemas["VerificationRead"];
+/** One result of a check run. */
+export type Check = Schemas["CheckRead"];
 /** Where an ad is in its life. */
 export type AdState = NonNullable<NonNullable<operations["list_ads"]["parameters"]["query"]>["status"]>;
 
@@ -91,6 +96,66 @@ export const useCheck = (id: number) =>
     refetchOnMount: "always",
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+  });
+
+const fixKey = (id: number) => [...queryKeys.ads.all, "fix", id];
+
+/** Repairs the problems of these rules. The server saves the repaired ad as a new version and checks it. */
+export const useFix = (id: number) =>
+  useMutation({
+    mutationKey: fixKey(id),
+    mutationFn: (rules: string[]) => unwrap(client.POST(`${PATH}/fix`, { ...at(id), body: { rules } })),
+    onSuccess: ({ ad, verification }) => {
+      queryClient.setQueryData(checkKey(id), verification);
+      queryClient.setQueryData(queryKeys.ads.detail(id), ad);
+      refresh(id);
+    },
+    onError: () => queryClient.invalidateQueries({ queryKey: checkKey(id) }), // the ad may have changed meanwhile
+  });
+
+/** Whether the ad is being repaired right now. */
+export const useIsFixing = (id: number): boolean => useIsMutating({ mutationKey: fixKey(id) }) > 0;
+
+/**
+ * Reads the words back out of the picture in this browser and has the server judge what was read. Only the text goes to
+ * the server; its answer is the check of the ad with one more result.
+ */
+export const useReadBack = (id: number, say: (text: string) => void) =>
+  useMutation({
+    mutationFn: async () => {
+      const { version_no, words } = await unwrap(client.GET(`${PATH}/words`, at(id)));
+      const path = { ad_id: id, version_no };
+      const picture = await unwrap(
+        client.GET(`${PATH}/versions/{version_no}/image`, {
+          params: { path, query: { direct: true } },
+          parseAs: "blob",
+        }),
+      );
+      const read = await readPicture(picture, words, say);
+      return unwrap(client.POST(`${PATH}/versions/{version_no}/findings`, { params: { path }, body: { words: read } }));
+    },
+    onSuccess: (found) => {
+      queryClient.setQueryData(checkKey(id), found);
+    },
+  });
+
+/** Has an AI look at the finished picture of the version the ad shows now. Its opinion is added to the check. */
+export const useAskOpinion = (id: number) =>
+  useMutation({
+    mutationFn: async () => {
+      const versions = await unwrap(
+        client.GET(`${PATH}/versions`, { params: { path: { ad_id: id }, query: { limit: 1 } } }),
+      );
+      const version_no = versions.items[0]?.version_no ?? 1; // the newest is the one that is shown
+      const params = { path: { ad_id: id, version_no }, header: { prefer: "respond-async" } };
+      const answer = await unwrap(client.POST(`${PATH}/versions/{version_no}/opinion`, { params }));
+      if (!("job_id" in answer)) return answer;
+      await finishedJob(answer.job_id);
+      return unwrap(client.GET(`${PATH}/verification`, at(id)));
+    },
+    onSuccess: (found) => {
+      queryClient.setQueryData(checkKey(id), found);
+    },
   });
 
 /** Approves the version the ad shows now. */

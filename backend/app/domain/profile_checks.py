@@ -6,9 +6,11 @@ data. Objects are accessed by attribute only, so tests do not need a database.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from typing import Any
 
 from app.domain.records import BrandRecord, ProductRecord
+from app.domain.sentences import Said, say, words_of
 
 LONG_DESCRIPTION = 2000
 
@@ -30,9 +32,14 @@ class ProfileIssue:
 
     code: str
     field: str
-    message: str
+    message: Said
     severity: str  # "critical", "warning" or "suggestion" (same values as models.Severity)
     blocks: str | None = None  # "generation", "rendering" or None
+
+
+def issue_fields(issue: ProfileIssue) -> dict[str, Any]:
+    """The issue as an answer of the API holds it, with the words of its message."""
+    return {**asdict(issue), "words": words_of(issue.message)}
 
 
 def find_prompt_injection(text: str | None) -> str | None:
@@ -52,28 +59,26 @@ def _name_and_price_issues(product: ProductRecord) -> list[ProfileIssue]:
     price = product.price
     original = product.original_price
     if not (product.name or "").strip():
-        issues.append(ProfileIssue("missing_name", "name", "The product has no name.", "critical", "generation"))
+        issues.append(ProfileIssue("missing_name", "name", say("profile.missing_name"), "critical", "generation"))
     if price is None:
         issues.append(
             ProfileIssue(
                 "missing_price",
                 "price",
-                "The product has no price, so prices in ads cannot be checked.",
+                say("profile.missing_price"),
                 "critical",
                 "generation",
             )
         )
     elif price <= 0:
-        issues.append(
-            ProfileIssue("invalid_price", "price", "The price must be greater than zero.", "critical", "generation")
-        )
+        issues.append(ProfileIssue("invalid_price", "price", say("profile.price_zero"), "critical", "generation"))
     if original is not None and price is not None:
         if original < price:
             issues.append(
                 ProfileIssue(
                     "original_below_price",
                     "original_price",
-                    "The original price is lower than the sale price.",
+                    say("profile.before_lower"),
                     "critical",
                     "generation",
                 )
@@ -83,7 +88,7 @@ def _name_and_price_issues(product: ProductRecord) -> list[ProfileIssue]:
                 ProfileIssue(
                     "no_discount",
                     "original_price",
-                    "The original price equals the sale price, so there is no discount to advertise.",
+                    say("profile.no_discount"),
                     "warning",
                 )
             )
@@ -95,17 +100,13 @@ def _content_issues(product: ProductRecord) -> list[ProfileIssue]:
     issues: list[ProfileIssue] = []
     description = product.description or ""
     if not description.strip():
-        issues.append(
-            ProfileIssue(
-                "missing_description", "description", "No description: generated ad text will be generic.", "warning"
-            )
-        )
+        issues.append(ProfileIssue("missing_description", "description", say("profile.no_description"), "warning"))
     if not product.image_path:
         issues.append(
             ProfileIssue(
                 "missing_image",
                 "image_path",
-                "No product photo: a visual ad cannot be created.",
+                say("profile.no_photo"),
                 "critical",
                 "rendering",
             )
@@ -115,7 +116,7 @@ def _content_issues(product: ProductRecord) -> list[ProfileIssue]:
             ProfileIssue(
                 "no_allowed_claims",
                 "allowed_claims",
-                "No allowed claims: any benefit claim in an ad will be flagged as unsupported.",
+                say("profile.no_claims"),
                 "suggestion",
             )
         )
@@ -124,26 +125,22 @@ def _content_issues(product: ProductRecord) -> list[ProfileIssue]:
             ProfileIssue(
                 "no_key_features",
                 "key_features",
-                "No key features: generated text will be generic. Add two or three selling points.",
+                say("profile.no_features"),
                 "warning",
             )
         )
     if not product.unit:
-        issues.append(
-            ProfileIssue(
-                "missing_unit", "unit", "No unit or pack size: size mentions in ads cannot be checked.", "suggestion"
-            )
-        )
+        issues.append(ProfileIssue("missing_unit", "unit", say("profile.no_unit"), "suggestion"))
     if product.is_archived:
         issues.append(
-            ProfileIssue("archived_product", "is_archived", "This product is archived.", "critical", "generation")
+            ProfileIssue("archived_product", "is_archived", say("profile.archived"), "critical", "generation")
         )
     if len(description) > LONG_DESCRIPTION:
         issues.append(
             ProfileIssue(
                 "long_description",
                 "description",
-                f"The description is over {LONG_DESCRIPTION} characters; the generator may ignore parts of it.",
+                say("profile.long_description", most=LONG_DESCRIPTION),
                 "warning",
             )
         )
@@ -165,8 +162,7 @@ def _injection_issues(product: ProductRecord) -> list[ProfileIssue]:
                 ProfileIssue(
                     "possible_prompt_injection",
                     field,
-                    f"The {field} contains text that looks like an instruction to the AI ({phrase!r}). "
-                    "Please review it.",
+                    say("profile.instruction", field=field, phrase=phrase),
                     "warning",
                 )
             )
@@ -176,16 +172,18 @@ def _injection_issues(product: ProductRecord) -> list[ProfileIssue]:
 def _brand_issues(brand: BrandRecord | None) -> list[ProfileIssue]:
     """A missing or archived brand, and brand data the visual checks need (colors, logo)."""
     if brand is None:
-        return [ProfileIssue("missing_brand", "brand_id", "The product has no brand.", "critical", "generation")]
+        return [ProfileIssue("missing_brand", "brand_id", say("profile.no_brand"), "critical", "generation")]
     issues: list[ProfileIssue] = []
     if brand.is_archived:
-        issues.append(ProfileIssue("archived_brand", "brand_id", "The brand is archived.", "critical", "generation"))
+        issues.append(
+            ProfileIssue("archived_brand", "brand_id", say("profile.brand_archived"), "critical", "generation")
+        )
     if not brand.primary_colors:
         issues.append(
             ProfileIssue(
                 "brand_no_colors",
                 "brand.primary_colors",
-                "The brand has no colors, so color consistency cannot be checked.",
+                say("profile.no_colors"),
                 "warning",
             )
         )
@@ -194,7 +192,7 @@ def _brand_issues(brand: BrandRecord | None) -> list[ProfileIssue]:
             ProfileIssue(
                 "brand_no_logo",
                 "brand.logo_path",
-                "The brand has no logo, so logo placement cannot be checked.",
+                say("profile.no_logo"),
                 "suggestion",
             )
         )

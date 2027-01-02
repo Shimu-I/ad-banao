@@ -33,10 +33,16 @@ PROMPT = (
     "hateful_symbols = hate symbols or slurs written in the picture. "
     "Normal products, food, clothes (including swimwear in a catalogue style), people and places are all false."
 )
-TEXT_PROMPT = (
-    "Look closely at this picture, also at its edges and its background. Is there any text in it: words, letters, "
-    "numbers, signs that look like writing in any script, a signature, a logo or a watermark? "
-    'Answer with JSON only: {"text": true|false}. Answer true when you are not sure.'
+PAINTING_PROMPT = (
+    "Look closely at this picture, also at its edges and its background. It should be an empty background of light, "
+    "texture, colour and blur. Answer with JSON only: "
+    '{"text": true|false, "objects": true|false, "people": true|false, "flags": true|false}. '
+    "text = words, letters, numbers, signs that look like writing in any script, a signature, a logo or a watermark. "
+    "objects = things, plants, animals or buildings that can be recognised, or that look bent, broken or malformed; "
+    "a plain surface, folds of cloth, paper, wood grain, brush strokes and blurred spots of light are no objects. "
+    "people = a person, a face, a hand or another part of a body. "
+    "flags = a flag, or an area of colours that looks like one. "
+    "Answer true when you are not sure."
 )
 MAX_SIDE = 768
 _REFUSALS = ("SAFETY", "PROHIBITED_CONTENT", "IMAGE_SAFETY")
@@ -44,7 +50,12 @@ _REFUSALS = ("SAFETY", "PROHIBITED_CONTENT", "IMAGE_SAFETY")
 _REFUSED = PhotoVerdict(adult=True, violent_or_disturbing=True).model_dump_json()
 
 
-def _shrink(data: bytes) -> bytes:
+def shrink(data: bytes) -> bytes:
+    """A small JPEG of the picture, the only copy that leaves the server.
+
+    Raises:
+        OSError: Pillow cannot read the picture.
+    """
     with Image.open(io.BytesIO(data)) as source:
         source.draft("RGB", (MAX_SIDE * 2, MAX_SIDE * 2))
         im = source.convert("RGB")
@@ -125,7 +136,7 @@ def judge_photo(checkers: AiRouter | Settings | AiSettings, data: bytes) -> str:
     if not router.is_set_up(AiTask.VISION):
         return OFF
     try:
-        return _verdict(router.run(AiTask.VISION, AiRequest(PROMPT, _shrink(data)), PhotoVerdict).value)
+        return _verdict(router.run(AiTask.VISION, AiRequest(PROMPT, shrink(data)), PhotoVerdict).value)
     except ProviderError as exc:
         logger.warning("photo check could not run: %s", exc)
         return FAILED
@@ -134,10 +145,14 @@ def judge_photo(checkers: AiRouter | Settings | AiSettings, data: bytes) -> str:
         return FAILED
 
 
-def shows_text(router: AiRouter, data: bytes) -> bool | None:
-    """Whether a picture has writing in it; None when no AI could look or gave a clear answer."""
+def shows_unwanted(router: AiRouter, data: bytes) -> bool | None:
+    """Whether a painted background shows writing, an object, a person or a flag (P6-11); one call for all of them.
+
+    None when no AI could look or answered every question clearly.
+    """
     try:
-        return router.run(AiTask.VISION, AiRequest(TEXT_PROMPT, _shrink(data)), TextVerdict).value.text
+        seen = router.run(AiTask.VISION, AiRequest(PAINTING_PROMPT, shrink(data)), TextVerdict).value
     except (ProviderError, OSError) as exc:  # OSError: Pillow cannot read the picture
-        logger.warning("nobody could look for text in a picture: %s", type(exc).__name__)
+        logger.warning("nobody could look at a painted picture: %s", type(exc).__name__)
         return None
+    return seen.text or seen.objects or seen.people or seen.flags

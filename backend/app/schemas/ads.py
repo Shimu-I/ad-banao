@@ -5,8 +5,11 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.domain.catalog import Language
+from app.domain.check_rules import RULES
+from app.domain.sentences import say
 from app.schemas.pagination import CursorPage, CursorQuery
 from app.schemas.types import DbId, UtcDateTime
+from app.schemas.words import MessageWords
 
 
 def _clean(value: str | None) -> str | None:
@@ -152,6 +155,27 @@ class AdRewrite(BaseModel):
     field: Literal["headline", "tagline", "cta", "description"]
 
 
+_RULE_CODES = frozenset(rule.code for rule in RULES)
+
+
+class AdFix(BaseModel):
+    """Which problems of an ad to repair."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rules: list[Annotated[str, StringConstraints(max_length=50)]] | None = Field(
+        default=None, min_length=1, max_length=len(RULES)
+    )
+    """The codes of the rules; left out, every problem is tried."""
+
+    @field_validator("rules")
+    @classmethod
+    def _known(cls, value: list[str] | None) -> list[str] | None:
+        if value is not None and (unknown := set(value) - _RULE_CODES):
+            raise ValueError(say("form.unknown_rules", names=", ".join(sorted(unknown))))
+        return value
+
+
 class AdDesign(BaseModel):
     """How a suggested ad was designed: its arrangement, fonts and colours, by their names in the playbook."""
 
@@ -229,6 +253,53 @@ class CheckRead(BaseModel):
     message: str
     suggestion: str | None
     evidence: dict[str, Any] | None
+    rule: str  # its code in check_rules
+    blocking: bool  # whether a problem of this rule stops the approval; else it is advice
+    fixable: bool  # a problem that POST /ads/{ad_id}/fix can try to repair
+    code: str | None  # names the message, for pages in another language; empty for checks from before P6-01
+    values: dict[str, Any] | None  # what the message mentions
+
+
+class WordsPlace(BaseModel):
+    """Where one piece of the ad has its words, in percent of the picture."""
+
+    piece: str  # headline, tagline, price, button, badge, contact, or "extra text 1", ...
+    languages: list[Language]  # whose letters they have; a reader that knows only these reads best
+    left: float
+    top: float
+    width: float
+    height: float
+
+
+class AdWordsRead(BaseModel):
+    """Where to read the words back in the picture of the current version. What they should be is not said."""
+
+    version_no: int
+    words: list[WordsPlace]
+
+
+class ReadWords(BaseModel):
+    """What was read in one piece."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    piece: str = Field(max_length=50)
+    text: str = Field(max_length=2000)
+
+
+class PictureReading(BaseModel):
+    """What a browser read in the picture of an ad. The server decides whether these are the ad's words."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    words: list[ReadWords] = Field(max_length=20)
+
+    @field_validator("words")
+    @classmethod
+    def _once(cls, value: list[ReadWords]) -> list[ReadWords]:
+        if len({one.piece for one in value}) < len(value):
+            raise ValueError(say("form.piece_twice"))
+        return value
 
 
 class VerificationRead(BaseModel):
@@ -239,4 +310,20 @@ class VerificationRead(BaseModel):
     current: bool  # False if the ad was edited after this check, so it must be run again
     checked_at: UtcDateTime
     checks: list[CheckRead]
-    not_checked: list[str]  # what we do not check yet, said plainly
+    not_checked: list[str]  # what was not checked, said plainly
+    not_checked_words: list[MessageWords] | None = None  # the same, for pages in another language
+    can_ask_ai: bool = False  # an AI is set up and has not looked at this version: POST .../versions/{no}/opinion
+
+
+class FixedCheckRead(CheckRead):
+    """A problem that was repaired."""
+
+    fixed_by: str  # "rules", or the AI that wrote the new words
+
+
+class AdFixRead(BaseModel):
+    """An ad after a repair. Without anything to repair it is the same version as before."""
+
+    ad: AdRead
+    verification: VerificationRead  # the check of the version the ad has now
+    fixed: list[FixedCheckRead]

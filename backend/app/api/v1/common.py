@@ -7,6 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import RedirectResponse
 
 from app.domain.images import MAX_BYTES
+from app.domain.sentences import say
 from app.schemas.types import MAX_ID
 from app.services.uploads import Picture
 
@@ -41,7 +42,7 @@ async def refuse_nul_characters(request: Request) -> None:
         except (ValueError, RecursionError):
             return  # not JSON at all: the route itself says so, when it reads a body
     if found is not None:
-        raise RequestValidationError([{"type": "nul_character", "loc": found, "msg": "Remove the NUL character."}])
+        raise RequestValidationError([{"type": "nul_character", "loc": found, "msg": say("form.nul")}])
 
 
 def binary_route(*media_types: str, description: str, linked: bool = False) -> dict[str, Any]:

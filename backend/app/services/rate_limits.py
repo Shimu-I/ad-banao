@@ -12,6 +12,7 @@ from app.core.errors import RateLimitedError
 from app.domain import events
 from app.domain.events import DomainEvent
 from app.domain.rate_limits import Caller, Limit, Rate, network_of
+from app.domain.sentences import say
 from app.repositories import RateLimitRepository
 from app.services.uow import UnitOfWork
 
@@ -53,4 +54,4 @@ class RateLimiter:
             uow.commit()
         if count > rate.times:
             wait = rate.seconds_left(now)
-            raise RateLimitedError(f"Too many tries. Please wait {wait} seconds and try again.", retry_after=wait)
+            raise RateLimitedError(say("limit.too_many_tries", seconds=wait), retry_after=wait)

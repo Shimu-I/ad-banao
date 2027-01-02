@@ -6,6 +6,7 @@ from collections.abc import Callable
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.errors import UnavailableError
+from app.domain.sentences import say
 from app.rendering.render import shapes_complex_text
 from app.repositories import HealthRepository
 from app.schemas.health import PartState, ReadinessChecks
@@ -33,7 +34,7 @@ class ReadinessService:
     def require_database(self) -> None:
         """Raise UnavailableError, without connection details, when the database does not answer."""
         if not self._database_answers():
-            raise UnavailableError("Database unavailable")
+            raise UnavailableError(say("server.database_down"))
 
     def require_ready(self) -> ReadinessChecks:
         """The state of every part; raises UnavailableError naming the states when a needed part is down."""
@@ -44,7 +45,7 @@ class ReadinessService:
         )
         states = checks.model_dump()
         if "down" in states.values():
-            raise UnavailableError("Not ready", code="not_ready", details={"checks": states})
+            raise UnavailableError(say("server.not_ready"), code="not_ready", details={"checks": states})
         return checks
 
     def _text_shaping(self) -> PartState:

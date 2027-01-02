@@ -11,6 +11,8 @@ import re
 import secrets
 from collections.abc import Set as AbstractSet
 
+from app.domain.sentences import Said, say
+
 _N, _R, _P = 2**14, 8, 1
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$")  # domain labels split on dots: linear time
 
@@ -30,7 +32,7 @@ def is_valid_email(email: str) -> bool:
     return len(email) <= EMAIL_MAX and bool(_EMAIL.match(email))
 
 
-def password_problem(password: str, email: str = "", common: AbstractSet[str] = frozenset()) -> str | None:
+def password_problem(password: str, email: str = "", common: AbstractSet[str] = frozenset()) -> Said | None:
     """Return a plain-language reason the password is not acceptable, or None.
 
     Args:
@@ -39,17 +41,17 @@ def password_problem(password: str, email: str = "", common: AbstractSet[str] = 
         common: Well-known passwords in lower case; capital letters do not make one of them safe.
     """
     rules = (
-        (len(password) < PASSWORD_MIN, f"Password must be at least {PASSWORD_MIN} characters."),
-        (len(password) > PASSWORD_MAX, f"Password must be at most {PASSWORD_MAX} characters."),
-        (bool(email) and password.lower() == email.lower(), "Password must not be the same as your email."),
-        (password.isdigit(), "Password is only numbers, which is easy to guess. Add some letters."),
+        (len(password) < PASSWORD_MIN, say("password.short", least=PASSWORD_MIN)),
+        (len(password) > PASSWORD_MAX, say("password.long", most=PASSWORD_MAX)),
+        (bool(email) and password.lower() == email.lower(), say("password.is_email")),
+        (password.isdigit(), say("password.only_numbers")),
         (
             len(set(password)) < _PASSWORD_MIN_DISTINCT,
-            "Password repeats too few characters to be safe. Mix letters and numbers.",
+            say("password.repeats"),
         ),
         (
             password.lower() in common,
-            "This is one of the most common passwords, so it is easy to guess. Choose a different one.",
+            say("password.common"),
         ),
     )
     return next((problem for broken, problem in rules if broken), None)

@@ -6,13 +6,12 @@ from app.ai.router import AiRouter
 from app.core.config import Settings
 from app.core.errors import AppError, NotFoundError, PayloadTooLargeError, ValidationFailedError
 from app.domain.images import CONTENT_TYPES, ImageRejected
+from app.domain.sentences import Said, say
 from app.providers import vision
 from app.storage import Storage
 
-NOT_CHECKED_MESSAGE = (
-    "The photo could not be checked for inappropriate content right now. It was saved; please make sure it is suitable."
-)
-PICTURE_MISSING = "The picture of this ad is missing"
+NOT_CHECKED_MESSAGE = say("image.not_screened")
+PICTURE_MISSING = say("ad.picture_missing")
 
 
 @dataclass(frozen=True)
@@ -26,7 +25,9 @@ class Picture:
     link: str | None = None
 
 
-def stored_picture(storage: Storage, key: str | None, missing: str, etag: str = "", *, direct: bool = False) -> Picture:
+def stored_picture(
+    storage: Storage, key: str | None, missing: Said, etag: str = "", *, direct: bool = False
+) -> Picture:
     """A stored picture for showing; storage may be remote, so never call it inside a transaction.
 
     With a bucket the answer is a link, made without asking the bucket: a key with no file behind it then fails when
@@ -64,7 +65,7 @@ def screen_photo(checkers: AiRouter | Settings, data: bytes) -> str:
     verdict = vision.judge_photo(checkers, data)
     if verdict == vision.BLOCKED:
         raise ValidationFailedError(
-            "This photo was not accepted because it looks adult or disturbing. Please choose a different photo.",
+            say("image.inappropriate"),
             code="inappropriate_image",
         )
     return verdict

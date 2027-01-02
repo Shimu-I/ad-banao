@@ -6,8 +6,10 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validat
 
 from app.domain.catalog import Language
 from app.domain.security import is_valid_email, normalize_email, password_problem
+from app.domain.sentences import say
 from app.providers.common_passwords import common_passwords
 from app.schemas.types import UtcDateTime
+from app.schemas.words import MessageWords
 
 
 def _clean_email(value: str) -> str:
@@ -16,7 +18,7 @@ def _clean_email(value: str) -> str:
     Without this, a sign-in with a NUL in the email reached the database and failed with a 500 on PostgreSQL.
     """
     if "\x00" in value:
-        raise ValueError("Enter a valid email address.")
+        raise ValueError(say("auth.invalid_email"))
     return normalize_email(value)
 
 
@@ -43,7 +45,7 @@ class SignupRequest(BaseModel):
     def _email(cls, v: str) -> str:
         v = _clean_email(v)
         if not is_valid_email(v):
-            raise ValueError("Enter a valid email address.")
+            raise ValueError(say("auth.invalid_email"))
         return v
 
     @field_validator("display_name")
@@ -51,7 +53,7 @@ class SignupRequest(BaseModel):
     def _name(cls, v: str) -> str:
         v = v.strip()
         if not v:
-            raise ValueError("Name is required.")
+            raise ValueError(say("form.name_required"))
         return v
 
     @field_validator("password")
@@ -152,7 +154,7 @@ class UserUpdate(BaseModel):
             return v
         v = v.strip()
         if not v:
-            raise ValueError("Name cannot be empty.")
+            raise ValueError(say("form.name_empty"))
         return v
 
 
@@ -195,6 +197,7 @@ class MessageRead(BaseModel):
     """A plain message for the person."""
 
     detail: str
+    words: MessageWords | None = None
 
 
 class AccountDelete(BaseModel):

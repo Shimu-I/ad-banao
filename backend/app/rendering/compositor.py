@@ -7,7 +7,6 @@ Words get a scrim, a soft patch of the ad's own colour behind them, wherever the
 READABLE. It is measured on the pixels, so it also works for a painted background and for colours the seller chose.
 """
 
-import math
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
@@ -16,13 +15,15 @@ from PIL import Image, ImageDraw, ImageFilter
 from app.ai.playbook.model import Align, Archetype, Decoration, FontChoice, Slot, TypePair
 from app.domain.catalog import AdSize
 from app.domain.palette import Palette, contrast
+from app.domain.readability import MeasuredAd
 from app.rendering.cutout import cut_out
 from app.rendering.fitting import SHRINK_STEP, TextStyle, fit
 from app.rendering.fonts import TextFont, text_font
 from app.rendering.layout import apply_layout
-from app.rendering.render import SCALE, Box, Page
+from app.rendering.render import SCALE, Box, Page, lowest_contrast
 from app.rendering.result import RenderResult
 from app.rendering.scene import SIZES, AdScene
+from app.rendering.shapes import Shape, Space, draw_shapes
 
 READABLE = 4.5
 """The lowest contrast of words with what is behind them (WCAG 2.2, normal text)."""
@@ -31,8 +32,9 @@ OPACITIES = (0.6, 0.75, 0.9, 1.0)
 
 _LEADING = 1.2  # the playbook's boxes have room for lines of this height
 _STRONG = 700
-_CELL = 16 * SCALE  # pixels: the backdrop is measured in squares of about the size of a letter
 _SCRIM_BLUR = 6 * SCALE
+_FRAME_INSET, _FRAME_LINE = 0.032, 0.004  # of the short side: from the edge to a frame, and how thick it is
+_CORNER = 0.085  # of the short side: the flowers in the corners of a festival frame
 _SMALLEST_PRICE = 4  # pixels: a price only ever gets smaller, it is never shortened
 
 
@@ -45,12 +47,16 @@ class Design:
         type_pair: The fonts.
         palette: The colours by what they are for.
         shown: The slots that are used; the others stay empty.
+        shapes: The objects drawn over the background, the most important one first.
+        shape_seed: Chooses their places and sizes.
     """
 
     archetype: Archetype
     type_pair: TypePair
     palette: Palette
     shown: frozenset[Slot]
+    shapes: tuple[Shape, ...] = ()
+    shape_seed: int = 0
 
 
 @dataclass
@@ -101,16 +107,23 @@ def render_design(scene: DesignedScene, max_side: int | None = None) -> RenderRe
     return RenderResult(page.png(max_side), tuple(page.warnings))
 
 
+def measure_design(scene: DesignedScene) -> MeasuredAd:
+    """Draw the ad and say how its words can be read."""
+    return measured_design(scene).measured()
+
+
+def measured_design(scene: DesignedScene) -> "DesignedPage":
+    """The drawn page, with its words measured."""
+    page = DesignedPage.begin(scene)
+    page.spots = []
+    page.draw_all()
+    return page
+
+
 def compose(scene: DesignedScene) -> "DesignedPage":
     """The drawn page, with what was placed on it."""
     page = DesignedPage.begin(scene)
-    page.paste_background()
-    page.draw_decoration()
-    page.draw_product()
-    page.place_words()
-    page.draw_scrims()
-    page.draw_mark()
-    page.draw_words()
+    page.draw_all()
     return page
 
 
@@ -145,6 +158,34 @@ class DesignedPage(Page):
         image = Image.new("RGB", (width * SCALE, height * SCALE), changes.bg_color or design.palette.background)
         return cls(scene, image, ImageDraw.Draw(image), layout, font_pct, changes, [], design=design)
 
+    def draw_all(self) -> None:
+        """Everything, from the back to the front."""
+        self.paste_background()
+        self.draw_decoration()
+        self.place_words()
+        self.draw_shapes()
+        self.draw_product()
+        self.draw_scrims()
+        self.draw_mark()
+        self.note_words()
+        self.draw_words()
+
+    def note_words(self) -> None:
+        """Note every placed piece while the ground behind it is still free of words."""
+        named = {slot.value: piece for slot, piece in self.words.items()}
+        named |= {f"extra text {number}": piece for number, piece in enumerate(self.extra_words, start=1)}
+        for name, piece in named.items():
+            if not piece.lines:
+                continue
+            biggest = max(piece.lines, key=lambda line: line.font.size)
+            box = piece.box
+            if piece.fill is not None:  # the shape is wider than its words
+                box = _piece(piece.lines, box[1], box[3]).box
+            main = None
+            if name == Slot.PRICE and len(piece.lines) > 1:
+                main = _piece((biggest,), box[1], box[3]).box
+            self.note(name, box, biggest.font, biggest.ink, piece.fill, main)
+
     def slot_box(self, slot: Slot) -> Box:
         """A slot on the canvas; one that the seller moved over the edge is pushed back inside."""
         x, y, w, h = self.layout[slot]
@@ -161,12 +202,14 @@ class DesignedPage(Page):
             return
         left, top, width, height = self.photo_box()
         picture = self.photo_or_stand_in(width, height)
+        self.show(picture, left, top)
         if picture.mode == "RGBA":  # a cutout
             self.stand(picture, left, top)
             return
         if left > 0 and top > 0 and left + width < self.width and top + height < self.height:
             self.draw_shadow(left, left + width, top + height)
         self.image.paste(picture, (left, top))
+        self.product = left, top, left + picture.width, top + picture.height
 
     def displayed_photo(self, data: bytes, width: int, height: int) -> Image.Image:
         """The product standing in the box when its surroundings are clear, else the cropped photo."""
@@ -178,10 +221,10 @@ class DesignedPage(Page):
         if decoration == Decoration.NONE:
             return
         short, colour = min(self.image.size), self.design.palette.accent
-        line = max(round(short * 0.004), SCALE)
-        self.frame(short * 0.032, line, colour)
+        line = max(round(short * _FRAME_LINE), SCALE)
+        self.frame(short * _FRAME_INSET, line, colour)
         if decoration == Decoration.FESTIVAL_FRAME:
-            self.frame(short * 0.032 + 3 * line, max(line // 2, 1), colour)
+            self.frame(short * _FRAME_INSET + 3 * line, max(line // 2, 1), colour)
             self.draw_corners(short, colour)
 
     def frame(self, inset: float, line: int, colour: str) -> None:
@@ -193,9 +236,33 @@ class DesignedPage(Page):
         ground = self.changes.bg_color or self.design.palette.background
         for x in (0, self.width):
             for y in (0, self.height):
-                for part, fill in ((0.085, colour), (0.07, ground), (0.06, colour), (0.028, ground)):
+                for part, fill in ((_CORNER, colour), (0.07, ground), (0.06, colour), (0.028, ground)):
                     radius = short * part
                     self.draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=fill)
+
+    def draw_shapes(self) -> None:
+        """The objects of the background, in the room that the pieces and the decoration leave."""
+        if not self.design.shapes:
+            return
+        taken = [self.slot_box(slot) for slot in Slot if slot != Slot.PHOTO and self.shown(slot)]
+        taken += [
+            piece.box for piece in (*self.words.values(), *self.extra_words)
+        ]  # a button can be wider than its slot
+        if self.shown(Slot.PHOTO):
+            left, top, width, height = self.photo_box()
+            taken.append((left, top, left + width, top + height))
+        short, inset = min(self.image.size), 0.0
+        if self.design.archetype.decoration != Decoration.NONE:
+            inset = short * _FRAME_INSET
+        if self.design.archetype.decoration == Decoration.FESTIVAL_FRAME:
+            inset += 4 * max(round(short * _FRAME_LINE), SCALE)
+            radius = short * _CORNER
+            taken += [
+                (x - radius, y - radius, x + radius, y + radius) for x in (0, self.width) for y in (0, self.height)
+            ]
+        edge = inset, inset, self.width - inset, self.height - inset
+        space = Space(edge, taken)
+        draw_shapes(self.image, self.design.shapes, self.design.shape_seed, self.design.palette, space)
 
     def draw_mark(self) -> None:
         """The brand's logo, as big as its slot allows."""
@@ -206,7 +273,9 @@ class DesignedPage(Page):
         ratio = min((right - left) / mark.width, (bottom - top) / mark.height)
         size = max(round(mark.width * ratio), 1), max(round(mark.height * ratio), 1)
         mark = mark.resize(size, Image.Resampling.LANCZOS)
-        self.image.paste(mark, (round(self.start_of(size[0], left, right)), round(top)), mark)
+        x, y = round(self.start_of(size[0], left, right)), round(top)
+        self.cover((x, y, x + mark.width, y + mark.height))
+        self.image.paste(mark, (x, y), mark)
 
     # --- placing the words -----------------------------------------------------------------------------------------
 
@@ -333,26 +402,15 @@ class DesignedPage(Page):
             if piece.fill is not None or not piece.lines:
                 continue
             ink, cells = piece.lines[0].ink, self.backdrop(piece.box)
-            if _lowest(cells, ink) >= READABLE:
+            if lowest_contrast(cells, ink) >= READABLE:
                 continue
             colour = self.scrim_colour(ink)
-            enough = (part for part in OPACITIES if _lowest(_mixed(cells, colour, part), ink) >= READABLE)
+            enough = (part for part in OPACITIES if lowest_contrast(_mixed(cells, colour, part), ink) >= READABLE)
             patches.setdefault((colour, next(enough, OPACITIES[-1])), []).append(piece.box)
             if slot is not None:
                 self.scrims.append(slot)
         for (colour, opacity), boxes in patches.items():
             self.draw_patch(colour, opacity, boxes)
-
-    def backdrop(self, box: Box) -> set[tuple[int, int, int]]:
-        """The colours behind a box, one for each square of about a letter's size."""
-        left, top = max(math.floor(box[0]), 0), max(math.floor(box[1]), 0)
-        right, bottom = min(math.ceil(box[2]), self.width), min(math.ceil(box[3]), self.height)
-        if left >= right or top >= bottom:
-            return set()
-        grid = max(round((right - left) / _CELL), 1), max(round((bottom - top) / _CELL), 1)
-        small = self.image.resize(grid, Image.Resampling.BOX, box=(left, top, right, bottom))
-        found = small.getcolors(grid[0] * grid[1]) or []
-        return {(colour[0], colour[1], colour[2]) for _, colour in found if isinstance(colour, tuple)}
 
     def scrim_colour(self, ink: str) -> str:
         """The ad's surface; for a colour of the seller's that cannot be read on it, black or white."""
@@ -368,6 +426,7 @@ class DesignedPage(Page):
         mask = Image.new("L", self.image.size)
         pen = ImageDraw.Draw(mask)
         for left, top, right, bottom in boxes:
+            self.cover((left, top, right, bottom), pad + 3 * _SCRIM_BLUR)
             pen.rounded_rectangle((left - pad, top - pad, right + pad, bottom + pad), pad, fill=round(255 * opacity))
         mask = mask.filter(ImageFilter.GaussianBlur(_SCRIM_BLUR))
         if self.shown(Slot.PHOTO):
@@ -382,6 +441,7 @@ class DesignedPage(Page):
     def draw_words(self) -> None:
         """Draw every placed piece, the shape behind it first."""
         for piece in [*self.words.values(), *self.extra_words]:
+            self.cover(piece.box, max((line.font.size for line in piece.lines), default=0) / 2)
             if piece.fill is not None:
                 self.draw.rounded_rectangle(piece.box, radius=(piece.box[3] - piece.box[1]) * 0.28, fill=piece.fill)
             for line in piece.lines:
@@ -400,10 +460,6 @@ def _piece(lines: Sequence[Line], top: float, bottom: float, fill: str | None = 
     left = min(line.x for line in lines)
     right = max(line.x + line.font.getlength(line.text) for line in lines)
     return Piece(tuple(lines), (left, top, right, bottom), fill)
-
-
-def _lowest(cells: Iterable[tuple[int, int, int]], ink: str) -> float:
-    return min((contrast("#{:02x}{:02x}{:02x}".format(*cell), ink) for cell in cells), default=math.inf)
 
 
 def _mixed(cells: Iterable[tuple[int, int, int]], colour: str, share: float) -> list[tuple[int, int, int]]:

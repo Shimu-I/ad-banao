@@ -14,7 +14,9 @@ from typing import Any
 from app.domain.catalog import Currency
 from app.domain.moderation import find_bad_words
 from app.domain.normalize import _BANGLA_DIGITS, NormalizationError, parse_unit
+from app.domain.phrases import has_phrase
 from app.domain.records import BrandRecord, ProductRecord
+from app.domain.sentences import Said, say
 
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 _URL = re.compile(r"(?:https?://|www\.)\S+|\b[\w.-]+@[\w-]+(?:\.[\w-]+)*\.\w+\b", re.I)
@@ -47,7 +49,9 @@ RISKY_PHRASES = (
     r"\b100\s?%",
     r"\bcures?\b",
     r"\bheals?\b",
-    r"\btreats?\b",
+    # A treat to eat, and "treat yourself", are no promise to heal.
+    r"(?<!\ba )(?<!\bsweet )(?<!\btasty )(?<!\bspecial )(?<!\bfestive )(?<!\bdelicious )"
+    r"\btreats?\b(?!\s+(?:yourself|your\s+(?:family|friends|guests|loved\s+ones))\b)",
     r"\bclinically\b",
     r"\bdoctor[- ]recommended\b",
     r"\bfda\b",
@@ -62,6 +66,23 @@ RISKY_PHRASES = (
     r"\bwhile\s+stocks?\s+last\b",
 )
 _RISKY = tuple(re.compile(p, re.I) for p in RISKY_PHRASES)
+BANGLA_CLAIMS = (
+    "সেরা",
+    "এক নম্বর",
+    "সবচেয়ে সস্তা",
+    "সবচেয়ে কম দাম",
+    "গ্যারান্টি",
+    "শতভাগ",
+    "১০০%",
+    "রোগ সারায়",
+    "ডাক্তারের পরামর্শে",
+    "পার্শ্বপ্রতিক্রিয়া নেই",
+    "ফ্রি ডেলিভারি",
+    "ওয়ারেন্টি",
+    "সীমিত সময়",
+    "স্টক সীমিত",
+)
+"""The same in Bangla, also with an ending. A test keeps them equal to `banned_claims` in the playbook."""
 
 
 @dataclass(frozen=True)
@@ -70,7 +91,7 @@ class GroundingIssue:
 
     code: str  # invented_number, wrong_currency, risky_claim, invented_contact, inappropriate_language
     field: str  # which generated field: description, headline, tagline, cta
-    message: str
+    message: Said
     found: str
 
 
@@ -260,7 +281,6 @@ def check_generated_text(texts: dict[str, str], facts: Facts) -> list[GroundingI
     issues: list[GroundingIssue] = []
     allowed = allowed_numbers(facts)
     entered = facts.source_text()
-    source = entered.lower()
     for fld, text in texts.items():
         if not text:
             continue
@@ -271,7 +291,7 @@ def check_generated_text(texts: dict[str, str], facts: Facts) -> list[GroundingI
                     GroundingIssue(
                         "invented_number",
                         fld,
-                        f"The {fld} mentions {number:f}, which is not in the product details.",
+                        say("text.invented_number", field=fld, found=number),
                         f"{number:f}",
                     )
                 )
@@ -280,7 +300,7 @@ def check_generated_text(texts: dict[str, str], facts: Facts) -> list[GroundingI
                 GroundingIssue(
                     "wrong_currency",
                     fld,
-                    f"The {fld} uses {mark!r}, but the product price is in {facts.currency}.",
+                    say("text.wrong_currency", field=fld, found=mark, currency=facts.currency),
                     mark,
                 )
             )
@@ -288,7 +308,7 @@ def check_generated_text(texts: dict[str, str], facts: Facts) -> list[GroundingI
         if rude:
             issues.append(
                 GroundingIssue(
-                    "inappropriate_language", fld, f"The {fld} contains inappropriate language ({rude[0]!r}).", rude[0]
+                    "inappropriate_language", fld, say("text.inappropriate_language", field=fld, found=rude[0]), rude[0]
                 )
             )
         for match in _URL.finditer(unknown):
@@ -296,7 +316,7 @@ def check_generated_text(texts: dict[str, str], facts: Facts) -> list[GroundingI
                 GroundingIssue(
                     "invented_contact",
                     fld,
-                    f"The {fld} contains a link or email address that was not entered.",
+                    say("text.invented_contact", field=fld),
                     match.group(0),
                 )
             )
@@ -307,20 +327,21 @@ def check_generated_text(texts: dict[str, str], facts: Facts) -> list[GroundingI
                 GroundingIssue(
                     "invented_contact",
                     fld,
-                    f"The {fld} contains a phone-like number that was not entered.",
+                    say("text.invented_phone", field=fld),
                     match.group(0),
                 )
             )
-        for pattern in _RISKY:
-            for match in pattern.finditer(text):
-                phrase = match.group(0).strip().lower()
-                if phrase not in source:
-                    issues.append(
-                        GroundingIssue(
-                            "risky_claim",
-                            fld,
-                            f"The {fld} makes a claim ({match.group(0)!r}) that the product details do not support.",
-                            match.group(0),
-                        )
-                    )
+        issues += _unsupported_claims(fld, text, entered)
     return issues
+
+
+def _unsupported_claims(field_name: str, text: str, entered: str) -> list[GroundingIssue]:
+    """The risky phrases in the text that the user did not enter, in both languages."""
+    source = entered.lower()
+    english = [match.group(0) for pattern in _RISKY for match in pattern.finditer(text)]
+    found = [phrase for phrase in english if phrase.strip().lower() not in source]
+    found += [claim for claim in BANGLA_CLAIMS if has_phrase(text, claim) and not has_phrase(entered, claim)]
+    return [
+        GroundingIssue("risky_claim", field_name, say("text.risky_claim", field=field_name, found=one), one)
+        for one in found
+    ]

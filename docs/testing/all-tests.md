@@ -676,9 +676,9 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 #### `backend/tests/unit/test_evaluate.py`
 
-**What it checks:** The 50 briefs and `scripts/evaluate.py`: every brief fits the form, what counts as a valid reply, times and targets, and a whole run with a stand-in AI.
+**What it checks:** The 50 briefs and `scripts/evaluate.py`: every brief fits the form, what counts as a valid reply, times and targets, a whole run with a stand-in AI, the checks and repairs of ads with errors put in, and the sheets for raters.
 
-**Tests:** 16 test functions. **Case IDs:** none yet (proposed: UT-EVAL-001..006).
+**Tests:** 27 test functions. **Case IDs:** none yet (proposed: UT-EVAL-001..009).
 
 **Run it by hand:**
 
@@ -705,6 +705,17 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_the_reason_for_a_repair_is_in_the_report`: The reason for a repair is in the report
 - `test_what_was_measured_is_kept_when_the_run_is_stopped`: What was measured is kept when the run is stopped
 - `test_a_real_run_without_keys_is_refused_and_writes_nothing`: A real run without keys is refused and writes nothing
+- `test_every_error_that_is_put_in_is_found_and_stops_the_approval`: Every error that is put in is found and stops the approval
+- `test_an_error_with_a_repair_is_repaired_and_the_others_stay`: An error with a repair is repaired and the others stay
+- `test_the_ads_as_they_were_made_are_checked_first_and_can_be_approved`: The ads as they were made are checked first and can be approved
+- `test_the_repair_rate_counts_problems_and_is_unknown_without_any`: The repair rate counts problems and is unknown without any
+- `test_the_summary_has_the_blocking_rate`: The summary has the blocking rate
+- `test_an_error_that_no_rule_finds_fails_the_run`: An error that no rule finds fails the run
+- `test_a_repair_gets_words_from_the_facts_of_that_moment`: A repair gets words from the facts of that moment
+- `test_the_plans_of_an_earlier_run_are_used_again_without_an_ai`: The plans of an earlier run are used again without an ai
+- `test_an_earlier_run_without_plans_is_refused`: An earlier run without plans is refused
+- `test_raters_get_numbered_pictures_and_do_not_see_how_they_were_made`: Raters get numbered pictures and do not see how they were made
+- `test_a_new_set_of_sheets_replaces_the_old_one_and_nothing_else`: A new set of sheets replaces the old one and nothing else
 
 </details>
 
@@ -1699,6 +1710,33 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_sentences.py`
+
+**What it checks:** Every sentence of the server has a code and values, and the list for the web app is complete.
+
+**Tests:** 10 test functions. **Case IDs:** none yet (proposed: UT-MSG-001, UT-MSG-002).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_sentences.py -v
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_sentence_is_plain_text_that_knows_its_code_and_values`: A sentence is plain text that knows its code and values
+- `test_it_survives_an_exception_a_copy_and_a_sentence_around_it`: It survives an exception a copy and a sentence around it
+- `test_values_can_be_stored_as_json`: Values can be stored as json
+- `test_a_wrong_code_or_value_is_a_mistake_in_the_code`: A wrong code or value is a mistake in the code
+- `test_an_error_gives_the_words_of_its_sentence`: An error gives the words of its sentence
+- `test_every_finding_of_a_rule_is_listed`: Every finding of a rule is listed
+- `test_the_list_for_the_web_app_is_up_to_date`: The list for the web app is up to date
+- `test_every_use_names_a_sentence_and_its_values`: Every use names a sentence and its values
+- `test_every_sentence_is_used`: Every sentence is used
+- `test_templates_have_named_values_only`: Templates have named values only
+
+</details>
+
 #### `backend/tests/unit/test_security.py`
 
 **What it checks:** Password hashing, token hashing, email helpers and password rules.
@@ -1983,6 +2021,319 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 ```bash
 .venv/bin/python -m pytest backend/tests/unit/test_version_numbers.py -v
 ```
+
+#### `backend/tests/unit/test_rule_engine.py`
+
+**What it checks:** The rule engine: code and catalogue fit, what the catalogue decides, which findings count, and the code and values of each finding.
+
+**Tests:** 12 test functions. **Case IDs:** none yet (proposed: UT-RULE-001..004).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_rule_engine.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_rule_engine.py::test_every_rule_of_the_catalogue_is_built_and_every_built_rule_is_in_it" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_every_rule_of_the_catalogue_is_built_and_every_built_rule_is_in_it`: Every rule of the catalogue is built and every built rule is in it
+- `test_findings_name_their_rule_and_come_in_the_order_of_the_registry`: Findings name their rule and come in the order of the registry
+- `test_a_rule_that_does_not_apply_finds_nothing_and_nothing_is_never_verified`: A rule that does not apply finds nothing and nothing is never verified
+- `test_the_catalogue_decides_severity_module_and_what_blocks`: The catalogue decides severity module and what blocks
+- `test_a_finding_keeps_a_severity_of_its_own`: A finding keeps a severity of its own
+- `test_only_blocking_rules_decide_the_outcome`: Only blocking rules decide the outcome
+- `test_a_built_rule_without_a_row_stops_the_check`: A built rule without a row stops the check
+- `test_a_row_of_a_newer_version_is_left_out_with_a_warning`: A row of a newer version is left out with a warning
+- `test_a_fix_is_optional`: A fix is optional
+- `test_a_finding_carries_its_code_and_values`: A finding carries its code and values
+- `test_the_contact_and_the_cutout_have_codes_too`: The contact and the cutout have codes too
+- `test_a_problem_of_a_rule_that_only_advises_does_not_stop_the_ad`: A problem of a rule that only advises does not stop the ad
+
+</details>
+
+#### `backend/tests/unit/test_readability_rules.py`
+
+**What it checks:** The six readability rules at their limits, and what the renderer measures in an ad.
+
+**Tests:** 17 test functions. **Case IDs:** none yet (proposed: UT-READ-001..003).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_readability_rules.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_readability_rules.py::test_a_readable_ad_has_one_good_result_per_rule" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_readable_ad_has_one_good_result_per_rule`: A readable ad has one good result per rule
+- `test_only_the_contrast_blocks`: Only the contrast blocks
+- `test_the_contrast_follows_wcag`: The contrast follows wcag
+- `test_small_letters_depend_on_the_format`: Small letters depend on the format
+- `test_a_busy_background_counts_only_where_words_stand_on_it`: A busy background counts only where words stand on it
+- `test_words_on_the_product`: Words on the product
+- `test_words_outside_the_safe_zone`: Words outside the safe zone
+- `test_too_many_words`: Too many words
+- `test_an_ad_that_cannot_be_drawn_is_never_verified`: An ad that cannot be drawn is never verified
+- `test_callers_without_a_picture_get_no_readability_results`: Callers without a picture get no readability results
+- `test_the_standard_ads_are_readable`: The standard ads are readable
+- `test_words_in_the_colour_of_the_ground_are_found`: Words in the colour of the ground are found
+- `test_the_shape_of_a_button_is_what_counts_for_its_words`: The shape of a button is what counts for its words
+- `test_stripes_behind_words_are_uneven_and_a_plain_ground_is_not`: Stripes behind words are uneven and a plain ground is not
+- `test_hidden_pieces_are_not_measured_and_added_texts_are`: Hidden pieces are not measured and added texts are
+- `test_the_product_is_its_photo_box_or_nothing_when_hidden`: The product is its photo box or nothing when hidden
+- `test_measuring_does_not_change_the_picture`: Measuring does not change the picture
+
+</details>
+
+#### `backend/tests/unit/test_readability_of_designs.py`
+
+**What it checks:** Every arrangement of the playbook is readable in every format; a cutout is measured by what is seen of it.
+
+**Tests:** 2 test functions. **Case IDs:** none yet (proposed: UT-READ-003, UT-READ-004).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_readability_of_designs.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_readability_of_designs.py::test_every_arrangement_is_readable" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_every_arrangement_is_readable`: Every arrangement is readable
+- `test_a_cutout_is_measured_by_what_is_seen_of_it`: A cutout is measured by what is seen of it
+
+</details>
+
+#### `backend/tests/unit/test_fact_rules.py`
+
+**What it checks:** The discount, the last day of an offer, the logo, and claims in Bangla.
+
+**Tests:** 14 test functions. **Case IDs:** none yet (proposed: UT-FACT-001..003, UT-GRD-017).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_fact_rules.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_fact_rules.py::test_a_discount_must_be_the_one_of_the_prices" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_discount_must_be_the_one_of_the_prices`: A discount must be the one of the prices
+- `test_a_wrong_discount_blocks_and_says_what_is_right`: A wrong discount blocks and says what is right
+- `test_added_words_count_unless_they_are_hidden`: Added words count unless they are hidden
+- `test_a_discount_of_the_sellers_own_offer_may_be_about_something_else`: A discount of the sellers own offer may be about something else
+- `test_the_price_before_must_be_higher`: The price before must be higher
+- `test_without_a_price_before_there_is_no_maths`: Without a price before there is no maths
+- `test_an_offer_that_is_over_blocks`: An offer that is over blocks
+- `test_an_offer_without_a_last_day_is_not_checked`: An offer without a last day is not checked
+- `test_the_logo_is_the_brands_and_whole_but_only_advises`: The logo is the brands and whole but only advises
+- `test_no_logo_and_a_hidden_logo_are_not_checked`: No logo and a hidden logo are not checked
+- `test_bangla_claims_need_support_like_english_ones`: Bangla claims need support like english ones
+- `test_the_playbook_bans_the_claims_the_check_finds`: The playbook bans the claims the check finds
+- `test_a_treat_to_eat_is_no_health_claim`: A treat to eat is no health claim
+- `test_treating_an_illness_is_one`: Treating an illness is one
+
+</details>
+
+#### `backend/tests/unit/test_repair.py`
+
+**What it checks:** Each fix, when it is kept, and when the repair stops.
+
+**Tests:** 29 test functions. **Case IDs:** none yet (proposed: UT-FIX-001..005).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_repair.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_repair.py::test_a_clean_ad_is_left_as_it_is" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_clean_ad_is_left_as_it_is`: A clean ad is left as it is
+- `test_the_price_comes_from_the_product`: The price comes from the product
+- `test_without_a_price_of_the_product_nothing_is_made_up`: Without a price of the product nothing is made up
+- `test_a_wrong_discount_is_worked_out_again_and_the_other_words_stay`: A wrong discount is worked out again and the other words stay
+- `test_a_claim_without_support_gives_way_to_words_from_the_facts`: A claim without support gives way to words from the facts
+- `test_the_writer_of_new_words_is_named`: The writer of new words is named
+- `test_an_added_text_with_a_claim_is_hidden_and_not_thrown_away`: An added text with a claim is hidden and not thrown away
+- `test_the_brand_and_its_contact_are_the_ones_of_today`: The brand and its contact are the ones of today
+- `test_words_nobody_can_read_get_a_colour_that_can_be_read`: Words nobody can read get a colour that can be read
+- `test_the_words_on_a_button_and_an_added_text_too`: The words on a button and an added text too
+- `test_words_on_the_product_move_beside_it`: Words on the product move beside it
+- `test_words_over_the_edge_are_moved_inside`: Words over the edge are moved inside
+- `test_small_letters_get_bigger`: Small letters get bigger
+- `test_only_the_wanted_rules_are_fixed`: Only the wanted rules are fixed
+- `test_what_cannot_be_fixed_stays_found`: What cannot be fixed stays found
+- `test_a_second_repair_changes_nothing`: A second repair changes nothing
+- `test_the_new_photo_of_the_product_takes_the_place_of_the_old_one`: The new photo of the product takes the place of the old one
+- `test_a_cutout_is_replaced_by_the_one_of_today_or_by_the_photo_itself`: A cutout is replaced by the one of today or by the photo itself
+- `test_an_ad_with_the_whole_photo_does_not_get_a_cutout`: An ad with the whole photo does not get a cutout
+- `test_a_photo_that_is_gone_or_damaged_has_to_be_uploaded_again`: A photo that is gone or damaged has to be uploaded again
+- `test_a_wrong_picture_is_drawn_again_from_the_same_scene`: A wrong picture is drawn again from the same scene
+- `test_a_picture_that_is_fine_is_not_drawn_again`: A picture that is fine is not drawn again
+- `test_a_new_drawing_that_is_wrong_too_is_not_kept`: A new drawing that is wrong too is not kept
+- `test_it_stops_after_two_rounds`: It stops after two rounds
+- `test_a_fix_that_does_not_help_is_not_kept`: A fix that does not help is not kept
+- `test_which_rules_can_repair`: Which rules can repair
+- `test_new_words_are_asked_for_once_and_only_when_needed`: New words are asked for once and only when needed
+- `test_new_words_that_do_not_help_are_not_used`: New words that do not help are not used
+- `test_an_ad_from_a_suggestion_is_repaired_too`: An ad from a suggestion is repaired too
+
+</details>
+
+#### `backend/tests/unit/test_ai_critic.py`
+
+**What it checks:** An AI's opinion on an ad: the questions, the answer, the limits, and the advice made of it.
+
+**Tests:** 11 test functions. **Case IDs:** none yet (proposed: UT-CRIT-001..004).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_ai_critic.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_ai_critic.py::test_the_questions_hold_the_brief_as_data" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_questions_hold_the_brief_as_data`: The questions hold the brief as data
+- `test_without_a_brief_nothing_is_asked_that_nobody_knows`: Without a brief nothing is asked that nobody knows
+- `test_one_call_with_a_small_picture_gives_every_score`: One call with a small picture gives every score
+- `test_an_answer_that_lacks_a_score_gets_one_more_try`: An answer that lacks a score gets one more try
+- `test_what_was_not_asked_is_dropped`: What was not asked is dropped
+- `test_notes_are_short_clean_and_may_be_missing`: Notes are short clean and may be missing
+- `test_the_next_service_is_asked_when_a_quota_is_used_up`: The next service is asked when a quota is used up
+- `test_opinions_leave_calls_for_the_photo_check`: Opinions leave calls for the photo check
+- `test_the_app_asks_the_services_of_the_photo_check`: The app asks the services of the photo check
+- `test_a_low_score_is_advice_and_never_blocks`: A low score is advice and never blocks
+- `test_the_rule_says_nothing_without_an_opinion`: The rule says nothing without an opinion
+
+</details>
+
+#### `backend/tests/unit/test_read_back.py`
+
+**What it checks:** How the server compares what was read with the ad's words, the rule, and where to read.
+
+**Tests:** 15 test functions. **Case IDs:** none yet (proposed: UT-OCR-001..003).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_read_back.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_read_back.py::test_what_tesseract_reads_in_a_clear_ad_is_close_enough" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_what_tesseract_reads_in_a_clear_ad_is_close_enough`: What tesseract reads in a clear ad is close enough
+- `test_what_a_person_reads_the_same_is_the_same`: What a person reads the same is the same
+- `test_other_words_are_not_close_enough`: Other words are not close enough
+- `test_words_without_any_letter_have_nothing_to_compare`: Words without any letter have nothing to compare
+- `test_the_words_of_a_piece_come_from_the_ad`: The words of a piece come from the ad
+- `test_each_text_is_read_with_the_languages_of_its_letters`: Each text is read with the languages of its letters
+- `test_only_the_price_itself_is_read_not_the_old_one_beside_it`: Only the price itself is read not the old one beside it
+- `test_the_edge_of_a_shape_is_not_read`: The edge of a shape is not read
+- `test_nothing_is_said_when_nobody_read_the_picture`: Nothing is said when nobody read the picture
+- `test_words_that_were_read_back_pass`: Words that were read back pass
+- `test_words_that_were_not_read_back_are_named`: Words that were not read back are named
+- `test_a_piece_the_browser_left_out_was_not_read`: A piece the browser left out was not read
+- `test_an_empty_reading_proves_nothing`: An empty reading proves nothing
+- `test_an_ad_without_words_proves_nothing_either`: An ad without words proves nothing either
+- `test_the_reading_is_advice_and_cannot_change_the_result_of_an_ad`: The reading is advice and cannot change the result of an ad
+
+</details>
+
+#### `backend/tests/unit/test_shapes.py`
+
+**What it checks:** The objects that the app draws over a background: who gets which, where they are, smooth edges, and older ads.
+
+**Tests:** 15 test functions. **Case IDs:** none yet (proposed: UT-SHP-001..006).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_shapes.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_shapes.py::test_every_look_and_occasion_has_shapes_or_plainly_none" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_every_look_and_occasion_has_shapes_or_plainly_none`: Every look and occasion has shapes or plainly none
+- `test_the_occasion_decides_before_the_look_and_brand_colours_alone_have_none`: The occasion decides before the look and brand colours alone have none
+- `test_a_planned_ad_keeps_the_names_and_the_seed_of_its_shapes`: A planned ad keeps the names and the seed of its shapes
+- `test_a_planned_ad_without_shapes_says_nothing_about_them`: A planned ad without shapes says nothing about them
+- `test_every_shape_matches_its_golden`: Every shape matches its golden
+- `test_shapes_stay_out_of_the_slots_of_every_arrangement`: Shapes stay out of the slots of every arrangement
+- `test_shapes_make_room_for_what_the_seller_moves_and_adds`: Shapes make room for what the seller moves and adds
+- `test_an_ad_without_any_room_is_drawn_without_shapes`: An ad without any room is drawn without shapes
+- `test_the_moon_is_never_in_the_lower_half`: The moon is never in the lower half
+- `test_the_seed_decides_where_they_are`: The seed decides where they are
+- `test_edges_have_tones_in_between`: Edges have tones in between
+- `test_an_ad_from_before_has_no_shapes_and_a_new_one_has`: An ad from before has no shapes and a new one has
+- `test_shapes_nobody_knows_are_told`: Shapes nobody knows are told
+- `test_they_lie_over_a_library_picture_a_painting_and_a_drawing_alike`: They lie over a library picture a painting and a drawing alike
+- `test_a_picture_with_shapes_has_the_size_of_the_ad`: A picture with shapes has the size of the ad
+
+</details>
+
+#### `backend/tests/unit/test_plain_paintings.py`
+
+**What it checks:** Prompts for a painter name no object, and a painting with objects, people or flags is refused.
+
+**Tests:** 8 test functions. **Case IDs:** none yet (proposed: UT-BG-007..009).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_plain_paintings.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_plain_paintings.py::test_the_library_asks_for_no_object" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_library_asks_for_no_object`: The library asks for no object
+- `test_the_moods_and_the_plans_of_the_rules_name_no_object`: The moods and the plans of the rules name no object
+- `test_a_prompt_that_names_an_object_is_known`: A prompt that names an object is known
+- `test_a_plan_that_wants_an_object_painted_gets_the_usual_prompt`: A plan that wants an object painted gets the usual prompt
+- `test_the_planner_is_told_to_name_no_object`: The planner is told to name no object
+- `test_writing_objects_people_and_flags_are_asked_for_in_one_call`: Writing objects people and flags are asked for in one call
+- `test_a_vague_or_incomplete_answer_is_no_answer`: A vague or incomplete answer is no answer
+- `test_the_prompt_of_a_mood_is_only_its_light_and_the_rules`: The prompt of a mood is only its light and the rules
+
+</details>
+
+#### `backend/tests/unit/test_product_pixels.py`
+
+**What it checks:** The product in a drawn ad is compared with the seller's photo, and what the rule says about it.
+
+**Tests:** 10 test functions. **Case IDs:** none yet (proposed: UT-INT-001..004).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_product_pixels.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_product_pixels.py::test_every_ad_as_it_is_drawn_shows_the_photo" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_every_ad_as_it_is_drawn_shows_the_photo`: Every ad as it is drawn shows the photo
+- `test_enough_of_the_product_is_free_in_every_arrangement`: Enough of the product is free in every arrangement
+- `test_a_small_change_on_the_product_is_found`: A small change on the product is found
+- `test_a_product_that_looks_different_is_found`: A product that looks different is found
+- `test_a_cutout_of_another_product_is_found_by_the_original_photo`: A cutout of another product is found by the original photo
+- `test_words_on_the_product_are_left_out_and_counted`: Words on the product are left out and counted
+- `test_a_hidden_or_unreadable_photo_has_nothing_to_compare`: A hidden or unreadable photo has nothing to compare
+- `test_a_picture_that_cannot_be_the_ad_is_told`: A picture that cannot be the ad is told
+- `test_the_rule_decides_by_the_squares`: The rule decides by the squares
+- `test_without_a_look_there_is_no_result`: Without a look there is no result
+
+</details>
 
 ### 4.2 Backend API tests (`backend/tests/api/`)
 
@@ -2383,6 +2734,216 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 - `test_when_the_email_cannot_be_sent_nothing_is_kept`: When the email cannot be sent nothing is kept
 - `test_the_code_must_be_six_digits`: The code must be six digits
 - `test_the_code_email_has_a_text_and_an_html_version_and_no_links`: The code email has a text and an html version and no links
+
+</details>
+
+#### `backend/tests/api/test_api_rule_catalogue.py`
+
+**What it checks:** The rule engine with the database: rules read from check_rules, advice that does not stop an approval, stored codes and values, migration 0062.
+
+**Tests:** 6 test functions. **Case IDs:** none yet (proposed: API-VER-005, API-VER-006, IT-DB-023).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_rule_catalogue.py -v
+.venv/bin/python -m pytest "backend/tests/api/test_api_rule_catalogue.py::test_the_catalogue_is_read_from_the_database" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_catalogue_is_read_from_the_database`: The catalogue is read from the database
+- `test_a_finding_keeps_its_rule_code_and_values`: A finding keeps its rule code and values
+- `test_a_rule_that_only_advises_does_not_stop_the_approval`: A rule that only advises does not stop the approval
+- `test_nothing_is_stored_when_a_rule_has_no_row`: Nothing is stored when a rule has no row
+- `test_a_finding_from_before_has_no_code`: A finding from before has no code
+- `test_the_columns_come_go_and_come_back`: The columns come go and come back
+
+</details>
+
+#### `backend/tests/api/test_api_readability.py`
+
+**What it checks:** Words nobody can read stop the approval and the answer names the rule; advice does not; an ad that cannot be drawn; migration 0063.
+
+**Tests:** 5 test functions. **Case IDs:** API-APPR-004 (proposed: API-VER-007, IT-DB-024).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_readability.py -v
+.venv/bin/python -m pytest "backend/tests/api/test_api_readability.py::test_words_nobody_can_read_stop_the_approval_and_the_answer_names_the_rule" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_words_nobody_can_read_stop_the_approval_and_the_answer_names_the_rule`: Words nobody can read stop the approval and the answer names the rule
+- `test_a_version_that_was_not_checked_names_no_rule`: A version that was not checked names no rule
+- `test_advice_is_shown_and_the_ad_can_be_approved`: Advice is shown and the ad can be approved
+- `test_an_ad_that_cannot_be_drawn_is_not_verified`: An ad that cannot be drawn is not verified
+- `test_the_rules_come_go_and_come_back`: The rules come go and come back
+
+</details>
+
+#### `backend/tests/api/test_api_fact_rules.py`
+
+**What it checks:** An offer that ended and a wrong discount stop the approval; a new, lost or changed logo is advice; migration 0064.
+
+**Tests:** 5 test functions. **Case IDs:** none yet (proposed: API-VER-008, API-VER-009, IT-DB-025).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_fact_rules.py -v
+.venv/bin/python -m pytest "backend/tests/api/test_api_fact_rules.py::test_an_ad_cannot_be_approved_after_its_offer_ended" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_an_ad_cannot_be_approved_after_its_offer_ended`: An ad cannot be approved after its offer ended
+- `test_a_wrong_discount_stops_the_approval`: A wrong discount stops the approval
+- `test_a_new_logo_is_advice_until_the_ad_is_saved_again`: A new logo is advice until the ad is saved again
+- `test_a_logo_that_is_gone_or_changed_in_storage_is_noticed`: A logo that is gone or changed in storage is noticed
+- `test_the_rules_come_go_and_come_back`: The rules come go and come back
+
+</details>
+
+#### `backend/tests/api/test_api_repair.py`
+
+**What it checks:** A repair makes a checked, unapproved version and records what was fixed; migration 0065.
+
+**Tests:** 13 test functions. **Case IDs:** none yet (proposed: API-FIX-001..004, IT-DB-026).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_repair.py -v
+.venv/bin/python -m pytest "backend/tests/api/test_api_repair.py::test_a_repair_is_a_new_version_that_still_needs_approval" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_repair_is_a_new_version_that_still_needs_approval`: A repair is a new version that still needs approval
+- `test_a_second_fix_makes_no_version`: A second fix makes no version
+- `test_without_a_body_everything_is_repaired`: Without a body everything is repaired
+- `test_an_approval_stays_when_there_was_nothing_to_fix`: An approval stays when there was nothing to fix
+- `test_only_the_named_rule_is_fixed`: Only the named rule is fixed
+- `test_a_wrong_wish_is_refused`: A wrong wish is refused
+- `test_an_ad_of_another_workspace_does_not_exist`: An ad of another workspace does not exist
+- `test_a_change_during_the_repair_is_not_overwritten`: A change during the repair is not overwritten
+- `test_the_column_comes_goes_and_comes_back`: The column comes goes and comes back
+- `test_each_result_says_whether_it_stops_the_approval_and_can_be_repaired`: Each result says whether it stops the approval and can be repaired
+- `test_a_new_photo_of_the_product_can_be_put_into_the_ad`: A new photo of the product can be put into the ad
+- `test_a_damaged_picture_is_drawn_again`: A damaged picture is drawn again
+- `test_a_problem_nobody_can_repair_says_so`: A problem nobody can repair says so
+
+</details>
+
+#### `backend/tests/api/test_api_opinion.py`
+
+**What it checks:** An AI's opinion is added to the check of a version: advice only, once per version; migration 0070.
+
+**Tests:** 11 test functions. **Case IDs:** none yet (proposed: API-VER-012..014, IT-DB-030).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_opinion.py -v
+.venv/bin/python -m pytest "backend/tests/api/test_api_opinion.py::test_a_low_score_is_added_as_advice_and_keeps_the_approval" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_low_score_is_added_as_advice_and_keeps_the_approval`: A low score is added as advice and keeps the approval
+- `test_a_good_opinion_does_not_make_a_wrong_ad_right`: A good opinion does not make a wrong ad right
+- `test_one_version_is_asked_about_once_and_an_edit_drops_the_opinion`: One version is asked about once and an edit drops the opinion
+- `test_reading_the_words_keeps_the_opinion`: Reading the words keeps the opinion
+- `test_without_an_answer_nothing_changes`: Without an answer nothing changes
+- `test_it_needs_the_version_that_is_shown_and_its_check`: It needs the version that is shown and its check
+- `test_an_ad_that_changed_meanwhile_gets_no_opinion`: An ad that changed meanwhile gets no opinion
+- `test_it_can_be_a_job`: It can be a job
+- `test_an_ad_from_a_brief_is_judged_for_its_buyers`: An ad from a brief is judged for its buyers
+- `test_the_page_learns_whether_it_can_ask`: The page learns whether it can ask
+- `test_the_rule_comes_goes_and_comes_back`: The rule comes goes and comes back
+
+</details>
+
+#### `backend/tests/api/test_api_read_back.py`
+
+**What it checks:** The server judges what a browser read: advice only, for the checked current version; migration 0066.
+
+**Tests:** 11 test functions. **Case IDs:** none yet (proposed: API-VER-010, API-VER-011, IT-DB-027).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_read_back.py -v
+.venv/bin/python -m pytest "backend/tests/api/test_api_read_back.py::test_the_browser_learns_where_to_look_but_not_what_it_should_find" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_browser_learns_where_to_look_but_not_what_it_should_find`: The browser learns where to look but not what it should find
+- `test_a_right_reading_is_added_to_the_check`: A right reading is added to the check
+- `test_a_second_reading_takes_the_place_of_the_first`: A second reading takes the place of the first
+- `test_a_bad_reading_is_advice_and_keeps_the_approval`: A bad reading is advice and keeps the approval
+- `test_a_good_reading_does_not_make_a_wrong_ad_right`: A good reading does not make a wrong ad right
+- `test_checking_the_same_version_again_keeps_the_reading_and_an_edit_drops_it`: Checking the same version again keeps the reading and an edit drops it
+- `test_a_reading_needs_the_version_that_is_shown_and_its_check`: A reading needs the version that is shown and its check
+- `test_a_wrong_reading_is_refused`: A wrong reading is refused
+- `test_an_ad_of_another_workspace_does_not_exist`: An ad of another workspace does not exist
+- `test_the_page_can_get_the_bytes_of_the_version_it_reads`: The page can get the bytes of the version it reads
+- `test_the_rule_comes_goes_and_comes_back`: The rule comes goes and comes back
+
+</details>
+
+#### `backend/tests/api/test_api_words.py`
+
+**What it checks:** The answers of the API carry the code and values of their sentences.
+
+**Tests:** 10 test functions. **Case IDs:** none yet (proposed: API-MSG-001).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_words.py -v
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_refusal`: A refusal
+- `test_refusals_of_the_framework_and_the_sign_in`: Refusals of the framework and the sign in
+- `test_a_forged_request`: A forged request
+- `test_each_problem_of_a_form`: Each problem of a form
+- `test_a_sentence_inside_a_sentence`: A sentence inside a sentence
+- `test_what_a_product_still_needs`: What a product still needs
+- `test_a_plain_answer`: A plain answer
+- `test_what_a_check_did_not_look_at`: What a check did not look at
+- `test_a_remark_about_a_photo`: A remark about a photo
+- `test_notifications_of_the_site_and_of_a_person`: Notifications of the site and of a person
+
+</details>
+
+#### `backend/tests/api/test_api_product_pixels.py`
+
+**What it checks:** A finished picture that does not show the seller's photo cannot be approved; migration 0067.
+
+**Tests:** 6 test functions. **Case IDs:** none yet (proposed: API-INT-001).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/api/test_api_product_pixels.py -v
+.venv/bin/python -m pytest "backend/tests/api/test_api_product_pixels.py::test_an_ad_as_it_was_drawn_passes" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_an_ad_as_it_was_drawn_passes`: An ad as it was drawn passes
+- `test_a_changed_product_in_the_picture_takes_the_approval_back`: A changed product in the picture takes the approval back
+- `test_a_picture_that_is_gone_is_a_problem_until_the_ad_is_saved_again`: A picture that is gone is a problem until the ad is saved again
+- `test_a_picture_of_an_older_renderer_is_not_called_changed`: A picture of an older renderer is not called changed
+- `test_a_repair_looks_at_the_new_picture`: A repair looks at the new picture
+- `test_the_rule_comes_goes_and_comes_back`: The rule comes goes and comes back
 
 </details>
 
@@ -3009,6 +3570,48 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 </details>
 
+#### `backend/tests/integration/test_library_look_again.py`
+
+**What it checks:** Older pictures of the library are looked at again before ads get them; migration 0069.
+
+**Tests:** 6 test functions. **Case IDs:** none yet (proposed: IT-LIB-009, IT-DB-029).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_library_look_again.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_library_look_again.py::test_a_new_picture_needs_no_second_look" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_new_picture_needs_no_second_look`: A new picture needs no second look
+- `test_an_older_picture_is_used_again_after_a_clear_look`: An older picture is used again after a clear look
+- `test_an_older_picture_with_objects_is_taken_out`: An older picture with objects is taken out
+- `test_when_nobody_can_look_the_older_pictures_wait`: When nobody can look the older pictures wait
+- `test_the_second_look_leaves_calls_for_people`: The second look leaves calls for people
+- `test_the_column_comes_goes_and_comes_back`: The column comes goes and comes back
+
+</details>
+
+#### `backend/tests/integration/test_notification_words.py`
+
+**What it checks:** Migration 0068: the words of notifications.
+
+**Tests:** 1 test function. **Case IDs:** none yet (proposed: IT-DB-028).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_notification_words.py -v
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_columns_come_empty_and_go_without_the_texts`: The columns come empty and go without the texts
+
+</details>
+
 #### `backend/tests/integration/test_ownership.py`
 
 **What it checks:** One user can never see or change another user's brands and products.
@@ -3134,7 +3737,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** The built React app is served at /, page routes get index.html, addresses under /next/ from before the app moved lead to the same page of this site and never to another one, assets are cached for a year, big answers are compressed, the runtime and model of the cutout are sent as the build compressed them, and every picture the app points at exists.
 
-**Tests:** 14 test functions. **Case IDs:** IT-WEB-001.
+**Tests:** 15 test functions. **Case IDs:** IT-WEB-001.
 
 **Run it by hand:**
 
@@ -3159,6 +3762,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_the_manifest_has_its_own_type_so_browsers_offer_to_install_the_app`: The manifest has its own type so browsers offer to install the app (IT-WEB-001)
 - `test_the_big_files_of_the_cutout_are_sent_as_the_build_compressed_them`: The big files of the cutout are sent as the build compressed them (IT-WEB-001)
 - `test_a_big_file_without_a_compressed_copy_is_still_sent`: A big file without a compressed copy is still sent (IT-WEB-001)
+- `test_the_language_files_of_the_reader_are_sent_as_the_build_compressed_them`: The language files of the reader are sent as the build compressed them (IT-WEB-001)
 
 </details>
 
@@ -3804,7 +4408,7 @@ npx vitest run src/features/editor/reducer.test.ts
 
 **What it checks:** The create page from an empty form to the download, a saved ad, help from the AI, and what the page says when the server refuses.
 
-**Tests:** 23. **Case IDs:** UT-WEB-025, REG-045, REG-047.
+**Tests:** 25. **Case IDs:** UT-WEB-025, REG-045, REG-047.
 
 **Run it by hand:**
 
@@ -3821,6 +4425,8 @@ npx vitest run src/features/editor/routes/adFlow.test.tsx
 - a saved ad: [UT-WEB-025] opens as it was left: places, colours, added texts, background and post
 - a saved ad: [UT-WEB-025] says when it cannot be opened
 - a saved ad: [UT-WEB-025] shows what is wrong and cannot be approved
+- a saved ad: [UT-WEB-025] shows every readability result, in Bangla when it passed
+- a saved ad: [UT-WEB-025] marks what stops the ad apart from advice, and leads to where it can be repaired
 - a saved ad: [UT-WEB-025] finds a risky claim at once and takes it out when asked
 - a saved ad: [UT-WEB-025] says when a change is not saved, and when a check, approval or download is refused
 - a saved ad: [UT-WEB-025] refuses a download the server no longer allows
@@ -3894,6 +4500,129 @@ npx vitest run src/app/router.test.ts -t "goes forward when the next page is dee
 - the direction of a page change: [UT-WEB-003] goes forward when the next page is deeper in the app
 - the direction of a page change: [UT-WEB-003] goes back when the next page is higher up
 - the direction of a page change: [UT-WEB-003] rises gently between pages of the same level and does nothing on the same page
+
+</details>
+
+#### `web/src/shared/i18n/serverWords.test.ts`
+
+**What it checks:** Every sentence and finding has a text in English and Bangla, and is said in the page's language.
+
+**Tests:** 8 test functions. **Case IDs:** none yet (proposed: UT-WEB-068).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/shared/i18n/serverWords.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- have a text in both languages, with the same values
+- are not English in the Bangla list
+- are said in the page's language
+- stay as the server wrote them when the code is unknown or missing
+- can hold another sentence and the name of a part
+- name the pieces of the ad
+- say what differs from the product
+- stay English for a check from an older version
+
+</details>
+
+#### `web/src/shared/api/serverWords.test.ts`
+
+**What it checks:** A refusal and the problems of a form in Bangla.
+
+**Tests:** 1 test function. **Case IDs:** none yet (proposed: UT-WEB-069).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/shared/api/serverWords.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- says a refusal and the problems of a form in Bangla
+
+</details>
+
+#### `web/src/features/editor/serverWords.test.ts`
+
+**What it checks:** What a product still needs, said by the editor in Bangla.
+
+**Tests:** 1 test function. **Case IDs:** none yet (proposed: UT-WEB-069).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/serverWords.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- says in the editor what a product still needs in Bangla
+
+</details>
+
+#### `web/src/features/ads/components/CheckRow.test.tsx`
+
+**What it checks:** What a check found in Bangla, and English for an unknown code.
+
+**Tests:** 1 test function. **Case IDs:** none yet (proposed: UT-WEB-069).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/ads/components/CheckRow.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- shows what a check found in Bangla, and English only when the server is newer than the page
+
+</details>
+
+#### `web/src/features/profile/components/bellWords.test.tsx`
+
+**What it checks:** The site's own notifications in Bangla.
+
+**Tests:** 1 test function. **Case IDs:** none yet (proposed: UT-WEB-069).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/profile/components/bellWords.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- says the site's own messages in Bangla and leaves an admin's as written
+
+</details>
+
+#### `web/src/app/taps.test.ts`
+
+**What it checks:** A tap while a page change is animated reaches the page.
+
+**Tests:** 3 test functions. **Case IDs:** none yet (proposed: UT-WEB-067).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/app/taps.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- ends the animation and reaches what lies under it, once
+- leaves every other tap alone
+- does nothing where there is nothing to press
 
 </details>
 
@@ -4301,7 +5030,7 @@ npx vitest run src/features/ads/gallery.test.tsx
 
 **What it checks:** The page of one ad: checks, approve, download, share, history.
 
-**Tests:** 22 test functions. **Case IDs:** UT-WEB-031.
+**Tests:** 23 test functions. **Case IDs:** UT-WEB-031.
 
 **Run it by hand:**
 
@@ -4313,6 +5042,7 @@ npx vitest run src/features/ads/adPage.test.tsx
 <details><summary>Every test in this file</summary>
 
 - checks the ad when it opens and shows each result
+- says in Bangla what each readability rule found in order, and shows advice beside it
 - allows approving only after the checks passed, and leaving the app only after approving
 - explains a problem and does not offer to approve
 - does not call an empty run or an unknown result passed
@@ -4334,6 +5064,112 @@ npx vitest run src/features/ads/adPage.test.tsx
 - speaks Bangla, but keeps the language of the ad in its post text
 - says that %s is not here
 - offers another try when the ad cannot be loaded
+
+</details>
+
+#### `web/src/features/ads/readPicture.test.ts`
+
+**What it checks:** The picture is prepared and read piece by piece with files of this site.
+
+**Tests:** 11 test functions. **Case IDs:** none yet (proposed: UT-WEB-063).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/ads/readPicture.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- makes the words black on white with a white edge around them
+- turns light words on a dark ground around
+- leaves words blank that are almost as light as their ground: a person cannot read them either
+- leaves a part without words empty
+- reads each piece where the server says its words are, one language after the other
+- takes every file from this site
+- does not load the reader for an ad without words
+- gives the memory back when reading fails
+- says so when the reader does not start
+- gives up on a reader that never answers
+- is offered only where it can run
+
+</details>
+
+#### `web/src/features/ads/readBack.test.tsx`
+
+**What it checks:** The button that reads the words back, and its result.
+
+**Tests:** 6 test functions. **Case IDs:** none yet (proposed: UT-WEB-064).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/ads/readBack.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- says what it costs, and sends only what was read
+- shows the advice and still lets the seller approve
+- says so when the reader fails, and can try again
+- gives the server's reason when it refuses the reading
+- is not offered by a browser that cannot do it
+- names the check in Bangla
+
+</details>
+
+#### `web/src/features/ads/opinion.test.tsx`
+
+**What it checks:** The button that asks an AI for its opinion, and the advice.
+
+**Tests:** 4 test functions. **Case IDs:** none yet (proposed: UT-WEB-070).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/ads/opinion.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- says that the picture is sent, asks only after the press, and shows the advice
+- is not offered when no AI can be asked
+- says so when the free limit is used up, and can be tried again
+- is in Bangla on the Bangla page, with the Bangla note
+
+</details>
+
+#### `web/src/features/ads/scorecard.test.tsx`
+
+**What it checks:** The results by category and colour, and the Fix buttons.
+
+**Tests:** 13 test functions. **Case IDs:** none yet (proposed: UT-WEB-065, UT-WEB-066).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/ads/scorecard.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- groups the results, with what stops the ad first and what passed last
+- does not call a result it does not know passed
+- keeps Approve closed while something red is left, and open for advice
+- says that only advice is left instead of that all passed
+- is offered only where the server can repair the problem
+- repairs one problem, shows the new version and its check, and lets the person approve
+- repairs everything at once
+- says when the problem could not be repaired
+- says when only a part was repaired
+- gives the server's reason when it refuses, and checks the ad again
+- warns that an approved ad needs a new approval afterwards
+- locks the buttons while it works, so that nobody approves the old version
+- speaks Bangla
 
 </details>
 
@@ -4816,6 +5652,48 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 .venv/bin/python -m pytest tests/e2e/test_cutout.py -v                    # stack must answer at http://localhost:8001
 ```
 
+#### `tests/e2e/test_read_back.py`
+
+**What it checks:** The browser reads the words of an English and a Bangla ad back with the real reader, on a computer and a phone.
+
+**Tests:** 1 test functions. **Case IDs:** none yet (proposed: E2E-AD-011).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_read_back.py -v                    # stack must answer at http://localhost:8001
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_words_of_an_ad_are_read_back`: The words of an ad are read back
+
+</details>
+
+#### `tests/e2e/test_page_change.py`
+
+**What it checks:** The same in a real browser: the animation is held still and the guide still closes.
+
+**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** none yet (proposed: E2E-UI-TAP).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_page_change.py -v                    # stack must answer at http://localhost:8001
+```
+
+#### `tests/e2e/test_scorecard.py`
+
+**What it checks:** Words nobody can read are repaired with Fix on the page of a suggested ad, on a computer and a phone.
+
+**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** E2E-AD-008.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_scorecard.py -v                    # stack must answer at http://localhost:8001
+```
+
 #### `tests/e2e/test_page_policy.py`
 
 **What it checks:** Every page works in a browser that refuses inline styles, in both languages and themes, and nothing a page needs is refused.
@@ -4998,7 +5876,7 @@ smoke_password=...` (the smoke account lives only in your environment, never in 
 | PM-AD-001 Create ad | `POST /api/v1/products/{{product_id}}/ads` | status 201; schema AdRead; status draft |
 | PM-AD-002 Get image | `GET /api/v1/ads/{{ad_id}}/image` | status 200; Content-Type image/png; body length > 10,000 |
 | PM-AD-003 Edit headline | `PATCH /api/v1/ads/{{ad_id}}` | status 200; schema AdRead; headline updated; approved false |
-| PM-AD-004 Verify | `POST /api/v1/ads/{{ad_id}}/verify` | status 200; schema VerificationRead; result verified; every check is verified, issue_found or cannot_verify; 4 checks |
+| PM-AD-004 Verify | `POST /api/v1/ads/{{ad_id}}/verify` | status 200; schema VerificationRead; result verified; every check is verified, issue_found or cannot_verify; 10 checks |
 | PM-AD-005 Approve | `POST /api/v1/ads/{{ad_id}}/approve` | status 200; schema AdRead; approved true |
 | PM-AD-006 Download | `GET /api/v1/ads/{{ad_id}}/download` | status 200; Content-Disposition attachment; Content-Type image/png |
 | PM-AD-007 Edit then download (edit) | `PATCH /api/v1/ads/{{ad_id}}` | status 200; schema AdRead; approval cancelled by the edit |

@@ -20,6 +20,7 @@ from app.db.session import get_db
 from app.domain.catalog import Role
 from app.domain.email_policy import EmailPolicy
 from app.domain.generation import Provider
+from app.domain.sentences import say
 from app.domain.sessions import Browser
 from app.domain.workspaces import WorkspaceContext
 from app.jobs.worker import JobWorker
@@ -38,6 +39,7 @@ from app.services.cutouts import CutoutService
 from app.services.email_policy import build_email_policy
 from app.services.jobs import JobService
 from app.services.notifications import NotificationService
+from app.services.opinions import OpinionService, with_opinions
 from app.services.profile import ProfileService
 from app.services.readiness import ReadinessService
 from app.services.reports import ReportService
@@ -125,13 +127,13 @@ def get_current_session(
 ) -> UserSession:
     """Return the session for the cookie, or raise 401 (missing, unknown, expired) or 403 (suspended)."""
     if not token:
-        raise UnauthorizedError("Not signed in")
+        raise UnauthorizedError(say("auth.not_signed_in"))
     session = auth.current_session(token)
     # The access line names the person by both ids (RequestIdMiddleware).
     request.state.user_id = session.user_id
     request.state.user_public_id = str(session.user.public_id)
     if not session.user.is_active:
-        raise ForbiddenError("This account has been suspended.")
+        raise ForbiddenError(say("auth.account_suspended"))
     return session
 
 
@@ -180,6 +182,7 @@ def get_job_service(
     handler = with_variants(
         sessions, lambda units: VariantService(units, storage, resources.ai_router, settings, turn), ads
     )
+    handler = with_opinions(sessions, lambda units: OpinionService(units, storage, resources.ai_router), handler)
     inline = JobWorker(sessions, handler)
     return JobService(request_units(db, None, workspace.workspace_id), request.app.state.job_worker, inline)
 
@@ -231,6 +234,14 @@ def get_variant_service(resources: Resources, workspace: Workspace, db: Session 
 
 
 Variants = Annotated[VariantService, Depends(get_variant_service)]
+
+
+def get_opinion_service(resources: Resources, workspace: Workspace, db: Session = Depends(get_db)) -> OpinionService:
+    """An AI's opinion on an ad, on this request's session."""
+    return OpinionService(request_units(db, None, workspace.workspace_id), resources.storage, resources.ai_router)
+
+
+Opinions = Annotated[OpinionService, Depends(get_opinion_service)]
 
 
 def get_profile_service(
@@ -301,7 +312,7 @@ def get_report_service(db: Session = Depends(get_db)) -> ReportService:
 Reports = Annotated[ReportService, Depends(get_report_service)]
 
 
-ADMIN_VERIFY_DETAIL = "Admin sign-in required."
+ADMIN_VERIFY_DETAIL = say("auth.admin_sign_in_required")
 
 
 def require_admin(session: UserSession = Depends(get_current_session)) -> User:
@@ -312,7 +323,7 @@ def require_admin(session: UserSession = Depends(get_current_session)) -> User:
     """
     user = session.user
     if user.role != Role.ADMIN:
-        raise ForbiddenError("Admins only.")
+        raise ForbiddenError(say("auth.admins_only"))
     if not session.admin_verified:
         raise ForbiddenError(ADMIN_VERIFY_DETAIL)
     return user
@@ -321,7 +332,7 @@ def require_admin(session: UserSession = Depends(get_current_session)) -> User:
 def get_verified_user(settings: RequestSettings, user: User = Depends(get_current_user)) -> User:
     """The signed-in user, but only once their email is confirmed (when email is set up on the server)."""
     if needs_email_verification(settings, user):
-        raise ForbiddenError("Confirm your email first. We sent you a 6-digit code.")
+        raise ForbiddenError(say("auth.confirm_email_first"))
     return user
 
 

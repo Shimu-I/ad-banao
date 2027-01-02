@@ -432,6 +432,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/ads/{ad_id}/fix": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Fix Ad
+     * @description Repair what the checks find, in at most two rounds: prices, discount, brand, unsupported claims, colours, places.
+     *
+     *     A repaired ad is a new version, checked and not approved. Words that have to change are written by an AI when one
+     *     is set up, else from the product's details; the price always comes from the product.
+     */
+    post: operations["fix_ad"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/ads/{ad_id}/image": {
     parameters: {
       query?: never;
@@ -535,6 +558,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/ads/{ad_id}/versions/{version_no}/findings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add Ad Findings
+     * @description Add to the latest check what a browser read in the picture. The server compares it with the ad's words.
+     *
+     *     It is advice only: it changes neither the result of the check nor an approval.
+     */
+    post: operations["add_ad_findings"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/ads/{ad_id}/versions/{version_no}/image": {
     parameters: {
       query?: never;
@@ -555,6 +600,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/ads/{ad_id}/versions/{version_no}/opinion": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Ask Ad Opinion
+     * @description Have an AI look at the finished picture and add its opinion to the latest check: tone, focus, tidiness, buyers.
+     *
+     *     It is advice only. 503 when no AI can answer now; nothing changes then. A version is asked about once.
+     */
+    post: operations["ask_ad_opinion"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/ads/{ad_id}/versions/{version_no}/revert": {
     parameters: {
       query?: never;
@@ -569,6 +636,26 @@ export interface paths {
      * @description Go back to an earlier version by copying it into a new one, which has to be checked and approved again.
      */
     post: operations["revert_ad"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/ads/{ad_id}/words": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Ad Words
+     * @description Where the ad's picture has words, for a browser that reads them back (POST .../findings).
+     */
+    get: operations["get_ad_words"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1907,6 +1994,24 @@ export interface components {
       type_pair: string;
     };
     /**
+     * AdFix
+     * @description Which problems of an ad to repair.
+     */
+    AdFix: {
+      /** Rules */
+      rules?: string[] | null;
+    };
+    /**
+     * AdFixRead
+     * @description An ad after a repair. Without anything to repair it is the same version as before.
+     */
+    AdFixRead: {
+      ad: components["schemas"]["AdRead"];
+      /** Fixed */
+      fixed: components["schemas"]["FixedCheckRead"][];
+      verification: components["schemas"]["VerificationRead"];
+    };
+    /**
      * AdLayout
      * @description The user's own placement. Sent whole: what is left out goes back to the default.
      */
@@ -2110,6 +2215,16 @@ export interface components {
       size: string;
       /** Version No */
       version_no: number;
+    };
+    /**
+     * AdWordsRead
+     * @description Where to read the words back in the picture of the current version. What they should be is not said.
+     */
+    AdWordsRead: {
+      /** Version No */
+      version_no: number;
+      /** Words */
+      words: components["schemas"]["WordsPlace"][];
     };
     /**
      * AdminLoginRequest
@@ -2812,20 +2927,32 @@ export interface components {
      * @description One check result as the API returns it.
      */
     CheckRead: {
+      /** Blocking */
+      blocking: boolean;
+      /** Code */
+      code: string | null;
       /** Evidence */
       evidence: {
         [key: string]: unknown;
       } | null;
+      /** Fixable */
+      fixable: boolean;
       /** Message */
       message: string;
       /** Module */
       module: string;
       /** Result */
       result: string;
+      /** Rule */
+      rule: string;
       /** Severity */
       severity: string | null;
       /** Suggestion */
       suggestion: string | null;
+      /** Values */
+      values: {
+        [key: string]: unknown;
+      } | null;
     };
     /**
      * ContentAd
@@ -2974,6 +3101,7 @@ export interface components {
       message: string;
       /** Request Id */
       request_id: string;
+      words?: components["schemas"]["MessageWords"] | null;
     };
     /**
      * EventPage
@@ -3041,6 +3169,40 @@ export interface components {
        * @default 50
        */
       y: number;
+    };
+    /**
+     * FixedCheckRead
+     * @description A problem that was repaired.
+     */
+    FixedCheckRead: {
+      /** Blocking */
+      blocking: boolean;
+      /** Code */
+      code: string | null;
+      /** Evidence */
+      evidence: {
+        [key: string]: unknown;
+      } | null;
+      /** Fixable */
+      fixable: boolean;
+      /** Fixed By */
+      fixed_by: string;
+      /** Message */
+      message: string;
+      /** Module */
+      module: string;
+      /** Result */
+      result: string;
+      /** Rule */
+      rule: string;
+      /** Severity */
+      severity: string | null;
+      /** Suggestion */
+      suggestion: string | null;
+      /** Values */
+      values: {
+        [key: string]: unknown;
+      } | null;
     };
     /**
      * FontSpec
@@ -3118,6 +3280,7 @@ export interface components {
       found: string;
       /** Message */
       message: string;
+      words?: components["schemas"]["MessageWords"] | null;
     };
     /**
      * HourCount
@@ -3138,6 +3301,7 @@ export interface components {
       code: string;
       /** Message */
       message: string;
+      words?: components["schemas"]["MessageWords"] | null;
     };
     /**
      * JobAccepted
@@ -3163,13 +3327,14 @@ export interface components {
       message: string;
       /** Status */
       status: number;
+      words?: components["schemas"]["MessageWords"] | null;
     };
     /**
      * JobKind
      * @description What a job does.
      * @enum {string}
      */
-    JobKind: "ad.generate_copy" | "ad.ai_background" | "ad.render" | "ad.variants";
+    JobKind: "ad.generate_copy" | "ad.ai_background" | "ad.render" | "ad.variants" | "ad.opinion";
     /**
      * JobRead
      * @description A job as the person who asked for it sees it.
@@ -3270,6 +3435,19 @@ export interface components {
     MessageRead: {
       /** Detail */
       detail: string;
+      words?: components["schemas"]["MessageWords"] | null;
+    };
+    /**
+     * MessageWords
+     * @description Names a sentence, so that a page can say it in its own language; a code it does not know shows the sentence.
+     */
+    MessageWords: {
+      /** Code */
+      code: string;
+      /** Values */
+      values: {
+        [key: string]: unknown;
+      };
     };
     /**
      * NotificationList
@@ -3293,6 +3471,7 @@ export interface components {
     NotificationRead: {
       /** Body */
       body: string;
+      body_words: components["schemas"]["MessageWords"] | null;
       /**
        * Created At
        * Format: date-time
@@ -3306,6 +3485,7 @@ export interface components {
       read: boolean;
       /** Title */
       title: string;
+      title_words: components["schemas"]["MessageWords"] | null;
     };
     /**
      * NotificationSend
@@ -3388,6 +3568,14 @@ export interface components {
        * @constant
        */
       status: "code_sent";
+    };
+    /**
+     * PictureReading
+     * @description What a browser read in the picture of an ad. The server decides whether these are the ad's words.
+     */
+    PictureReading: {
+      /** Words */
+      words: components["schemas"]["ReadWords"][];
     };
     /**
      * PieceLayout
@@ -3563,6 +3751,16 @@ export interface components {
       unit?: string | null;
     };
     /**
+     * ReadWords
+     * @description What was read in one piece.
+     */
+    ReadWords: {
+      /** Piece */
+      piece: string;
+      /** Text */
+      text: string;
+    };
+    /**
      * Readiness
      * @description Whether a product has what an ad needs, and what is missing.
      */
@@ -3610,6 +3808,7 @@ export interface components {
       message: string;
       /** Severity */
       severity: string;
+      words?: components["schemas"]["MessageWords"] | null;
     };
     /**
      * ReadingLevel
@@ -4008,6 +4207,11 @@ export interface components {
       /** Ad Id */
       ad_id: number;
       /**
+       * Can Ask Ai
+       * @default false
+       */
+      can_ask_ai: boolean;
+      /**
        * Checked At
        * Format: date-time
        */
@@ -4018,8 +4222,28 @@ export interface components {
       current: boolean;
       /** Not Checked */
       not_checked: string[];
+      /** Not Checked Words */
+      not_checked_words?: components["schemas"]["MessageWords"][] | null;
       /** Result */
       result: string;
+    };
+    /**
+     * WordsPlace
+     * @description Where one piece of the ad has its words, in percent of the picture.
+     */
+    WordsPlace: {
+      /** Height */
+      height: number;
+      /** Languages */
+      languages: components["schemas"]["Language"][];
+      /** Left */
+      left: number;
+      /** Piece */
+      piece: string;
+      /** Top */
+      top: number;
+      /** Width */
+      width: number;
     };
   };
   responses: never;
@@ -5086,6 +5310,52 @@ export interface operations {
       };
     };
   };
+  fix_ad: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        ad_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["AdFix"] | null;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdFixRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   get_ad_image: {
     parameters: {
       query?: never;
@@ -5324,9 +5594,59 @@ export interface operations {
       };
     };
   };
-  get_ad_version_image: {
+  add_ad_findings: {
     parameters: {
       query?: never;
+      header?: never;
+      path: {
+        ad_id: number;
+        version_no: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PictureReading"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["VerificationRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  get_ad_version_image: {
+    parameters: {
+      query?: {
+        /** @description Always send the bytes, never a link to the bucket. */
+        direct?: boolean;
+      };
       header?: never;
       path: {
         ad_id: number;
@@ -5376,6 +5696,60 @@ export interface operations {
       };
     };
   };
+  ask_ad_opinion: {
+    parameters: {
+      query?: never;
+      header?: {
+        prefer?: string | null;
+      };
+      path: {
+        ad_id: number;
+        version_no: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["VerificationRead"];
+        };
+      };
+      /** @description Asked with `Prefer: respond-async`: queued; poll GET /jobs/{job_id}. */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JobAccepted"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   revert_ad: {
     parameters: {
       query?: never;
@@ -5397,6 +5771,48 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["AdRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  get_ad_words: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        ad_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdWordsRead"];
         };
       };
       /** @description The request is not valid; `error.details` names the problems. */

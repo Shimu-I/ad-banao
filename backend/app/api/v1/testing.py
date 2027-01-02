@@ -7,6 +7,7 @@ from fastapi import APIRouter
 
 from app.api.v1.deps import RequestSettings
 from app.core.errors import NotFoundError
+from app.domain.sentences import say
 from app.providers.mail import sink_messages
 
 router = APIRouter(prefix="/test", tags=["test"], include_in_schema=False)
@@ -17,5 +18,5 @@ def latest_mail(to: str, settings: RequestSettings) -> dict[str, str]:
     """Return the newest message the mail sink holds for an address (MAIL_SINK=file); 404 when there is none."""
     messages = sink_messages(settings, to)
     if not messages:
-        raise NotFoundError("No message for this address")
+        raise NotFoundError(say("missing.message"))
     return messages[-1]

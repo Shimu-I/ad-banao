@@ -10,6 +10,7 @@ from app.ai.playbook.loader import load_playbook
 from app.ai.playbook.model import Align
 from app.core.errors import NotFoundError
 from app.domain.catalog import AdSize
+from app.domain.sentences import say
 from app.rendering import layout
 from app.rendering.backgrounds import BACKGROUNDS, load_background
 from app.rendering.fonts import FONTS
@@ -111,7 +112,7 @@ def background_thumbnail(key: str) -> Picture:
         NotFoundError: The key is not on the list.
     """
     if key not in BACKGROUNDS:
-        raise NotFoundError("Background not found")
+        raise NotFoundError(say("missing.background"))
     with Image.open(io.BytesIO(load_background(key))) as picture:
         picture.thumbnail((THUMBNAIL_SIDE, THUMBNAIL_SIDE))
         out = io.BytesIO()

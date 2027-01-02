@@ -4,6 +4,164 @@ The team approved every row proposed until 2026-12-29 (P8-15, point 1). The 119 
 So are the nine rows for notifications and problem reports, approved later the same day. This file keeps the rest: new rows to approve (from P5-03), and approved
 rows that P5-18 and P8-16 finish. A row leaves this file when it is in the catalogue.
 
+## To approve: P6-01
+
+The tests are in backend/tests/unit/test_rule_engine.py and backend/tests/api/test_api_rule_catalogue.py, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-RULE-001 | Code and catalogue fit | P6 | compare them; leave out a row; add an unknown one | same rules; the check stops; a warning | P1 |
+| UT-RULE-002 | The catalogue decides | P6 | a rule that advises, one with a severity of its own, one that does not apply | its module, severity and blocking; own severity kept; no finding | P1 |
+| UT-RULE-003 | Outcome of a run | P6 | mixtures of blocking and advising findings; none | only blocking ones count; none is cannot_verify | P1 |
+| UT-RULE-004 | Code and values of a finding | P6 | each result of each rule | its message code and values | P1 |
+| API-VER-005 | Advice does not stop an approval | P6 | a problem of a rule that blocks, then only advises | approve 409, then 200 with the problem still shown | P1 |
+| API-VER-006 | Findings keep code and values | P6 | check; read again; a finding from before | the same both times; empty for the old one | P1 |
+| IT-DB-023 | Columns message_code, message_values | P6 | migration 0062 up, down, up | there, gone, there | P1 |
+
+## To approve: P6-12
+
+The tests are in backend/tests/unit/test_ai_critic.py, backend/tests/api/test_api_opinion.py and web/src/features/ads/opinion.test.tsx, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-CRIT-001 | Questions from the brief | P6 | an ad with a brief; without one; a brand with a tone; a phone number in the wishes | four questions; only what is known; the number is hidden; the brief is data | P1 |
+| UT-CRIT-002 | The answer | P6 | full; a score missing, 0, 6 or empty; long, rude or broken notes | scores; one more try, then no answer; notes cut, cleaned or left out | P1 |
+| UT-CRIT-003 | No free calls | P6 | a service at its limit; the reserve reached; no key | the next service; no call; not set up | P1 |
+| UT-CRIT-004 | Advice | P6 | each question with 1, 2, 3 and 5 | 1 and 2 advice, else passed; never blocks | P1 |
+| API-VER-012 | An opinion on the checked version | P6 | low and high scores on right and wrong ads; ask twice; check again; read the words; edit | the outcome and the approval stay; one call; kept; dropped by the edit | P1 |
+| API-VER-013 | No opinion | P6 | no AI, limit used up, unusable answer; not checked, older version, changed meanwhile, other workspace | 503, 409, 404; nothing saved | P1 |
+| API-VER-014 | As a job, for a brief, and offered | P6 | `Prefer: respond-async`; an ad from a brief; with and without a key | job ends with the ad; its buyers are in the question; `can_ask_ai` | P1 |
+| IT-DB-030 | Rule `ai_opinion` | P6 | migration 0070 up, down, up; an unknown part | there, gone, there; refused | P1 |
+| UT-WEB-070 | The opinion button | P6 | press; no AI; limit used up, then again; Bangla | advice shown and Approve open; not offered; can be tried again; the Bangla note | P1 |
+
+## To approve: P6-11
+
+The tests are in backend/tests/unit/test_shapes.py, backend/tests/unit/test_plain_paintings.py and backend/tests/integration/test_library_look_again.py, which are in the baseline until the
+rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-SHP-001 | Who gets which shapes | P6 | every look and occasion; brand colours; a planned ad | shapes, or plainly none; the occasion decides; names and seed are stored | P1 |
+| UT-SHP-002 | Golden pictures | P6 | every shape in every size | as approved | P1 |
+| UT-SHP-003 | Places | P6 | every arrangement and size; moved pieces and an added text; no room; other seeds | never in a slot in use or under words; left out; same picture for the same seed; no moon in the lower half | P1 |
+| UT-SHP-004 | Smooth edges | P6 | every shape in every size | tones in between at the edges | P2 |
+| UT-SHP-005 | Older ads | P6 | a scene without shapes; damaged or unknown ones | drawn as before; the design is not known | P1 |
+| UT-SHP-006 | Over every background | P6 | a library picture, a painting, a drawing | the same shapes in the same places | P1 |
+| UT-BG-007 | The painter is asked for no object | P6 | prompts of the library, the moods, the rules and the planner | none names an object; one that does is replaced | P1 |
+| UT-BG-008 | Objects in a painting | P6 | writing, objects, people, flags, none; a vague or incomplete answer | refused, each in the same single call; used; no answer | P1 |
+| UT-BG-009 | The prompt of the create page | P6 | every mood | its light and the rules; no object and no product | P1 |
+| IT-LIB-009 | Older library pictures | P6 | clear, with objects, nobody can look, no budget | used again; taken out; they wait | P1 |
+| IT-DB-029 | Column look_version | P6 | migration 0069 up, down, up with a picture | 1, gone, 1 | P1 |
+
+## To approve: P6-10
+
+The tests are in backend/tests/unit/test_evaluate.py, which is in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-EVAL-007 | Errors put into ads | P6 | each of the ten kinds, in English and Bangla; the ads as they were made; a kind that no rule finds | the right rule finds it and stops the approval; kinds with a repair can be approved after it; the made ads pass; exit 1 | P1 |
+| UT-EVAL-008 | Blocking and repair rates | P6 | ads with and without problems; no problem at all; a repair after the price changed | the shares; unknown; words from the facts of that moment | P1 |
+| UT-EVAL-009 | Earlier plans and sheets for raters | P6 | plans of a run again, two briefs at a time; a file without plans; 5 raters; a second set | same plans, no AI; exit 2 and no report; numbered pictures, no maker on the sheets, a key apart; only old sheets replaced | P1 |
+
+## To approve: P6-09
+
+The tests are in backend/tests/unit/test_sentences.py, backend/tests/api/test_api_words.py, backend/tests/integration/test_notification_words.py and five new files of the web app
+(`serverWords.test.ts` three times, CheckRow.test.tsx, bellWords.test.tsx), which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-MSG-001 | A sentence knows its code | P6 | make, copy, raise and nest sentences; a wrong code or value | the English text, code and values as JSON; an error | P1 |
+| UT-MSG-002 | The list is complete | P6 | compare the catalogue with its uses, the rules and messages.json | the same codes and values | P1 |
+| API-MSG-001 | Answers carry the words | P6 | refusals, form problems, a nested one, issues, a photo remark, a check, notifications, a forgotten password | code and values beside each message; none for what a person wrote | P1 |
+| IT-DB-028 | Words of notifications | P6 | migration 0068 up, down, up with an old notification | empty, gone without losing the text, there | P1 |
+| UT-WEB-068 | Every code has its texts | P6 | compare messages.json with the English and Bangla texts | none missing, the same values | P1 |
+| UT-WEB-069 | The page says them in Bangla | P6 | refusals, a form, the editor, a check, the bell; an unknown code, an older answer | Bangla; the server's sentence | P1 |
+
+## To approve: P6-08
+
+The tests are in backend/tests/unit/test_product_pixels.py and backend/tests/api/test_api_product_pixels.py, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-INT-001 | Every drawn ad shows the photo | P6 | all sizes and arrangements; small, sharp, turned photos; cutouts; moved and zoomed | no square differs; enough of the product is free to compare | P0 |
+| UT-INT-002 | A changed product is found | P6 | a spot on it; darker, pale, mirrored, empty; a cutout of another product | squares differ | P0 |
+| UT-INT-003 | What is no change | P6 | words on the product; a hidden or broken photo; a damaged picture | squares left out; nothing to compare; picture missing | P1 |
+| UT-INT-004 | What the rule says | P6 | each kind of result | verified, issue or cannot verify, blocking, with advice | P0 |
+| API-INT-001 | The saved picture decides | P6 | the picture in storage is changed, gone, or from an older renderer; a repair; the migration down and up | the approval is taken back and refused; cannot verify for the old one | P0 |
+| UT-WEB-067 | A tap while a page change is animated | P6 | on the root element during the animation; without one; on nothing | the animation ends and the button is pressed once; other taps are left alone | P1 |
+| E2E-UI-TAP | The same in a browser, desktop and phone | P6 | hold the animation still, tap "Skip" of the guide | the guide closes | P1 |
+
+## To approve: P6-07
+
+The web tests are in web/src/features/ads/scorecard.test.tsx, which is in the baseline until the rows are approved; API-FIX-003 is in test_api_repair.py. E2E-AD-008 was there already.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-WEB-065 | The scorecard | P6 | problems that block, advice, passed, an unknown result; only advice | grouped, the worst first; each with its colour and word; never passed; approving possible and said so | P1 |
+| UT-WEB-066 | Fix on the scorecard | P6 | fix one, all, one that cannot be repaired; a part; a refusal; an approved ad; while it works | the new version and its check; what is left is said; the reason; a new approval is announced; buttons closed | P1 |
+| API-FIX-003 | What a result says about itself | P6 | a problem that blocks, advice, a passed check, another product photo | `blocking` and `fixable` are right for each | P1 |
+
+## To approve: P6-05
+
+The tests are in backend/tests/unit/test_read_back.py, backend/tests/api/test_api_read_back.py, web/src/features/ads/readPicture.test.ts, web/src/features/ads/readBack.test.tsx and
+tests/e2e/test_read_back.py, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-OCR-001 | Likeness of two texts | P6 | real readings of clear ads; other case, spaces and digits; the sign of the taka; other words | at least 0.85; 1; 1; less than 0.85 | P1 |
+| UT-OCR-002 | The rule for words read back | P6 | all read; one wrong; one left out; nothing | verified; advice naming the piece; the same; cannot_verify; the outcome of the ad never changes | P1 |
+| UT-OCR-003 | Where and in which language to read | P6 | price with an old price; a button; English, Bangla, mixed words | only the amount; without the edge; the languages of its letters | P1 |
+| API-VER-010 | The server judges a reading | P6 | send a right, a wrong, a second reading; check again; edit | added, advice, replaced, kept, gone; an approval and a wrong price stay as they are | P1 |
+| API-VER-011 | Refused readings | P6 | not checked; old version; unknown or double piece; a verdict in the body; other workspace | 409; 409; 422; 422; 404 | P1 |
+| IT-DB-027 | The rule words_read_back | P6 | migration 0066 up, down, up | there, gone, there | P1 |
+| UT-WEB-063 | Preparing and reading a picture | P6 | light and dark ground, faint words; two languages; a reader that fails or never answers | black on white, blank; each language loaded once; memory given back and an error | P1 |
+| UT-WEB-064 | The button on the ad's page | P6 | press; advice; failure; a browser that cannot | the new result; approving still possible; a message and another try; no button | P1 |
+| E2E-AD-011 | Words are read back by the real reader | P6 | an English and a Bangla ad, on a computer and a phone | verified, then approved, and still there after opening the page again | P1 |
+
+## To approve: P6-04
+
+The tests are in backend/tests/unit/test_repair.py and backend/tests/api/test_api_repair.py, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-FIX-001 | Facts are repaired from the details | P6 | old price, unit, brand, contact, logo; wrong discount in both languages | the values of today; the real discount, other words unchanged | P1 |
+| UT-FIX-002 | Unsupported words | P6 | a claim in the headline and in an added text; with and without AI; AI words that claim too | new words, named writer; the added text hidden; not used | P1 |
+| UT-FIX-003 | Colours, sizes and places | P6 | words in the ground's colour, tiny, on the product, over the edge; an ad from a suggestion | readable, usual size, beside it, inside | P1 |
+| UT-FIX-004 | When a fix is kept | P6 | one that does not help; one that needs five rounds; a second repair | not kept; stops after two; changes nothing | P1 |
+| UT-FIX-005 | New photo and new drawing | P6 | the product has another photo or cutout; the saved picture is gone or shows another product; the new drawing is wrong too | the photo of today, nothing else changed; drawn again from the same scene; not kept | P1 |
+| API-FIX-001 | Repair makes a version | P6 | repair an ad with two problems; again; only one rule; unknown rule | checked, unapproved version, `fixed_by` in the older check; none; only that one; 422 | P1 |
+| API-FIX-002 | Repair of an ad that is not yours or changes meanwhile | P6 | other workspace; an edit during the repair | 404; 409 and the edit stays | P1 |
+| API-FIX-004 | Repair of the photo and of a damaged picture | P6 | a new product photo; the stored picture damaged or deleted | a checked, unapproved version with the seller's file byte for byte; the same picture, whole again | P1 |
+| IT-DB-026 | Column fixed_by | P6 | migration 0065 up, down, up | there, gone, there | P1 |
+
+## To approve: P6-03
+
+The tests are in backend/tests/unit/test_fact_rules.py and backend/tests/api/test_api_fact_rules.py, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-FACT-001 | Discount in the words | P6 | prices 1500 and 1000; 33, 34, 35% off in both languages; added and hidden words; the brief's own offer | fits within one point; else blocks and names the real one | P1 |
+| UT-FACT-002 | Last day of the offer | P6 | yesterday, today, later, none | blocks; fine; fine; not checked | P1 |
+| UT-FACT-003 | Logo of the ad | P6 | the brand's, missing, old, lost, damaged, hidden, none | fine; advice with its code; not checked | P1 |
+| UT-GRD-017 | Claims in Bangla, and treats to eat | P6 | "সেরা", with and without support; "sweet treat", "treats acne" | found unless entered; no claim; a claim | P1 |
+| API-VER-008 | Offer over, discount wrong | P6 | check after the last day; words with a wrong discount | 409 with the rule's code | P1 |
+| API-VER-009 | New, lost and changed logo | P6 | upload a logo after the ad; save again; take it from storage | advice; fine; advice | P1 |
+| IT-DB-025 | Rows of the three rules | P6 | migration 0064 up, down, up | there, gone, there | P1 |
+
+## To approve: P6-02
+
+The tests are in backend/tests/unit/test_readability_rules.py and test_readability_of_designs.py, and in
+backend/tests/api/test_api_readability.py (it also has API-APPR-004); all three are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-READ-001 | Contrast rule | P6 | values around 4.5 and 3 for thin and bold pieces | WCAG 2.2 limits | P1 |
+| UT-READ-002 | Size, busy ground, product, safe zone, share | P6 | values around each limit, per format | advice only past the limit | P1 |
+| UT-READ-003 | Measuring a drawn ad | P6 | same colour as the ground; stripes; hidden and added words; cutout | found; uneven; left out or measured; its visible part | P1 |
+| UT-READ-004 | Our own arrangements are readable | P6 | every arrangement and format, English and Bangla | no problem but the share of words | P1 |
+| API-VER-007 | An ad that cannot be drawn | P6 | check it | cannot_verify, no approval | P1 |
+| IT-DB-024 | Rows of the six rules | P6 | migration 0063 up, down, up | there, gone with their findings, there | P1 |
+
 ## To approve: P5-03
 
 The tests exist and carry UT-RND-005, UT-RND-001 or API-HEALTH-001 until the rows are approved.

@@ -23,6 +23,7 @@ from app.domain.catalog import BackgroundSource
 from app.domain.events import AdEventKind, AdMoment, DomainEvent, Subject, SubjectType
 from app.domain.jobs import JobKind, SystemJobKind
 from app.domain.quotas import QuotaKind
+from app.domain.sentences import say
 from app.jobs.queue import ClaimedJob
 from app.jobs.worker import Handler, Sessions
 from app.rendering.scene import RENDERER_VERSION
@@ -50,7 +51,7 @@ KEPT_FOR = timedelta(days=1)
 DELETED_AFTER = KEPT_FOR + timedelta(hours=1)
 """When they are deleted: a little later, so a pick in the last second does not meet the clean-up."""
 
-GONE = "These suggestions are gone. They are kept for a day; ask for new ones."
+GONE = say("variants.gone")
 
 logger = logging.getLogger(__name__)
 
@@ -152,7 +153,7 @@ class VariantService:
                     for number in range(len(design.spec.variants))
                 ]
             except SceneError as exc:
-                raise ValidationFailedError(str(exc)) from exc
+                raise ValidationFailedError(exc.message) from exc
 
     def _save(
         self, user_id: int, design: StoredDesign, drawings: list[Drawing], backdrops: tuple[Backdrop, ...]

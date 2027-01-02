@@ -14,6 +14,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.errors import error_body
 from app.core.request_context import REQUEST_ID_HEADER, clean_request_id, request_id_var
+from app.domain.sentences import say
 
 access_log = logging.getLogger("app.access")
 
@@ -122,7 +123,7 @@ class BodySizeLimitMiddleware:
         await self.app(scope, counting_receive, send)
 
     def _detail(self) -> str:
-        return f"The request is larger than {self.max_bytes // (1024 * 1024)} MB."
+        return say("form.request_too_large", most=self.max_bytes // (1024 * 1024))
 
     async def _refuse(self, scope: Scope, send: Send) -> None:
         request_id = scope.get("state", {}).get("request_id", "-")
@@ -284,7 +285,7 @@ class CsrfMiddleware:
         return "; ".join(parts)
 
     async def _refuse(self, scope: Scope, send: Send, code: str, has_token: bool) -> None:
-        message = "The request did not come from this site's own page. Reload the page and try again."
+        message = say("form.not_our_page")
         request_id = scope.get("state", {}).get("request_id", "-")
         body = json.dumps(error_body(request_id, code, message)).encode()
         out = [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]

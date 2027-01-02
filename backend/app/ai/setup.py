@@ -6,6 +6,9 @@ from app.domain.catalog import CopySource
 from app.providers.llm import providers_from_settings
 from app.providers.vision import photo_checkers
 
+KEPT_FROM_OPINIONS = 20
+"""Calls of each service that opinions on ads leave every day, above all for the check of uploaded photos."""
+
 
 def daily_budgets(ai: AiSettings) -> dict[str, int]:
     """The most calls a day to each provider, by its name."""
@@ -25,9 +28,16 @@ def router_from_settings(settings: Settings | AiSettings, calls: CallCounts | No
         calls: Where calls are counted; without it, in memory.
     """
     ai = settings.ai if isinstance(settings, Settings) else settings
-    writers = providers_from_settings(ai)
+    writers, lookers = providers_from_settings(ai), photo_checkers(ai)
     return AiRouter(
-        {AiTask.COPY: writers, AiTask.BRIEF: writers, AiTask.PLAN: writers, AiTask.VISION: photo_checkers(ai)},
+        {
+            AiTask.COPY: writers,
+            AiTask.BRIEF: writers,
+            AiTask.PLAN: writers,
+            AiTask.VISION: lookers,
+            AiTask.CRITIQUE: lookers,
+        },
         daily_budgets(ai),
         calls=calls,
+        reserves={AiTask.CRITIQUE: KEPT_FROM_OPINIONS},
     )

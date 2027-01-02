@@ -376,7 +376,7 @@ def test_a_clean_ad_is_verified_and_an_edit_makes_the_report_old(people):
     report = r.json()
     assert report["result"] == "verified"
     assert report["current"] is True
-    assert {c["module"] for c in report["checks"]} == {"price", "claims", "brand", "integrity"}
+    assert {c["module"] for c in report["checks"]} == {"price", "claims", "brand", "integrity", "quality"}
     assert report["not_checked"]  # we say what is not checked
     assert rina.get(f"/api/v1/ads/{ad['id']}").json()["status"] == "verified"
     # editing the words means the old check no longer covers this ad
@@ -434,7 +434,7 @@ def test_an_ai_background_is_painted_used_and_private(people, monkeypatch):
     assert made["background"].startswith("ai:backgrounds/")
     assert made["status"] == "draft"
     assert "no text" in prompts[0]
-    assert "Mustard Oil" in prompts[0]
+    assert "Mustard Oil" not in prompts[0]  # a product name can lead the AI to paint an object
     assert _size(rina, made)[0] == (1200, 630)
     assert rina.get(f"/api/v1/ads/{ad['id']}/background").status_code == 200
     assert karim.get(f"/api/v1/ads/{ad['id']}/background").status_code == 404

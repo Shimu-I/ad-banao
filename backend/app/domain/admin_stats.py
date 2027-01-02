@@ -4,11 +4,13 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
+from app.domain.sentences import SaidError, say
+
 PRESETS = ("today", "7d", "30d", "custom")
 MAX_RANGE_DAYS = 366
 
 
-class RangeError(ValueError):
+class RangeError(SaidError, ValueError):
     """The chosen date range is not valid (end before start, or too long)."""
 
     pass
@@ -62,13 +64,13 @@ def resolve_range(preset: str, today: date, start: date | None = None, end: date
         return today - timedelta(days=29), today
     if preset == "custom":
         if start is None or end is None:
-            raise RangeError("Pick a start and an end date.")
+            raise RangeError(say("admin.pick_dates"))
         if start > end:
-            raise RangeError("The start date must not be after the end date.")
+            raise RangeError(say("admin.dates_mixed_up"))
         if (end - start).days + 1 > MAX_RANGE_DAYS:
-            raise RangeError(f"Pick at most {MAX_RANGE_DAYS} days.")
+            raise RangeError(say("admin.too_many_days", most=MAX_RANGE_DAYS))
         return start, end
-    raise RangeError("Unknown period.")
+    raise RangeError(say("admin.unknown_period"))
 
 
 def previous_range(start: date, end: date) -> tuple[date, date]:

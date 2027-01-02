@@ -29,6 +29,7 @@ class AiTask(StrEnum):
     BRIEF = "brief"
     PLAN = "plan"
     VISION = "vision"
+    CRITIQUE = "critique"
 
 
 @dataclass(frozen=True)
@@ -118,6 +119,7 @@ class AiRouter:
         budgets: The most calls a day for each provider name, over all tasks; a name that is missing has no limit.
         now: The clock, for tests.
         calls: Where calls are counted; without it, in the memory of this router.
+        reserves: How many calls of every budget a task leaves for the other tasks.
     """
 
     def __init__(
@@ -126,9 +128,11 @@ class AiRouter:
         budgets: Mapping[str, int],
         now: Callable[[], datetime] = _utc_now,
         calls: CallCounts | None = None,
+        reserves: Mapping[AiTask, int] | None = None,
     ) -> None:
         """Start with nothing used and every provider in good health."""
         self._chains, self._budgets, self._now = chains, budgets, now
+        self._reserves = reserves or {}
         self._calls = calls if calls is not None else CallsInMemory()
         self._lock = Lock()
         self._state = _Today(now().date())
@@ -184,13 +188,13 @@ class AiRouter:
             ProviderError: It is passed over today, it did not answer, or its repaired reply does not fit either.
         """
         self._check_health(task, provider.name)
-        self._count_call(provider.name)
+        self._count_call(task, provider.name)
         try:
             raw = _send(provider, payload)
             try:
                 value = _read(raw, schema, check)
             except ProviderError as problem:
-                self._count_call(provider.name)
+                self._count_call(task, provider.name)
                 raw = _send(provider, AiRequest(_repair_prompt(payload.prompt, problem), payload.image))
                 value = _read(raw, schema, check)
         except ProviderError as exc:
@@ -211,9 +215,11 @@ class AiRouter:
             if self._today().failures.get((task, name), 0) >= FAILURES_BEFORE_SKIP:
                 raise ProviderError("not tried again today after a used-up quota or repeated failures")
 
-    def _count_call(self, name: str) -> None:
+    def _count_call(self, task: AiTask, name: str) -> None:
         """Count a call before it is made, so parallel calls cannot pass the budget together."""
         budget = self._budgets.get(name)
+        if budget is not None:
+            budget = max(0, budget - self._reserves.get(task, 0))
         if not self._calls.take(name, self._now().date(), budget):
             raise QuotaReachedError(f"today's limit of {budget} calls is used up")
 

@@ -33,6 +33,7 @@ from app.domain.images import ImageRejected, inspect_image
 from app.domain.naming import numbered_name
 from app.domain.normalize import price_pair_problem
 from app.domain.security import DUMMY_HASH, verify_password
+from app.domain.sentences import say
 from app.rendering.cutout import is_cutout_of
 from app.repositories import (
     AccountDataRepository,
@@ -212,7 +213,7 @@ MAX_ENTRY_BYTES = 15 * 1024 * 1024
 MAX_TOTAL_BYTES = 150 * 1024 * 1024
 MAX_JSON_BYTES = 5 * 1024 * 1024
 MAX_AMOUNT = Decimal("1e10")
-NAME_TAKEN_MEANWHILE = "Your brands were changed while the backup was being added. Nothing was added; try again."
+NAME_TAKEN_MEANWHILE = say("backup.changed_meanwhile")
 
 
 def _text(value: object, limit: int) -> str | None:
@@ -291,29 +292,29 @@ class _FreeNames:
 def _read_zip(raw: bytes) -> tuple[dict[str, Any], dict[str, bytes]]:
     """Open the ZIP safely: size limits first, then only the JSON and the picture files that are named right."""
     if len(raw) > MAX_ZIP_BYTES:
-        raise BadRequestError("That file is too large to be a backup.")
+        raise BadRequestError(say("backup.file_too_large"))
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw))
     except zipfile.BadZipFile:
-        raise BadRequestError("That is not a ZIP file.") from None
+        raise BadRequestError(say("backup.not_a_zip")) from None
     with zf:
         infos = zf.infolist()
         if len(infos) > MAX_ENTRIES or sum(i.file_size for i in infos) > MAX_TOTAL_BYTES:
-            raise BadRequestError("That backup is too large.")
+            raise BadRequestError(say("backup.too_large"))
         if any(i.file_size > MAX_ENTRY_BYTES for i in infos):
-            raise BadRequestError("That backup holds a file that is too large.")
+            raise BadRequestError(say("backup.entry_too_large"))
         try:
             meta = next(i for i in infos if i.filename == JSON_NAME)
         except StopIteration:
-            raise BadRequestError("That ZIP is not an AdBanao backup.") from None
+            raise BadRequestError(say("backup.not_ours")) from None
         if meta.file_size > MAX_JSON_BYTES:
-            raise BadRequestError("That backup is not readable.")
+            raise BadRequestError(say("backup.not_readable"))
         try:
             doc = json.loads(zf.read(meta))
         except (ValueError, zipfile.BadZipFile, RuntimeError):
-            raise BadRequestError("That backup is not readable.") from None
+            raise BadRequestError(say("backup.not_readable")) from None
         if not isinstance(doc, dict) or doc.get("format") != FORMAT or doc.get("version") != VERSION:
-            raise BadRequestError("That ZIP is not an AdBanao backup.")
+            raise BadRequestError(say("backup.not_ours"))
         files: dict[str, bytes] = {}
         for info in infos:
             name = info.filename
@@ -610,13 +611,13 @@ class AccountDataService:
         with self._units() as uow:
             user = _account(uow, user_id)
             if not verify_password(password, user.password_hash or DUMMY_HASH):
-                raise BadRequestError("That password is not right.")
+                raise BadRequestError(say("account.wrong_password"))
             if user.role == Role.ADMIN and UserRepository(uow.session).count_active_admins() <= 1:
-                raise ConflictError("You are the only admin. Make someone else an admin before deleting this account.")
+                raise ConflictError(say("account.only_admin"))
             workspaces = WorkspaceRepository(uow.session)
             owned_ids = workspaces.owned_ids(user_id)
             if workspaces.any_shared(owned_ids):
-                raise ConflictError("Other people work in your workspace. Remove them before deleting this account.")
+                raise ConflictError(say("account.shared_workspace"))
             accounts = AccountDataRepository(uow.session)
             keys = set(file_keys(accounts.owned_by(user, owned_ids)))
             keys.update(FileRepository(uow.session).keys_of(user_id, owned_ids))  # also what no ad shows any more
@@ -636,5 +637,5 @@ class AccountDataService:
 def _account(uow: UnitOfWork, user_id: int) -> User:
     user = UserRepository(uow.session).get(user_id)
     if user is None:
-        raise NotFoundError("User not found")
+        raise NotFoundError(say("missing.user"))
     return user

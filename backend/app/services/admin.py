@@ -17,6 +17,7 @@ from app.domain.csv_export import to_csv
 from app.domain.events import DomainEvent
 from app.domain.pagination import cut_page
 from app.domain.roles import AccountChange, is_demo_email, role_change_problem, status_change_problem
+from app.domain.sentences import say
 from app.repositories import (
     ActivityRepository,
     AdminStatsRepository,
@@ -84,7 +85,7 @@ class AdminService:
     def list_users(self, query: UserPageQuery) -> UserPage:
         """One page of users, filtered by search text, role, status and language."""
         if query.sort not in SORT_COLUMNS:
-            raise ValidationFailedError("Unknown sort column.")
+            raise ValidationFailedError(say("admin.unknown_sort"))
         wanted = _user_filter(query)
         with self._units() as uow:
             users = AdminUserRepository(uow.session)
@@ -168,7 +169,7 @@ class AdminService:
         with self._units() as uow:
             target = _get_user(uow, user_id)
             if command.role is None and command.is_active is None:
-                raise ValidationFailedError("Nothing to change.")
+                raise ValidationFailedError(say("admin.nothing_to_change"))
             _check_change(uow, admin_id, target, command)
             if command.role is not None and command.role != target.role:
                 _change_role(uow, admin_id, target, command.role)
@@ -224,15 +225,15 @@ class AdminService:
         with self._units() as uow:
             report = ReportRepository(uow.session).get(report_id)
             if report is None:
-                raise NotFoundError("Report not found.")
+                raise NotFoundError(say("missing.report"))
             reply = command.reply.strip()
             report.status = "resolved"
             report.reply = reply or None
             report.resolved_at = datetime.now(UTC)
             writer = UserRepository(uow.session).get(report.user_id) if report.user_id is not None else None
             if writer is not None:
-                answer = reply or "Thank you. We have looked into it."
-                notes.notify(uow.session, [writer.id], "We looked at your problem report", answer)
+                answer = reply or say("notice.report_thanks")
+                notes.notify(uow.session, [writer.id], say("notice.report_looked_at"), answer)
             detail = f"report {report.id}"
             uow.record(DomainEvent(events.ADMIN_RESOLVED_REPORT, report.user_id, detail, actor_id=admin_id))
             uow.commit()
@@ -243,7 +244,7 @@ class AdminService:
     def list_activity(self, query: ActivityPageQuery) -> EventPage:
         """One page of the activity log, newest first."""
         if query.event_type and query.event_type not in events.ALL_EVENTS:
-            raise ValidationFailedError("Unknown event type.")
+            raise ValidationFailedError(say("admin.unknown_event"))
         wanted = _event_filter(query)
         with self._units() as uow:
             activity = ActivityRepository(uow.session)
@@ -301,14 +302,14 @@ class AdminService:
 def _get_user(uow: UnitOfWork, user_id: int) -> User:
     user = UserRepository(uow.session).get(user_id)
     if user is None:
-        raise NotFoundError("User not found")
+        raise NotFoundError(say("missing.user"))
     return user
 
 
 def _find_user(uow: UnitOfWork, user_id: int) -> AccountRow:
     row = AdminUserRepository(uow.session).find(user_id)
     if row is None:
-        raise NotFoundError("User not found")
+        raise NotFoundError(say("missing.user"))
     return row
 
 

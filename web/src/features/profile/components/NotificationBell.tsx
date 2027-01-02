@@ -6,6 +6,7 @@ import type { components } from "@/shared/api/schema";
 import i18n, { type Lang } from "@/shared/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Button, Dialog } from "@/shared/ui";
+import { serverText } from "@/shared/i18n/serverWords";
 
 type Notes = components["schemas"]["NotificationList"];
 type Note = Notes["items"][number];
@@ -175,9 +176,11 @@ export function NotificationBell({ lang = "en", poll = 60_000 }: NotificationBel
                 >
                   <KindIcon kind={note.kind} />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <b className="wrap-anywhere">{note.title}</b>
+                    <b className="wrap-anywhere">{serverText(note.title, note.title_words)}</b>
                     {note.body ? (
-                      <span className="line-clamp-2 text-caption wrap-anywhere text-fg-soft">{note.body}</span>
+                      <span className="line-clamp-2 text-caption wrap-anywhere text-fg-soft">
+                        {serverText(note.body, note.body_words)}
+                      </span>
                     ) : null}
                     <small className="text-caption text-fg-soft">{t(...ago(note.created_at))}</small>
                   </span>
@@ -195,7 +198,7 @@ export function NotificationBell({ lang = "en", poll = 60_000 }: NotificationBel
         onClose={() => {
           setShown(null);
         }}
-        title={<span className="wrap-anywhere">{shown?.title}</span>}
+        title={<span className="wrap-anywhere">{shown ? serverText(shown.title, shown.title_words) : null}</span>}
         description={shown ? t(...ago(shown.created_at)) : undefined}
         data-testid="note-full"
         footer={
@@ -209,7 +212,9 @@ export function NotificationBell({ lang = "en", poll = 60_000 }: NotificationBel
           </Button>
         }
       >
-        {shown?.body ? <p className="whitespace-pre-wrap wrap-anywhere">{shown.body}</p> : null}
+        {shown?.body ? (
+          <p className="whitespace-pre-wrap wrap-anywhere">{serverText(shown.body, shown.body_words)}</p>
+        ) : null}
       </Dialog>
     </div>
   );

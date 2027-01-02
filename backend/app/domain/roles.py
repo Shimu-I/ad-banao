@@ -3,6 +3,7 @@
 from typing import TypedDict, Unpack
 
 from app.domain.catalog import Role
+from app.domain.sentences import Said, say
 
 # Sign-up and sign-in only honor the ADMIN_EMAILS list in these environments.
 # In production an admin is made on purpose with the command line (see docs/07-operations.md, Admin console).
@@ -41,15 +42,15 @@ def bootstrap_secret_word(email: str, raw_list: str, app_env: str) -> str | None
     return _entries(raw_list).get(email.strip().lower())
 
 
-def secret_word_problem(word: str, password: str = "") -> str | None:
+def secret_word_problem(word: str, password: str = "") -> Said | None:
     """Reason a secret word is not acceptable, or None."""
     word = word.strip()
     if len(word) < SECRET_MIN:
-        return f"The secret word must be at least {SECRET_MIN} characters."
+        return say("admin.secret_short", least=SECRET_MIN)
     if len(word) > SECRET_MAX:
-        return f"The secret word must be at most {SECRET_MAX} characters."
+        return say("admin.secret_long", most=SECRET_MAX)
     if password and word == password:
-        return "The secret word must be different from the password."
+        return say("admin.secret_is_password")
     return None
 
 
@@ -74,26 +75,26 @@ class AccountChange(TypedDict):
     target_active: bool
 
 
-def role_change_problem(*, new_role: str, active_admins: int, **change: Unpack[AccountChange]) -> str | None:
+def role_change_problem(*, new_role: str, active_admins: int, **change: Unpack[AccountChange]) -> Said | None:
     """Reason an admin may not change this role, or None when it is allowed."""
     if new_role not in Role:
-        return "Unknown role."
+        return say("admin.unknown_role")
     if new_role == change["target_role"]:
         return None
     if change["actor_id"] == change["target_id"]:
-        return "You cannot change your own role. Ask another admin."
+        return say("admin.own_role")
     if change["target_role"] == Role.ADMIN and change["target_active"] and active_admins <= 1:
-        return "This is the last active admin. Make another admin first."
+        return say("admin.last_admin")
     return None
 
 
-def status_change_problem(*, new_active: bool, active_admins: int, **change: Unpack[AccountChange]) -> str | None:
+def status_change_problem(*, new_active: bool, active_admins: int, **change: Unpack[AccountChange]) -> Said | None:
     """Reason an admin may not suspend or reactivate this account, or None."""
     if new_active == change["target_active"]:
         return None
     if not new_active:
         if change["actor_id"] == change["target_id"]:
-            return "You cannot suspend your own account."
+            return say("admin.own_account")
         if change["target_role"] == Role.ADMIN and active_admins <= 1:
-            return "This is the last active admin. Make another admin first."
+            return say("admin.last_admin")
     return None

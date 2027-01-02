@@ -9,6 +9,8 @@ from base64 import urlsafe_b64decode, urlsafe_b64encode
 from collections.abc import Callable, Sequence
 from typing import TypeVar
 
+from app.domain.sentences import say
+
 T = TypeVar("T")
 
 _ID = re.compile(r"[1-9][0-9]{0,9}", re.ASCII)
@@ -27,7 +29,7 @@ def decode_cursor(cursor: str) -> int:
     Raises:
         ValueError: when the API did not make this cursor.
     """
-    problem = "This is not a cursor from this list."
+    problem = say("form.wrong_cursor")
     if len(cursor) > MAX_CURSOR:
         raise ValueError(problem)
     try:

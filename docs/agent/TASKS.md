@@ -127,18 +127,18 @@ new numbers: end of P5.md.
 | P5-17 | done | - | Keep a hidden added text after a reload (approved by the user, 2026-12-29) | hide a text, save, reload, show it: the words are there |
 | P5-18 | done | - | Product photos: refuse under 320 px, warn below 600 px, and say what to do, in English and Bangla (UT-IMG-006, approved 2026-12-29) | UT-IMG-006 as approved |
 | P5-19 | done | - | Page policy without inline styles (approved by the user, 2026-12-29) | no `'unsafe-inline'`; no page breaks; the two `zap:10055` rows are gone |
-| P6-01 | todo | P3-08 | Rule engine: pluggable checks, catalogue, severities, blocking | engine tests |
-| P6-02 | todo | P5-05,P5-11,P6-01 | Readability checks: contrast, size, busy bg, overlap, safe zones, density | rule tests |
-| P6-03 | todo | P5-07,P5-12,P6-01 | Fact checks: offer maths, claims vs product_claims, price consistency | rule tests |
-| P6-04 | todo | P5-10,P6-02,P6-03 | Auto-fix engine (max 2 rounds) | fix tests |
-| P6-05 | todo | P4-07,P5-03,P6-01 | Tier 2 OCR read-back in browser (tesseract.js, ben) | OCR test fixtures |
-| P6-06 | todo | - | **The user adds API keys** (local): ask for Cloudflare, offer OpenRouter; say where each comes from and goes. Ask when P6 starts | `/health/providers` lists them; one real call each |
-| P6-07 | todo | P4-09,P6-04 | Scorecard UI, Fix buttons, approve gate | e2e |
-| P6-08 | todo | P5-11,P6-01 | Product region pixel-hash integrity check | rule test |
-| P6-09 | todo | P6-01 | Everything the server says (findings, refusals, notifications) in Bangla too | API codes all have an en and bn text |
-| P6-10 | todo | P5-09,P5-15,P6-07 | Evaluation, second part: blocking and auto-fix rates on the 50 briefs; rating sheet (the rating by people: P8-15) | report in docs |
-| P6-11 | todo | P5-11,P5-13,P5-14,P6-06 | Clean shapes: objects of a background are drawn by code, the AI paints only light, texture and blur; malformed objects are refused. Before P6-12 | shape goldens; prompt and refusal tests |
-| P6-12 | todo | P2-11,P5-07,P6-01,P6-11 | Tier 3 vision critic, advisory | router fake tests |
+| P6-01 | done | P3-08 | Rule engine: pluggable checks, catalogue, severities, blocking | engine tests |
+| P6-02 | done | P5-05,P5-11,P6-01 | Readability checks: contrast, size, busy bg, overlap, safe zones, density | rule tests |
+| P6-03 | done | P5-07,P5-12,P6-01 | Fact checks: offer maths, claims vs product_claims, price consistency | rule tests |
+| P6-04 | done | P5-10,P6-02,P6-03 | Auto-fix engine (max 2 rounds) | fix tests |
+| P6-05 | done | P4-07,P5-03,P6-01 | Tier 2 OCR read-back in browser (tesseract.js, ben) | OCR test fixtures |
+| P6-06 | done | - | **The user adds API keys** (local): ask for Cloudflare, offer OpenRouter; say where each comes from and goes. Ask when P6 starts | `/health/providers` lists them; one real call each |
+| P6-07 | done | P4-09,P6-04 | Scorecard UI, Fix buttons, approve gate | e2e |
+| P6-08 | done | P5-11,P6-01 | Product region pixel-hash integrity check | rule test |
+| P6-09 | done | P6-01 | Everything the server says (findings, refusals, notifications) in Bangla too | API codes all have an en and bn text |
+| P6-10 | done | P5-09,P5-15,P6-07 | Evaluation, second part: blocking and auto-fix rates on the 50 briefs; rating sheet (the rating by people: P8-15) | report in docs |
+| P6-11 | done | P5-11,P5-13,P5-14,P6-06 | Clean shapes: objects of a background are drawn by code, the AI paints only light, texture and blur; malformed objects are refused. Before P6-12 | shape goldens; prompt and refusal tests |
+| P6-12 | done | P2-11,P5-07,P6-01,P6-11 | Tier 3 vision critic, advisory | router fake tests |
 | P7-01 | done | P3-05 | S3 storage (MinIO locally, Supabase Storage S3 API at go-live, ADR 0014); blob copy script; presigned GET | storage tests on local MinIO |
 | P7-02 | todo | P6-08,P7-01 | Shrink on upload, WebP renders, cache headers and ETags | image tests |
 | P7-03 | done | P4-12 | Static asset caching and compression; optional static host | caching and compression tests (Lighthouse: P7-10) |

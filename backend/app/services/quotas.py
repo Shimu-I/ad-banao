@@ -11,10 +11,11 @@ from datetime import UTC, date, datetime
 from app.core.config import Settings
 from app.core.errors import QuotaExceededError
 from app.domain.quotas import QuotaKind, quota_day, seconds_to_next_day
+from app.domain.sentences import say
 from app.repositories import QuotaRepository
 from app.services.uow import UnitOfWork
 
-NAMES = {QuotaKind.AI_BACKGROUND: "AI backgrounds", QuotaKind.AD_VARIANTS: "sets of suggested ads"}
+USED_UP = {QuotaKind.AI_BACKGROUND: "limit.ai_backgrounds", QuotaKind.AD_VARIANTS: "limit.ad_variants"}
 
 
 class QuotaService:
@@ -45,7 +46,7 @@ class QuotaService:
             uow.commit()
         if not allowed:
             raise QuotaExceededError(
-                f"You have made {limit} {NAMES[kind]} today. Please try again tomorrow.",
+                say(USED_UP[kind], limit=limit),
                 retry_after=seconds_to_next_day(now),
             )
         return day

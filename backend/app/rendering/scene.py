@@ -10,7 +10,7 @@ from typing import Any
 
 from app.domain.catalog import AdSize, Template
 
-RENDERER_VERSION = 3
+RENDERER_VERSION = 4
 """Kept with every ad version. Raise it when the same scene would be drawn differently (the golden pictures change);
 test_version_numbers.py fails until it is raised."""
 

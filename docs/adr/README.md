@@ -60,6 +60,16 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0053](0053-nightly-library-of-backgrounds.md) | The job worker fills the library of backgrounds at the end of the day | Proposed (P5-14) |
 | [0054](0054-suggestions-are-not-ads-until-picked.md) | Three suggestions for a brief are not ads until one is picked | Proposed (P5-15) |
 | [0055](0055-the-browser-finds-the-outline-the-server-cuts.md) | The browser finds the outline of the product, the server cuts it out of the stored photo | Proposed (P5-16) |
+| [0056](0056-rules-as-objects-the-catalogue-decides.md) | Each check is a rule object, and the catalogue decides what it means | Proposed (P6-01) |
+| [0057](0057-readability-is-measured-in-the-drawn-picture.md) | Readability is measured while the ad is drawn, and only contrast blocks | Proposed (P6-02) |
+| [0058](0058-rules-for-the-offer-and-the-logo.md) | A false discount or an offer that is over blocks; an old logo is advice | Proposed (P6-03) |
+| [0059](0059-repairs-are-tried-on-a-copy.md) | A repair is tried on a copy and kept only when fewer problems are left | Proposed (P6-04) |
+| [0060](0060-the-browser-reads-the-server-judges.md) | The browser reads the words of an ad back, the server judges what it read | Proposed (P6-05) |
+| [0061](0061-the-scorecard-three-colours-and-fix.md) | The scorecard has three colours, and Fix makes a new version | Proposed (P6-07) |
+| [0062](0062-the-finished-picture-is-compared-with-the-photo.md) | The product in the finished picture is compared with the seller's photo | Proposed (P6-08) |
+| [0063](0063-a-sentence-of-the-server-has-a-code-and-values.md) | A sentence of the server has a code and values, and the page says it | Proposed (P6-09) |
+| [0064](0064-the-app-draws-objects-the-ai-paints-light.md) | The app draws the objects of a background, the AI paints only light and texture | Proposed (P6-11) |
+| [0065](0065-an-ai-gives-its-opinion-when-asked.md) | An AI gives its opinion on a finished ad when the seller asks | Proposed (P6-12) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

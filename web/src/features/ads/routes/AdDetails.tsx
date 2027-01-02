@@ -102,7 +102,7 @@ function Details({ ad }: { ad: Ad }) {
             <Pencil aria-hidden="true" className="size-4" />
             {t("ads.edit")}
           </a>
-          <Scorecard check={check} />
+          <Scorecard ad={ad} check={check} />
           {text ? <PostText platform={platform} onPlatform={setPlatform} text={text} /> : null}
         </div>
       </div>

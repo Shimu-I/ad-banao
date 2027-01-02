@@ -1,4 +1,4 @@
-"""Every error answers `{error: {code, message, details, request_id}}` (docs/testing/api.md, from P2-14)."""
+"""Every error answers `{error: {code, message, details, request_id, words}}` (docs/testing/api.md, from P2-14)."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,7 +14,7 @@ def _error(response, status):
     assert response.status_code == status, response.text
     assert set(response.json()) == {"error"}
     error = response.json()["error"]
-    assert set(error) == {"code", "message", "details", "request_id"}
+    assert set(error) == {"code", "message", "details", "request_id", "words"}
     assert isinstance(error["message"], str)
     assert error["message"]
     assert error["request_id"] == response.headers["x-request-id"]

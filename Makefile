@@ -17,7 +17,7 @@ LYCHEE_VERSION := 0.24.2
 
 .PHONY: sonar-up sonar-token sonar
 # Targets CI calls (P1-09: every CI job runs a make target, so local and CI runs are the same commands).
-.PHONY: evaluate backup restore openapi erd blocklist s3-test-server image-check lock-check start-scripts-check commit-messages web-build page-shots
+.PHONY: evaluate backup restore openapi messages erd blocklist s3-test-server image-check lock-check start-scripts-check commit-messages web-build page-shots
 .PHONY: help setup test test-pg lint fix run db-up db-viewer admin admin-secret seed db-down clean demo-tests coverage lock renovate-check docs-links traceability verify-fast verify verify-e2e verify-security security-tools evidence evidence-site evidence-tools mutation goldens-review goldens-approve
 
 help:  ## Show this list
@@ -58,6 +58,9 @@ image-check:  ## Build the API image and run it with production settings against
 
 openapi:  ## Update tests/contract/openapi.json after an intended API change (the reviewer sees it in the diff)
 	PYTHONPATH=backend $(PY) -m app.cli openapi --write
+
+messages:  ## Update tests/contract/messages.json after changing a sentence of the API (the web app's tests read it)
+	PYTHONPATH=backend $(PY) -m app.cli messages --write
 
 erd:  ## Update the table diagram and migration list in docs/03-data-model.md after a schema change (CI checks them)
 	$(PY) scripts/erd.py $(ARGS)

@@ -5,7 +5,7 @@ Built like CatalogueService: units of work on the request's session, and the cal
 
 import logging
 from collections.abc import Callable
-from dataclasses import asdict, replace
+from dataclasses import replace
 from typing import Any
 
 from app.ai.briefs import read_words
@@ -23,7 +23,8 @@ from app.domain.briefs import (
 from app.domain.catalog import Currency
 from app.domain.events import DomainEvent, Subject, SubjectType
 from app.domain.pagination import cut_page
-from app.domain.profile_checks import check_product
+from app.domain.profile_checks import check_product, issue_fields
+from app.domain.sentences import say
 from app.repositories import AudienceRepository, BriefRepository
 from app.schemas.briefs import (
     AGES_MIXED_UP,
@@ -45,9 +46,9 @@ from app.services.text_checks import reject_bad_words
 from app.services.uow import UnitOfWork
 from app.services.workspaces import scope
 
-AUDIENCE_NAME_TAKEN = "An audience with this name already exists"
-AUDIENCE_ARCHIVED = "Audience is archived; restore it first"
-BRIEF_ARCHIVED = "Brief is archived; restore it first"
+AUDIENCE_NAME_TAKEN = say("brief.audience_name_taken")
+AUDIENCE_ARCHIVED = say("brief.audience_archived")
+BRIEF_ARCHIVED = say("brief.archived")
 
 logger = logging.getLogger(__name__)
 
@@ -251,11 +252,11 @@ def _prices(product: Product | None) -> tuple[str, bool, bool]:
 
 def check_ready(product: Product) -> None:
     """Refuse a product without what every ad needs: a photo and a price."""
-    missing = [asdict(issue) for issue in check_product(product, product.brand) if issue.blocks]
+    missing = [issue for issue in check_product(product, product.brand) if issue.blocks]
     if missing:
         raise ValidationFailedError(
-            "The product is not ready for an ad. " + " ".join(issue["message"] for issue in missing),
-            details={"issues": missing},
+            say("ad.product_needs", problems=[issue.message for issue in missing]),
+            details={"issues": [issue_fields(issue) for issue in missing]},
         )
 
 
@@ -271,7 +272,7 @@ def _owned_audience(uow: UnitOfWork, workspace_id: int, audience_id: int, *, loc
     """Another workspace's audience looks exactly like a missing one (404)."""
     audience = AudienceRepository(uow.session).get(workspace_id, audience_id, lock=lock)
     if audience is None:
-        raise NotFoundError("Audience not found")
+        raise NotFoundError(say("missing.audience"))
     return audience
 
 
@@ -290,7 +291,7 @@ def owned_brief(uow: UnitOfWork, workspace_id: int, brief_id: int, *, lock: bool
     """Another workspace's brief looks exactly like a missing one (404)."""
     brief = BriefRepository(uow.session).get(workspace_id, brief_id, lock=lock)
     if brief is None:
-        raise NotFoundError("Brief not found")
+        raise NotFoundError(say("missing.brief"))
     return brief
 
 

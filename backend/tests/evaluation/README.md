@@ -16,4 +16,4 @@ One brief per line:
 Shops and products are made up. No line has a phone number, a link or a real person. `backend/tests/unit/test_evaluate.py` checks that every brief fits the
 form and that every fact in `said` is in the words. Changing `words` or `said` changes the numbers, so results from before cannot be compared any more.
 
-The ads with injected errors for the checks of a finished ad come with P6-10.
+The errors that are put into the finished ads to test the checks are in `scripts/evaluation_checks.py` (P6-10).

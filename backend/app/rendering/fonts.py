@@ -78,6 +78,7 @@ class TextFont:
     size: int
     latin: ImageFont.FreeTypeFont
     bangla: ImageFont.FreeTypeFont
+    weight: int
 
     def runs(self, text: str) -> list[tuple[str, ImageFont.FreeTypeFont]]:
         """The parts of the text in order, each with the font that has its letters."""
@@ -131,7 +132,7 @@ def text_font(px: int, weight: int, bangla: str = BANGLA_FONT) -> TextFont:
         bangla: The id of the font for Bangla letters.
     """
     size = max(px, 1)
-    return TextFont(size, _load(LATIN_FONT, size, weight), _load(bangla, size, weight))
+    return TextFont(size, _load(LATIN_FONT, size, weight), _load(bangla, size, weight), weight)
 
 
 def _load(font_id: str, px: int, weight: int) -> ImageFont.FreeTypeFont:

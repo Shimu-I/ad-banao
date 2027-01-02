@@ -23,7 +23,7 @@ Folders run in order; each folder is self-contained (creates its own user with `
 | PM-AD-001 | Ads / Create ad | P0* | - | 201 (or 202 + poll after P2-08); save ad_id; status draft | P1 |
 | PM-AD-002 | Ads / Get image | P0* | - | 200; Content-Type image/png; body length > 10,000 | P1 |
 | PM-AD-003 | Ads / Edit headline | P1 | - | 200; headline updated; approved false | P1 |
-| PM-AD-004 | Ads / Verify | P0* | - | 200; result verified; 4 checks | P1 |
+| PM-AD-004 | Ads / Verify | P0* | - | 200; result verified; 11 checks | P1 |
 | PM-AD-005 | Ads / Approve | P0* | - | 200; approved true | P1 |
 | PM-AD-006 | Ads / Download | P0* | - | 200; Content-Disposition attachment | P1 |
 | PM-AD-007 | Ads / Edit then download | P0* | - | edit 200; download 409 not_approved | P1 |

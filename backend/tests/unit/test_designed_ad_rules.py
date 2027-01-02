@@ -40,7 +40,7 @@ def test_the_badge_and_the_contact_are_checked_like_the_headline():
     assert ("claims", "badge") in _issues(_scene(badge="Guaranteed"))
     assert ("claims", "contact") in _issues(_scene(contact="WhatsApp +8801999888777"))
     assert ("brand", None) in _issues(_scene(contact="Another page"))
-    assert RULESET_VERSION == 4
+    assert RULESET_VERSION == 9
 
 
 def test_the_offer_of_the_brief_supports_a_number():
