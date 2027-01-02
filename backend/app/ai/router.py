@@ -27,6 +27,7 @@ class AiTask(StrEnum):
 
     COPY = "copy"
     BRIEF = "brief"
+    PLAN = "plan"
     VISION = "vision"
 
 
@@ -132,8 +133,16 @@ class AiRouter:
         self._lock = Lock()
         self._state = _Today(now().date())
 
-    def run(self, task: AiTask, payload: AiRequest, schema: type[T]) -> AiResult[T]:
-        """Return the first reply that fits the schema.
+    def run(
+        self, task: AiTask, payload: AiRequest, schema: type[T], check: Callable[[T], None] | None = None
+    ) -> AiResult[T]:
+        """Return the first reply that fits the schema and passes the check.
+
+        Args:
+            task: Whose providers are asked.
+            payload: What they get.
+            schema: The shape of a reply.
+            check: Raises ProviderError for a reply that has the shape but cannot be used; the provider is told why.
 
         Raises:
             ProviderError: No provider gave one; the message lists the reason for each.
@@ -141,7 +150,7 @@ class AiRouter:
         reasons = []
         for provider in self._chains.get(task, ()):
             try:
-                return self.ask(provider, task, payload, schema)
+                return self.ask(provider, task, payload, schema, check)
             except ProviderError as exc:
                 reasons.append(f"{provider.name}: {exc}")
         raise ProviderError("; ".join(reasons) or "no AI service is set up for this task")
@@ -162,9 +171,14 @@ class AiRouter:
         return self._calls.used(provider, self._now().date())
 
     def ask(
-        self, provider: Provider | VisionProvider, task: AiTask, payload: AiRequest, schema: type[T]
+        self,
+        provider: Provider | VisionProvider,
+        task: AiTask,
+        payload: AiRequest,
+        schema: type[T],
+        check: Callable[[T], None] | None = None,
     ) -> AiResult[T]:
-        """Ask one provider of the task, with one repair call for a reply that does not fit the schema.
+        """Ask one provider of the task, with one repair call for a reply of the wrong shape or that fails the check.
 
         Raises:
             ProviderError: It is passed over today, it did not answer, or its repaired reply does not fit either.
@@ -174,11 +188,11 @@ class AiRouter:
         try:
             raw = _send(provider, payload)
             try:
-                value = _read(raw, schema)
+                value = _read(raw, schema, check)
             except ProviderError as problem:
                 self._count_call(provider.name)
                 raw = _send(provider, AiRequest(_repair_prompt(payload.prompt, problem), payload.image))
-                value = _read(raw, schema)
+                value = _read(raw, schema, check)
         except ProviderError as exc:
             self._note_failure(task, provider.name, for_the_day=isinstance(exc, QuotaReachedError))
             raise
@@ -236,14 +250,17 @@ def _send(provider: Provider | VisionProvider, payload: AiRequest) -> str:
     raise ProviderError("it cannot read pictures")
 
 
-def _read(raw: str, schema: type[T]) -> T:
+def _read(raw: str, schema: type[T], check: Callable[[T], None] | None) -> T:
     """The reply as the schema's type. The error names the fields but never repeats the reply's own text."""
     data = json_object(raw)
     try:
-        return schema.model_validate(data)
+        value = schema.model_validate(data)
     except ValidationError as exc:
         problems = [f"{'.'.join(str(part) for part in e['loc'])}: {e['type']}" for e in exc.errors()]
         raise ProviderError(f"the reply had the wrong shape ({', '.join(problems)})") from exc
+    if check:
+        check(value)
+    return value
 
 
 def _repair_prompt(prompt: str, problem: ProviderError) -> str:

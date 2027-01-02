@@ -17,7 +17,7 @@ export function WordsCard({ ed }: { ed: Session }) {
     <details className="cr-card fold" id="foldText" open>
       <summary>{t("editor.words")}</summary>
       <div id="texts" className="texts">
-        {FIELDS.map((k) => {
+        {FIELDS.filter((k) => k === "desc" || k in design.pieces).map((k) => {
           const label = t(`editor.word.${k}`);
           const props = {
             id: `f_${k}`,

@@ -7,7 +7,10 @@ function LayerList({ ed }: { ed: Session }) {
   const { t } = useTranslation();
   const { s } = ed;
   const { pieces, words } = s.doc.design;
-  const keys = [...PIECES.filter((k) => k !== "logo" || s.logoUrl), ...Object.keys(pieces).filter(isExtra)];
+  const keys = [
+    ...PIECES.filter((k) => k in pieces && (k !== "logo" || s.logoUrl)),
+    ...Object.keys(pieces).filter(isExtra),
+  ];
   return (
     <>
       {keys.map((k) => {

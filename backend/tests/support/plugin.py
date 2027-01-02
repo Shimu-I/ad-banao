@@ -124,6 +124,28 @@ def csrf_token_sent(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(httpx.Client, "request", request)
 
 
+def _close_undone_savepoints(connection: Connection) -> None:
+    """Release a savepoint that was rolled back before the next one starts.
+
+    ROLLBACK TO SAVEPOINT leaves the savepoint open, so the next one would sit inside it. After thousands of requests in
+    one test (the fuzz run) PostgreSQL has no room left for the locks of all those levels.
+    """
+    undone: list[str] = []
+
+    @event.listens_for(connection, "rollback_savepoint")
+    def rolled_back(_: Connection, name: str, __: None) -> None:
+        undone[:] = [name]  # the savepoints inside it are gone
+
+    @event.listens_for(connection, "release_savepoint")
+    def released(_: Connection, name: str, __: None) -> None:
+        undone.clear()  # it took an undone one inside it along
+
+    @event.listens_for(connection, "savepoint")
+    def starting(conn: Connection, name: str) -> None:
+        if undone:
+            conn.exec_driver_sql(f"RELEASE SAVEPOINT {undone.pop()}")
+
+
 @pytest.fixture
 def db_session() -> Iterator[Session]:
     """A session whose work is rolled back after the test, also when the code under test commits.
@@ -143,6 +165,7 @@ def db_session() -> Iterator[Session]:
         previous_level = raw.isolation_level
         raw.isolation_level = None
         event.listen(connection, "begin", _emit_begin)
+    _close_undone_savepoints(connection)
     transaction = connection.begin()
     session = Session(bind=connection, join_transaction_mode="create_savepoint", expire_on_commit=False)
     try:

@@ -145,8 +145,8 @@ class CloudflareProvider:
         data = _post_json(
             f"https://api.cloudflare.com/client/v4/accounts/{self.account_id}/ai/run/{self.model}",
             headers={"Authorization": f"Bearer {self.api_token}"},
-            # Without max_tokens Workers AI stops after 256, which cuts Bangla ad text short.
-            body={"messages": [{"role": "user", "content": prompt}], "max_tokens": 1024, **options},
+            # Without max_tokens Workers AI stops after 256, which cuts Bangla ad text short. A plan needs about 3000.
+            body={"messages": [{"role": "user", "content": prompt}], "max_tokens": 4096, **options},
         )
         try:
             reply = data["result"]["response"]
@@ -163,13 +163,15 @@ class FakeProvider:
     """Stand-in for AI_FAKE=true.
 
     Writes only the product name and features from the prompt's facts, so the text is always grounded and the flow
-    can be shown or tested without keys. No network.
+    can be shown or tested without keys. For a plan it takes the first choices. No network.
     """
 
     name: str = CopySource.FAKE
 
     def complete(self, prompt: str) -> str:
         """Return a grounded JSON reply built from the prompt's facts, without any network call."""
+        if "\nCHOICES:\n" in prompt:
+            return self._plan(prompt)
         try:
             facts = json.loads(prompt.split("FACTS:\n", 1)[1])
         except (IndexError, ValueError) as exc:
@@ -186,6 +188,28 @@ class FakeProvider:
             },
             ensure_ascii=False,
         )
+
+    @staticmethod
+    def _plan(prompt: str) -> str:
+        """Three variants from the first choices of app.ai.planner.prompt."""
+        choices, brief = prompt.split("\nCHOICES:\n", 1)[1].split("\n\nBRIEF:\n", 1)
+        options, facts = json.loads(choices), json.loads(brief)["facts"]
+        short = " ".join(str(facts["product_name"]).split()[:3])[:40]
+        palettes, pairs = list(options["palette"]), list(options["type_pair"])
+        variants = [
+            {
+                "archetype_id": archetype,
+                "palette": palettes[number % len(palettes)],
+                "type_pair": pairs[number % len(pairs)],
+                "cta": options["cta"][number % len(options["cta"])],
+                "copy_en": {"headline": short, "tagline": "", "description": f"{short}."},
+                "copy_bn": {"headline": f"দেখুন {short}", "tagline": "", "description": f"দেখুন {short}।"},
+                "background": {"source": "library", "tags": ["plain"], "prompt": "Calm empty backdrop"},
+                "why": {},
+            }
+            for number, archetype in enumerate(list(options["archetype_id"])[:3])
+        ]
+        return json.dumps({"variants": variants}, ensure_ascii=False)
 
 
 def _gemini(ai: AiSettings) -> Provider | None:

@@ -2,9 +2,9 @@
 
 from typing import Annotated
 
-from pydantic import BaseModel, StrictBool, StringConstraints
+from pydantic import BaseModel, Field, StrictBool, StringConstraints
 
-from app.domain.catalog import AdSize, GoalId, Language, OccasionId, SegmentId
+from app.domain.catalog import VARIANTS, AdSize, BackgroundSource, GoalId, Language, OccasionId, SegmentId
 
 Words = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -40,3 +40,61 @@ class PhotoVerdict(BaseModel):
     adult: StrictBool
     violent_or_disturbing: StrictBool
     hateful_symbols: StrictBool = False
+
+
+class TextVerdict(BaseModel):
+    """Whether a painted picture has writing in it."""
+
+    text: StrictBool
+
+
+class PlanCopyReply(BaseModel):
+    """The words of a planned variant in one language."""
+
+    headline: Words
+    tagline: str = ""
+    description: Words
+
+
+class BackgroundReply(BaseModel):
+    """The background of a planned variant. Tags and prompt only help to find or paint a picture."""
+
+    source: BackgroundSource
+    tags: list[str] = Field(default_factory=list)
+    prompt: str = ""
+
+
+class WhyReply(BaseModel):
+    """Reasons for the seller; one that is missing gets the app's own."""
+
+    layout: str = ""
+    palette: str = ""
+    fonts: str = ""
+    background: str = ""
+
+
+class StrategyReply(BaseModel):
+    """The idea behind a plan, for the seller."""
+
+    angle: str = ""
+    message: str = ""
+
+
+class VariantReply(BaseModel):
+    """One planned ad. app.ai.planner.plan checks that each id was among the choices."""
+
+    archetype_id: str
+    palette: str
+    type_pair: str
+    cta: str
+    copy_en: PlanCopyReply
+    copy_bn: PlanCopyReply
+    background: BackgroundReply
+    why: WhyReply = Field(default_factory=WhyReply)
+
+
+class PlanReply(BaseModel):
+    """The plan for a brief."""
+
+    strategy: StrategyReply = Field(default_factory=StrategyReply)
+    variants: Annotated[list[VariantReply], Field(min_length=VARIANTS, max_length=VARIANTS)]

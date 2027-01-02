@@ -1170,6 +1170,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/briefs/{brief_id}/variants": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Variants
+     * @description The newest suggestions for a brief, or null when there are none from the last 24 hours.
+     */
+    get: operations["get_variants"];
+    put?: never;
+    /**
+     * Create Variants
+     * @description Plan and draw three ads for a brief. It takes a while: ask with `Prefer: respond-async`.
+     */
+    post: operations["create_variants"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/designs/{design_id}/variants/{number}/image": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Variant Image
+     * @description Return the picture of one suggestion.
+     */
+    get: operations["get_variant_image"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/designs/{design_id}/variants/{number}/pick": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Pick Variant
+     * @description Make an ad from one suggestion: a draft whose version 1 is what was shown. The same pick gives the same ad.
+     */
+    post: operations["pick_variant"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/jobs/{job_id}": {
     parameters: {
       query?: never;
@@ -1332,6 +1396,30 @@ export interface paths {
      * @description Archive a product: hidden from lists, kept for the ads that use it.
      */
     post: operations["archive_product"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/products/{product_id}/cutout": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Product Cutout
+     * @description The product's photo without its background.
+     */
+    get: operations["get_product_cutout"];
+    put?: never;
+    /**
+     * Upload Product Cutout
+     * @description Remove the background of the product's photo. Only the clear parts of the upload count, not its colours.
+     */
+    post: operations["upload_product_cutout"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1776,6 +1864,11 @@ export interface components {
       background?: string | null;
       /** Cta */
       cta?: string | null;
+      /**
+       * Cutout
+       * @default false
+       */
+      cutout: boolean;
       /** Description */
       description?: string | null;
       /** Headline */
@@ -1796,13 +1889,33 @@ export interface components {
       template: string;
     };
     /**
+     * AdDesign
+     * @description How a suggested ad was designed: its arrangement, fonts and colours, by their names in the playbook.
+     */
+    AdDesign: {
+      /** Archetype */
+      archetype: string;
+      /** Colors */
+      colors: {
+        [key: string]: string;
+      };
+      /** Playbook Version */
+      playbook_version: number;
+      /** Slots */
+      slots: string[];
+      /** Type Pair */
+      type_pair: string;
+    };
+    /**
      * AdLayout
      * @description The user's own placement. Sent whole: what is left out goes back to the default.
      */
     AdLayout: {
+      badge?: components["schemas"]["PieceLayout"] | null;
       /** Bg Color */
       bg_color?: string | null;
       button?: components["schemas"]["PieceLayout"] | null;
+      contact?: components["schemas"]["PieceLayout"] | null;
       /** Extras */
       extras?: components["schemas"]["ExtraText"][];
       headline?: components["schemas"]["PieceLayout"] | null;
@@ -1840,6 +1953,8 @@ export interface components {
       background?: string | null;
       /** Cta */
       cta?: string | null;
+      /** Cutout */
+      cutout?: boolean | null;
       /** Description */
       description?: string | null;
       /** Headline */
@@ -1861,6 +1976,10 @@ export interface components {
       approved: boolean;
       /** Background */
       background: string | null;
+      /** Badge */
+      badge?: string | null;
+      /** Contact */
+      contact?: string | null;
       /** Copy Source */
       copy_source: string;
       /**
@@ -1870,8 +1989,14 @@ export interface components {
       created_at: string;
       /** Cta */
       cta: string | null;
+      /**
+       * Cutout
+       * @default false
+       */
+      cutout: boolean;
       /** Description */
       description: string | null;
+      design?: components["schemas"]["AdDesign"] | null;
       /** Headline */
       headline: string | null;
       /** Id */
@@ -1932,6 +2057,8 @@ export interface components {
       background?: string | null;
       /** Cta */
       cta?: string | null;
+      /** Cutout */
+      cutout?: boolean | null;
       /** Description */
       description?: string | null;
       /** Headline */
@@ -2224,6 +2351,24 @@ export interface components {
       };
     };
     /**
+     * ArrangementSpec
+     * @description One arrangement of the playbook, for ads that have a design. Only its slots that a design names are drawn.
+     */
+    ArrangementSpec: {
+      /** Centred */
+      centred: boolean;
+      /** Key */
+      key: string;
+      /** Layouts */
+      layouts: {
+        [key: string]: {
+          [key: string]: components["schemas"]["SlotSpec"];
+        };
+      };
+      /** Playbook Version */
+      playbook_version: number;
+    };
+    /**
      * AudienceCreate
      * @description The form of a new audience. Only the name is needed; no place or spending means any.
      */
@@ -2317,6 +2462,12 @@ export interface components {
       spending?: components["schemas"]["SpendingLevel"] | null;
     };
     /**
+     * BackgroundSource
+     * @description Where a background comes from. app.services.backgrounds takes the next one when there is none.
+     * @enum {string}
+     */
+    BackgroundSource: "library" | "generated" | "procedural";
+    /**
      * BackgroundSpec
      * @description One picture that can go behind an ad.
      */
@@ -2347,6 +2498,16 @@ export interface components {
     Body_upload_brand_logo: {
       /** File */
       file: string;
+    };
+    /** Body_upload_product_cutout */
+    Body_upload_product_cutout: {
+      /** File */
+      file: string;
+      /**
+       * Photo Sha256
+       * @description `image_sha256` of the photo it was made from.
+       */
+      photo_sha256: string;
     };
     /** Body_upload_product_image */
     Body_upload_product_image: {
@@ -2756,6 +2917,31 @@ export interface components {
       date: string;
     };
     /**
+     * DesignRead
+     * @description Three suggested ads for a brief. They can be picked until they expire.
+     */
+    DesignRead: {
+      /** Brief Id */
+      brief_id: number;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /**
+       * Expires At
+       * Format: date-time
+       */
+      expires_at: string;
+      /** Id */
+      id: number;
+      /** Source */
+      source: string;
+      strategy: components["schemas"]["StrategyRead"];
+      /** Variants */
+      variants: components["schemas"]["VariantRead"][];
+    };
+    /**
      * EmailCode
      * @description The six-digit email verification code.
      */
@@ -2834,6 +3020,8 @@ export interface components {
        * @default 2.4
        */
       fs: number;
+      /** Hidden */
+      hidden?: boolean | null;
       /** Id */
       id: string;
       /** Text */
@@ -2981,7 +3169,7 @@ export interface components {
      * @description What a job does.
      * @enum {string}
      */
-    JobKind: "ad.generate_copy" | "ad.ai_background" | "ad.render";
+    JobKind: "ad.generate_copy" | "ad.ai_background" | "ad.render" | "ad.variants";
     /**
      * JobRead
      * @description A job as the person who asked for it sees it.
@@ -3005,13 +3193,15 @@ export interface components {
     };
     /**
      * JobResult
-     * @description What a finished ad job made: the ad, and the exact content it had then.
+     * @description What a finished job made: an ad with the exact content it had then, or suggestions for a brief.
      */
     JobResult: {
       /** Ad Id */
-      ad_id: number;
+      ad_id?: number | null;
       /** Content Hash */
-      content_hash: string | null;
+      content_hash?: string | null;
+      /** Design Id */
+      design_id?: number | null;
     };
     /**
      * JobStatus
@@ -3314,6 +3504,8 @@ export interface components {
       currency: string;
       /** Description */
       description: string | null;
+      /** Has Cutout */
+      has_cutout: boolean;
       /** Id */
       id: number;
       /** Image Path */
@@ -3426,12 +3618,28 @@ export interface components {
      */
     ReadingLevel: "simple" | "everyday" | "professional";
     /**
+     * ReasonsRead
+     * @description Why each choice fits, in the language of the person who asked.
+     */
+    ReasonsRead: {
+      /** Background */
+      background: string | null;
+      /** Fonts */
+      fonts: string;
+      /** Layout */
+      layout: string;
+      /** Palette */
+      palette: string;
+    };
+    /**
      * RenderSpec
      * @description What the renderer can draw and where it puts things. The first of each list is the default.
      */
     RenderSpec: {
       /** Archetypes */
       archetypes: components["schemas"]["ArchetypeSpec"][];
+      /** Arrangements */
+      arrangements: components["schemas"]["ArrangementSpec"][];
       /** Backgrounds */
       backgrounds: components["schemas"]["BackgroundSpec"][];
       /** Fonts */
@@ -3643,6 +3851,16 @@ export interface components {
       value: number;
     };
     /**
+     * StrategyRead
+     * @description The idea behind all three.
+     */
+    StrategyRead: {
+      /** Angle */
+      angle: string;
+      /** Message */
+      message: string;
+    };
+    /**
      * TemplateSpec
      * @description One colour set, as #rrggbb. The accent is behind the price and the button, whose words use the background.
      */
@@ -3757,6 +3975,30 @@ export interface components {
       language?: components["schemas"]["Language"] | null;
       /** Phone */
       phone?: string | null;
+    };
+    /**
+     * VariantRead
+     * @description One suggested ad.
+     */
+    VariantRead: {
+      /** Ad Id */
+      ad_id: number | null;
+      background_source: components["schemas"]["BackgroundSource"];
+      /** Badge */
+      badge: string | null;
+      /** Cta */
+      cta: string;
+      /** Description */
+      description: string;
+      /** Headline */
+      headline: string;
+      /** Image Url */
+      image_url: string;
+      /** Number */
+      number: number;
+      reasons: components["schemas"]["ReasonsRead"];
+      /** Tagline */
+      tagline: string;
     };
     /**
      * VerificationRead
@@ -6691,6 +6933,196 @@ export interface operations {
       };
     };
   };
+  get_variants: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        brief_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignRead"] | null;
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  create_variants: {
+    parameters: {
+      query?: never;
+      header?: {
+        prefer?: string | null;
+      };
+      path: {
+        brief_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignRead"];
+        };
+      };
+      /** @description Asked with `Prefer: respond-async`: queued; poll GET /jobs/{job_id}. */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JobAccepted"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  get_variant_image: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        design_id: number;
+        number: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The suggested ad. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/png": string;
+        };
+      };
+      /** @description The file is in a bucket; the address works for 5 minutes. */
+      307: {
+        headers: {
+          /** @description The signed address. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  pick_variant: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        design_id: number;
+        number: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AdRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   get_job: {
     parameters: {
       query?: never;
@@ -7132,6 +7564,103 @@ export interface operations {
       };
     };
   };
+  get_product_cutout: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        product_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The photo without its background. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "image/png": string;
+        };
+      };
+      /** @description The file is in a bucket; the address works for 5 minutes. */
+      307: {
+        headers: {
+          /** @description The signed address. */
+          Location?: string;
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
+  upload_product_cutout: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        product_id: number;
+      };
+      cookie?: {
+        adbanao_session?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_upload_product_cutout"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProductRead"];
+        };
+      };
+      /** @description The request is not valid; `error.details` names the problems. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+      /** @description Any other error, such as 401, 403, 404, 409, 413, 429 or 503. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ErrorBody"];
+        };
+      };
+    };
+  };
   generate_product_copy: {
     parameters: {
       query?: never;
@@ -7226,7 +7755,10 @@ export interface operations {
   };
   get_product_photo: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Always send the bytes, never a link to the bucket. */
+        direct?: boolean;
+      };
       header?: never;
       path: {
         product_id: number;

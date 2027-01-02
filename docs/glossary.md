@@ -44,12 +44,16 @@ abbreviations except id, url, api, ai, db).
 | Segment | One of the playbook's ready-made groups of buyers |
 | Brief | What an ad for a product should do (goal) and for whom (a segment or an audience), with offer, occasion, language and format |
 | Draft of a brief | The brief form filled in from the seller's own words; it is not stored |
+| Suggested ad (variant) | One of three ads drawn for a brief; it becomes an ad when the seller picks it and is deleted after a day otherwise |
+| Cutout | The product photo without its background; the original photo always stays next to it |
 | Segment | A group of buyers in the playbook, such as family shoppers. It steers look and tone |
 | Goal | What an ad has to achieve, such as "sell now" or "get messages" |
 | Archetype | A tested arrangement of an ad's pieces, with a layout for every size |
 | Slot | The place of one piece in a layout: photo, logo, badge, headline, tagline, price, button, contact |
 | Look | An overall style with its own colours and font pairs, such as "clean and minimal" |
 | Occasion | A festival or season with its colours, such as Eid |
+| Background library | Ready backgrounds for the ads of everybody: three that came with the app, and those the server paints at night |
+| Theme | What some pictures of the background library have in common: a look for any day, or an occasion |
 | Brand profile | What a brand stands for (vision), its traits, style, font pair, words to use and to avoid, and its contact |
 | Trait | One of eight words for a brand's character, such as "premium"; a brand has up to three |
 | Swatch | One colour a palette is made from, as #rrggbb. A brand's swatches are its first five colours |

@@ -46,6 +46,7 @@ def record(db: Session, event: DomainEvent, *, occurred_at: datetime | None = No
             AdEvent(
                 ad_id=event.ad.ad_id,
                 ad_version_id=event.ad.version_id,
+                brief_id=event.ad.brief_id,
                 event=event.ad.kind,
                 facts=dict(event.ad.facts),
                 created_by=event.user_id,

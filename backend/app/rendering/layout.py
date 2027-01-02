@@ -17,7 +17,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, TypedDict
 
-ELEMENTS = ("logo", "headline", "tagline", "price", "button")
+ELEMENTS = ("logo", "badge", "headline", "tagline", "price", "button", "contact")
 # Where a user's numbers stop, all in percent. The render spec tells the editor the same ones.
 MAX_EXTRAS = 6
 MAX_EXTRA_TEXT = 200  # characters
@@ -80,7 +80,7 @@ def apply_layout(
     if isinstance(layout.get("photo"), dict):
         _place_photo(layout["photo"], lay["photo"], ov)
     for key in ELEMENTS:
-        if isinstance(layout.get(key), dict):
+        if key in lay and isinstance(layout.get(key), dict):
             _place_element(key, layout[key], lay[key], ov)
             size = _num(layout[key].get("fs"), MIN_FONT_SIZE, MAX_FONT_SIZE)
             if size is not None:
@@ -116,16 +116,19 @@ def _place_element(key: str, item: Mapping[str, Any], box: list[float], ov: Over
         box[_WIDTH] = _or(_num(item.get("w"), MIN_TEXT_WIDTH, 100), box[_WIDTH])
     if color := _color(item.get("color")):
         ov.colors[key] = color
-    if key in {"price", "button"} and (fill := _color(item.get("fill"))):
+    if key in {"price", "button", "badge"} and (fill := _color(item.get("fill"))):
         ov.fills[key] = fill
 
 
 def _extra(item: object) -> ExtraText | None:
-    """One added line of text with the missing numbers filled in, or None when it has no text."""
-    if not isinstance(item, dict) or not isinstance(item.get("text"), str) or not item["text"].strip():
+    """One added line of text with the missing numbers filled in, or None when it has no text or is hidden."""
+    if not isinstance(item, dict) or item.get("hidden") is True:
+        return None
+    text = item.get("text")
+    if not isinstance(text, str) or not text.strip():
         return None
     return {
-        "text": item["text"].strip()[:MAX_EXTRA_TEXT],
+        "text": text.strip()[:MAX_EXTRA_TEXT],
         "x": _or(_num(item.get("x"), 0, MAX_POSITION), 10),
         "y": _or(_num(item.get("y"), 0, MAX_POSITION), 50),
         "w": _or(_num(item.get("w"), MIN_TEXT_WIDTH, 100), 40),

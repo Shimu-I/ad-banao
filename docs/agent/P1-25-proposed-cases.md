@@ -105,7 +105,163 @@ The tests are in backend/tests/integration/test_ai_provider_usage.py, which is i
 | IT-QUOTA-005 | Counting and the call | P5 | look into the database during a call; a database that cannot count | already counted, no transaction open; provider not asked, basic text | P1 |
 | IT-DB-019 | Table ai_provider_usage | P5 | migration 0056 up, down, up; a negative count | table there, gone, there; refused | P1 |
 
-## Approved: change of UT-IMG-006, done with its code in P5-18
+## To approve: P5-09
+
+The tests are in backend/tests/unit/test_evaluate.py, which is in the baseline until the rows are approved. The briefs are in backend/tests/evaluation/.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-EVAL-001 | The set of briefs | P5 | read briefs.jsonl; put each brief into the form; look for the expected facts in the words | 50, half of them Bangla; all buyers, goals, festivals and formats; all fit; every fact is in the words | P1 |
+| UT-EVAL-002 | What counts as valid | P5 | valid reply at once; after one, two and no more replies; a silent service; a second service | first, repaired, later, basic, no_reply; valid = first or repaired, over the briefs with a reply; unknown without one | P1 |
+| UT-EVAL-003 | Health and budget of a run | P5 | two briefs with bad replies, then a good one; a budget of 1 for two briefs | the third is asked; the second gets no reply | P1 |
+| UT-EVAL-004 | Reading compared with the words | P5 | right, missing, wrong and unsaid values | counted by field; the language of the words is no mistake | P1 |
+| UT-EVAL-005 | Times and targets | P5 | 95th percentile; targets with a real AI, the stand-in and no number | a measured time; met or not met; "cannot say" for the other two | P1 |
+| UT-EVAL-006 | A whole run | P5 | all briefs with the stand-in; a broken photo; a stopped run; a real run without keys | every ad drawn; exit 1; results so far are kept; exit 2 and no report | P1 |
+
+## To approve: P5-11
+
+The tests are in backend/tests/unit/test_designed_ads.py, which is in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-RND-022 | Golden pictures of the arrangements | P5 | draw 8 arrangements in 4 sizes, and a Bangla ad with a cutout on a picture | mean abs diff vs goldens < 1.5 | P1 |
+| UT-RND-023 | Words stay in their slots | P5 | English and Bangla words in the 32 layouts; a price of 8 digits; centred layouts; high Bangla marks; empty pieces | inside the slot, whole, nothing overlaps; the price is never shortened; in the middle; below the slot's top; not drawn | P1 |
+| UT-RND-024 | Scrim | P5 | dark, grey and striped pictures behind the words; plain and light ones; panel off; a colour of the seller's | contrast of 4.5 or more beside the letters; none where it is readable or switched off; the photo is not covered | P1 |
+| UT-RND-025 | Shadow | P5 | a photo that stands free; one at the edge of the ad | darker right under it; nothing | P1 |
+| UT-RND-026 | Cutout | P5 | a product with a clear background; the same format without clear parts | whole, clear parts stay clear, soft edge of 1 to 4 pixels, shadow under it, bytes unchanged; a normal photo | P1 |
+| UT-RND-027 | Changes and damaged pictures | P5 | move, hide and recolour pieces, add a text; damaged photo, logo and background; draw twice; preview | as asked, inside the picture; three warnings and an ad; same bytes; 600 px | P1 |
+| UT-RND-028 | From a stored scene to the picture | P5 | three variants of a plan as JSON, in both languages; unknown arrangement, fonts or version | three different pictures in the right size; SceneError | P1 |
+| UT-PLAN-011 | What a variant shows | P5 | each goal with each reading level; brand with number, with page only, with neither | needed pieces always, optional ones in the goal's order up to the limit; number, page, nothing | P1 |
+
+## To approve: P5-12
+
+The tests are in web/src/features/ads/postLimits.test.ts and web/src/features/editor/components/PostCard.test.tsx, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-POST-001 | A template for each platform | P5 | one product, five platforms, both languages | five different texts, each with the price and unit | P1 |
+| UT-POST-002 | Length | P5 | every fact at its longest | Facebook at most 3000, Instagram and Reels 2200, WhatsApp 700; name, price and unit whole | P1 |
+| UT-POST-003 | What is cut first | P5 | a long description and an order text on WhatsApp | the description is shorter, the order text is whole | P1 |
+| UT-POST-004 | Hashtags | P5 | product, brand and features; a brand of digits; a name of symbols | only from these words; short features on Instagram and Reels; none on WhatsApp; none from digits or symbols | P1 |
+| UT-POST-005 | No invented delivery | P5 | no delivery text; "Dhaka only" | no delivery line; the seller's words | P1 |
+| UT-POST-006 | Length in the editor | P5 | change the platform; type | the length and the limit of the platform; the box takes no more | P2 |
+
+## To approve: P5-13
+
+The tests are in backend/tests/unit/test_backdrops.py and backend/tests/integration/test_backgrounds.py, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-BG-001 | Colour families | P5 | reds, yellows, greens, blues, greys and tints | warm, green, cool or none | P2 |
+| UT-BG-002 | A library picture that fits | P5 | other tone, colours, look, tags or occasion; two that fit; one already taken; the picture like a flag | only a fitting one, the best first, never twice; the flag-like one never by itself | P1 |
+| UT-BG-003 | The painter's prompt | P5 | every size and variant | an empty surface where the product goes; no writing asked for; no product name, number or colour code | P1 |
+| UT-BG-004 | Drawn backgrounds | P5 | every size; every look and occasion | size of the ad; same picture for the same seed; words can be read anywhere | P1 |
+| UT-BG-005 | Writing in a painting | P5 | clear and vague answers; nobody to ask; a broken picture | yes, no, or no answer | P1 |
+| UT-BG-006 | On the ad | P5 | a variant with a stored background | it is drawn behind the ad | P1 |
+| IT-BG-001 | Order | P5 | a fitting library picture, a free allowance, a plan that wants it plain | library, painting, drawing; no transaction open while an AI works | P1 |
+| IT-BG-002 | No usable painting | P5 | no painter; nobody to look; writing; vague answer; allowance used up; painter fails | a drawing each time; failures cost nothing; nothing is painted that nobody can check | P1 |
+| IT-BG-003 | Files | P5 | paint and draw, then register | bytes stored; rows of kind background only with an ad | P1 |
+| IT-BG-004 | A refused painting | P5 | a painting with writing | it is not stored | P1 |
+
+## To approve: P5-14
+
+The tests are in backend/tests/unit/test_background_library.py and backend/tests/integration/test_library_fill.py,
+which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-LIB-001 | Themes and prompts | P5 | every look and occasion of the playbook | one theme each; six different prompts with an empty surface, the tone and no writing asked for; tags of one word | P1 |
+| UT-LIB-002 | Tone and colours of a picture | P5 | dark, light, grey and coloured pictures | dark, light or in between; a strong colour that was not asked for is refused | P1 |
+| UT-LIB-003 | The same picture | P5 | a smaller copy of lower quality; 100 other pictures | the same; all different | P1 |
+| IT-LIB-001 | A night | P5 | three paintings left; a large budget | three pictures of three themes with tags, kind background_library, no workspace; six per theme, then nothing more is painted | P1 |
+| IT-LIB-002 | Room for people | P5 | sellers painted three; texts used the budget | their paintings count; ten paintings and ten calls stay | P1 |
+| IT-LIB-003 | Pictures not kept | P5 | writing; nobody can look; other colours; the same picture; a theme that keeps failing | nothing stored; the night ends when nobody can look; three tries per theme | P1 |
+| IT-LIB-004 | When it stops | P5 | the painter fails; a person waits; midnight UTC | it stops after that picture; no secret in the log | P1 |
+| IT-LIB-005 | When it runs | P5 | the hours of two days; the switch; no keys; nobody to look | once each evening from 20:00 UTC; never queued | P1 |
+| IT-LIB-006 | Ads use the library | P5 | an Eid plan with a full library; pictures taken out | three different Eid pictures, the same each time; none that was taken out | P1 |
+| IT-LIB-007 | The clean-up | P5 | a month later; one taken out eight days ago | the library stays; that one goes | P1 |
+| IT-LIB-008 | Paintings are counted | P5 | paint for a plan; paint in the editor | one more for the site each time | P1 |
+| IT-DB-020 | Table library_backgrounds | P5 | migration 0059 up, down, up; a look and an occasion together | table there, gone, there; refused | P1 |
+
+## To approve: P5-19
+
+The browser tests are in tests/e2e/test_page_policy.py, which is in the baseline until the row is approved. The API tests are in backend/tests/api/test_api_headers_csrf.py and carry
+SEC-HDR-001 until then. Both rows belong in the catalogue next to SEC-HDR-001 (security.md) and E2E-SEC-001 (e2e-selenium.md).
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| SEC-HDR-003 | No inline styles in the policy | P5 | read the policy of the app, of an API answer and of a server without the built app; a page with two style blocks and a style attribute | no `'unsafe-inline'` anywhere; each block by its hash, the attribute not | P1 |
+| E2E-SEC-002 | Every page works without inline styles | P5 | add a style block and a style attribute to a page by script; open every page signed out, as a seller and as an admin, in en and bn, light and dark; drag, type and change colours in the editor; crop a photo | the two added ones are refused and seen by the test; the browser reports nothing else as refused; a dragged piece moves on the screen | P1 |
+
+## To approve: P5-16
+
+The tests are in backend/tests/unit/test_cutout_picture.py, backend/tests/integration/test_cutouts.py, tests/e2e/test_cutout.py and web/src/features/editor/cutout.test.ts, which are in the baseline
+until the rows are approved. The page's own behaviour is tested under UT-WEB-025, the compressed files under IT-WEB-001.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-CUT-001 | Only the outline is used | P5 | an outline with its own colours; a big and a turned photo | every visible point is the photo's; at most 1600 pixels, upright | P1 |
+| UT-CUT-002 | Refused outlines | P5 | no clear parts, another shape, nothing left, nothing removed | each with its own reason | P1 |
+| UT-CUT-003 | A real cut or a forged one | P5 | a cut of the photo; one with other colours | yes; no | P1 |
+| IT-CUT-001 | A cutout next to the photo | P5 | upload an outline for a product | a file of the kind `cutout`, linked; the photo's bytes and hash unchanged | P1 |
+| IT-CUT-002 | Refused | P5 | no picture, a wrong shape, an old photo, an archived product, another person | 422, 409, 404; nothing stored | P1 |
+| IT-CUT-003 | A new photo or cutout | P5 | replace the photo; replace the cutout | the cutout is gone; the old one is a leftover for the clean-up | P1 |
+| IT-CUT-004 | On an ad | P5 | make one with it, switch it off and on, check | another picture and a new version each time; checks verified; a changed photo or cutout is an issue | P1 |
+| IT-CUT-005 | Suggested ads | P5 | suggestions for a product with a cutout | they show it | P1 |
+| IT-CUT-006 | Backup | P5 | back up and restore, also with a forged cutout | it is back; the forged one is left out | P1 |
+| IT-DB-022 | Column cutout_file_id | P5 | migration 0061 up, down, up | there, gone, there | P1 |
+| UT-WEB-057 | Into and out of the model | P5 | pixels; answers of the model, also empty ones | the numbers it was trained with; a mask from 0 to 255; "no product was found" | P1 |
+| UT-WEB-058 | Which way to run it | P5 | no card, an imitated one, little memory, a real one; no WebAssembly | WebGPU only for the last; no button | P1 |
+| UT-WEB-059 | Remove background | P5 | a photo; WebGPU fails; both fail; a broken download | a smaller picture with clear parts, memory freed; the other way is used; a reason; it is not run | P1 |
+| E2E-AD-010 | Remove a background with the real model | P5 | a saved ad: remove, keep, undo, on a computer and a phone | the background is clear, the product has the photo's colours, the photo is unchanged; checks verified each time | P1 |
+
+## To approve: P5-15
+
+E2E-AD-007 has its row and its test (tests/e2e/test_variants.py). The tests of the rows below are in backend/tests/integration/test_variants.py, backend/tests/unit/test_designed_ad_rules.py,
+web/src/features/briefs/variants.test.tsx, web/src/features/editor/designedAd.test.ts and web/src/shared/api/jobs.test.ts, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| IT-VAR-001 | One job, three ads | P5 | ask with and without `Prefer: respond-async` | three ads with different layouts, pictures and reasons; no ad is made; no transaction open while drawing; a reason about another background is left out | P1 |
+| IT-VAR-002 | A pick | P5 | pick 2; pick it again; pick another; check, approve, edit, revert; after 25 hours; as another person; number 0, 4 or 2^31 | version 1 with the picture that was shown and its design; the same ad; another ad; every version keeps the design; 404; 404; 422 | P1 |
+| IT-VAR-003 | Refused | P5 | an archived brief; a product without a price; too many in a day | 409, 422, 429; the first two cost nothing | P1 |
+| IT-VAR-004 | Events | P5 | make twice, pick | one `regenerated` about the brief, one `picked` about the ad; an event about neither is refused | P1 |
+| IT-VAR-005 | Thrown away | P5 | the daily job after 23 and 26 hours | nothing; all suggestions and the plans no ad was made from; the picked ad keeps its picture | P1 |
+| IT-VAR-006 | Offer and contact in the check | P5 | an ad with the offer's number; change the offer; change the WhatsApp number | verified; issue; issue | P1 |
+| IT-VAR-007 | What the editor gets | P5 | read a picked ad and an older one; move the badge; send words for it | design, badge and contact, or none; saved; 422 | P1 |
+| IT-VAR-008 | Backup | P5 | back up and restore, also a damaged one | the ad names the restored design; a damaged link is left out | P1 |
+| IT-DB-021 | Table ad_variants | P5 | migration 0060 up, down, up; rows that break its rules; delete the account | there, gone, there; refused; gone | P1 |
+| UT-VER-020 | Badge and contact are checked | P5 | an invented number, a claim, another contact; a number of the offer | issues; none | P1 |
+| UT-RND-029 | Arrangements in the render spec | P5 | build the spec | every arrangement of the playbook with its places | P1 |
+| UT-RND-030 | Bigger letters | P5 | a headline of two lines at one and a half times the size | the letters grow with their place | P2 |
+| UT-PLAN-012 | Reading level of an own audience | P5 | each level; a plan from before it was stored | as many texts as the level allows; still readable | P1 |
+| UT-WEB-054 | The page of the suggestions | P5 | make, wait, fail, pick, pick too late, no AI, no brief, Bangla | the three with reasons; a message for each problem; the picked ad opens | P1 |
+| UT-WEB-055 | A suggested ad in the editor | P5 | open, move the badge, change the size; an unknown arrangement | places and colours of its design; saved and loaded; the usual places | P1 |
+| UT-WEB-056 | Waiting for a job | P5 | a short failure; a failed job; a missing one; one that never ends | goes on; says why; stops | P1 |
+
+## To approve: P5-10
+
+The tests are in backend/tests/unit/test_planner.py and backend/tests/integration/test_design_specs.py, which are in the baseline until the rows are approved.
+
+| Proposed ID | Title | Phase | Steps | Expected | Pri |
+| --- | --- | --- | --- | --- | --- |
+| UT-PLAN-001 | Choices for a brief | P5 | every group, goal and occasion; a brand with own colours and fonts; own audiences | at least three layouts that suit the goal; the brand's choices stay; the nearest group | P1 |
+| UT-PLAN-002 | Prompt | P5 | a brief with contacts in notes, offer, tone and brand | facts and only the fitting part of the playbook; no contact | P1 |
+| UT-PLAN-003 | A good reply | P5 | three valid variants; words the brand always uses; an occasion | colours, badge and button come from code; the words are in the text | P1 |
+| UT-PLAN-004 | Small mistakes | P5 | an invented number in a reason; a background without tags or with a phone number; a dash that stands alone | replaced, or no mistake; the plan stays | P1 |
+| UT-PLAN-005 | A wrong reply | P5 | a choice not offered, same layout twice, invented number, claim, too long, forbidden word, no Bangla, two variants | sent back once with place and reason | P1 |
+| UT-PLAN-006 | Order of help | P5 | two bad replies from one service; from all | the next service; then the rules | P1 |
+| UT-PLAN-007 | The rules | P5 | every group and goal without an AI, two times; long names; forbidden words | three valid variants, the same each time, facts only | P1 |
+| UT-PLAN-008 | Offer and badge | P5 | offer words and last day in a text; discount, short and long offer, launch, restock | they are facts; the badge says what the facts say | P1 |
+| UT-PLAN-009 | Reasons | P5 | a person who uses Bangla or English | in their language | P2 |
+| UT-PLAN-010 | A check of the router | P5 | a reply with the right shape that the check refuses | one repair, then a failure of the service | P1 |
+| IT-PLAN-001 | A stored plan | P5 | plan a brief | a row with brief, source and version; no transaction is open while the AI is asked | P1 |
+| IT-PLAN-002 | Briefs that cannot be planned | P5 | a foreign, an unknown and an archived brief; a product without a price | 404, 409, 422 errors; the AI is not asked | P1 |
+| IT-PLAN-003 | Links | P5 | link a design to another workspace's ad version; delete the brief; delete the account | refused; refused; the designs are gone | P1 |
+| IT-PLAN-004 | Backup | P5 | restore designs, also damaged ones | the good ones are back with their new brief | P1 |
+| IT-PLAN-005 | Migration 0057 | P5 | up, down, up | table and link come and go; the view on the ads stays | P1 |
+
+## Approved and done: change of UT-IMG-006 (in unit.md since P5-18)
 
 | ID | Field | Current | Approved | Why |
 | --- | --- | --- | --- | --- |

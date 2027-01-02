@@ -31,9 +31,9 @@ describe("buildPost", () => {
     expect(t).toContain("✅ Cold pressed");
     expect(t).toContain("💰 Price: ৳285 / 500 g");
     expect(t).toContain("🎨 Available: 500 g, 1 L");
-    expect(t).toContain("🚚 Delivery: Available all over Bangladesh.");
+    expect(t).not.toContain("🚚");
     expect(t).toContain("📩 Order Now: Inbox us to place your order!");
-    expect(t).toContain("#MustardOil #OnlineShoppingBD #BangladeshShopping #ShopNow #ShonarGram");
+    expect(t).toContain("#MustardOil #ShonarGram");
   });
 
   it("leaves out the lines the user gave nothing for", () => {
@@ -64,7 +64,7 @@ describe("buildPost", () => {
     expect(t).toContain("✔️ B");
     expect(t).not.toContain("✔️ C");
     expect(t).toContain("💰 Only ৳285 / 500 g");
-    expect(t).toContain("#FacebookShopping");
+    expect(t).toContain("#MustardOil #ShonarGram");
   });
 
   it("Instagram Reels: three features, DM line and save line", () => {
@@ -74,7 +74,7 @@ describe("buildPost", () => {
     expect(t).not.toContain("♡ D");
     expect(t).toContain("🛍️ DM us to order!");
     expect(t).toContain("Save this post for later! ❤️");
-    expect(t).toContain("#InstaShopping #InstagramShop");
+    expect(t).toContain("#MustardOil #ShonarGram");
   });
 
   it("uses what the user typed for delivery and ordering", () => {

@@ -11,7 +11,7 @@ import json
 from typing import Any
 
 from app.domain.catalog import AdSize, CopySource, PostPlatform
-from app.domain.generation import money
+from app.domain.money import format_price
 from app.domain.records import BlobStore, BrandRecord, ProductRecord
 
 SCENE_VERSION = 1
@@ -32,17 +32,21 @@ def build_scene(
     language: str,
     texts: dict[str, str],
     copy_source: str,
+    cutout: bool = False,
 ) -> dict[str, Any]:
     """Everything needed to draw the ad.
 
-    Prices are written as text now, so a later price change does not rewrite an old ad.
+    With cutout the product is shown without its background, when the seller has such a picture of it.
+
+    Prices are written as text now, so a later price change does not rewrite an old ad. They have the digits of the
+    ad's language.
 
     Raises:
         SceneError: The product has no price (the readiness check blocks this before an ad is made).
     """
     if product.price is None:
         raise SceneError("The product has no price. Add the price first.")
-    return {
+    scene = {
         "version": SCENE_VERSION,
         "product_id": product.id,
         "size": size,
@@ -54,13 +58,34 @@ def build_scene(
         "cta": texts["cta"],
         "description": texts["description"],
         "copy_source": copy_source,
-        "price": money(product.price, product.currency),
-        "original_price": money(product.original_price, product.currency) if product.original_price else "",
+        "price": format_price(product.price, product.currency, language),
+        "original_price": format_price(product.original_price, product.currency, language)
+        if product.original_price
+        else "",
         "unit": product.unit or "",
         "brand_name": brand.name,
         "photo_key": product.image_path,
         "logo_key": brand.logo_path,
     }
+    return with_cutout(scene, cutout_of(product) if cutout else None)
+
+
+def cutout_of(product: ProductRecord) -> str | None:
+    """Storage key of the product's photo without its background, if there is one."""
+    return getattr(product, "cutout_path", None)
+
+
+def with_cutout(scene: dict[str, Any], key: str | None) -> dict[str, Any]:
+    """The scene showing this cutout of its photo, or with None the photo itself. The photo stays named either way."""
+    rest = {name: value for name, value in scene.items() if name != "cutout_key"}
+    return {**rest, "cutout_key": key} if key else rest
+
+
+def contact_line(brand: BrandRecord) -> str:
+    """The WhatsApp number of the brand, or else the name of its page."""
+    if number := getattr(brand, "whatsapp", None):
+        return f"WhatsApp {number}"
+    return getattr(brand, "page_name", None) or ""
 
 
 def with_texts(scene: dict[str, Any], texts: dict[str, str], copy_source: str) -> dict[str, Any]:

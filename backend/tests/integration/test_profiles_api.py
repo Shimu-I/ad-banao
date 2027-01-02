@@ -234,10 +234,11 @@ def test_product_image_upload_keeps_original_and_hash(client):
     assert body["warnings"] == []
 
 
+@pytest.mark.tc("UT-IMG-006")
 def test_small_product_image_is_accepted_with_a_warning(client):
     brand = make_brand(client)
     product = make_product(client, brand["id"])
-    response = upload(client, f"/api/v1/products/{product['id']}/image", png((300, 300)))
+    response = upload(client, f"/api/v1/products/{product['id']}/image", png((400, 400)))
     assert response.status_code == 200
     assert "low_resolution" in [w["code"] for w in response.json()["warnings"]]
 

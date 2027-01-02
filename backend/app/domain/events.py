@@ -36,16 +36,24 @@ class AdEventKind(StrEnum):
     CHECKED = "checked"
     APPROVED = "approved"
     DOWNLOADED = "downloaded"
+    PICKED = "picked"
+    """Made from one of three suggestions; it stands in the place of "created"."""
+    REGENERATED = "regenerated"
+    """Other suggestions were asked for while there were some. No ad exists yet, so it is about the brief."""
 
 
 @dataclass(frozen=True)
 class AdMoment:
-    """Something that happened to one version of an ad; it becomes a line of ad_events next to the audit line."""
+    """Something that happened to one version of an ad; it becomes a line of ad_events next to the audit line.
+
+    Before there is an ad it is about the brief alone.
+    """
 
     kind: AdEventKind
-    ad_id: int
-    version_id: int
+    ad_id: int | None = None
+    version_id: int | None = None
     facts: Mapping[str, str | int] = field(default_factory=dict)
+    brief_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -104,6 +112,7 @@ AD_APPROVED = "ad_approved"
 AD_DOWNLOADED = "ad_downloaded"
 AD_AI_BACKGROUND = "ad_ai_background"  # asked the AI to paint a background
 AD_REWRITTEN = "ad_rewritten"  # asked the AI to rewrite one text
+VARIANTS_GENERATED = "variants_generated"  # asked for three ads for a brief
 BRAND_LOGO_UPLOADED = "brand_logo_uploaded"
 PRODUCT_PHOTO_UPLOADED = "product_photo_uploaded"
 COPY_GENERATED = "copy_generated"  # asked for ad text for a product
@@ -130,7 +139,8 @@ ALL_EVENTS = (
     AUDIENCE_CREATED, AUDIENCE_UPDATED, AUDIENCE_ARCHIVED, AUDIENCE_RESTORED,
     BRIEF_CREATED, BRIEF_UPDATED, BRIEF_ARCHIVED, BRIEF_RESTORED,
     AD_CREATED, AD_UPDATED, AD_VERIFIED, AD_APPROVED, AD_DOWNLOADED, AD_AI_BACKGROUND, AD_REWRITTEN,
-    BRAND_LOGO_UPLOADED, PRODUCT_PHOTO_UPLOADED, COPY_GENERATED, EMAIL_CODE_SENT, PASSWORD_RESET_REQUESTED,
+    VARIANTS_GENERATED, BRAND_LOGO_UPLOADED, PRODUCT_PHOTO_UPLOADED, COPY_GENERATED,
+    EMAIL_CODE_SENT, PASSWORD_RESET_REQUESTED,
     ADMIN_ROLE_CHANGED, ADMIN_SUSPENDED, ADMIN_REACTIVATED, ADMIN_SIGNED_OUT_USER, ADMIN_NOTIFIED,
     ISSUE_REPORTED, BACKUP_DOWNLOADED, BACKUP_RESTORED, ACCOUNT_DELETED, ADMIN_RESOLVED_REPORT,
     ADMIN_LOGIN, ADMIN_LOGIN_FAILED,
@@ -145,7 +155,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         AUDIENCE_CREATED, AUDIENCE_UPDATED, AUDIENCE_ARCHIVED, AUDIENCE_RESTORED,
         BRIEF_CREATED, BRIEF_UPDATED, BRIEF_ARCHIVED, BRIEF_RESTORED,
         AD_CREATED, AD_UPDATED, AD_VERIFIED, AD_APPROVED, AD_DOWNLOADED, AD_AI_BACKGROUND, AD_REWRITTEN,
-        BRAND_LOGO_UPLOADED, PRODUCT_PHOTO_UPLOADED, COPY_GENERATED,
+        VARIANTS_GENERATED, BRAND_LOGO_UPLOADED, PRODUCT_PHOTO_UPLOADED, COPY_GENERATED,
     ),
     "account": (
         PASSWORD_CHANGED, PASSWORD_RESET, PASSWORD_RESET_REQUESTED, EMAIL_VERIFIED, EMAIL_CODE_SENT, PROFILE_UPDATED,
@@ -173,7 +183,7 @@ ACTIONS = (*GROUPS["content"], PASSWORD_CHANGED, PROFILE_UPDATED)
 # The product features the admin analytics count, in the order a person meets them.
 FEATURES = (
     BRAND_CREATED, PRODUCT_CREATED, PRODUCT_PHOTO_UPLOADED, BRAND_LOGO_UPLOADED, COPY_GENERATED,
-    AD_CREATED, AD_REWRITTEN, AD_AI_BACKGROUND, AD_VERIFIED, AD_APPROVED, AD_DOWNLOADED,
+    VARIANTS_GENERATED, AD_CREATED, AD_REWRITTEN, AD_AI_BACKGROUND, AD_VERIFIED, AD_APPROVED, AD_DOWNLOADED,
 )  # fmt: skip
 
 

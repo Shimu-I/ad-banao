@@ -10,6 +10,14 @@ One block per finished task. Remove a line when it is done; name the task that w
 - Still open for a human: the REG row for the email-verification test order, and REG-001 (live call: P8-07). The other wording was decided on 2026-12-29 (P8-15).
 - Everything else below is owned by a later task, or is a note.
 
+## CI to settle (before P8 starts, or before PR #203 is merged if that is sooner)
+From 2026-12-30 work is pushed once per phase, and the agent does not wait for CI while P5-P7 are built (the user's decision). Failed or stuck checks are listed here.
+- `osv-scanner` on 3ed2ea4 (P5-08) stays "queued": GitHub answered "Unknown Error" for the uploaded report. The scan itself passed
+  in the `security` job, and the 18 other checks finished without a failure. It needs a run on a later commit, not a code change.
+- blocklist.yml and backup.yml are not valid YAML: line 31 has `:all:` in a `run:` command without quotes. GitHub shows a failed run of
+  0 seconds for each on every push, and neither the blocklist refresh nor the backup can start. Fix before go-live (P8-11).
+- `verify` takes 20 to 22 minutes per database on GitHub: see whether it can be split.
+
 ## General (not tied to one task)
 - Render settings (GROQ_MODEL, GEMINI_MODEL, keys): P8-04. The keys in `.env` were seen in chat on 2026-12-16; rotate them
   (P8-03 at the latest). Optional any time: setting GROQ_MODEL=openai/gpt-oss-120b on Render fixes the old live site's AI
@@ -42,7 +50,7 @@ One block per finished task. Remove a line when it is done; name the task that w
 ## P0-05 Hide background removal
 - "Button absent when flag off" is enforced in create.ts renderCut(), but no test renders the live create page
   (legacy @ts-nocheck file) and the P0 Selenium suite has no cutout check; belongs in P1-15.
-- To switch it on later: set VITE_FEATURE_CUTOUT=true at web build time (Dockerfile `npm run build` / Render env). Not done.
+- Switched on by P5-16 with another model (ADR 0055).
 
 ## P0-04 Verification and approval in the create page
 - Proven in unit tests (adsApi.test.ts) and, end to end, by E2E-AD-003/004 (headed and headless); live try is P8-13.
@@ -63,40 +71,117 @@ One block per finished task. Remove a line when it is done; name the task that w
 
 ## P5-03 Bangla rendering (done 2026-12-29)
 - A person has to look at the 11 new Bangla pictures in backend/tests/goldens/render/ (P8-15, point 1); the agent approved them by eye.
-- Hind Siliguri is bundled but no ad uses it until the font pairs (P5-04, P5-11). Tesseract misreads some of its conjuncts, so it has goldens only.
-- `MissingLettersNotice` stays in the editor but never shows, because the spec now lists fonts with "bn". P5-11 can delete it.
-- One word that is wider than its box is not shortened (`_lines` never splits a word); it was so before. P5-11 owns the text fitting.
+- Hind Siliguri is used by the font pairs of designed ads (P5-11). Tesseract misreads some of its conjuncts, so it has goldens only.
+- `MissingLettersNotice` stays in the editor but never shows, because the spec now lists fonts with "bn". It can be deleted with its test in renderSpec.test.tsx, which needs the user's yes.
 
 ## P5-04 Playbook (done 2026-12-29)
 - A person has to review playbook v1 (P8-15, point 4): the segments, the layouts and the Bangla. The agent wrote what the plan does not give: font pairs, all
   colour values, places and sizes of the layouts, limits for reading levels, and most Bangla labels.
 - The plan's Bangla button for "restock" had a typing mistake; the playbook says "এসেছে".
 - `banned_claims` has Bangla claims ("সেরা"), but `check_generated_text` finds only English ones. Owner: P6-03.
-- `/render/spec` still lists only "classic"; the archetypes come with P5-11.
 
 ## P5-06 Brand profile (done 2026-12-30)
-- Vision, traits, style, font pair, and words to use or avoid are only stored. No ad follows them yet, not even "words to avoid". Owner: P5-10 (planner), which also
-  has to check its copy against `words_never`; P5-11 draws the font pair. The ads show the contact with P5-11 (slot `contact`).
+- Vision, traits, style, font pair, and words to use or avoid are only stored. Suggested ads follow them (P5-10, P5-15), the texts of today's create page do not.
 - `brands.fonts` and its API field have no use any more. Removing them changes the approved cases UT-SCH-002 and UT-SCH-005, so the team has to decide.
 - The API still takes 12 colours in each list (UT-SCH-002); only the form stops at five in all, and ads use the first five.
 - Edited existing tests, allowed by the user (2026-12-30, for P5 to P8): two migration tests assumed that the schema stops at 0053. No expected result changed.
 
 ## P5-07 Audiences and briefs (done 2026-12-30)
-- No ad follows a brief yet. Owner: P5-10 (planner) and P5-15 (guided creation). Occasion, notes and an audience's interests are only stored until then.
-- The rules that read a text without an AI know a short list of words. P5-09 measures how much AI and rules find.
+- The rules that read a text without an AI know a short list of words; the numbers are under P5-09.
 - The last day of an offer is never read from the words; the person picks it.
 - The groups, goals and occasions have the playbook's names in the locale files too; nothing compares the texts.
 - Edited existing tests, allowed by the user (2026-12-30): the new address in API-RATE-001 and UT-WEB-009, and the two tables in test_tenancy.py. No expected
   result changed for what was there.
 
 ## P5-08 AI budgets in the database (done 2026-12-30)
-- Backgrounds are not in the Cloudflare count, only the router's calls are. P5-14 has to leave room for them when it spends what is left.
+- Backgrounds are not in the Cloudflare count; since P5-14 they have one of their own (`cloudflare_paintings`).
 - No page shows the counts. `AiRouter.used_today` reads them.
 - Old days are never deleted: at most four small rows a day.
 
+## P5-09 Evaluation harness, first part (done 2026-12-31)
+- Run with Gemini and Groq on 2026-12-31, before the planner: every draft was valid at the first reply; of the copies 47 at the first and 3 after one repair;
+  95 of 100 ads took less than 11.8 s. The AI read 182 facts correctly, missed 2 and got 19 wrong (11 of them offer words). By hand: `make evaluate ARGS=--real`.
+- On the 50 briefs the plain rules read 128 facts correctly, miss 55 and get 8 wrong. Wrong ones: "cover" of a phone, laptop or video is taken for the banner
+  format, "for the family at home" for family buyers, "new mums" for a new product. No task owns better rules; a person sees every value before it is saved.
+- P6-10 adds the rules, the fixes and the rating sheet.
+- Today's copy step does not use the goal, the buyers or the offer words of a brief. Suggested ads do (P5-15); the create page still works without a brief.
+
+## P5-10 Planner (done 2026-12-31)
+- Measured with Gemini and Groq on the 50 briefs: 44 plans valid at the first reply, 2 after one repair, 1 made by the rules after bad replies, and 3 briefs got no
+  answer from any service (the rules planned them). That is 46 of 47 answered briefs, 97.9%; counted over all 50 it is 92%. 95 of 100 ads took less than 15.1 s, the
+  longest 22.8 s. The first run reached 89.4%: the prompt showed only part of the banned claims, and the repair did not name the phrase. The checks did not change.
+- Read by the agent, not caught by any check: numbers written as words ("ত্রিশ পিসেরও বেশি" for a set of 32), brand names spelled in another way when they change
+  script ("Khanti Ghaani", "Olka"), and soft claims without a fact ("fresh", "keeps your sleep peaceful"). Owner: P6-03. People rate the texts in P8-15.
+- The word "treat" for sweets counts as a health claim (RISKY_PHRASES); it cost brief-15 a repair of the copy step. Owner: P6-03.
+- Edited existing tests, allowed by the user (2026-12-31): test_tenancy.py lists the new table and repository, test_evaluate.py the new step. No expected result
+  changed for what was there. Both go into the text of PR #203 with the push of P5.
+
+## P5-17 Hidden added text (done 2027-01-01)
+- Choosing another size starts from the places of that size, so added texts go, shown or hidden (API-AD-006 expects it); Undo brings them back until the page is left. Keeping them is a product
+  decision for the user.
+- An ad saved earlier with a rude added text keeps it until its next change of places, which is then refused with the reason.
+- Edited existing test, the only one in P5 whose expectation changed, because the task asks for the opposite: "hidden or empty extra texts are not saved" in features/editor/model.test.ts (no case
+  ID) is "empty extra texts are not saved, shown or hidden" now. For the text of PR #203 with the push of P5.
+
+## P5-16 Cutout (done 2027-01-01)
+- To try on a real phone with 2 GB: the first download, the memory and the time. Also WebGPU on a real graphics card: here it ran only on one imitated in software (right picture, 33 seconds, so such
+  a card is no longer used). Owner: P8-13. If a phone fails, `VITE_FEATURE_CUTOUT=false` hides the button (P8-04 has that decision).
+- After the work the browser keeps about 300 MB for the page until it is closed: WebAssembly memory never shrinks. A worker that is ended would give it back; only worth it if the phone needs it.
+- Safari cannot write WebP and sends a PNG; not tried, there is no Safari here.
+- A person looks at cutouts of real photos in P8-15, point 1. Four pictures of the home page were tried: cake, headphones with a cable and cosmetics are good (the stand stays with the cosmetics); a
+  shirt in a box lost its collar.
+- The products page has no such button: a cutout is made in the editor.
+- `tests/licence-exceptions.txt` has a new row: the npm package `@rmbg/model-u2netp` names no licence. Its model is, byte for byte, the one of U-2-Net (Apache-2.0), whose text is in
+  web/public/licences/u2netp.txt. For the text of PR #203.
+- Edited existing tests, allowed by the user (2026-12-30, for P5 to P8), set-up only: the new address in test_api_rate_limits.py (API-RATE-001), the new route's request and a cutout in the shop of
+  test_tenancy.py (SEC-AUTHZ-001), and `cutout: false` in features/ads/testing/records.ts. New tests were added to adFlow.test.tsx, cutout.test.ts and test_serving_web.py. No expected result changed.
+  They go into the text of PR #203 with the push of P5.
+
+## P5-15 Suggested ads (done 2026-12-31)
+- Only the rules and the stand-in AI were used here, no real painter (no Cloudflare key). A person looks at real suggestions in P8-15, point 1.
+- Pictures of suggestions that nobody picked are really deleted only with `STORAGE_GC_DELETE=true` (default false, ADR 0029); switch it on at go-live. Owner: P8-04.
+- The create page still makes ads without a brief. Whether it should lead into briefs is a product decision for the user.
+- Badge and contact stay as they were when the price, the offer or the brand changes; the check then finds it, and the seller asks for new suggestions. The words of a badge cannot be typed.
+- Leaving the page while the three are drawn loses only the waiting message: they are there when the seller comes back within a day.
+- The job poller of the editor (adsApi.ts) and the new one (shared/api/jobs.ts) do the same; joining them would change adsApi.test.ts.
+- A logo on a suggested ad can be moved and hidden, but not resized: its place has no letter size.
+- Not deleted: `MissingLettersNotice` (see P5-03).
+- Edited existing tests, allowed by the user (2026-12-30, for P5 to P8), set-up only: test_tenancy.py (the new table, ids and three repository methods), the new address in test_api_rate_limits.py
+  (API-RATE-001) and app/routes.test.ts (UT-WEB-009), the new daily job in test_library_fill.py, and where test_api_jobs.py and test_api_render.py replace `render_scene` (it moved to
+  services/drawings.py). testing/spec.ts of the editor has `arrangements`. The `db_session` fixture (tests/support/plugin.py) releases a rolled-back savepoint before the next one:
+  they nested about 15,000 deep in the fuzz run, and with four more routes PostgreSQL had no room for their locks. No expected result of a case changed. They go into the text of PR #203 with the push of P5.
+
+## P5-14 Library fill (done 2026-12-31)
+- Never run with the real painter: this computer has no Cloudflare key. The limits for tone and strong colours (app/rendering/picture_facts.py) are tried on drawn pictures only. Read `painted` and
+  `kept` in the log of the first nights; if few are kept, the limits or the prompts need a change. Owner: P8-15, point 1.
+- When a person's job waits, the job ends for that night and goes on the next evening.
+- No page shows the library or takes a picture out; docs/07-operations.md has the SQL line.
+- A new look or occasion in the playbook needs a motif in app/ai/planner/library.py; a test says so.
+
+## P5-13 Backgrounds (done 2026-12-31)
+- Painting for real was not tried: this computer has no Cloudflare key. The look for writing was, with Gemini on four pictures (two with small English and Bangla words): all right, 2 to 7 s
+  each. Owner: P8-15, point 1.
+- With plans made by rules, 8 of 150 backgrounds came from the library; it has three pictures, all light and for no occasion. P5-14 fills it.
+- The create page's painter (moods) does not look for writing. Refusing there would need a decision for the case that no AI can look.
+- Paintings have a count of their own since P5-14.
+
+## P5-12 Post text (done 2026-12-31)
+- The basic Bangla description still has English digits ("মূল্য ৳285"), as UT-GEN-010 expects. It is on no picture and in no post.
+- The limits of WhatsApp (700) and Reels come from public guides, not from the platforms' own pages.
+- Edited existing tests, allowed by the user (2026-12-31): postText.test.ts (3: hashtags, delivery line), post.test.ts (1: ৳ first), test_ads_scene_contract.py (3: Bangla digits on
+  a Bangla ad) and the xfail mark of REG-004. They go into the text of PR #203 with the push of P5, with the "head" line of the migration test for 0058.
+
+## P5-11 Archetypes and compositor (done 2026-12-31)
+- Measured with Gemini and Groq on the 50 briefs, all three variants drawn: 48 of 50 plans valid at first or after one repair (96%), no ad failed, 95 of 100 took less than
+  6.3 s (longest 7.9 s). Drawing three variants takes about 0.3 s on this computer.
+- A square photo loses its top or bottom in wide photo slots ("Hero product" on Instagram: 76 x 40%), and the product can be cut. A cutout is shown whole (P5-16); for
+  normal photos version 2 of the playbook needs higher slots. Owner: P8-15, point 4.
+- A slot without content stays empty, and a short headline leaves room under it. Moving pieces up would need rules for each arrangement. Owner: P8-15 (rating), if people mind.
+- A person has to look at the 33 new pictures (P8-15, point 1); the agent approved them by eye.
+
 ## P5-05 Palette engine (done 2026-12-29)
 - The red of Victory Day becomes light, almost pink, on its green, because red and green are equally dark. Other colours need playbook version 2 (P8-15, point 4).
-- The engine makes sure of colours only. A background picture or photo behind the words is P5-11 (scrim) and P6-02 (sampled pixels).
+- The engine makes sure of colours only. Behind the words of a designed ad a scrim does the rest (P5-11); P6-02 checks the sampled pixels.
 
 ## P0-06 Memory check (done locally 2026-12-16)
 - API image (backend/Dockerfile) with --memory=512m --memory-swap=512m, Postgres 19, STORAGE_BACKEND=database,
@@ -212,7 +297,7 @@ One block per finished task. Remove a line when it is done; name the task that w
 - The API suite and the fuzz run were proven on SQLite only (no Docker here). Run `make verify` once with Docker.
 - UT-IMG-006 (phase P1, no test yet) rejects product photos under 600 px, but the app only warns and
   `test_low_resolution_warns_but_is_accepted` locks that in. Logos now refuse under 64 px (REG-013). Ask the user which
-  rule wins for product photos before UT-IMG-006 is implemented.
+  rule wins for product photos before UT-IMG-006 is implemented. Settled in P5-18: refused under 320 px, a warning below 600 px.
 - REG-009 is fixed at the API edge (`UtcDateTime` in app/schemas). SQLite still hands naive datetimes to the code, which
   is why deps/auth/admin have `_aware`/`_utc` helpers; a UTC-aware column type in app/db would remove them (P2 refactor).
 - OpenAPI documents errors as `422` and `default` (ErrorBody). Listing each real status per route (401/403/404/409/413/
@@ -521,7 +606,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - A scene still names its photo, logo and background by key, so the clean-up searches the scenes for a key (`ads_naming`).
 - Every automatic save adds a version and nothing is pruned (ADR 0011 allows it later).
 - A backup holds the current version only.
-- `ad_versions.design_spec_id` has no foreign key until the design specs exist (P5).
 - Existing tests edited, approved by the user (2026-12-26): set-up in test_models.py, test_ads_api.py and test_tenancy.py. No expected result changed.
 - Approved rows without an ID are in P1-25-proposed-cases.md (P8-16); their tests carry existing IDs for now.
 
@@ -557,7 +641,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The view `v_ad_state`, CHECK rules and indexes are not in it.
 
 ## P3-13 Genuine email policy
-- The workflow blocklist.yml has never run on GitHub: it starts once it is on the default branch, and the owner must first allow Actions to create
+- The workflow blocklist.yml has never run on GitHub: its YAML must be fixed first ("CI to settle"); then it starts once it is on the default branch, and the owner must first allow Actions to create
   pull requests (docs/07-operations.md).
 - The rules apply at sign-up only. There is no email change and no OAuth sign-up (cut by the owner); either one must call `EmailPolicy` when it is built.
 
@@ -576,7 +660,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 
 ## P7-04 Backups
 - The drill used the S3 test server moto, not MinIO (ADR 0035), and test data. Production is P8-05; the first nightly backup restored is P8-11.
-- backup.yml has never run on GitHub: it starts once it is on the default branch and BACKUP_ENABLED is true.
+- backup.yml has never run on GitHub: its YAML must be fixed first ("CI to settle"); then it starts once it is on the default branch and BACKUP_ENABLED is true.
 - Pictures in the bucket have no second copy. Decide in P8-04 whether they need one.
 - A dump with the photos in it can pass the 50 MB limit of a free Supabase bucket: P8-05 and P8-06 use BACKUP_DIR.
 
@@ -625,7 +709,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - Existing tests edited, approved by the user (2026-12-28); no expected result changed: the wait in REG-036 (editor.test.ts) is 1.6 s instead of 1.0 s, and
   the tests of the page and its model moved to features/editor with the code
   (imports, types and names such as makeSession only; editor.test.ts is session.test.ts now).
-- A hidden added text is not saved (the API has no field for it, and model.test.ts expects it), so it is gone after a reload.
 - An AI rewrite of a text starts a new undo history, as before.
 - The test plan's row for UT-WEB-001 is done; the page tests are proposed as UT-WEB-023, the other reducer tests as UT-WEB-024.
 
@@ -676,3 +759,21 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The model lists of Gemini and Groq were read with real keys (2026-12-28). There are no OpenRouter or Cloudflare keys here: look for their lines
   `AI models: ... offers ...` in P8-07. Cloudflare's documents do not name the field with the model's id; the code reads `name`.
 - A picture that changes by less than the golden limit, or in a part no golden shows, does not ask for a higher `RENDERER_VERSION`.
+
+## P5-18 Small photos
+- Photos under 320 px that are stored already stay as they are, and ads can still be made with them; only a new upload is refused.
+- Restoring an account does not look at the size of its photos, so an old small photo comes back.
+- Other refusals of a picture (damaged file, wrong kind) and those of logos are still in the server's English on the Bangla pages.
+- An existing test was changed as approved with the case: test_small_product_image_is_accepted_with_a_warning sends 400 px instead of 300 px.
+
+## P5-19 No inline styles in the page policy
+- ZAP has not run with the new policy: no Docker here, and pushes are held. After the push of P5, put the label `security` on PR #203 and see the `zap` job green; its two
+  exceptions (`zap:10055`) are gone, so it fails when the policy still allows inline styles.
+- Every browser test now ends with a look at the browser's log and fails when the policy refused something. Only Chrome was tried; Safari and Firefox: P8-13.
+- The page for the emailed code (/verify-email) was opened with a changed answer of the server, because a new account can no longer be unconfirmed.
+- The page object of the editor waits until a piece stands still before it drags it: the page was still scrolling after typing, and about half of such drags missed the piece.
+- Found, not changed: on a phone the first tap on a piece of the ad scrolls the page down to its tools (more than 1,000 px), so a quick second tap, which should start typing, misses it.
+  Once the piece is selected, two taps work. The user decides whether the page should stay where it is.
+- Found, not changed: test_library_fill.py::test_a_painting_for_a_plan_is_counted_for_the_site (P5-14) expects that the whole test database has no audit event. It failed once in `make verify-fast`,
+  where 146 events of other tests were there, and passed on the rerun; `make verify` and the PostgreSQL run pass. It should compare the count before and after. Changing an existing test needs the user's yes.
+- Chrome closed by itself once during E2E-AD-009 (`invalid session id`); the rerun, eight repeats and the next full run passed. Cause not found.

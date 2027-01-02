@@ -20,7 +20,7 @@ in [testing/all-tests.md](testing/all-tests.md).
 | Browser (E2E) | Selenium 4 + pytest, page objects, desktop and mobile profiles, axe-core, Allure | `tests/e2e/` | `make verify-e2e`, `make demo-tests` |
 | Postman (PM) | Postman collection + Newman (cli, junit, htmlextra) | `tests/postman/` | `make verify-e2e`; `cd web && npm run test:api` (API on :8000) |
 | Live scripts | Python scripts against a running stack | `scripts/smoke_test.py`, `e2e_admin.py`; `page_shots.py` (Selenium screenshot tool) | see `scripts/README.md` |
-| Evaluation | Ads with injected errors | `backend/tests/evaluation/` | planned |
+| Evaluation | 50 briefs through the ad steps: valid AI replies, facts read, time. Ads with injected errors: planned (P6-10) | `backend/tests/evaluation/`, `scripts/evaluate.py` | `make evaluate` (see [Evaluation](#evaluation)) |
 
 ## Case IDs in tests
 
@@ -250,7 +250,7 @@ look in each browser. The animation is covered by a unit test of its direction r
 
 REG-001..007: REG-001 (UT-GEN-014) and REG-002 (API-APPR-001/002, SEC-AUTHZ-004) are fixed and tagged; REG-003 is
 `backend/tests/integration/test_regressions.py` (16 MP photo, 5 edits, RSS growth < 150 MB; Linux and Windows);
-REG-004 is a Selenium journey (`tests/e2e/test_regressions.py`, xfail P5-12); REG-005,
+REG-004 is a Selenium journey (`tests/e2e/test_regressions.py`), fixed in P5-12; REG-005,
 REG-006 and REG-007 in `test_regressions.py` are fixed.
 
 **Flaky tests (LINT-ALL-022).** Every pytest step of `scripts/verify.py` records its failures
@@ -264,7 +264,7 @@ template and compares it with `backend/tests/goldens/render/` (mean absolute dif
 changed picture fails and leaves a candidate and a diff in `reports/goldens/`. Approval step: `make goldens-review`
 (side-by-side page `reports/goldens/review.html`), then `make goldens-approve REASON="..."`, which copies the
 candidates and adds a row (date, approver, pictures, scores, reason) to `backend/tests/goldens/APPROVALS.md`. Never
-copy a golden by hand.
+copy a golden by hand. `test_designed_ads.py` does the same for the 8 arrangements of the playbook in every size.
 
 **Version numbers.** Ad versions and check runs keep `RENDERER_VERSION` and `RULESET_VERSION`.
 `backend/tests/unit/test_version_numbers.py` fails when the golden pictures, the layout tables or the decisions of the
@@ -275,6 +275,27 @@ checks change and the number does not: raise it and add the line the test prints
 `backend/setup.cfg`, run from backend/ so mutants are named `app.domain.*` as the tests import them; tooling tests are left out) and fails when fewer than 80% of mutants are
 killed; results in `reports/mutation/` (`summary.json`, `survivors.txt`; `mutmut show <name>` for one).
 `.github/workflows/mutation.yml` runs it weekly. mutmut needs fork(): Linux, WSL or CI.
+
+## Evaluation
+
+`scripts/evaluate.py` sends the 50 briefs of `backend/tests/evaluation/briefs.jsonl` through the app's own code: the plain rules and an AI read the
+seller's words, an AI writes the texts, an AI plans three variants, and all three are drawn in their arrangements. The checks and their
+fixes join with P6-10.
+
+| Command | What it does |
+| --- | --- |
+| `make evaluate` | a stand-in AI, no network, about 20 seconds; shows that every step runs. `make verify` runs it as a test |
+| `make evaluate ARGS=--real` | the AI services with a key in `.env`, by hand; 5 seconds between briefs. `--limit 5` takes only the first five, `--ask plan` only that AI step |
+
+It writes `reports/evaluation/summary.md` and `results.json`. How to read them:
+
+- An AI step ends as `first` (the first reply was valid), `repaired` (the second reply of the same service), `later` (more replies, or another service after
+  a bad reply), `basic` (no valid reply: the app's own text or rules) or `no_reply`. Valid means `first` or `repaired`, counted over the briefs that got a reply.
+- Every brief starts with all services in good health. In the app, a service with two bad replies in a row is left out for the rest of the day.
+- The targets are those of the exit gate of P5: 95% valid, and 95 of 100 ads in less than 20 seconds. The stand-in never meets a target ("cannot say").
+- `results.json` has every plan as a whole and the reasons why replies were sent back.
+- A real run uses 3 to 8 calls per brief of the free daily quota, up to 6 more for each further service it has to try. The run keeps the daily budgets of the
+  settings, but it does not know the calls the app made that day, and the app does not see those of the run.
 
 ## Evidence for evaluators
 

@@ -161,6 +161,15 @@ def test_a_layout_changes_the_picture_and_a_bad_one_changes_nothing():
     assert junk == plain
 
 
+@pytest.mark.tc("REG-045")
+def test_a_hidden_added_text_is_not_drawn():
+    added = {"text": "Free delivery", "x": 10, "y": 80, "w": 40, "fs": 3}
+    alone, shown = (render_ad(scene(layout={"extras": extras})) for extras in ([], [added]))
+    assert render_ad(scene(layout={"extras": [{**added, "hidden": True}]})) == alone
+    assert render_ad(scene(layout={"extras": [{**added, "hidden": True}, added]})) == shown
+    assert render_ad(scene(layout={"extras": [{**added, "hidden": True}] * 6 + [added]})) == alone  # hidden ones count
+
+
 @pytest.mark.tc("UT-RND-003")
 def test_every_piece_can_be_hidden_without_breaking_the_picture():
     hidden = {k: {"hidden": True} for k in ("photo", "logo", "headline", "tagline", "price", "button")}

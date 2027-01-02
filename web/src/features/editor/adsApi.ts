@@ -7,6 +7,7 @@ import i18n from "@/shared/i18n";
 import { apiFetch } from "@/shared/api/client";
 import { readServerError, type ServerError } from "@/shared/api/apiError";
 import { allPages, type Page } from "@/shared/api/pages";
+import type { components } from "@/shared/api/schema";
 
 const { t } = i18n;
 
@@ -24,6 +25,9 @@ export type Product = {
   key_features: string[];
   allowed_claims: string[];
   image_path: string | null;
+  image_sha256?: string | null; // of the original photo
+  has_cutout?: boolean; // whether there is a photo without its background
+  updated_at?: string;
 };
 export type Ad = {
   id: number;
@@ -38,7 +42,11 @@ export type Ad = {
   size: string;
   template: string;
   background: string | null;
+  cutout?: boolean; // the product is shown without its background
   layout?: Record<string, unknown> | null; // the user's own placement, as the server keeps it
+  design?: components["schemas"]["AdDesign"] | null; // how a suggested ad was designed
+  badge?: string | null; // these two only on suggested ads; their words cannot be edited
+  contact?: string | null;
   post?: PostSaved | null; // the post texts the user wrote or edited, and the details they are written from
   copy_source: string;
   image_url: string;
@@ -61,6 +69,7 @@ export type AdChoices = {
   template: string;
   background: string | null;
   language: "en" | "bn";
+  cutout?: boolean;
   layout?: Record<string, unknown> | null;
   post?: PostSaved | null;
 };
@@ -159,6 +168,9 @@ export function errorWithRequestId(error: unknown): string {
   const text = errorText(error);
   return error instanceof ApiError && error.requestId ? t("editor.error.request", { text, id: error.requestId }) : text;
 }
+
+/** The product with its new photo, and what the server remarks about the photo. */
+export type PhotoResult = { product?: Product; warnings?: { code: string }[] };
 
 export type ApprovalInput = {
   phase: string;
@@ -277,11 +289,23 @@ export function createAdsApi(
     },
 
     /** The original file, untouched. */
-    uploadPhoto(productId: number, file: Blob): Promise<unknown> {
+    uploadPhoto(productId: number, file: Blob): Promise<PhotoResult> {
       const form = new FormData();
       form.append("file", file, (file as File).name || "photo");
-      return request(`/products/${String(productId)}/image`, { method: "POST", body: form });
+      return request<PhotoResult>(`/products/${String(productId)}/image`, { method: "POST", body: form });
     },
+
+    /** The photo without its background; the server takes only its outline. `sha256` names the photo it was made from. */
+    uploadCutout(productId: number, cutout: Blob, sha256: string): Promise<Product> {
+      const form = new FormData();
+      form.append("photo_sha256", sha256);
+      form.append("file", cutout, "cutout");
+      return request<Product>(`/products/${String(productId)}/cutout`, { method: "POST", body: form });
+    },
+    cutoutUrl: (productId: number, version: string) =>
+      `${base}/products/${String(productId)}/cutout?v=${encodeURIComponent(version)}`,
+    /** The bytes of the stored photo. `direct`: the page may show pictures from the bucket, but not read them. */
+    photoFile: async (productId: number) => (await send(`/products/${String(productId)}/photo?direct=true`)).blob(),
 
     uploadLogo(brandId: number, file: Blob): Promise<Brand> {
       const form = new FormData();

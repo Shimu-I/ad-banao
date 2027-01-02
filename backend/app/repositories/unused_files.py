@@ -6,7 +6,7 @@ from datetime import datetime
 from sqlalchemy import ColumnElement, Select, String, and_, cast, delete, select, update
 from sqlalchemy.orm import Session
 
-from app.db.models import AdRender, AdVersion, Brand, File, ProductImage, User
+from app.db.models import AdRender, AdVariant, AdVersion, Brand, File, ProductImage, User
 
 
 def ads_naming(key: str) -> Select[int]:
@@ -61,7 +61,10 @@ def _unlinked() -> ColumnElement[bool]:
     """No row links to the file."""
     return and_(
         ~select(ProductImage.file_id).where(ProductImage.file_id == File.id).exists(),
+        ~select(ProductImage.cutout_file_id).where(ProductImage.cutout_file_id == File.id).exists(),
         ~select(AdRender.file_id).where(AdRender.file_id == File.id).exists(),
+        ~select(AdVariant.id).where(AdVariant.picture_file_id == File.id).exists(),
+        ~select(AdVariant.id).where(AdVariant.background_file_id == File.id).exists(),
         ~select(Brand.id).where(Brand.logo_file_id == File.id).exists(),
         ~select(User.id).where(User.avatar_file_id == File.id).exists(),
     )

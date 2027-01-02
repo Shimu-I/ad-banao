@@ -53,3 +53,17 @@ def test_a_hidden_price_is_not_drawn():
 
     assert price_box is not None
     assert {colour for _, colour in hidden.crop(price_box).getcolors(1 << 24)} == {background}
+
+
+@pytest.mark.tc("REG-043")
+@pytest.mark.parametrize("word", ["www.shonargram-mustard-oil.example.com", "স্বাস্থ্যকররান্নাঘরেরসরিষারতেল"])
+def test_a_word_wider_than_its_box_gets_smaller_and_is_then_broken(word):
+    width = 200.0
+
+    font, lines, _ = _fit(f"{word} now", 60, 700, width, 400.0, LEADING)
+
+    assert all(font.getlength(line) <= width for line in lines)
+    assert "".join(lines).replace(" ", "") == f"{word}now"  # nothing is lost
+    roomy, whole, _ = _fit(word, 60, 700, 900.0, 400.0, LEADING)
+    assert whole == [word]
+    assert roomy.size > font.size

@@ -7,11 +7,11 @@ from typing import Generic, TypeVar
 
 from sqlalchemy.orm import Session
 
-from app.db.models import Ad, Audience, Brand, Brief, Product
+from app.db.models import Ad, Audience, Brand, Brief, DesignSpecRecord, Product
 from app.db.session import Base
 
 T = TypeVar("T", bound=Base)
-OwnedT = TypeVar("OwnedT", Brand, Product, Ad, Audience, Brief)
+OwnedT = TypeVar("OwnedT", Brand, Product, Ad, Audience, Brief, DesignSpecRecord)
 
 
 class Repository(Generic[T]):

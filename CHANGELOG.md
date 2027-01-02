@@ -5,6 +5,68 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Security (P5-19)
+- The browser now refuses styles written into a page, as it already did for scripts. Only the one style block of the app's own page is allowed, by its fingerprint. Nothing looks different.
+
+### Changed (P5-18)
+- A product photo with a short side under 320 pixels is refused, because no ad can look right with it. From 320 to 599 pixels it is accepted, with a remark that it may look blurry.
+- Both messages say what to do, in English and Bangla: send the original photo, not a screenshot. The create page shows them under the photo, and what you typed stays.
+
+### Fixed (P5-17)
+- A text you added to an ad and then hid is no longer lost: it is still there after a reload and can be shown again.
+- Rude words are refused in added texts too, as in the headline.
+
+### Added (P5-16)
+- "Remove background" works: the browser finds the product, you look at the result, and Keep puts it on the ad. The first time it downloads about 8 MB. The original photo stays, and every ad can go
+  back to it. Every point of the picture comes from your own photo.
+- Suggested ads use the photo without its background when you kept one.
+
+### Changed (P5-16)
+- The web app is built with background removal on; `VITE_FEATURE_CUTOUT=false` switches it off.
+
+### Added (P5-15)
+- Three suggested ads for a brief, each with its reasons for the layout, colours, letters and background. Pick one and it becomes a draft ad, exactly as shown. The others go after 24 hours.
+- The badge and the contact of such an ad can be moved, coloured and hidden in the editor.
+
+### Changed (P5-15)
+- The check of an ad also reads the badge and the contact, and knows the offer of its brief.
+
+### Added (P5-14)
+- The server paints backgrounds for planned ads at night with what is left of Cloudflare's free allowance: six for every look and every occasion. Pictures with writing, in the wrong colours or
+  like one that is there are not kept. `AI_LIBRARY_FILL=false` switches it off.
+
+### Fixed (P5-14)
+- The painter is asked for crimson instead of pink when an ad has a deep red.
+
+### Added (P5-13)
+- Planned ads get a background: a ready picture that fits their colours and style, one painted by an AI, or one the app draws in the ad's colours. A painted picture with writing in it is not used.
+  No page uses it yet.
+
+### Added (P5-12)
+- Post text for Instagram, next to Facebook, WhatsApp and Reels. Every text fits its platform, and the editor shows how long it is.
+
+### Changed (P5-12)
+- Hashtags come only from the product, the brand and short features, no longer general ones such as #ShopNow. The post promises no delivery when the seller wrote none.
+- Bangla ads show the price in Bangla digits on the picture, as in the editor and the post text: ৳১,০০০.
+
+### Fixed (P5-12)
+- The price in the post text is written as on the ad: ৳1,000, not ৳1000. Bangla hashtags keep their vowel signs.
+
+### Added (P5-11)
+- Ads can be drawn in the eight arrangements of the playbook, in every size, with the colours and fonts of a plan, a badge and the seller's contact. A soft patch keeps words readable on a picture, a product with a clear background stands whole on the ad, and products get a shadow. No page makes such ads yet; ads made today look as before.
+
+### Fixed (P5-11)
+- A word that is wider than its place on the ad, such as a long web address, gets smaller and then goes on in the next line. It ran over the edge.
+
+### Added (P5-10)
+- The app can plan three ads for a brief: texts in English and Bangla, layout, colours, fonts, background and the reasons, all from the product's facts, the brand and the playbook. Without an AI, plain rules plan them. No page shows the plans yet. They are part of the backup.
+
+### Added (P5-09)
+- `make evaluate` sends 50 briefs, in English and Bangla, through the steps that make an ad and writes how many AI replies were valid and how long it took.
+
+### Fixed (P5-09)
+- Filling in a brief from the seller's words without an AI no longer takes a percentage ("15% lower", "১৫ ভাগ কমে") for a price.
+
 ### Changed (P5-08)
 - The daily budgets of the AI services are counted in the database: a restart no longer resets them, and they hold for several copies of the app together.
 

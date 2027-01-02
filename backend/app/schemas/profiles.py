@@ -370,6 +370,7 @@ class ProductRead(BaseModel):
     key_features: list[str]
     image_path: str | None
     image_sha256: str | None
+    has_cutout: bool  # the photo without its background: GET /products/{id}/cutout
     is_archived: bool
     created_at: UtcDateTime
     updated_at: UtcDateTime

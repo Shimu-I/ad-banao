@@ -17,6 +17,8 @@ MOODS: dict[str, tuple[str, str]] = {
     "watercolour": ("Watercolour", "soft watercolour wash with gentle brush strokes and pastel colours"),
 }
 
+STORED_PREFIX = "ai:"
+"""Before the storage key of a background that is a stored picture, painted by an AI or drawn by the app."""
 KEY_PATTERN = re.compile(r"^ai:backgrounds/[0-9a-f]{64}\.(jpg|png|webp)$")
 _NO_TEXT = (
     "wide empty background with lots of empty space in the middle, "

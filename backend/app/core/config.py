@@ -137,6 +137,7 @@ class AiSettings(BaseSettings):
     # At start-up, ask each service with a key whether it still offers its models, and warn in the log if not (REG-001).
     model_check: bool = True
     background_daily_limit: int = 5  # per person per day, so the free daily allowance lasts
+    variants_daily_limit: int = Field(default=20, ge=0)  # sets of three ads per person per day; each stores pictures
     # OpenRouter lends free models from several hosts; which ones changes often: https://openrouter.ai/models?q=free
     # (checked 2026-12-25, no free gpt-oss-120b any more). The same key can pay for others, so only ":free" is accepted.
     openrouter_api_key: str = Field(default="", validation_alias=_env("ai_openrouter_api_key", "openrouter_api_key"))
@@ -161,6 +162,11 @@ class AiSettings(BaseSettings):
     groq_daily_budget: int = Field(default=100, ge=0)
     openrouter_daily_budget: int = Field(default=50, ge=0)
     cloudflare_daily_budget: int = Field(default=60, ge=0)
+    # Paintings a day that fit in the other half (one 1024 px picture in 6 steps takes about 77 Neurons, checked
+    # 2026-12-31). Only the nightly job below stops at it; a person has background_daily_limit.
+    cloudflare_daily_paintings: int = Field(default=60, ge=0)
+    # From 20:00 UTC the job worker paints backgrounds for all ads with what is left of both Cloudflare budgets.
+    library_fill: bool = True
 
     @field_validator("copy_chain", "vision_chain")
     @classmethod

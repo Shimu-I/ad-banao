@@ -120,6 +120,21 @@ def test_the_photo_is_kept_byte_for_byte(user_a):
     assert hashlib.sha256(served.content).hexdigest() == hashlib.sha256(photo).hexdigest()
 
 
+@pytest.mark.tc("UT-IMG-006", "REG-047")
+def test_a_photo_too_small_for_an_ad_is_refused_and_the_old_one_stays(user_a):
+    url = f"{PRODUCTS}/{user_a.product['id']}"
+    before = user_a.client.get(f"{url}/photo").content
+
+    tiny = user_a.client.post(f"{url}/image", files={"file": ("p.jpg", photo_bytes((319, 800)), "image/jpeg")})
+    kept = user_a.client.get(f"{url}/photo").content
+    small = user_a.client.post(f"{url}/image", files={"file": ("p.jpg", photo_bytes((320, 800)), "image/jpeg")})
+
+    assert (tiny.status_code, tiny.json()["error"]["code"]) == (422, "too_small")
+    assert kept == before
+    assert small.status_code == 200
+    assert [warning["code"] for warning in small.json()["warnings"]] == ["low_resolution"]
+
+
 @pytest.mark.tc("API-PROD-005")
 def test_the_same_photo_on_another_product_is_flagged(user_a):
     other = user_a.client.post(PRODUCTS, json={"brand_id": user_a.brand["id"], "name": "Ghee", "price": 900}).json()

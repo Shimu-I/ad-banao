@@ -1,15 +1,16 @@
 """Product routes: create, list, read, change, archive, restore, photo upload, readiness and generated copy.
 
-HTTP only: each route reads the request, calls one CatalogueService method (app/services/catalogue.py) and maps the
-result. A product of another workspace looks exactly like a missing one (404).
+HTTP only: each route reads the request, calls one method of CatalogueService (app/services/catalogue.py) or, for the
+photo without its background, of CutoutService (app/services/cutouts.py), and maps the result. A product of another
+workspace looks exactly like a missing one (404).
 """
 
 from typing import Annotated
 
-from fastapi import APIRouter, File, Query, Response, UploadFile
+from fastapi import APIRouter, File, Form, Query, Response, UploadFile
 
 from app.api.v1.common import UPLOADED_IMAGE, PathId, binary_route, created_links, picture_response, read_upload
-from app.api.v1.deps import Catalogue, SignedIn, Verified
+from app.api.v1.deps import Catalogue, Cutouts, SignedIn, Verified
 from app.api.v1.limits import by_user, limit
 from app.db.models import User
 from app.domain.rate_limits import AI
@@ -92,10 +93,44 @@ def upload_product_image(
     operation_id="get_product_photo",
     **binary_route(*UPLOADED_IMAGE, description="The original photo.", linked=True),
 )
-def get_product_photo(product_id: PathId, catalogue: Catalogue, user: User = SignedIn) -> Response:
+def get_product_photo(
+    product_id: PathId,
+    catalogue: Catalogue,
+    direct: Annotated[bool, Query(description="Always send the bytes, never a link to the bucket.")] = False,
+    user: User = SignedIn,
+) -> Response:
     """The original photo exactly as it was uploaded (the create page shows it when a saved draft is reopened)."""
-    picture = catalogue.product_photo(user.id, product_id)
+    picture = catalogue.product_photo(user.id, product_id, direct=direct)
     return picture_response(picture)
+
+
+@router.post(
+    "/{product_id}/cutout",
+    operation_id="upload_product_cutout",
+    response_model=ProductRead,
+    dependencies=[limit(AI, by_user)],
+)
+def upload_product_cutout(
+    product_id: PathId,
+    cutouts: Cutouts,
+    photo_sha256: Annotated[
+        str, Form(pattern=r"^[0-9a-f]{64}$", description="`image_sha256` of the photo it was made from.")
+    ],
+    file: UploadFile = File(...),
+    user: User = Verified,
+) -> ProductRead:
+    """Remove the background of the product's photo. Only the clear parts of the upload count, not its colours."""
+    return cutouts.add(user.id, product_id, read_upload(file), photo_sha256)
+
+
+@router.get(
+    "/{product_id}/cutout",
+    operation_id="get_product_cutout",
+    **binary_route("image/png", description="The photo without its background.", linked=True),
+)
+def get_product_cutout(product_id: PathId, cutouts: Cutouts, user: User = SignedIn) -> Response:
+    """The product's photo without its background."""
+    return picture_response(cutouts.picture(user.id, product_id))
 
 
 @router.get("/{product_id}/readiness", operation_id="get_product_readiness", response_model=Readiness)

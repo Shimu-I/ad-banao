@@ -53,6 +53,13 @@ choice is made, and never rewrite an old one: write a new record that replaces i
 | [0046](0046-brand-profile.md) | The brand profile lives on the brand, and its palette is its first five colours | Proposed (P5-06) |
 | [0047](0047-audiences-and-briefs.md) | A brief names its product and one kind of buyers, and free words only fill in its form | Proposed (P5-07) |
 | [0048](0048-ai-calls-counted-in-the-database.md) | The AI router counts its calls in the database | Proposed (P5-08) |
+| [0049](0049-planner-one-call-then-code.md) | One AI call plans an ad, code checks it and decides the rest | Proposed (P5-10) |
+| [0050](0050-designed-ads-have-their-own-compositor.md) | Designed ads have their own compositor and name their design | Proposed (P5-11) |
+| [0051](0051-one-price-format-and-post-text-rules.md) | One way to write a price, and rules for the post text | Proposed (P5-12) |
+| [0052](0052-backgrounds-library-painter-drawing.md) | A background comes from the library, a painter or the app itself | Proposed (P5-13) |
+| [0053](0053-nightly-library-of-backgrounds.md) | The job worker fills the library of backgrounds at the end of the day | Proposed (P5-14) |
+| [0054](0054-suggestions-are-not-ads-until-picked.md) | Three suggestions for a brief are not ads until one is picked | Proposed (P5-15) |
+| [0055](0055-the-browser-finds-the-outline-the-server-cuts.md) | The browser finds the outline of the product, the server cuts it out of the stored photo | Proposed (P5-16) |
 
 Template (from `docs/agent/STANDARDS.md`):
 

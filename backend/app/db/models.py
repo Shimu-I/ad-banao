@@ -68,6 +68,7 @@ from app.domain.ads import SCENE_VERSION
 from app.domain.catalog import (
     AccountStatus,
     AdSize,
+    BackgroundSource,
     BrandTrait,
     ColorRole,
     CopySource,
@@ -387,17 +388,23 @@ class AuditEvent(Base):
 
 
 class AdEvent(Base):
-    """What happened to a version of an ad, for product analytics (migration 0049). It goes with the ad."""
+    """What happened to a version of an ad, for product analytics (migration 0049). It goes with the ad.
+
+    Asking for other suggestions happens before there is an ad: that line is about the brief and goes with it (0060).
+    """
 
     __tablename__ = "ad_events"
     __table_args__ = (
         _one_of("event", AdEventKind),
+        CheckConstraint("(ad_id IS NULL) = (ad_version_id IS NULL)", name="ad"),
+        CheckConstraint("ad_id IS NOT NULL OR brief_id IS NOT NULL", name="subject"),
         Index("ix_ad_events_event_occurred_at", "event", "occurred_at"),
     )
 
     id: Mapped[PrimaryKey]
-    ad_id: Mapped[int] = mapped_column(ForeignKey("ads.id", ondelete="CASCADE"), index=True)
-    ad_version_id: Mapped[int] = mapped_column(ForeignKey("ad_versions.id", ondelete="CASCADE"), index=True)
+    ad_id: Mapped[int | None] = mapped_column(ForeignKey("ads.id", ondelete="CASCADE"), index=True)
+    ad_version_id: Mapped[int | None] = mapped_column(ForeignKey("ad_versions.id", ondelete="CASCADE"), index=True)
+    brief_id: Mapped[int | None] = mapped_column(ForeignKey("briefs.id", ondelete="CASCADE"), index=True)
     event: Mapped[AdEventKind] = mapped_column(_enum(AdEventKind))
     facts: Mapped[dict[str, Any]] = mapped_column("metadata", JSON_DOCUMENT, default=dict, server_default="{}")
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
@@ -442,6 +449,25 @@ class File(PublicIdMixin, Base):
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LibraryBackground(Base):
+    """A ready background for the ads of all workspaces: what it suits (migration 0059, ADR 0053).
+
+    It is for one look or for one occasion, both ids of the playbook. `families` are the colours it goes with, `tags`
+    single words, `fingerprint` 32 hex digits that say what its shapes look like. It goes with its file.
+    """
+
+    __tablename__ = "library_backgrounds"
+    __table_args__ = (CheckConstraint("(look IS NULL) <> (occasion IS NULL)", name="theme"),)
+
+    file_id: Mapped[int] = mapped_column(BIG_ID, ForeignKey("files.id", ondelete="CASCADE"), primary_key=True)
+    look: Mapped[str | None] = mapped_column(String(40))
+    occasion: Mapped[str | None] = mapped_column(String(40))
+    dark: Mapped[bool]
+    families: Mapped[list[str]] = mapped_column(JSON_DOCUMENT)
+    tags: Mapped[list[str]] = mapped_column(JSON_DOCUMENT)
+    fingerprint: Mapped[str] = mapped_column(String(32))
 
 
 class Workspace(PublicIdMixin, TimestampMixin, ArchiveMixin, Base):
@@ -722,10 +748,32 @@ class Product(PublicIdMixin, TimestampMixin, _Archivable, Base):
             place = max((image.position for image in self.images), default=-1) + 1
             self.images.append(ProductImage(workspace_id=file.workspace_id, position=place, is_primary=True, file=file))
         elif image.file is not file:
-            image.file = file
+            image.file, image.cutout = file, None
         else:
             return
         _touch(self)
+
+    @property
+    def cutout(self) -> "File | None":
+        """The photo without its background, if the seller removed it."""
+        return next((image.cutout for image in self.images if image.is_primary), None)
+
+    @cutout.setter
+    def cutout(self, file: "File") -> None:
+        image = next(image for image in self.images if image.is_primary)
+        if image.cutout is not file:
+            image.cutout = file
+            _touch(self)
+
+    @property
+    def cutout_path(self) -> str | None:
+        """Storage key of the photo without its background."""
+        return self.cutout.storage_key if self.cutout else None
+
+    @property
+    def has_cutout(self) -> bool:
+        """Whether there is a photo without its background."""
+        return self.cutout is not None
 
     @property
     def image_path(self) -> str | None:
@@ -787,6 +835,9 @@ class ProductImage(Base):
             ["workspace_id", "product_id"], ["products.workspace_id", "products.id"], ondelete="CASCADE"
         ),
         ForeignKeyConstraint(["workspace_id", "file_id"], ["files.workspace_id", "files.id"], ondelete="RESTRICT"),
+        ForeignKeyConstraint(
+            ["workspace_id", "cutout_file_id"], ["files.workspace_id", "files.id"], ondelete="RESTRICT"
+        ),
         UniqueConstraint("product_id", "file_id"),
         Index(
             "ix_product_images_product_id_primary",
@@ -803,7 +854,11 @@ class ProductImage(Base):
     file_id: Mapped[int] = mapped_column(BIG_ID, index=True)
     is_primary: Mapped[bool] = mapped_column(default=False, server_default=sa_false())
 
+    # This picture without its background (P5-16, migration 0061). It belongs to `file` and goes when that changes.
+    cutout_file_id: Mapped[int | None] = mapped_column(BIG_ID, index=True)
+
     file: Mapped[File] = relationship(primaryjoin="File.id == foreign(ProductImage.file_id)")
+    cutout: Mapped[File | None] = relationship(primaryjoin="File.id == foreign(ProductImage.cutout_file_id)")
 
 
 class ProductFeature(Base):
@@ -916,6 +971,79 @@ class Brief(PublicIdMixin, TimestampMixin, _Archivable, Base):
         return self.product.name
 
 
+class DesignSpecRecord(PublicIdMixin, Base):
+    """A design the planner made for a brief (P5-10, ADR 0049). It never changes: a new plan adds one.
+
+    `spec` is an app.ai.planner.spec.DesignSpec.
+    """
+
+    __tablename__ = "design_specs"
+    __table_args__ = (
+        ForeignKeyConstraint(["workspace_id", "brief_id"], ["briefs.workspace_id", "briefs.id"], ondelete="RESTRICT"),
+        UniqueConstraint("workspace_id", "id"),
+        _one_of("source", CopySource),
+    )
+
+    id: Mapped[PrimaryKey]
+    workspace_id: Mapped[int] = mapped_column(BIG_ID)
+    brief_id: Mapped[int] = mapped_column(BIG_ID, index=True)
+    playbook_version: Mapped[int]
+    source: Mapped[str] = mapped_column(String(20))  # the AI provider, or "basic" for the rules
+    spec: Mapped[dict[str, Any]] = mapped_column(JSON_DOCUMENT)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+
+    brief: Mapped[Brief] = relationship(primaryjoin="Brief.id == foreign(DesignSpecRecord.brief_id)")
+    variants: Mapped[list["AdVariant"]] = relationship(
+        back_populates="design",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="AdVariant.number",
+        primaryjoin="DesignSpecRecord.id == foreign(AdVariant.design_spec_id)",
+    )
+
+
+class AdVariant(Base):
+    """One of the ads drawn for a design, to be picked or thrown away a day later (P5-15, ADR 0054, migration 0060)."""
+
+    __tablename__ = "ad_variants"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "design_spec_id"], ["design_specs.workspace_id", "design_specs.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "picture_file_id"], ["files.workspace_id", "files.id"], ondelete="RESTRICT"
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "background_file_id"], ["files.workspace_id", "files.id"], ondelete="RESTRICT"
+        ),
+        UniqueConstraint("design_spec_id", "number"),
+        CheckConstraint("number BETWEEN 1 AND 3", name="number"),
+        _one_of("background_source", BackgroundSource),
+    )
+
+    id: Mapped[PrimaryKey]
+    workspace_id: Mapped[int] = mapped_column(BIG_ID)
+    design_spec_id: Mapped[int] = mapped_column(BIG_ID)
+    number: Mapped[int] = mapped_column(SmallInteger)  # from 1, as in the design
+    scene: Mapped[dict[str, Any]] = mapped_column(JSON_DOCUMENT)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    renderer_version: Mapped[int]
+    background_source: Mapped[str] = mapped_column(String(20))  # where it really came from; the design may say another
+    picture_file_id: Mapped[int] = mapped_column(BIG_ID, index=True)
+    background_file_id: Mapped[int | None] = mapped_column(BIG_ID, index=True)  # empty for a picture of the library
+    ad_id: Mapped[int | None] = mapped_column(ForeignKey("ads.id", ondelete="SET NULL"), index=True)  # once picked
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, server_default=func.now(), index=True
+    )
+
+    design: Mapped[DesignSpecRecord] = relationship(
+        back_populates="variants", primaryjoin="DesignSpecRecord.id == foreign(AdVariant.design_spec_id)"
+    )
+    picture: Mapped[File] = relationship(primaryjoin="File.id == foreign(AdVariant.picture_file_id)")
+    background: Mapped[File | None] = relationship(primaryjoin="File.id == foreign(AdVariant.background_file_id)")
+
+
 class Ad(PublicIdMixin, TimestampMixin, Base):
     """One ad: which product it is for and its current version, which holds what it shows."""
 
@@ -998,6 +1126,11 @@ class AdVersion(PublicIdMixin, Base):
             use_alter=True,  # ads link back (current_version_id)
         ),
         ForeignKeyConstraint(["ad_id", "parent_version_id"], ["ad_versions.ad_id", "ad_versions.id"]),
+        ForeignKeyConstraint(
+            ["workspace_id", "design_spec_id"],
+            ["design_specs.workspace_id", "design_specs.id"],
+            ondelete="RESTRICT",
+        ),
         UniqueConstraint("ad_id", "version_no"),
         UniqueConstraint("ad_id", "id"),
         UniqueConstraint("workspace_id", "id"),
@@ -1010,7 +1143,7 @@ class AdVersion(PublicIdMixin, Base):
     ad_id: Mapped[int] = mapped_column(BIG_ID)
     version_no: Mapped[int]  # from 1
     parent_version_id: Mapped[int | None] = mapped_column(BIG_ID)  # the version this one was made from
-    design_spec_id: Mapped[int | None] = mapped_column(BIG_ID)  # for the design specs of P5; nothing sets it yet
+    design_spec_id: Mapped[int | None] = mapped_column(BIG_ID, index=True)  # the plan it goes back to
     # Words, size, colour set, background, price text, photo key. Empty for ads from before scenes were saved.
     scene: Mapped[dict[str, Any] | None] = mapped_column(NULLABLE_JSON_DOCUMENT)
     scene_schema_version: Mapped[int] = mapped_column(default=SCENE_VERSION)

@@ -90,6 +90,9 @@ Settings online (secret values are typed into Render, never committed):
 | `FRONTEND_ORIGIN` | The service's own `https://` address; the links in confirmation and reset emails begin with it |
 | `STORAGE_BACKEND` | `database` (photos in PostgreSQL) or `s3` with `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_ENDPOINT_URL`, `S3_REGION`; never `local` online, and not `database` once `S3_BUCKET` is set ([below](#moving-the-photos-to-a-bucket)) |
 | `STORAGE_GC_DELETE` | `true` lets the daily clean-up delete unused pictures; default `false`, it only logs them ([below](#unused-pictures)) |
+| `AI_LIBRARY_FILL` | `false` stops the nightly painting of backgrounds; default `true`, and it needs the Cloudflare keys ([below](#library-of-backgrounds)) |
+| `AI_VARIANTS_DAILY_LIMIT` | How many sets of three suggested ads a person gets a day; default `20` |
+| `VITE_FEATURE_CUTOUT` | Read when the web app is built, not by the server: `true` (default) shows "Remove background"; any other value hides it, and nothing is downloaded for it |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_*`, mail keys | Optional features; the app works without them. Mail: [below](#sending-email) |
 | `APP_CLIENT_IP_HEADER` | The header in which the host's proxy writes the visitor's address, used by the rate limits. Check at go-live that a made-up value is overwritten (Render sits behind Cloudflare, whose header is `CF-Connecting-IP`); empty = the first `X-Forwarded-For` entry |
 | `SENTRY_DSN` | Optional: where error reports go (a free Sentry project). Empty = none. What is sent: [10-security-and-privacy.md](10-security-and-privacy.md#privacy) |
@@ -195,6 +198,16 @@ more than 7 days ago ([ADR 0029](adr/0029-file-clean-up.md)). It logs one line, 
 
 By hand, from `backend/`: `python -m app.cli clean-files` counts, `python -m app.cli clean-files --delete` deletes. Never delete where several databases share
 one upload folder or bucket: each knows only its own pictures. With `s3` the key needs permission to list the bucket.
+
+## Library of backgrounds
+
+With Cloudflare keys, the server paints backgrounds for all ads between 20:00 UTC and midnight, with what is left of the day's free allowance
+([ADR 0053](adr/0053-nightly-library-of-backgrounds.md)). It logs one line a night, for example `background library: painted=48 kept=41 stopped=budget`.
+
+- `stopped` says why it ended: `full`, `budget`, `time` (midnight UTC), `person` (somebody's job waited) or `failed` (the line before says what).
+- `AI_LIBRARY_FILL=false` switches it off. Do that on every server but one when several share a Cloudflare account.
+- To take a picture out: `UPDATE files SET deleted_at = now() WHERE storage_key = 'backgrounds/<name>' AND kind = 'background_library';`. New ads no longer get it, ads that show it keep
+  it, and a new picture takes its place.
 
 ## Moving the photos to a bucket
 

@@ -10,7 +10,7 @@ from typing import Any
 
 from app.domain.catalog import AdSize, Template
 
-RENDERER_VERSION = 2
+RENDERER_VERSION = 3
 """Kept with every ad version. Raise it when the same scene would be drawn differently (the golden pictures change);
 test_version_numbers.py fails until it is raised."""
 
@@ -90,6 +90,7 @@ class AdScene:
     size: str = AdSize.FB
     template: str = Template.FOREST
     photo: bytes | None = None  # the user's original bytes; they are only cropped for display, never changed
+    cutout: bytes | None = None  # the same photo without its background; shown in its place when there is one
     background: bytes | None = None  # an image used behind the whole ad instead of the plain template colour
     logo: bytes | None = None  # the brand's own logo; without one no brand tag is drawn
     layout: dict[str, Any] | None = None  # the user's own placement: see app.rendering.layout

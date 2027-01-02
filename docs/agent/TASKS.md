@@ -10,6 +10,9 @@ Done also needs every CI check on the task's pull request to succeed on GitHub (
 phase file).
 Work branch (2026-12-24, CLAUDE.md HARD RULE): after every meaningful change the agent commits and pushes to `agent/work`;
 its one draft PR to `step-01-repo-setup` must show every CI check green before the next change or a `done` status. The user merges.
+Temporary (2026-12-30, the user's decision): tasks are committed locally and pushed once per phase (P5 to P8), when the user says so. In P5-P7 CI is
+not awaited and does not hold up `done`; what fails is listed in LEFTOVERS.md, "CI to settle", and all of it is settled before P8 starts or
+PR #203 is merged. The local checks of each task stay as they are.
 
 Order (2026-12-28, the user's rule): from P5 on, the numbers are the order of the work, and a task depends only on lower numbers. A new task goes to the end
 of its phase; one that others need goes to its place, and the open ones behind it move up. `backend/tests/unit/test_task_ledger.py` holds this. Old and
@@ -113,27 +116,29 @@ new numbers: end of P5.md.
 | P5-06 | done | P3-04,P4-08,P5-02,P5-04 | Brand profile: vision, traits, palette, fonts, word rules, contact | API + UI tests |
 | P5-07 | done | P5-04,P5-06 | Audiences and briefs; free-text extraction; inferred chips | brief tests |
 | P5-08 | done | P3-09 | AI router: calls per provider and day in the database | budget survives restart test |
-| P5-09 | todo | P5-07 | Evaluation harness, first part: 50 briefs and the script that measures validity and latency | harness runs with fakes in the gate |
-| P5-10 | todo | P2-11,P5-02,P5-05,P5-07,P5-09 | Planner: one structured call -> DesignSpec; repair; rules fallback | 50-brief harness valid >= 95% |
-| P5-11 | todo | P4-06,P5-03,P5-04,P5-05 | Layout archetypes (8 per size), auto-fit, scrim, shadow, feather | golden images |
-| P5-12 | todo | P5-03,P5-10 | Post text per platform from spec; one price formatter | tests |
-| P5-13 | todo | P2-08,P5-05,P5-10,P5-11 | Background service: library-first, FLUX job, procedural fallback | service tests |
-| P5-14 | todo | P5-08,P5-13 | Nightly background-library fill job with tags | job test |
-| P5-15 | todo | P3-07,P5-10,P5-11,P5-12,P5-13 | Three variants with rationale; pick -> version | e2e generate |
-| P5-16 | todo | P4-07 | In-browser cutout with u2netp (Apache-2.0) | cutout test; memory ok |
-| P5-17 | todo | - | Keep a hidden added text after a reload (approved by the user, 2026-12-29) | hide a text, save, reload, show it: the words are there |
-| P5-18 | todo | - | Product photos: refuse under 320 px, warn below 600 px, and say what to do, in English and Bangla (UT-IMG-006, approved 2026-12-29) | UT-IMG-006 as approved |
-| P5-19 | todo | - | Page policy without inline styles (approved by the user, 2026-12-29) | no `'unsafe-inline'`; no page breaks; the two `zap:10055` rows are gone |
+| P5-09 | done | P5-07 | Evaluation harness, first part: 50 briefs and the script that measures validity and latency | harness runs with fakes in the gate |
+| P5-10 | done | P2-11,P5-02,P5-05,P5-07,P5-09 | Planner: one structured call -> DesignSpec; repair; rules fallback | 50-brief harness valid >= 95% |
+| P5-11 | done | P4-06,P5-03,P5-04,P5-05 | Layout archetypes (8 per size), auto-fit, scrim, shadow, feather | golden images |
+| P5-12 | done | P5-03,P5-10 | Post text per platform from spec; one price formatter | tests |
+| P5-13 | done | P2-08,P5-05,P5-10,P5-11 | Background service: library-first, FLUX job, procedural fallback | service tests |
+| P5-14 | done | P5-08,P5-13 | Nightly background-library fill job with tags | job test |
+| P5-15 | done | P3-07,P5-10,P5-11,P5-12,P5-13 | Three variants with rationale; pick -> version | e2e generate |
+| P5-16 | done | P4-07 | In-browser cutout with u2netp (Apache-2.0) | cutout test; memory ok |
+| P5-17 | done | - | Keep a hidden added text after a reload (approved by the user, 2026-12-29) | hide a text, save, reload, show it: the words are there |
+| P5-18 | done | - | Product photos: refuse under 320 px, warn below 600 px, and say what to do, in English and Bangla (UT-IMG-006, approved 2026-12-29) | UT-IMG-006 as approved |
+| P5-19 | done | - | Page policy without inline styles (approved by the user, 2026-12-29) | no `'unsafe-inline'`; no page breaks; the two `zap:10055` rows are gone |
 | P6-01 | todo | P3-08 | Rule engine: pluggable checks, catalogue, severities, blocking | engine tests |
 | P6-02 | todo | P5-05,P5-11,P6-01 | Readability checks: contrast, size, busy bg, overlap, safe zones, density | rule tests |
 | P6-03 | todo | P5-07,P5-12,P6-01 | Fact checks: offer maths, claims vs product_claims, price consistency | rule tests |
 | P6-04 | todo | P5-10,P6-02,P6-03 | Auto-fix engine (max 2 rounds) | fix tests |
 | P6-05 | todo | P4-07,P5-03,P6-01 | Tier 2 OCR read-back in browser (tesseract.js, ben) | OCR test fixtures |
-| P6-06 | todo | P2-11,P5-07,P6-01 | Tier 3 vision critic, advisory | router fake tests |
+| P6-06 | todo | - | **The user adds API keys** (local): ask for Cloudflare, offer OpenRouter; say where each comes from and goes. Ask when P6 starts | `/health/providers` lists them; one real call each |
 | P6-07 | todo | P4-09,P6-04 | Scorecard UI, Fix buttons, approve gate | e2e |
 | P6-08 | todo | P5-11,P6-01 | Product region pixel-hash integrity check | rule test |
 | P6-09 | todo | P6-01 | Everything the server says (findings, refusals, notifications) in Bangla too | API codes all have an en and bn text |
 | P6-10 | todo | P5-09,P5-15,P6-07 | Evaluation, second part: blocking and auto-fix rates on the 50 briefs; rating sheet (the rating by people: P8-15) | report in docs |
+| P6-11 | todo | P5-11,P5-13,P5-14,P6-06 | Clean shapes: objects of a background are drawn by code, the AI paints only light, texture and blur; malformed objects are refused. Before P6-12 | shape goldens; prompt and refusal tests |
+| P6-12 | todo | P2-11,P5-07,P6-01,P6-11 | Tier 3 vision critic, advisory | router fake tests |
 | P7-01 | done | P3-05 | S3 storage (MinIO locally, Supabase Storage S3 API at go-live, ADR 0014); blob copy script; presigned GET | storage tests on local MinIO |
 | P7-02 | todo | P6-08,P7-01 | Shrink on upload, WebP renders, cache headers and ETags | image tests |
 | P7-03 | done | P4-12 | Static asset caching and compression; optional static host | caching and compression tests (Lighthouse: P7-10) |
@@ -148,8 +153,8 @@ new numbers: end of P5.md.
 | P7-12 | todo | P7-11 | Release candidate: changelog, docs, demo script, go-live checklist (tag: P8-17) | RC checklist complete locally |
 | P8-01 | todo | P7 | Go-live readiness: full verify, e2e and security green locally; production settings and data plan written | readiness checklist ticked |
 | P8-02 | todo | P8-01 | Push; CI green on GitHub; rename default branch to main (render.yaml, CI triggers); branch protection; SARIF upload | PR blocked without checks |
-| P8-03 | todo | P8-02 | Renovate on GitHub; revoke or rotate every key used during development | Renovate PR opens; keys rotated |
-| P8-04 | todo | P8-03 | Production settings: Render env, Supabase Storage bucket, Gmail mail sender, Sentry DSN | production settings check passes |
+| P8-03 | todo | P8-02 | Renovate on GitHub; **the user makes new API keys**: revoke or rotate every key used during development | Renovate PR opens; keys rotated |
+| P8-04 | todo | P8-03 | Production settings: **the user adds the new API keys on Render**; Render env, Supabase Storage bucket, Gmail mail sender, Sentry DSN | production settings check passes |
 | P8-05 | todo | P8-04 | Production data rehearsal: backup + restore drill; whole migration chain and blob copy on a restored copy of production (local Postgres or a second free Supabase project) | branch migrated; timings recorded |
 | P8-06 | todo | P8-05 | Go-live deploy: merge to the deploy branch, run migrations and blob copy, rollback plan ready | /health/ready green; rollback written |
 | P8-07 | todo | P8-06 | Live AI smoke (was P0-02's live run) | copy_source != basic on live |

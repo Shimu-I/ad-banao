@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 from app.core.config import get_settings
 from app.db.models import Ad
 from app.jobs.worker import JobWorker
-from app.services import ads as ads_service
+from app.services import drawings
 from app.services.ad_jobs import ad_job_handler
 from tests.support.plugin import use_ai_providers
 
@@ -124,7 +124,7 @@ def test_a_crash_without_a_worker_ends_the_job_instead_of_leaving_it_queued(user
     def broken(*_args, **_kwargs):
         raise RuntimeError("the renderer fell over")
 
-    monkeypatch.setattr("app.services.ads.render_scene", broken)
+    monkeypatch.setattr("app.services.drawings.render_scene", broken)
     job = user_a.client.get(_generate(user_a).headers["Location"]).json()
 
     assert (job["status"], job["error"]["status"]) == ("failed", 500)
@@ -143,7 +143,7 @@ def test_without_a_worker_the_job_is_finished_when_the_answer_arrives(user_a, db
 def test_ads_drawn_inside_requests_take_turns(user_a, api_app, monkeypatch):
     free_while_drawing = []
     turn = api_app.state.resources.drawing_turn
-    real = ads_service.render_scene
+    real = drawings.render_scene
 
     def watched(scene, storage):
         free = turn.acquire(blocking=False)
@@ -152,7 +152,7 @@ def test_ads_drawn_inside_requests_take_turns(user_a, api_app, monkeypatch):
         free_while_drawing.append(free)
         return real(scene, storage)
 
-    monkeypatch.setattr(ads_service, "render_scene", watched)
+    monkeypatch.setattr(drawings, "render_scene", watched)
     path = f"/api/v1/products/{user_a.product['id']}/ads"
     assert user_a.client.post(path, json={}).status_code == 201
     assert _generate(user_a).status_code == 202  # no worker: the job runs inside this request

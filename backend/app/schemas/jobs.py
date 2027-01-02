@@ -16,10 +16,11 @@ class JobAccepted(BaseModel):
 
 
 class JobResult(BaseModel):
-    """What a finished ad job made: the ad, and the exact content it had then."""
+    """What a finished job made: an ad with the exact content it had then, or suggestions for a brief."""
 
-    ad_id: int
-    content_hash: str | None
+    ad_id: int | None = None
+    content_hash: str | None = None
+    design_id: int | None = None  # the suggestions: GET /briefs/{brief_id}/variants
 
 
 class JobError(BaseModel):

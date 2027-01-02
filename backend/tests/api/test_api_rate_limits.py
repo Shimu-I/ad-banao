@@ -115,6 +115,7 @@ def test_no_guessable_or_ai_route_is_forgotten():
         "/auth/password/forgot",
         "/auth/password/reset",
         "/products/{product_id}/ads",
+        "/products/{product_id}/cutout",
         "/products/{product_id}/generate-copy",
         "/products/{product_id}/image",
         "/brands/{brand_id}/logo",
@@ -122,6 +123,7 @@ def test_no_guessable_or_ai_route_is_forgotten():
         "/ads/{ad_id}/ai-background",
         "/render/preview",
         "/briefs/draft",
+        "/briefs/{brief_id}/variants",
     }
 
 

@@ -33,6 +33,7 @@ pytest.importorskip("selenium")
 import allure
 from selenium import webdriver
 from support.axe import AxeScanner, find_axe, write_summary
+from support.policy import refused_by_policy
 from support.stack import SESSION_COOKIE, Account, Stack, new_email
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -177,7 +178,10 @@ def download_dir(case_id: str) -> Path:
 
 @pytest.fixture
 def driver(pytestconfig: pytest.Config, device: str, download_dir: Path) -> Iterator[webdriver.Chrome]:
-    """A fresh Chrome for each test, headless unless --headed."""
+    """A fresh Chrome for each test, headless unless --headed.
+
+    The test fails at its end when a page needed something that the site's policy refuses (P5-19).
+    """
     profile = DEVICES[device]
     options = webdriver.ChromeOptions()
     if not pytestconfig.getoption("--headed"):
@@ -188,11 +192,14 @@ def driver(pytestconfig: pytest.Config, device: str, download_dir: Path) -> Iter
     options.add_experimental_option(
         "prefs", {"download.default_directory": str(download_dir), "download.prompt_for_download": False}
     )
+    options.set_capability("goog:loggingPrefs", {"browser": "SEVERE"})
     browser = webdriver.Chrome(options=options)
     browser.set_page_load_timeout(90)  # a sleeping free server takes up to a minute to wake
     browser.set_script_timeout(30)  # axe-core on a full page
     yield browser
+    refused = refused_by_policy(browser)
     browser.quit()
+    assert refused == [], "the Content-Security-Policy refused something a page needs"
 
 
 @pytest.fixture

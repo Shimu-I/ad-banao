@@ -7,6 +7,7 @@ that the user entered. Anything else is reported, never silently accepted.
 
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -90,6 +91,8 @@ class Facts:
     contacts: tuple[str, ...] = ()
     """Phone numbers, links, page names and email addresses the user entered for the ad."""
     delivery_area: str = ""
+    offer: str = ""
+    """The offer of a brief and its last day, in the user's words."""
 
     @property
     def discount_percent(self) -> Decimal | None:
@@ -101,7 +104,7 @@ class Facts:
     def source_text(self) -> str:
         """Everything the user typed, one entry per line. Claims, numbers and contacts must appear here."""
         parts = [self.name, self.unit or "", self.brand_name, *self.key_features, *self.allowed_claims, *self.contacts]
-        parts.append(self.delivery_area)
+        parts += [self.delivery_area, self.offer]
         parts += [f"{k} {v}" for k, v in self.specs.items()]
         return "\n".join(p for p in parts if p)
 
@@ -122,6 +125,12 @@ def facts_from_product(product: ProductRecord, brand: BrandRecord | None = None)
         contacts=tuple(c for c in (getattr(brand, "whatsapp", None), getattr(brand, "page_name", None)) if c),
         delivery_area=getattr(brand, "delivery_area", None) or "",
     )
+
+
+def offer_facts(text: str, ends_on: date | None) -> str:
+    """The offer of a brief as `Facts.offer`: the seller's words and the last day."""
+    ends = f" until {ends_on.isoformat()}" if ends_on else ""
+    return f"{text}{ends}".strip()
 
 
 def hide_contacts(text: str) -> str:

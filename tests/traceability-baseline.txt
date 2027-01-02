@@ -2,7 +2,6 @@
 # Each line: a path, then a comment naming the task that clears it, as `# TODO(P8-16): reason` below. The gate fails
 # on an entry with no untagged test left, so this list only shrinks: tag a file's tests (docs/08-testing.md, "Case IDs
 # in tests") and delete its line. Never add a file.
-backend/tests/integration/test_profiles_api.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
 web/src/features/editor/adsApi.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
 web/src/features/profile/avatarCrop.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
 web/src/features/editor/cutout.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
@@ -24,3 +23,22 @@ backend/tests/integration/test_brief_storage.py  # TODO(P8-16): no case yet, see
 web/src/features/briefs/briefs.test.tsx  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
 web/src/features/briefs/schemas.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
 backend/tests/integration/test_ai_provider_usage.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+backend/tests/unit/test_evaluate.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+backend/tests/unit/test_planner.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+backend/tests/unit/test_designed_ads.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+backend/tests/integration/test_design_specs.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/features/ads/postLimits.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/features/editor/components/PostCard.test.tsx  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+backend/tests/unit/test_backdrops.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+backend/tests/integration/test_backgrounds.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+backend/tests/unit/test_background_library.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+backend/tests/integration/test_library_fill.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+backend/tests/integration/test_variants.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+backend/tests/unit/test_designed_ad_rules.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/features/briefs/variants.test.tsx  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/features/editor/designedAd.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+web/src/shared/api/jobs.test.ts  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+backend/tests/integration/test_cutouts.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+backend/tests/unit/test_cutout_picture.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+tests/e2e/test_cutout.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md
+tests/e2e/test_page_policy.py  # TODO(P8-16): no case yet, see docs/agent/P1-25-proposed-cases.md

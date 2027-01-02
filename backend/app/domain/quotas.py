@@ -12,6 +12,7 @@ class QuotaKind(StrEnum):
     """What one person may use only so often a day."""
 
     AI_BACKGROUND = "ai_background"
+    AD_VARIANTS = "ad_variants"
 
 
 def quota_day(now: datetime) -> date:

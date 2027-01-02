@@ -14,6 +14,7 @@ from app.db.models import (
     AuditEvent,
     Brand,
     Brief,
+    DesignSpecRecord,
     File,
     IssueReport,
     Job,
@@ -42,6 +43,7 @@ class OwnedRows:
     ads: list[Ad]
     audiences: list[Audience] = field(default_factory=list)
     briefs: list[Brief] = field(default_factory=list)
+    designs: list[DesignSpecRecord] = field(default_factory=list)
 
 
 class AccountDataRepository:
@@ -69,7 +71,12 @@ class AccountDataRepository:
             select(Audience).where(Audience.workspace_id.in_(workspace_ids)).order_by(Audience.id)
         )
         briefs = self.session.scalars(select(Brief).where(Brief.workspace_id.in_(workspace_ids)).order_by(Brief.id))
-        return OwnedRows(user, list(brands), list(products), list(ads), list(audiences), list(briefs))
+        designs = self.session.scalars(
+            select(DesignSpecRecord)
+            .where(DesignSpecRecord.workspace_id.in_(workspace_ids))
+            .order_by(DesignSpecRecord.id)
+        )
+        return OwnedRows(user, list(brands), list(products), list(ads), list(audiences), list(briefs), list(designs))
 
     def erase(self, user: User, workspace_ids: Sequence[int]) -> None:
         """Delete the account and these workspaces; activity lines stay but no longer point at the person.
@@ -78,7 +85,7 @@ class AccountDataRepository:
         made in other people's workspaces stays there.
         """
         session, user_id, email = self.session, user.id, user.email
-        for model in (Ad, Brief, Audience, Product, Brand):
+        for model in (Ad, DesignSpecRecord, Brief, Audience, Product, Brand):
             session.execute(delete(model).where(model.workspace_id.in_(workspace_ids)))
         FileRepository(session).erase(user_id, workspace_ids)
         session.execute(delete(Workspace).where(Workspace.id.in_(workspace_ids)))

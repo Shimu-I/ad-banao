@@ -18,6 +18,7 @@ export const testSpec: RenderSpec = {
     { key: "ig", label: "Instagram square", width: 1000, height: 1000 },
   ],
   archetypes: [{ key: "classic", label: "Classic", layouts: { fb: slots, ig: slots } }],
+  arrangements: [],
   templates: ["forest", "cream", "sunrise", "midnight", "sage"].map((key) => ({
     key,
     label: key,

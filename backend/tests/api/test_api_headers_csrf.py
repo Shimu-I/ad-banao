@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 from pathlib import Path
 
 import httpx
@@ -9,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
-from app.core.security_policy import app_csp, inline_script_hashes
+from app.core.security_policy import app_csp, inline_script_hashes, inline_style_hashes
 from tests.api.conftest import PASSWORD, sign_up, unique_email
 from tests.support.plugin import make_app
 
@@ -121,6 +123,32 @@ def test_headers_the_built_react_page_policy_covers_its_inline_script():
 
     assert inline_script_hashes(index.read_text()), "web/index.html has an inline theme script the policy must hash"
     assert "'unsafe-inline'" not in app_csp(index).split("style-src")[0]
+
+
+@pytest.mark.tc("SEC-HDR-001")
+def test_headers_inline_styles_of_the_react_page_are_allowed_by_hash_only(tmp_path):
+    index = tmp_path / "index.html"
+    index.write_text('<style>a{b:c}</style><style media="print">p{q:r}</style><p style="color:red">no</p>')
+
+    hashes = inline_style_hashes(index.read_text())
+    policy = app_csp(index)
+
+    digest = base64.b64encode(hashlib.sha256(b"a{b:c}").digest()).decode()
+    assert hashes[0] == f"'sha256-{digest}'"
+    assert len(hashes) == 2
+    assert f"style-src 'self' {' '.join(hashes)};" in policy
+    assert "unsafe-inline" not in policy
+    assert "unsafe-hashes" not in policy
+
+
+@pytest.mark.tc("SEC-HDR-001")
+def test_headers_no_answer_allows_inline_styles(anonymous):
+    index = Path(__file__).resolve().parents[3] / "web" / "index.html"
+
+    assert inline_style_hashes(index.read_text()), "web/index.html has a style block the policy must hash"
+    assert "'unsafe-inline'" not in app_csp(index)
+    assert "style-src 'self';" in app_csp(None)
+    assert "'unsafe-inline'" not in anonymous.get(ME).headers["content-security-policy"]
 
 
 # ------------------------------------------------------------------------------------------ SEC-CSRF-001

@@ -13,6 +13,15 @@ from selenium.webdriver.support import expected_conditions as ec
 
 from .base import Page, tid
 
+# Whether an element stands where it stood 100 ms ago: the page scrolls smoothly, also after typing on the ad.
+STANDS_STILL = """
+const [element, done] = arguments, before = element.getBoundingClientRect();
+setTimeout(() => {
+  const now = element.getBoundingClientRect();
+  done(now.x === before.x && now.y === before.y);
+}, 100);
+"""
+
 
 class CreatePage(Page):
     """The ad maker."""
@@ -41,6 +50,28 @@ class CreatePage(Page):
         self.type("brand-name", brand)
         self.type("product-name", name)
         self.type("product-price", price)
+
+    def choose_photo(self, photo: Path) -> None:
+        """Take another photo for the form."""
+        self.present("photo-input").send_keys(str(photo))
+
+    def photo_note(self) -> str:
+        """Wait for the remark under the photo and give its words."""
+        return self.wait(30).until(lambda d: d.find_element(*tid("photo-note")).text.strip())
+
+    def typed(self, field: str) -> str:
+        """What stands in a box of the product form."""
+        return self.present(field).get_attribute("value") or ""
+
+    def remove_background(self) -> None:
+        """Press "Remove background" and wait for the preview; the model and its runtime are loaded the first time."""
+        self.click("remove-background")
+        self.wait(90).until(lambda d: d.find_element(*tid("keep-cutout")).is_displayed())
+
+    def keep_cutout(self) -> None:
+        """Keep the picture without its background."""
+        self.click("keep-cutout")
+        self.wait(30).until(lambda d: d.find_element(*tid("undo-cutout")).is_displayed())
 
     def choose_language(self, language: str) -> None:
         """Pick the language of the ad: "en" or "bn" (under "More options")."""
@@ -148,9 +179,20 @@ class CreatePage(Page):
     def drag(self, piece: str, dx: int, dy: int) -> None:
         """Drag a piece by a number of screen pixels."""
         element = self.into_view(self.visible(f"piece-{piece}"))
+        self.wait().until(lambda d: d.execute_async_script(STANDS_STILL, element))
         ActionChains(self.driver).click_and_hold(element).move_by_offset(dx // 2, dy // 2).move_by_offset(
             dx - dx // 2, dy - dy // 2
         ).release().perform()
+
+    def has_piece(self, piece: str) -> bool:
+        """Whether a piece is on the ad."""
+        return bool(self.driver.find_elements(*tid(f"piece-{piece}")))
+
+    def switch_piece(self, piece: str) -> None:
+        """Hide a piece, or show it again, with its button in the list of pieces."""
+        before = self.has_piece(piece)
+        self.into_view(self.driver.find_element(By.CSS_SELECTOR, f'[data-vis="{piece}"]')).click()
+        self.wait().until(lambda _: self.has_piece(piece) != before)
 
     def choose_template(self, index: int) -> None:
         """Pick a colour template."""

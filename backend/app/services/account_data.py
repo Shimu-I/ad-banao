@@ -1,6 +1,6 @@
 """AccountDataService: a person's own data as a backup to download or restore, and removing the whole account.
 
-The backup is a ZIP with ``adbanao-backup.json`` (profile, brands, products, ads, audiences, briefs) and
+The backup is a ZIP with ``adbanao-backup.json`` (profile, brands, products, ads, audiences, briefs, designs) and
 ``files/<key>`` for every picture the account uses. Picture keys are made from the picture's own SHA-256, so putting
 the same files back in later gives the same keys and the JSON still points at them.
 """
@@ -21,21 +21,24 @@ from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.ai.planner.spec import DesignSpec
 from app.core.errors import BadRequestError, ConflictError, NotFoundError
 from app.db.catalogue_values import SPEC_NAME_LENGTH
 from app.db.models import Ad, Audience, Brand, Brief, File, Product, User
 from app.domain import events
 from app.domain.ads import scene_text
-from app.domain.catalog import Currency, Language, Role
+from app.domain.catalog import CopySource, Currency, FileKind, Language, Role
 from app.domain.events import DomainEvent
 from app.domain.images import ImageRejected, inspect_image
 from app.domain.naming import numbered_name
 from app.domain.normalize import price_pair_problem
 from app.domain.security import DUMMY_HASH, verify_password
+from app.rendering.cutout import is_cutout_of
 from app.repositories import (
     AccountDataRepository,
     AudienceRepository,
     BrandRepository,
+    DesignSpecRepository,
     FileRepository,
     OwnedRows,
     ProductRepository,
@@ -47,6 +50,7 @@ from app.schemas.profiles import BrandUpdate, normalize_hex_color
 from app.services.ad_versions import VersionContent, add_version
 from app.services.briefs import with_defaults
 from app.services.files import KIND_OF_FOLDER, StorageService, StoredImage, register
+from app.services.planner import design_row
 from app.services.uow import UnitOfWork
 from app.services.uploads import Picture
 from app.services.workspaces import scope
@@ -55,8 +59,8 @@ from app.storage import Storage
 FORMAT = "adbanao-backup"
 VERSION = 1
 JSON_NAME = "adbanao-backup.json"
-FILE_KEY = re.compile(r"^(avatars|brands|products|backgrounds|ads)/[0-9a-f]{64}\.(jpg|png|webp)$")
-SCENE_KEYS = ("photo_key", "logo_key", "background")
+FILE_KEY = re.compile(r"^(avatars|brands|products|cutouts|backgrounds|ads)/[0-9a-f]{64}\.(jpg|png|webp)$")
+SCENE_KEYS = ("photo_key", "cutout_key", "logo_key", "background")
 BRAND_PROFILE = (
     "vision",
     "style_text",
@@ -89,6 +93,7 @@ def _scene_files(scene: dict[str, Any] | None) -> list[str]:
 def file_keys(owned: OwnedRows) -> list[str]:
     """Every stored picture this account uses, once each."""
     keys = [owned.user.avatar_path, *(b.logo_path for b in owned.brands), *(p.image_path for p in owned.products)]
+    keys.extend(p.cutout_path for p in owned.products)
     for ad in owned.ads:
         keys.append(ad.rendered_image_path)
         keys.extend(_scene_files(ad.scene))
@@ -138,6 +143,7 @@ def backup_document(owned: OwnedRows) -> dict[str, Any]:
                 "key_features": p.key_features,
                 "image_key": p.image_path,
                 "image_sha256": p.image_sha256,
+                "cutout_key": p.cutout_path,
                 "is_archived": p.is_archived,
             }
             for p in owned.products
@@ -155,6 +161,7 @@ def backup_document(owned: OwnedRows) -> dict[str, Any]:
                 "scene": a.scene,
                 "status": a.status.value,
                 "content_hash": a.content_hash,
+                "design_id": a.current_version.design_spec_id if a.current_version else None,
             }
             for a in owned.ads
         ],
@@ -164,18 +171,22 @@ def backup_document(owned: OwnedRows) -> dict[str, Any]:
         ],
         "briefs": [
             {
+                "id": b.id,
                 **{name: getattr(b, name) for name in BRIEF_FIELDS},
                 "offer_ends_on": b.offer_ends_on and b.offer_ends_on.isoformat(),
                 "is_archived": b.is_archived,
             }
             for b in owned.briefs
         ],
+        "design_specs": [
+            {"id": d.id, "brief_id": d.brief_id, "source": d.source, "spec": d.spec} for d in owned.designs
+        ],
     }
 
 
 _README = (
     "AdBanao backup\n\n"
-    "adbanao-backup.json holds your brands, products, ads, audiences and briefs. "
+    "adbanao-backup.json holds your brands, products, ads, audiences, briefs and designs. "
     "The folder files/ holds their pictures.\n"
     "To use it again, sign in to AdBanao, open Profile and choose 'Restore from a backup', then pick this ZIP file.\n"
     "Your password is never part of a backup.\n"
@@ -329,6 +340,23 @@ def _good_pictures(files: dict[str, bytes], storage: Storage) -> dict[str, Store
     return good
 
 
+def _without_forged_cutouts(
+    good: dict[str, StoredImage], doc: dict[str, Any], files: dict[str, bytes]
+) -> dict[str, StoredImage]:
+    """The good pictures without the cutouts that were not cut from the photo of their product.
+
+    A cutout never goes back to an ad on somebody's word: it shows the seller's product, unchanged (invariant 1).
+    """
+    real = set()
+    for item in [i for i in doc.get("products", []) if isinstance(i, dict)]:
+        photo, cutout = item.get("image_key"), item.get("cutout_key")
+        if not (isinstance(photo, str) and isinstance(cutout, str) and photo in good and cutout in good):
+            continue
+        if is_cutout_of(files[cutout], files[photo]):
+            real.add(cutout)
+    return {key: image for key, image in good.items() if image.kind != FileKind.CUTOUT or key in real}
+
+
 class _Pictures:
     """The backup's good pictures; one that is used becomes a file of the workspace."""
 
@@ -347,6 +375,15 @@ class _Pictures:
     def key(self, key: object) -> str | None:
         file = self.file(key)
         return file.storage_key if file else None
+
+
+def _add_photo(product: Product, item: dict[str, Any], pictures: _Pictures) -> None:
+    """Put the photo back on the product, and with it the one without its background."""
+    photo, cutout = pictures.file(item.get("image_key")), pictures.file(item.get("cutout_key"))
+    if photo is not None:
+        product.photo = photo
+        if cutout is not None:
+            product.cutout = cutout
 
 
 def _add_contents(
@@ -398,13 +435,13 @@ def _add_contents(
             is_archived=archived,
         )
         product.allow_claims(_strings(item.get("allowed_claims")), user_id)
-        photo = pictures.file(item.get("image_key"))
-        if photo is not None:
-            product.photo = photo
+        _add_photo(product, item, pictures)
         session.add(product)
         session.flush()
         product_map[item.get("id")] = product.id
 
+    briefs = _add_briefs(session, workspace_id, doc, product_map)
+    designs = _add_designs(session, workspace_id, user_id, doc, briefs)
     added_ads = 0
     for item in [i for i in doc.get("ads", []) if isinstance(i, dict)]:
         if item.get("product_id") not in product_map:
@@ -412,7 +449,7 @@ def _add_contents(
         scene = item.get("scene") if isinstance(item.get("scene"), dict) else None
         if scene is not None:
             scene = dict(scene)
-            for name in ("photo_key", "logo_key", "background"):
+            for name in SCENE_KEYS:
                 value = scene.get(name)
                 if isinstance(value, str) and pictures.key(value.removeprefix("ai:")) is None:
                     scene[name] = None
@@ -422,9 +459,14 @@ def _add_contents(
                 scene.pop("product_id", None)
         ad = Ad(workspace_id=workspace_id, product_id=product_map[item["product_id"]])
         session.add(ad)
-        add_version(ad, user_id, VersionContent(scene, None, pictures.file(item.get("rendered_image_key")), None))
+        old_design = item.get("design_id")
+        add_version(
+            ad,
+            user_id,
+            VersionContent(scene, None, pictures.file(item.get("rendered_image_key")), None),
+            design_id=designs.get(old_design) if isinstance(old_design, int) else None,
+        )
         added_ads += 1
-    _add_briefs(session, workspace_id, doc, product_map)
     return {"brands": len(brand_map), "products": len(product_map), "ads": added_ads}
 
 
@@ -435,10 +477,15 @@ def _day(value: object) -> date | None:
     return None
 
 
-def _add_briefs(session: Session, workspace_id: int, doc: dict[str, Any], product_map: dict[Any, int]) -> None:
+def _add_briefs(
+    session: Session, workspace_id: int, doc: dict[str, Any], product_map: dict[Any, int]
+) -> dict[Any, Brief]:
     """Add the document's audiences and briefs that their forms would accept. An older backup has none.
 
     A brief whose audience did not come back is for the default buyers; one whose product did not is left out.
+
+    Returns:
+        The new briefs by their ids in the document.
     """
     audiences = AudienceRepository(session)
     free_name = _FreeNames(100, partial(audiences.name_taken, workspace_id))
@@ -453,6 +500,7 @@ def _add_briefs(session: Session, workspace_id: int, doc: dict[str, Any], produc
             audience.name = free_name(form.name)
         session.flush()
         known[item.get("id")] = audience
+    briefs: dict[Any, Brief] = {}
     for item in [i for i in doc.get("briefs") or [] if isinstance(i, dict)]:
         buyers = known.get(item.get("audience_id"))
         links = {
@@ -461,12 +509,41 @@ def _add_briefs(session: Session, workspace_id: int, doc: dict[str, Any], produc
             "offer_ends_on": None,
         }
         try:
-            brief = BriefCreate.model_validate({name: item[name] for name in BRIEF_FIELDS if name in item} | links)
+            wanted = BriefCreate.model_validate({name: item[name] for name in BRIEF_FIELDS if name in item} | links)
         except ValidationError:
             continue
-        fields = with_defaults(brief.model_dump(), buyers) | {"offer_ends_on": _day(item.get("offer_ends_on"))}
-        session.add(Brief(workspace_id=workspace_id, **fields, is_archived=bool(item.get("is_archived"))))
+        fields = with_defaults(wanted.model_dump(), buyers) | {"offer_ends_on": _day(item.get("offer_ends_on"))}
+        brief = Brief(workspace_id=workspace_id, **fields, is_archived=bool(item.get("is_archived")))
+        session.add(brief)
+        if isinstance(old_id := item.get("id"), int):  # a backup from before designs has none
+            briefs[old_id] = brief
     session.flush()
+    return briefs
+
+
+def _add_designs(
+    session: Session, workspace_id: int, user_id: int, doc: dict[str, Any], briefs: dict[Any, Brief]
+) -> dict[int, int]:
+    """Add the document's designs whose brief came back; a damaged one is left out. An older backup has none.
+
+    Returns:
+        The new ids of the designs by their ids in the document.
+    """
+    designs = DesignSpecRepository(session)
+    added: dict[int, int] = {}
+    for item in [i for i in doc.get("design_specs") or [] if isinstance(i, dict)]:
+        brief_id, source = item.get("brief_id"), item.get("source")
+        if not isinstance(brief_id, int) or brief_id not in briefs or source not in list(CopySource):
+            continue
+        try:
+            spec = DesignSpec.model_validate(item.get("spec"))
+        except ValidationError:
+            continue
+        row = designs.add(workspace_id, design_row(briefs[brief_id].id, user_id, source, spec))
+        session.flush()
+        if isinstance(old_id := item.get("id"), int):  # a backup from before P5-15 has none
+            added[old_id] = row.id
+    return added
 
 
 class AccountDataService:
@@ -507,7 +584,7 @@ class AccountDataService:
             ConflictError: Somebody took one of the names while the backup was being added.
         """
         doc, files = _read_zip(raw)
-        good = _good_pictures(files, self._storage)
+        good = _without_forged_cutouts(_good_pictures(files, self._storage), doc, files)
         with self._units() as uow:
             try:
                 workspace_id = scope(uow, user_id)

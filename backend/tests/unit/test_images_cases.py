@@ -1,4 +1,4 @@
-"""Upload inspection: the UT-IMG cases from docs/testing/unit.md (the photo half of UT-IMG-006 comes with P5-18)."""
+"""Upload inspection: the UT-IMG cases from docs/testing/unit.md."""
 
 import hashlib
 import io
@@ -7,7 +7,15 @@ import zipfile
 import pytest
 from PIL import Image
 
-from app.domain.images import MAX_BYTES, MIN_SIDE_LOGO, ImageRejected, inspect_image, save_image
+from app.domain.images import (
+    MAX_BYTES,
+    MIN_SIDE_LOGO,
+    MIN_SIDE_PRODUCT,
+    MIN_SIDE_PRODUCT_HARD,
+    ImageRejected,
+    inspect_image,
+    save_image,
+)
 from app.storage.local import LocalStorage
 
 
@@ -66,6 +74,22 @@ def test_a_header_claiming_30000_by_30000_is_rejected_before_decoding(monkeypatc
     monkeypatch.setattr(Image.Image, "load", lambda self: pytest.fail("decoded the pixels"))
 
     assert rejection(data) == "too_many_pixels"
+
+
+@pytest.mark.tc("UT-IMG-006")
+@pytest.mark.parametrize("size", [(319, 800), (800, 319)])
+def test_a_product_photo_below_320_pixels_is_rejected(size):
+    assert MIN_SIDE_PRODUCT_HARD == 320
+    assert rejection(encode(Image.new("RGB", size)), reject_below=MIN_SIDE_PRODUCT_HARD) == "too_small"
+
+
+@pytest.mark.tc("UT-IMG-006")
+@pytest.mark.parametrize(("short_side", "warned"), [(320, True), (599, True), (600, False)])
+def test_a_product_photo_below_600_pixels_is_accepted_with_a_warning(short_side, warned):
+    assert MIN_SIDE_PRODUCT == 600
+    info = inspect_image(encode(Image.new("RGB", (short_side, 800))), reject_below=MIN_SIDE_PRODUCT_HARD)
+
+    assert ("low_resolution" in {warning.code for warning in info.warnings}) is warned
 
 
 @pytest.mark.tc("UT-IMG-006")

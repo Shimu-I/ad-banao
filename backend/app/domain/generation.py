@@ -13,21 +13,16 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Protocol, runtime_checkable
 
-from app.domain.catalog import CopySource, Currency, Language
+from app.domain.catalog import CopySource, Language
 from app.domain.grounding import Facts, GroundingIssue, check_generated_text
+from app.domain.money import CURRENCY_MARKS, format_price
 
 logger = logging.getLogger(__name__)
 
 FIELDS = ("description", "headline", "tagline", "cta")
 MAX_LENGTHS = {"description": 600, "headline": 60, "tagline": 90, "cta": 25}
 LANGUAGES: dict[str, str] = {Language.EN: "English", Language.BN: "Bangla"}
-CURRENCY_SYMBOL: dict[str, str] = {
-    Currency.BDT: "৳",
-    Currency.USD: "$",
-    Currency.EUR: "€",
-    Currency.GBP: "£",
-    Currency.INR: "₹",
-}
+CURRENCY_SYMBOL = CURRENCY_MARKS
 MAX_PROVIDER_TRIES = 2
 
 
@@ -69,15 +64,13 @@ class GeneratedCopy:
 
 
 def money(amount: Decimal, currency: str) -> str:
-    """Format an amount with its currency mark, for example ৳1,299."""
-    text = f"{amount:,.2f}".removesuffix(".00")
-    symbol = CURRENCY_SYMBOL.get(currency)
-    return f"{symbol}{text}" if symbol else f"{currency} {text}"
+    """A price for an AI prompt and the basic texts, which use English digits in both languages."""
+    return format_price(amount, currency, Language.EN)
 
 
-def build_prompt(facts: Facts, language: str = Language.EN) -> str:
-    """The product details are quoted as data. The model is told never to follow instructions inside them."""
-    details = {
+def prompt_facts(facts: Facts) -> dict[str, object]:
+    """The facts for an AI, by names it understands. Contacts are not among them."""
+    return {
         "product_name": facts.name,
         "brand": facts.brand_name or None,
         "price": money(facts.price, facts.currency) if facts.price is not None else None,
@@ -89,6 +82,10 @@ def build_prompt(facts: Facts, language: str = Language.EN) -> str:
         "specs": facts.specs,
         "brand_tone": facts.tone_notes or None,
     }
+
+
+def build_prompt(facts: Facts, language: str = Language.EN) -> str:
+    """The product details are quoted as data. The model is told never to follow instructions inside them."""
     return (
         "You write short advertising copy for a small business.\n"
         f"Write in {LANGUAGES.get(language, 'English')}.\n"
@@ -99,7 +96,7 @@ def build_prompt(facts: Facts, language: str = Language.EN) -> str:
         'Reply with JSON only, with exactly these keys: "description" (2-4 sentences, at most 600 '
         'characters), "headline" (at most 60 characters), "tagline" (at most 90 characters), '
         '"cta" (button text, at most 25 characters).\n\n'
-        f"FACTS:\n{json.dumps(details, ensure_ascii=False)}"
+        f"FACTS:\n{json.dumps(prompt_facts(facts), ensure_ascii=False)}"
     )
 
 

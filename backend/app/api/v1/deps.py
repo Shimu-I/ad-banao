@@ -4,7 +4,7 @@ Per-app resources (settings, file storage, AI providers) come from `request.app.
 them; nothing here reads a module-level singleton.
 """
 
-from contextlib import nullcontext
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from threading import BoundedSemaphore
 from typing import Annotated
@@ -34,6 +34,7 @@ from app.services.ads import AdService
 from app.services.auth import AuthService
 from app.services.briefs import BriefService
 from app.services.catalogue import CatalogueService
+from app.services.cutouts import CutoutService
 from app.services.email_policy import build_email_policy
 from app.services.jobs import JobService
 from app.services.notifications import NotificationService
@@ -41,6 +42,7 @@ from app.services.profile import ProfileService
 from app.services.readiness import ReadinessService
 from app.services.reports import ReportService
 from app.services.uow import request_units
+from app.services.variants import VariantService, with_variants
 from app.services.workspaces import WorkspaceService
 from app.storage import Storage
 
@@ -169,10 +171,16 @@ def get_job_service(
     request: Request, resources: Resources, workspace: Workspace, db: Session = Depends(get_db)
 ) -> JobService:
     """Queue work and read its state; without a running worker (SQLite) a job is run before the request answers."""
-    handler = ad_job_handler(
-        lambda: nullcontext(db), resources.storage, resources.providers, resources.settings, resources.drawing_turn
+
+    def sessions() -> AbstractContextManager[Session]:
+        return nullcontext(db)
+
+    storage, settings, turn = resources.storage, resources.settings, resources.drawing_turn
+    ads = ad_job_handler(sessions, storage, resources.providers, settings, turn)
+    handler = with_variants(
+        sessions, lambda units: VariantService(units, storage, resources.ai_router, settings, turn), ads
     )
-    inline = JobWorker(lambda: nullcontext(db), handler)
+    inline = JobWorker(sessions, handler)
     return JobService(request_units(db, None, workspace.workspace_id), request.app.state.job_worker, inline)
 
 
@@ -199,12 +207,30 @@ def get_catalogue_service(
 Catalogue = Annotated[CatalogueService, Depends(get_catalogue_service)]
 
 
+def get_cutout_service(resources: Resources, workspace: Workspace, db: Session = Depends(get_db)) -> CutoutService:
+    """Photos without their background, on this request's session."""
+    units = request_units(db, activity_log(db), workspace.workspace_id)
+    return CutoutService(units, resources.storage, resources.drawing_turn)
+
+
+Cutouts = Annotated[CutoutService, Depends(get_cutout_service)]
+
+
 def get_brief_service(resources: Resources, workspace: Workspace, db: Session = Depends(get_db)) -> BriefService:
     """The audience and brief use cases on this request's session; events go to the activity log after commit."""
     return BriefService(request_units(db, activity_log(db), workspace.workspace_id), resources.ai_router)
 
 
 Briefs = Annotated[BriefService, Depends(get_brief_service)]
+
+
+def get_variant_service(resources: Resources, workspace: Workspace, db: Session = Depends(get_db)) -> VariantService:
+    """The suggestions for a brief on this request's session; events go to the activity log after commit."""
+    units = request_units(db, activity_log(db), workspace.workspace_id)
+    return VariantService(units, resources.storage, resources.ai_router, resources.settings, resources.drawing_turn)
+
+
+Variants = Annotated[VariantService, Depends(get_variant_service)]
 
 
 def get_profile_service(

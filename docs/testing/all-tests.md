@@ -240,6 +240,112 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_backdrops.py`
+
+**What it checks:** What stands behind a designed ad: which library picture fits, the prompt for the painter, backgrounds drawn by code, and the look for writing in a painting.
+
+**Tests:** 13 test functions. **Case IDs:** none yet (proposed: UT-BG-001..006).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_backdrops.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_backdrops.py::test_a_colour_belongs_to_a_family_and_a_grey_or_a_tint_to_none" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_colour_belongs_to_a_family_and_a_grey_or_a_tint_to_none`: A colour belongs to a family and a grey or a tint to none
+- `test_a_picture_fits_in_tone_colour_and_style`: A picture fits in tone colour and style
+- `test_the_picture_of_the_occasion_is_only_for_it_and_the_best_one_wins`: The picture of the occasion is only for it and the best one wins
+- `test_the_library_knows_the_looks_and_occasions_of_the_playbook_and_its_pictures_load`: The library knows the looks and occasions of the playbook and its pictures load
+- `test_the_picture_like_a_flag_is_never_chosen_by_the_app`: The picture like a flag is never chosen by the app
+- `test_what_a_variant_wants_comes_from_its_colours_look_occasion_and_tags`: What a variant wants comes from its colours look occasion and tags
+- `test_the_prompt_leaves_an_empty_surface_where_the_product_goes`: The prompt leaves an empty surface where the product goes
+- `test_the_prompt_never_names_the_product_or_its_price`: The prompt never names the product or its price
+- `test_a_drawn_background_has_the_size_of_the_ad_and_is_the_same_every_time`: A drawn background has the size of the ad and is the same every time
+- `test_words_can_be_read_anywhere_on_a_drawn_background`: Words can be read anywhere on a drawn background
+- `test_an_ai_says_whether_a_picture_has_text_and_a_vague_answer_is_none`: An ai says whether a picture has text and a vague answer is none
+- `test_nobody_to_look_or_a_broken_picture_is_no_answer`: Nobody to look or a broken picture is no answer
+- `test_a_variant_is_drawn_on_the_background_it_got`: A variant is drawn on the background it got
+
+</details>
+
+#### `backend/tests/unit/test_cutout_picture.py`
+
+**What it checks:** Cutting a product out of its own photo along an outline: colours only from the photo, refused outlines, a forged cut, and how an ad shows it.
+
+**Tests:** 7 test functions. **Case IDs:** none yet (proposed: UT-CUT-001..003).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_cutout_picture.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_cutout_picture.py::test_only_the_outline_is_taken_and_every_colour_comes_from_the_photo" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_only_the_outline_is_taken_and_every_colour_comes_from_the_photo`: Only the outline is taken and every colour comes from the photo
+- `test_a_big_photo_is_made_smaller_and_a_turned_one_stands_upright`: A big photo is made smaller and a turned one stands upright
+- `test_parts_that_were_clear_in_the_photo_stay_clear`: Parts that were clear in the photo stay clear
+- `test_an_outline_that_cannot_be_right_is_refused`: An outline that cannot be right is refused
+- `test_a_cutout_is_recognised_and_a_changed_one_is_not`: A cutout is recognised and a changed one is not
+- `test_a_plain_ad_shows_the_cutout_whole_on_its_own_colour`: A plain ad shows the cutout whole on its own colour
+- `test_a_damaged_cutout_is_reported_like_a_damaged_photo`: A damaged cutout is reported like a damaged photo
+
+</details>
+
+#### `backend/tests/unit/test_designed_ad_rules.py`
+
+**What it checks:** What the checks, the render spec and a plan know about the badge, the contact and the reading level of suggested ads.
+
+**Tests:** 6 test functions. **Case IDs:** none yet (proposed: UT-VER-020, UT-RND-029, UT-RND-030, UT-PLAN-012).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_designed_ad_rules.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_designed_ad_rules.py::test_the_badge_and_the_contact_are_checked_like_the_headline" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_badge_and_the_contact_are_checked_like_the_headline`: The badge and the contact are checked like the headline
+- `test_the_offer_of_the_brief_supports_a_number`: The offer of the brief supports a number
+- `test_the_render_spec_lists_every_arrangement_with_its_places`: The render spec lists every arrangement with its places
+- `test_bigger_letters_get_a_higher_place`: Bigger letters get a higher place
+- `test_an_own_audience_gets_the_number_of_texts_it_can_read`: An own audience gets the number of texts it can read
+- `test_a_plan_from_before_the_level_was_stored_still_reads`: A plan from before the level was stored still reads
+
+</details>
+
+#### `backend/tests/unit/test_background_library.py`
+
+**What it checks:** What the library of backgrounds should hold (themes, prompts, tags), and how a painted picture is judged: tone, colours, and whether it is there already.
+
+**Tests:** 8 test functions. **Case IDs:** none yet (proposed: UT-LIB-001..003).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_background_library.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_background_library.py::test_the_painter_is_told_the_tone_and_the_right_red" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_painter_is_told_the_tone_and_the_right_red`: The painter is told the tone and the right red
+- `test_there_is_a_theme_for_every_look_and_every_occasion`: There is a theme for every look and every occasion
+- `test_a_theme_has_a_different_prompt_for_each_of_its_pictures`: A theme has a different prompt for each of its pictures
+- `test_tags_are_single_words_in_small_letters`: Tags are single words in small letters
+- `test_the_tone_and_the_colours_of_a_picture`: The tone and the colours of a picture
+- `test_a_picture_must_have_the_tone_and_no_strong_colour_nobody_asked_for`: A picture must have the tone and no strong colour nobody asked for
+- `test_a_smaller_or_harder_pressed_copy_is_the_same_picture`: A smaller or harder pressed copy is the same picture
+- `test_other_shapes_are_another_picture`: Other shapes are another picture
+
+</details>
+
 #### `backend/tests/unit/test_bangla_rendering.py`
 
 **What it checks:** Bangla on an ad: joined letters against golden pictures, the taka sign, which font each part of a text uses, shortening, and reading the words back with Tesseract (skipped without its Bangla data, never in CI).
@@ -303,7 +409,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** Audiences and briefs without a database: limits of the forms, what is read from free words, and what is asked.
 
-**Tests:** 17 test functions. **Case IDs:** none yet (proposed: UT-BRIEF-001..006).
+**Tests:** 18 test functions. **Case IDs:** REG-042; the others none yet (proposed: UT-BRIEF-001..006).
 
 **Run it by hand:**
 
@@ -321,6 +427,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_a_brief_that_does_not_fit_is_refused`: A brief that does not fit is refused
 - `test_a_brief_cannot_move_to_another_product`: A brief cannot move to another product
 - `test_rules_read_what_is_plainly_said`: Rules read what is plainly said
+- `test_a_percentage_is_no_price`: A percentage is no price (REG-042)
 - `test_a_part_of_a_word_says_nothing`: A part of a word says nothing
 - `test_names_are_found_as_whole_words_and_the_longest_wins`: Names are found as whole words and the longest wins
 - `test_choices_and_quotes_of_the_ai_are_kept`: Choices and quotes of the ai are kept
@@ -498,6 +605,106 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_adbanao_test_allowed_outside_production_without_dns`: Adbanao test allowed outside production without dns (UT-EMAIL-009)
 - `test_reserved_invalid_domain_is_undeliverable_without_dns`: Reserved invalid domain is undeliverable without dns (UT-EMAIL-005)
 - `test_plus_addressing_accepted_with_gmail_canonical_form`: Plus addressing accepted with gmail canonical form (UT-EMAIL-010)
+
+</details>
+
+#### `backend/tests/unit/test_price_format.py`
+
+**What it checks:** One way to write a price: in both languages, on the ad, and in the price check; and the post text for Instagram.
+
+**Tests:** 5 test functions. **Case IDs:** UT-FMT-004.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_price_format.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_price_format.py::test_a_price_is_written_in_one_way" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_price_is_written_in_one_way`: A price is written in one way (10 cases; UT-FMT-004)
+- `test_the_ad_shows_the_price_in_the_digits_of_its_language`: The ad shows the price in the digits of its language (2 cases; UT-FMT-004)
+- `test_the_price_check_reads_both_kinds_of_digits_on_a_bangla_ad`: The price check reads both kinds of digits on a bangla ad (2 cases; UT-FMT-004)
+- `test_the_price_check_still_finds_another_price`: The price check still finds another price (5 cases; UT-FMT-004)
+- `test_the_post_for_instagram_is_kept_with_the_others`: The post for instagram is kept with the others (UT-FMT-004)
+
+</details>
+
+#### `backend/tests/unit/test_designed_ads.py`
+
+**What it checks:** Ads drawn in the playbook's arrangements: golden pictures, words in their slots, the scrim, shadows and cutouts, and the way from a plan to the picture.
+
+**Tests:** 25 test functions. **Case IDs:** none yet (proposed: UT-RND-022..028, UT-PLAN-011); REG-045.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_designed_ads.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_designed_ads.py::test_every_arrangement_matches_its_golden" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_every_arrangement_matches_its_golden`: Every arrangement matches its golden
+- `test_a_bangla_ad_with_a_cutout_on_a_picture_matches_its_golden`: A bangla ad with a cutout on a picture matches its golden
+- `test_the_words_stay_in_their_slots_and_are_whole`: The words stay in their slots and are whole
+- `test_a_long_price_gets_smaller_and_is_never_shortened`: A long price gets smaller and is never shortened
+- `test_the_high_marks_of_a_bangla_line_stay_below_the_piece_above`: The high marks of a bangla line stay below the piece above
+- `test_centred_arrangements_centre_their_words`: Centred arrangements centre their words
+- `test_pieces_without_words_or_that_the_goal_leaves_out_are_not_drawn`: Pieces without words or that the goal leaves out are not drawn
+- `test_words_on_a_picture_that_is_too_close_get_a_scrim`: Words on a picture that is too close get a scrim
+- `test_a_scrim_measures_the_place_and_not_the_average`: A scrim measures the place and not the average
+- `test_there_is_no_scrim_where_the_words_can_be_read`: There is no scrim where the words can be read
+- `test_the_seller_can_turn_the_scrim_off_and_a_colour_of_their_own_gets_one`: The seller can turn the scrim off and a colour of their own gets one
+- `test_a_scrim_never_covers_the_product`: A scrim never covers the product
+- `test_a_free_standing_photo_has_a_shadow_under_it_and_one_at_the_edge_has_none`: A free standing photo has a shadow under it and one at the edge has none
+- `test_a_cutout_is_shown_whole_with_a_soft_edge_and_a_shadow_where_it_stands`: A cutout is shown whole with a soft edge and a shadow where it stands
+- `test_a_clear_format_without_clear_parts_is_a_normal_photo`: A clear format without clear parts is a normal photo
+- `test_the_sellers_own_placement_works_on_an_arrangement`: The sellers own placement works on an arrangement
+- `test_damaged_pictures_are_named_and_the_ad_is_drawn`: Damaged pictures are named and the ad is drawn
+- `test_the_same_scene_gives_the_same_bytes_and_a_preview_is_smaller`: The same scene gives the same bytes and a preview is smaller
+- `test_each_variant_of_a_plan_is_drawn_from_plain_data`: Each variant of a plan is drawn from plain data
+- `test_a_design_nobody_knows_is_a_clear_error`: A design nobody knows is a clear error
+- `test_a_variant_becomes_a_scene_with_its_words_and_choices`: A variant becomes a scene with its words and choices
+- `test_a_reader_never_gets_more_texts_than_the_reading_level_allows`: A reader never gets more texts than the reading level allows
+- `test_optional_pieces_go_in_the_order_of_the_goal_and_empty_ones_take_no_place`: Optional pieces go in the order of the goal and empty ones take no place
+- `test_without_a_number_the_page_is_the_contact_and_without_both_there_is_none`: Without a number the page is the contact and without both there is none
+- `test_a_hidden_added_text_is_not_drawn_on_an_arrangement`: A hidden added text is not drawn on an arrangement (REG-045)
+
+</details>
+
+#### `backend/tests/unit/test_evaluate.py`
+
+**What it checks:** The 50 briefs and `scripts/evaluate.py`: every brief fits the form, what counts as a valid reply, times and targets, and a whole run with a stand-in AI.
+
+**Tests:** 16 test functions. **Case IDs:** none yet (proposed: UT-EVAL-001..006).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_evaluate.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_evaluate.py::test_the_set_has_fifty_briefs_over_all_groups_goals_festivals_and_formats" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_set_has_fifty_briefs_over_all_groups_goals_festivals_and_formats`: The set has fifty briefs over all groups goals festivals and formats
+- `test_each_brief_fits_the_form_and_its_expected_reading_fits_its_words`: Each brief fits the form and its expected reading fits its words
+- `test_the_outcome_says_how_many_replies_it_took`: The outcome says how many replies it took
+- `test_a_second_service_after_a_bad_one_counts_as_later_but_after_a_silent_one_as_first`: A second service after a bad one counts as later but after a silent one as first
+- `test_a_service_with_two_bad_briefs_is_still_asked_for_the_third`: A service with two bad briefs is still asked for the third
+- `test_the_daily_budget_holds_over_the_whole_run`: The daily budget holds over the whole run
+- `test_the_rate_leaves_out_unanswered_briefs_and_is_unknown_without_answers`: The rate leaves out unanswered briefs and is unknown without answers
+- `test_a_reading_is_compared_field_by_field`: A reading is compared field by field
+- `test_the_95th_percentile_is_a_measured_time`: The 95th percentile is a measured time
+- `test_a_target_is_never_met_by_the_stand_in_or_without_a_number`: A target is never met by the stand in or without a number
+- `test_a_run_over_all_briefs_with_the_stand_in_draws_every_ad`: A run over all briefs with the stand in draws every ad
+- `test_a_picture_that_cannot_be_drawn_fails_the_run`: A picture that cannot be drawn fails the run
+- `test_only_the_ai_steps_asked_for_run`: Only the ai steps asked for run
+- `test_the_reason_for_a_repair_is_in_the_report`: The reason for a repair is in the report
+- `test_what_was_measured_is_kept_when_the_run_is_stopped`: What was measured is kept when the run is stopped
+- `test_a_real_run_without_keys_is_refused_and_writes_nothing`: A real run without keys is refused and writes nothing
 
 </details>
 
@@ -785,7 +992,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** The UT-IMG catalogue cases for upload inspection.
 
-**Tests:** 10 test functions, 16 runs with parameters. **Case IDs:** UT-IMG-001, UT-IMG-002, UT-IMG-003, UT-IMG-004, UT-IMG-005, UT-IMG-006, UT-IMG-007, UT-IMG-008, UT-IMG-009, REG-022.
+**Tests:** 12 test functions, 21 runs with parameters. **Case IDs:** UT-IMG-001, UT-IMG-002, UT-IMG-003, UT-IMG-004, UT-IMG-005, UT-IMG-006, UT-IMG-007, UT-IMG-008, UT-IMG-009, REG-022.
 
 **Run it by hand:**
 
@@ -802,6 +1009,8 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_disallowed_formats_are_rejected`: Disallowed formats are rejected (3 cases; UT-IMG-004)
 - `test_allowed_formats_are_accepted`: Allowed formats are accepted (3 cases; UT-IMG-004)
 - `test_a_header_claiming_30000_by_30000_is_rejected_before_decoding`: A header claiming 30000 by 30000 is rejected before decoding (UT-IMG-005)
+- `test_a_product_photo_below_320_pixels_is_rejected`: A product photo below 320 pixels is rejected (2 cases; UT-IMG-006)
+- `test_a_product_photo_below_600_pixels_is_accepted_with_a_warning`: A product photo below 600 pixels is accepted with a warning (3 cases; UT-IMG-006)
 - `test_a_logo_below_64_pixels_is_rejected`: A logo below 64 pixels is rejected (UT-IMG-006)
 - `test_an_extreme_aspect_is_a_warning_not_a_rejection`: An extreme aspect is a warning not a rejection (UT-IMG-007)
 - `test_the_same_bytes_give_the_same_hash_and_are_saved_unchanged`: The same bytes give the same hash and are saved unchanged (UT-IMG-008)
@@ -1119,6 +1328,45 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 </details>
 
+#### `backend/tests/unit/test_planner.py`
+
+**What it checks:** The planner without a database: which choices fit a brief, what the AI is asked, which replies are refused, and the rules that plan without an AI.
+
+**Tests:** 21 test functions. **Case IDs:** none yet (proposed: UT-PLAN-001..010).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/unit/test_planner.py -v
+.venv/bin/python -m pytest "backend/tests/unit/test_planner.py::test_every_brief_has_at_least_three_layouts_and_every_one_suits_its_goal" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_every_brief_has_at_least_three_layouts_and_every_one_suits_its_goal`: Every brief has at least three layouts and every one suits its goal
+- `test_what_the_brand_decided_is_not_a_choice_any_more`: What the brand decided is not a choice any more
+- `test_an_own_audience_gets_the_looks_of_the_nearest_group`: An own audience gets the looks of the nearest group
+- `test_an_own_audience_keeps_its_own_reading_level`: An own audience keeps its own reading level
+- `test_the_prompt_has_the_facts_and_only_the_fitting_part_of_the_playbook`: The prompt has the facts and only the fitting part of the playbook
+- `test_the_prompt_never_has_contacts`: The prompt never has contacts
+- `test_a_good_reply_becomes_a_design_with_colours_from_code`: A good reply becomes a design with colours from code
+- `test_the_brands_words_are_in_the_text_and_an_occasion_changes_the_colours`: The brands words are in the text and an occasion changes the colours
+- `test_a_reason_with_an_invented_number_is_replaced_and_the_plan_stays`: A reason with an invented number is replaced and the plan stays
+- `test_a_background_nobody_can_use_is_replaced`: A background nobody can use is replaced
+- `test_a_wrong_reply_is_sent_back_once_with_the_reason`: A wrong reply is sent back once with the reason
+- `test_two_variants_are_not_enough`: Two variants are not enough
+- `test_after_two_bad_replies_the_next_service_is_asked_and_then_the_rules`: After two bad replies the next service is asked and then the rules
+- `test_the_words_of_the_offer_are_facts`: The words of the offer are facts
+- `test_the_rules_plan_three_grounded_variants_the_same_way_each_time`: The rules plan three grounded variants the same way each time
+- `test_the_rules_keep_to_long_names_and_forbidden_words`: The rules keep to long names and forbidden words
+- `test_the_badge_comes_from_the_facts`: The badge comes from the facts
+- `test_reasons_are_in_the_language_of_the_person`: Reasons are in the language of the person
+- `test_a_check_that_refuses_a_reply_counts_like_a_wrong_shape`: A check that refuses a reply counts like a wrong shape
+- `test_the_last_day_of_an_offer_is_a_fact`: The last day of an offer is a fact
+- `test_a_dash_between_words_is_not_counted_as_one`: A dash between words is not counted as one
+
+</details>
+
 #### `backend/tests/unit/test_playbook.py`
 
 **What it checks:** The playbook: the shipped file fits its schema, every reference in it leads somewhere, the 32 layouts are usable, a recorded version never changes, and the app does not start with a broken one.
@@ -1236,7 +1484,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** The ad renderer: sizes, colours, photo placement and crop, long headlines, repeatable output, backgrounds and layouts.
 
-**Tests:** 19 test functions, 26 runs with parameters. **Case IDs:** UT-RND-007, UT-RND-008, UT-RND-009, UT-RND-010, UT-RND-001, UT-RND-011, UT-RND-013, UT-RND-014, UT-RND-015, UT-RND-002, UT-RND-003, UT-RND-016.
+**Tests:** 20 test functions, 27 runs with parameters. **Case IDs:** UT-RND-007, UT-RND-008, UT-RND-009, UT-RND-010, UT-RND-001, UT-RND-011, UT-RND-013, UT-RND-014, UT-RND-015, UT-RND-002, UT-RND-003, UT-RND-016, REG-045.
 
 **Run it by hand:**
 
@@ -1266,6 +1514,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_the_user_can_choose_which_part_of_the_photo_shows`: The user can choose which part of the photo shows (UT-RND-014)
 - `test_a_very_large_jpeg_is_still_cut_to_the_box_size`: A very large jpeg is still cut to the box size (UT-RND-014)
 - `test_the_user_can_colour_the_badge_the_button_and_the_ad`: The user can colour the badge the button and the ad (UT-RND-008)
+- `test_a_hidden_added_text_is_not_drawn`: A hidden added text is not drawn (REG-045)
 
 </details>
 
@@ -1318,9 +1567,9 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 #### `backend/tests/unit/test_render_cases.py`
 
-**What it checks:** The UT-RND catalogue cases: long headlines fit or shorten, layouts are clamped, a hidden price is not drawn.
+**What it checks:** The UT-RND catalogue cases: long headlines fit or shorten, layouts are clamped, a hidden price is not drawn, a word wider than its box is broken.
 
-**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** UT-RND-001, UT-RND-002, UT-RND-003.
+**Tests:** 4 test functions, 5 runs with parameters. **Case IDs:** UT-RND-001, UT-RND-002, UT-RND-003, REG-043.
 
 **Run it by hand:**
 
@@ -1334,6 +1583,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_a_long_headline_fits_its_box_or_is_shortened_at_the_size_floor`: A long headline fits its box or is shortened at the size floor (UT-RND-001)
 - `test_the_layout_is_clamped_and_bad_values_ignored`: The layout is clamped and bad values ignored (UT-RND-002)
 - `test_a_hidden_price_is_not_drawn`: A hidden price is not drawn (UT-RND-003)
+- `test_a_word_wider_than_its_box_gets_smaller_and_is_then_broken`: A word wider than its box gets smaller and is then broken (2 cases; REG-043)
 
 </details>
 
@@ -1662,7 +1912,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 
 **What it checks:** The UT-VER catalogue cases for the ad check, including text added on the picture.
 
-**Tests:** 5 test functions, 7 runs with parameters. **Case IDs:** UT-VER-001, UT-VER-002, UT-VER-003, UT-VER-004, REG-025, SEC-AUTHZ-005.
+**Tests:** 6 test functions, 8 runs with parameters. **Case IDs:** UT-VER-001, UT-VER-002, UT-VER-003, UT-VER-004, REG-025, SEC-AUTHZ-005, REG-045.
 
 **Run it by hand:**
 
@@ -1678,6 +1928,7 @@ Pure code with fakes: no server, no database (or an in-memory one), no network.
 - `test_a_changed_photo_warns_and_a_missing_photo_is_critical`: A changed photo warns and a missing photo is critical (UT-VER-003)
 - `test_the_overall_result`: The overall result (3 cases; UT-VER-004)
 - `test_extra_text_on_the_picture_is_checked_too`: Extra text on the picture is checked too (REG-025, SEC-AUTHZ-005)
+- `test_a_hidden_added_text_is_checked_as_soon_as_it_is_shown`: A hidden added text is checked as soon as it is shown (REG-045)
 
 </details>
 
@@ -1895,7 +2146,7 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 
 **What it checks:** Brands and products over HTTP: unique brand names, archived brands, logo size, price echo as text, invalid values and rude words refused, photos kept byte for byte, duplicate photos flagged, readiness, and AI or basic ad copy.
 
-**Tests:** 12 test functions, 15 runs with parameters. **Case IDs:** API-BRAND-001, API-BRAND-002, API-BRAND-003, REG-013, API-BRAND-004, API-PROD-001, REG-012, API-PROD-002, API-PROD-003, API-PROD-004, API-PROD-005, API-PROD-006, API-PROD-007, API-PROD-008.
+**Tests:** 13 test functions, 16 runs with parameters. **Case IDs:** API-BRAND-001, API-BRAND-002, API-BRAND-003, REG-013, API-BRAND-004, API-PROD-001, REG-012, API-PROD-002, API-PROD-003, API-PROD-004, API-PROD-005, API-PROD-006, API-PROD-007, API-PROD-008, UT-IMG-006, REG-047.
 
 **Run it by hand:**
 
@@ -1914,6 +2165,7 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 - `test_invalid_product_values_are_refused`: Invalid product values are refused (4 cases; REG-012, API-PROD-002)
 - `test_rude_words_in_a_product_name_are_refused`: Rude words in a product name are refused (API-PROD-003)
 - `test_the_photo_is_kept_byte_for_byte`: The photo is kept byte for byte (API-PROD-004)
+- `test_a_photo_too_small_for_an_ad_is_refused_and_the_old_one_stays`: A photo too small for an ad is refused and the old one stays (UT-IMG-006, REG-047)
 - `test_the_same_photo_on_another_product_is_flagged`: The same photo on another product is flagged (API-PROD-005)
 - `test_a_product_without_a_photo_cannot_be_drawn`: A product without a photo cannot be drawn (API-PROD-006)
 - `test_generated_copy_with_fake_ai_is_grounded_and_not_saved`: Generated copy with fake ai is grounded and not saved (API-PROD-007)
@@ -1995,7 +2247,7 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 
 **What it checks:** Security headers on every answer (CSP, HSTS in production only, no framing, React inline script allowed by hash) and the CSRF double-submit token: cookie set, header required for signed-in changes, other sites refused.
 
-**Tests:** 17 test functions, 21 runs with parameters. **Case IDs:** SEC-HDR-001, SEC-CSRF-001.
+**Tests:** 20 test functions, 24 runs with parameters. **Case IDs:** SEC-HDR-001, SEC-CSRF-001 (proposed: SEC-HDR-003).
 
 **Run it by hand:**
 
@@ -2012,6 +2264,8 @@ Real HTTP calls to the app in-process; every answer is also checked against the 
 - `test_headers_hsts_is_sent_in_production_only`: Headers hsts is sent in production only (SEC-HDR-001)
 - `test_headers_inline_scripts_of_the_react_page_are_allowed_by_hash_only`: Headers inline scripts of the react page are allowed by hash only (SEC-HDR-001)
 - `test_headers_the_built_react_page_policy_covers_its_inline_script`: Headers the built react page policy covers its inline script (SEC-HDR-001)
+- `test_headers_inline_styles_of_the_react_page_are_allowed_by_hash_only`: Headers inline styles of the react page are allowed by hash only (SEC-HDR-001)
+- `test_headers_no_answer_allows_inline_styles`: Headers no answer allows inline styles (SEC-HDR-001)
 - `test_csrf_first_response_sets_a_readable_token_cookie`: Csrf first response sets a readable token cookie (SEC-CSRF-001)
 - `test_csrf_token_stays_the_same_once_set`: Csrf token stays the same once set (SEC-CSRF-001)
 - `test_csrf_signed_in_change_without_the_header_is_refused`: Csrf signed in change without the header is refused (3 cases; SEC-CSRF-001)
@@ -2194,7 +2448,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** Ads saved to the account: drafts with text and picture, user choices, edits redraw and change the hash, approval cancelled by edits, privacy between users, AI rewrite and AI backgrounds (with daily limits), and the check report.
 
-**Tests:** 29 test functions, 33 runs with parameters. **Case IDs:** API-AD-001, API-AD-003, API-AD-002, API-AD-010, API-AD-006, API-AD-011, API-AD-004, SEC-AUTHZ-001, API-AUTH-014, API-AD-008, API-AD-007, API-VER-001, API-VER-003, API-VER-004, API-VER-002, API-AD-012, API-QUOTA-001, API-PROD-003, API-PROD-011, API-APPR-001, REG-002, API-APPR-002, SEC-AUTHZ-004.
+**Tests:** 31 test functions, 36 runs with parameters. **Case IDs:** API-AD-001, API-AD-003, API-AD-002, API-AD-010, API-AD-006, API-AD-011, API-AD-004, SEC-AUTHZ-001, API-AUTH-014, API-AD-008, API-AD-007, API-VER-001, API-VER-003, API-VER-004, API-VER-002, API-AD-012, API-QUOTA-001, API-PROD-003, API-PROD-011, API-APPR-001, REG-002, API-APPR-002, SEC-AUTHZ-004, REG-045, REG-046.
 
 **Run it by hand:**
 
@@ -2234,6 +2488,8 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_download_is_allowed_only_after_approval`: Download is allowed only after approval (API-APPR-002, REG-002)
 - `test_a_download_is_written_to_the_activity_log`: A download is written to the activity log (API-APPR-002)
 - `test_approval_cannot_be_bypassed`: Approval cannot be bypassed (SEC-AUTHZ-004, REG-002)
+- `test_a_hidden_added_text_is_saved_and_not_drawn`: A hidden added text is saved and not drawn (REG-045)
+- `test_a_rude_added_text_is_refused_like_a_rude_headline`: A rude added text is refused like a rude headline (REG-046)
 
 </details>
 
@@ -2315,6 +2571,30 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_change_password`: Change password (API-AUTH-009)
 - `test_users_cannot_see_each_other`: Users cannot see each other (API-AUTH-015)
 - `test_cors_allows_the_frontend_with_cookies`: Cors allows the frontend with cookies (SEC-HDR-002)
+
+</details>
+
+#### `backend/tests/integration/test_backgrounds.py`
+
+**What it checks:** The background service: library, painter, drawing; the daily allowance; what is stored.
+
+**Tests:** 6 test functions. **Case IDs:** none yet (proposed: IT-BG-001..004).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_backgrounds.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_backgrounds.py::test_the_library_comes_first_then_the_painter_and_a_plain_wish_is_drawn" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_library_comes_first_then_the_painter_and_a_plain_wish_is_drawn`: The library comes first then the painter and a plain wish is drawn
+- `test_the_real_library_serves_a_plain_brief_without_any_ai`: The real library serves a plain brief without any ai
+- `test_without_a_painting_that_is_known_to_have_no_text_the_app_draws`: Without a painting that is known to have no text the app draws
+- `test_a_painter_that_fails_costs_nothing_and_its_secrets_stay_out_of_the_log`: A painter that fails costs nothing and its secrets stay out of the log
+- `test_painted_and_drawn_backgrounds_are_stored_as_backgrounds`: Painted and drawn backgrounds are stored as backgrounds
+- `test_a_painting_with_text_is_not_kept`: A painting with text is not kept
 
 </details>
 
@@ -2458,6 +2738,47 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 </details>
 
+#### `backend/tests/integration/test_migrations_post_platforms.py`
+
+**What it checks:** Migration 0058: the post texts take Instagram, up, down and up again.
+
+**Tests:** 1 test function. **Case IDs:** IT-DB-003.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_migrations_post_platforms.py -v
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_the_post_platforms_grow_shrink_and_grow`: The post platforms grow shrink and grow (IT-DB-003)
+
+</details>
+
+#### `backend/tests/integration/test_design_specs.py`
+
+**What it checks:** Stored designs: planning a brief, links and workspaces, the backup, and migration 0057.
+
+**Tests:** 5 test functions. **Case IDs:** none yet (proposed: IT-PLAN-001..005).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_design_specs.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_design_specs.py::test_a_plan_is_stored_with_what_it_was_made_from" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_plan_is_stored_with_what_it_was_made_from`: A plan is stored with what it was made from
+- `test_a_foreign_an_archived_and_an_unready_brief_are_not_planned`: A foreign an archived and an unready brief are not planned
+- `test_the_database_keeps_designs_with_their_brief_and_their_workspace`: The database keeps designs with their brief and their workspace
+- `test_a_backup_brings_designs_back_and_leaves_out_damaged_ones`: A backup brings designs back and leaves out damaged ones
+- `test_the_migration_goes_up_down_and_up`: The migration goes up down and up
+
+</details>
+
 #### `backend/tests/integration/test_email_verification.py`
 
 **What it checks:** The older email-code flow for signed-in users: no confirmation without email set up, wrong codes and lockout, expiry, resend wait, and sign-up still works when the email cannot be sent.
@@ -2525,6 +2846,115 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_production_refuses_the_mail_sink`: Production refuses the mail sink (IT-INFRA-005)
 - `test_fake_identity_provider_full_exchange_over_http`: Fake identity provider full exchange over http (IT-INFRA-007)
 - `test_app_client_keeps_the_outer_transaction_open`: App client keeps the outer transaction open (IT-INFRA-002, REG-010)
+
+</details>
+
+#### `backend/tests/integration/test_cutouts.py`
+
+**What it checks:** A photo without its background: kept next to the photo, switched on and off on an ad, checked, backed up, and its migration.
+
+**Tests:** 10 test functions. **Case IDs:** none yet (proposed: IT-CUT-001..006, IT-DB-022).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_cutouts.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_cutouts.py::test_a_cutout_is_kept_next_to_the_photo_which_never_changes" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_cutout_is_kept_next_to_the_photo_which_never_changes`: A cutout is kept next to the photo which never changes
+- `test_what_cannot_be_used_is_refused`: What cannot be used is refused
+- `test_a_new_photo_or_cutout_takes_the_place_of_the_old_one`: A new photo or cutout takes the place of the old one
+- `test_an_ad_shows_the_cutout_when_asked_and_can_go_back`: An ad shows the cutout when asked and can go back
+- `test_an_ad_whose_photo_or_cutout_was_changed_is_told`: An ad whose photo or cutout was changed is told
+- `test_suggestions_use_the_cutout_the_seller_kept`: Suggestions use the cutout the seller kept
+- `test_a_backup_brings_the_cutout_back_and_leaves_out_a_forged_one`: A backup brings the cutout back and leaves out a forged one
+- `test_the_photo_can_be_read_through_the_app_for_the_page_that_cuts_it`: The photo can be read through the app for the page that cuts it
+- `test_the_page_may_run_webassembly_only_when_the_build_has_some`: The page may run webassembly only when the build has some
+- `test_the_migration_goes_up_down_and_up`: The migration goes up down and up
+
+</details>
+
+#### `backend/tests/integration/test_variants.py`
+
+**What it checks:** Three ads for a brief: made in one job, picked as version 1, thrown away after a day, their events, checks, backup and table.
+
+**Tests:** 22 test functions. **Case IDs:** none yet (proposed: IT-VAR-001..008, IT-DB-021).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_variants.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_variants.py::test_one_job_makes_three_different_ads_with_their_reasons" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_one_job_makes_three_different_ads_with_their_reasons`: One job makes three different ads with their reasons
+- `test_the_request_itself_can_make_them_too`: The request itself can make them too
+- `test_a_reason_about_another_background_than_the_real_one_is_left_out`: A reason about another background than the real one is left out
+- `test_no_transaction_is_open_while_an_ad_is_drawn`: No transaction is open while an ad is drawn
+- `test_a_pick_is_version_one_of_a_new_ad_with_its_design`: A pick is version one of a new ad with its design
+- `test_the_same_pick_twice_is_the_same_ad_and_another_one_is_another_ad`: The same pick twice is the same ad and another one is another ad
+- `test_later_versions_keep_the_design_and_a_picked_ad_can_be_approved`: Later versions keep the design and a picked ad can be approved
+- `test_unknown_foreign_and_old_suggestions_are_not_found`: Unknown foreign and old suggestions are not found
+- `test_an_archived_brief_and_a_product_without_a_price_get_no_suggestions`: An archived brief and a product without a price get no suggestions
+- `test_a_day_has_a_limit`: A day has a limit
+- `test_picks_and_regenerations_are_recorded`: Picks and regenerations are recorded
+- `test_an_event_is_about_an_ad_or_a_brief`: An event is about an ad or a brief
+- `test_after_a_day_only_what_was_picked_is_left`: After a day only what was picked is left
+- `test_a_picture_that_a_suggestion_shows_is_no_leftover`: A picture that a suggestion shows is no leftover
+- `test_the_worker_discards_once_a_day`: The worker discards once a day
+- `test_the_offer_of_the_brief_supports_the_words_of_its_ad`: The offer of the brief supports the words of its ad
+- `test_a_changed_contact_is_found`: A changed contact is found
+- `test_an_ad_says_how_it_was_designed`: An ad says how it was designed
+- `test_the_badge_and_the_contact_can_be_moved_but_not_written`: The badge and the contact can be moved but not written
+- `test_a_backup_keeps_the_link_from_an_ad_to_its_design`: A backup keeps the link from an ad to its design
+- `test_the_database_keeps_suggestions_in_their_workspace`: The database keeps suggestions in their workspace
+- `test_the_migration_goes_up_down_and_up`: The migration goes up down and up
+
+</details>
+
+#### `backend/tests/integration/test_library_fill.py`
+
+**What it checks:** The nightly job that fills the library of backgrounds: themes, budgets, what is not kept, when it stops and runs, how ads use the pictures, and the clean-up.
+
+**Tests:** 23 test functions. **Case IDs:** none yet (proposed: IT-LIB-001..008, IT-DB-020).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest backend/tests/integration/test_library_fill.py -v
+.venv/bin/python -m pytest "backend/tests/integration/test_library_fill.py::test_a_night_adds_tagged_pictures_until_the_free_paintings_are_used" -v   # one test
+```
+
+<details><summary>Every test in this file</summary>
+
+- `test_a_night_adds_tagged_pictures_until_the_free_paintings_are_used`: A night adds tagged pictures until the free paintings are used
+- `test_the_emptiest_themes_come_first_and_a_full_library_costs_nothing`: The emptiest themes come first and a full library costs nothing
+- `test_paintings_of_sellers_count_and_some_are_left_for_them`: Paintings of sellers count and some are left for them
+- `test_nothing_is_painted_when_the_texts_used_the_budget`: Nothing is painted when the texts used the budget
+- `test_a_picture_with_writing_is_not_kept`: A picture with writing is not kept
+- `test_when_nobody_can_look_the_night_ends_after_one_picture`: When nobody can look the night ends after one picture
+- `test_a_picture_in_other_colours_is_dropped_before_an_ai_looks_at_it`: A picture in other colours is dropped before an ai looks at it
+- `test_the_same_picture_again_is_dropped`: The same picture again is dropped
+- `test_a_theme_that_keeps_failing_is_left_for_another_night`: A theme that keeps failing is left for another night
+- `test_a_painter_that_fails_ends_the_night_without_secrets_in_the_log`: A painter that fails ends the night without secrets in the log
+- `test_a_person_who_waits_ends_the_night`: A person who waits ends the night
+- `test_the_next_day_is_not_touched`: The next day is not touched
+- `test_it_is_queued_once_a_day_and_only_in_the_evening`: It is queued once a day and only in the evening
+- `test_it_is_off_by_a_setting_and_without_keys`: It is off by a setting and without keys
+- `test_the_worker_runs_it_and_gives_other_jobs_on`: The worker runs it and gives other jobs on
+- `test_ads_get_pictures_of_the_library_and_never_one_twice`: Ads get pictures of the library and never one twice
+- `test_a_picture_that_was_taken_out_is_not_used_and_makes_room`: A picture that was taken out is not used and makes room
+- `test_the_clean_up_leaves_the_library_and_takes_what_was_taken_out`: The clean up leaves the library and takes what was taken out
+- `test_a_painting_for_a_plan_is_counted_for_the_site`: A painting for a plan is counted for the site
+- `test_a_background_painted_in_the_editor_is_counted_for_the_site`: A background painted in the editor is counted for the site
+- `test_a_picture_is_for_one_look_or_one_occasion`: A picture is for one look or one occasion
+- `test_the_repository_hands_out_what_the_matching_needs`: The repository hands out what the matching needs
+- `test_the_table_comes_goes_and_comes_back`: The table comes goes and comes back
 
 </details>
 
@@ -2609,7 +3039,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 **What it checks:** Brands and products in detail: colour and price normalisation, validation, archive and restore, logo and product photo uploads, duplicate photos, readiness, and AI copy generation.
 
-**Tests:** 34 test functions, 36 runs with parameters. **Case IDs:** API-BRAND-001, API-BRAND-005, API-BRAND-002, API-BRAND-003, API-BRAND-004, SEC-UPL-001, API-PROD-001, API-PROD-002, API-PROD-009, SEC-AUTHZ-003, API-PROD-004, API-PROD-005, API-PROD-006, API-PROD-008, API-PROD-007, API-PROD-010, API-AUTH-011.
+**Tests:** 34 test functions, 36 runs with parameters. **Case IDs:** API-BRAND-001, API-BRAND-005, API-BRAND-002, API-BRAND-003, API-BRAND-004, SEC-UPL-001, API-PROD-001, API-PROD-002, API-PROD-009, SEC-AUTHZ-003, API-PROD-004, API-PROD-005, API-PROD-006, API-PROD-008, API-PROD-007, API-PROD-010, API-AUTH-011, UT-IMG-006.
 
 **Run it by hand:**
 
@@ -2638,7 +3068,7 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_product_cannot_change_brand_or_be_deleted`: Product cannot change brand or be deleted (SEC-AUTHZ-003)
 - `test_product_archive_and_restore`: Product archive and restore (API-PROD-009)
 - `test_product_image_upload_keeps_original_and_hash`: Product image upload keeps original and hash (API-PROD-004)
-- `test_small_product_image_is_accepted_with_a_warning`: Small product image is accepted with a warning
+- `test_small_product_image_is_accepted_with_a_warning`: Small product image is accepted with a warning (UT-IMG-006)
 - `test_bad_uploads_are_rejected`: Bad uploads are rejected (SEC-UPL-001)
 - `test_same_photo_on_another_product_in_the_brand_is_flagged`: Same photo on another product in the brand is flagged (API-PROD-005)
 - `test_readiness_reports_what_blocks_generation_and_rendering`: Readiness reports what blocks generation and rendering (API-PROD-006)
@@ -2702,9 +3132,9 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 
 #### `backend/tests/integration/test_serving_web.py`
 
-**What it checks:** The built React app is served at /, page routes get index.html, addresses under /next/ from before the app moved lead to the same page of this site and never to another one, assets are cached for a year, big answers are compressed, and every picture the app points at exists.
+**What it checks:** The built React app is served at /, page routes get index.html, addresses under /next/ from before the app moved lead to the same page of this site and never to another one, assets are cached for a year, big answers are compressed, the runtime and model of the cutout are sent as the build compressed them, and every picture the app points at exists.
 
-**Tests:** 12 test functions. **Case IDs:** IT-WEB-001.
+**Tests:** 14 test functions. **Case IDs:** IT-WEB-001.
 
 **Run it by hand:**
 
@@ -2727,6 +3157,8 @@ The app with its database (SQLite by default, PostgreSQL with `make test-pg`), s
 - `test_big_text_answers_are_compressed`: Big text answers are compressed (IT-WEB-001)
 - `test_every_picture_the_app_points_at_is_in_the_public_folder`: Every picture the app points at is in the public folder (IT-WEB-001)
 - `test_the_manifest_has_its_own_type_so_browsers_offer_to_install_the_app`: The manifest has its own type so browsers offer to install the app (IT-WEB-001)
+- `test_the_big_files_of_the_cutout_are_sent_as_the_build_compressed_them`: The big files of the cutout are sent as the build compressed them (IT-WEB-001)
+- `test_a_big_file_without_a_compressed_copy_is_still_sent`: A big file without a compressed copy is still sent (IT-WEB-001)
 
 </details>
 
@@ -2939,9 +3371,9 @@ npx vitest run src/features/profile/avatarCrop.test.ts -t "shows the whole short
 
 #### `web/src/features/editor/cutout.test.ts`
 
-**What it checks:** Remove background: applying the mask, scaling, and the VITE_FEATURE_CUTOUT flag that keeps it off by default.
+**What it checks:** Remove background: applying the mask, scaling, and the VITE_FEATURE_CUTOUT flag that keeps it off by default, what goes into the model and comes out, when the graphics card is used, and what happens when something fails (proposed: UT-WEB-057..059).
 
-**Tests:** 7. **Case IDs:** UT-WEB-043, UT-WEB-044.
+**Tests:** 14. **Case IDs:** UT-WEB-043, UT-WEB-044.
 
 **Run it by hand:**
 
@@ -2960,6 +3392,13 @@ npx vitest run src/features/editor/cutout.test.ts -t "writes the mask into the a
 - the VITE_FEATURE_CUTOUT flag: [UT-WEB-043] is off unless it is exactly "true"
 - the VITE_FEATURE_CUTOUT flag: [UT-WEB-043] is off by default and on when the build sets it
 - the VITE_FEATURE_CUTOUT flag: [UT-WEB-044] when off, removeBackground refuses before loading the library or the model
+- what goes into the model and what comes out: gives the colours one after the other, around zero, and leaves out the alpha
+- what goes into the model and what comes out: stretches the answer to a mask, and says so when no product was found
+- the way the model is run: uses the graphics card only when there is a real one and enough memory
+- the way the model is run: on a photo: gives a smaller picture with the mask as its clear parts and frees the memory
+- the way the model is run: on a photo: goes on without the graphics card when that fails
+- the way the model is run: on a photo: says why when nothing works, and never runs a broken download
+- the way the model is run: is offered only where WebAssembly runs
 
 </details>
 
@@ -3014,6 +3453,92 @@ npx vitest run src/features/ads/postText.test.ts -t "joins words and drops symbo
 - buildPost: Instagram Reels: three features, DM line and save line
 - buildPost: uses what the user typed for delivery and ordering
 - buildPost: writes the labels in Bangla
+
+</details>
+
+#### `web/src/features/ads/postLimits.test.ts`
+
+**What it checks:** The post text of each platform: its own template, its length, its hashtags, and no promise the seller did not make.
+
+**Tests:** 6. **Case IDs:** REG-044; the others none yet (proposed: UT-POST-001..005).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/ads/postLimits.test.ts
+npx vitest run src/features/ads/postLimits.test.ts -t "has its own words for Facebook"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the post text of each platform: has its own words for Facebook, Instagram, a WhatsApp status and both Reels
+- the post text of each platform: fits the platform, and never cuts the name or the price
+- the post text of each platform: shortens the description before what the seller says about ordering
+- the post text of each platform: takes its hashtags from the product and the brand only
+- the post text of each platform: keeps the vowel signs of Bangla words in a hashtag (REG-044)
+- the post text of each platform: promises no delivery that the seller did not write
+
+</details>
+
+#### `web/src/shared/lib/money.test.ts`
+
+**What it checks:** Prices in the web app are written as the server writes them on the ad.
+
+**Tests:** 1. **Case IDs:** UT-FMT-004.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/shared/lib/money.test.ts
+npx vitest run src/shared/lib/money.test.ts -t "is written as the server writes it"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- a price: is written as the server writes it on the ad (UT-FMT-004)
+
+</details>
+
+#### `web/src/features/editor/showPrice.test.ts`
+
+**What it checks:** The price in the editor, from what was typed.
+
+**Tests:** 2. **Case IDs:** UT-FMT-004.
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/showPrice.test.ts
+npx vitest run src/features/editor/showPrice.test.ts -t "is written as on the finished ad"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the price in the editor: is written as on the finished ad, however it was typed (UT-FMT-004)
+- the price in the editor: stays as typed while it is not a price yet (UT-FMT-004)
+
+</details>
+
+#### `web/src/features/editor/components/PostCard.test.tsx`
+
+**What it checks:** The box with the post text says how long the text is and stops at the limit.
+
+**Tests:** 1. **Case IDs:** none yet (proposed: UT-POST-006).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/components/PostCard.test.tsx
+npx vitest run src/features/editor/components/PostCard.test.tsx -t "says how long the text is"   # tests whose name contains this text
+```
+
+<details><summary>Every test in this file</summary>
+
+- the box with the post text: says how long the text is, and stops at what the platform takes
 
 </details>
 
@@ -3218,7 +3743,7 @@ npx vitest run src/features/editor/routes/picture.test.tsx
 
 **What it checks:** The ad editor model: saved layouts round-trip, hidden extra texts are not saved, risky claims found and fixed, Bangla digits.
 
-**Tests:** 4. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25).
+**Tests:** 5. **Case IDs:** none yet (listed in `tests/traceability-baseline.txt`, task P1-25); REG-045.
 
 **Run it by hand:**
 
@@ -3231,9 +3756,10 @@ npx vitest run src/features/editor/model.test.ts -t "a saved layout comes back a
 <details><summary>Every test in this file</summary>
 
 - the ad editor's model: a saved layout comes back as the same pieces
-- the ad editor's model: hidden or empty extra texts are not saved
+- the ad editor's model: empty extra texts are not saved, shown or hidden
 - the ad editor's model: risky claims are found unless allowed, and Fix it takes them out
 - the ad editor's model: Bangla ads show Bangla digits
+- the ad editor's model: [REG-045] a hidden added text is saved with its place and words, and comes back hidden
 
 </details>
 
@@ -3278,7 +3804,7 @@ npx vitest run src/features/editor/reducer.test.ts
 
 **What it checks:** The create page from an empty form to the download, a saved ad, help from the AI, and what the page says when the server refuses.
 
-**Tests:** 15. **Case IDs:** UT-WEB-025.
+**Tests:** 23. **Case IDs:** UT-WEB-025, REG-045, REG-047.
 
 **Run it by hand:**
 
@@ -3301,9 +3827,17 @@ npx vitest run src/features/editor/routes/adFlow.test.tsx
 - help from the AI: [UT-WEB-025] writes one text again, and says when it cannot
 - help from the AI: [UT-WEB-025] paints a background in the chosen mood, which can be taken back
 - the photo, the logo and the post: [UT-WEB-025] shows the photo without its background only when the person keeps it
+- the photo, the logo and the post: [REG-047] says what to do about a photo that is too small, and keeps the form
+- the photo, the logo and the post: [REG-047] makes the ad with a small photo and says that it may look blurry
+- the photo, the logo and the post: [REG-047] does not blame the photo for a refused logo, or a small photo for a later failure
+- the photo, the logo and the post: [UT-WEB-025] makes the ad with the photo that was kept without its background
+- the photo, the logo and the post: [UT-WEB-025] makes the ad with the original photo when the server refuses the cutout, and says so
+- the photo, the logo and the post: [UT-WEB-025] takes the background out of a saved ad's photo, puts it back, and works it out only once
+- the photo, the logo and the post: [UT-WEB-025] keeps the photo of a saved ad when the cutout is refused
 - the photo, the logo and the post: [UT-WEB-025] saves a logo for the brand, or says why not
 - the photo, the logo and the post: [UT-WEB-025] copies the text for the chosen platform
 - the photo, the logo and the post: [UT-WEB-025] keeps the language of an ad that is written, and says how to change it
+- a saved ad: [REG-045] keeps a hidden added text: saved, gone from the ad, and shown again after a reload
 
 </details>
 
@@ -3571,6 +4105,74 @@ npx vitest run src/features/briefs/briefs.test.tsx
 
 </details>
 
+#### `web/src/features/briefs/variants.test.tsx`
+
+**What it checks:** The page with the three suggested ads of a brief.
+
+**Tests:** 6 test functions. **Case IDs:** none yet (proposed: UT-WEB-054).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/briefs/variants.test.tsx
+```
+
+<details><summary>Every test in this file</summary>
+
+- makes three in one job and shows each with its reasons
+- says that it is working, and why a job failed
+- opens the ad that a pick made, and leads back to one that was picked before
+- says why a pick was refused and asks which suggestions are left
+- names the real background when the plan had hoped for another, and says who planned
+- has a page for a brief that is not there, and works in Bangla
+
+</details>
+
+#### `web/src/features/editor/designedAd.test.ts`
+
+**What it checks:** A suggested ad in the editor: its own places and colours, its badge and its contact.
+
+**Tests:** 5 test functions. **Case IDs:** none yet (proposed: UT-WEB-055).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/features/editor/designedAd.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- starts with the pieces its design shows, in the places of its arrangement
+- takes its colours from the design, not from a colour set
+- saves and loads the badge and the contact like the other pieces
+- keeps its arrangement in another size
+- falls back to the usual places when the server no longer knows the arrangement
+
+</details>
+
+#### `web/src/shared/api/jobs.test.ts`
+
+**What it checks:** Waiting for work the server does outside the request.
+
+**Tests:** 3 test functions. **Case IDs:** none yet (proposed: UT-WEB-056).
+
+**Run it by hand:**
+
+```bash
+cd web
+npx vitest run src/shared/api/jobs.test.ts
+```
+
+<details><summary>Every test in this file</summary>
+
+- asks until it is finished, also over a short failure of the server
+- throws at once what the job failed with, also when that is a server error
+- gives up when the job is not there, the server stays away or it takes too long
+
+</details>
+
 #### `web/src/features/briefs/schemas.test.ts`
 
 **What it checks:** What the brief and audience forms accept and send.
@@ -3603,7 +4205,7 @@ npx vitest run src/features/briefs/schemas.test.ts
 
 **What it checks:** The products page, its form and photo, in both languages.
 
-**Tests:** 6 test functions. **Case IDs:** UT-WEB-027.
+**Tests:** 8 test functions, 10 runs with parameters. **Case IDs:** UT-WEB-027, REG-047.
 
 **Run it by hand:**
 
@@ -3619,6 +4221,8 @@ npx vitest run src/features/products/products.test.tsx
 - sends a person without a brand to the brands page first
 - makes a product under an active brand, with its photo
 - opens a product as it was saved, and names the box the server refused
+- [REG-047] says that a photo is too small, and keeps what was typed (English and Bangla)
+- [REG-047] saves a small photo and says what would be better (English and Bangla)
 - says that the brand has to come back before its product can
 
 </details>
@@ -4188,6 +4792,42 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 .venv/bin/python -m pytest tests/e2e/test_catalogue.py -v                    # stack must answer at http://localhost:8001
 ```
 
+#### `tests/e2e/test_variants.py`
+
+**What it checks:** A brief is filled in, three ads with reasons are made, one is picked, checked and opened in the editor, on a computer and a phone.
+
+**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** E2E-AD-007.
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_variants.py -v                    # stack must answer at http://localhost:8001
+```
+
+#### `tests/e2e/test_cutout.py`
+
+**What it checks:** The background of a photo is removed in the browser with the real model, kept on the ad and taken back, on a computer and a phone. The photo itself stays as it was.
+
+**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** none yet (proposed: E2E-AD-010).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_cutout.py -v                    # stack must answer at http://localhost:8001
+```
+
+#### `tests/e2e/test_page_policy.py`
+
+**What it checks:** Every page works in a browser that refuses inline styles, in both languages and themes, and nothing a page needs is refused.
+
+**Tests:** 7 test functions. **Case IDs:** none yet (proposed: E2E-SEC-002).
+
+**Run it by hand:**
+
+```bash
+.venv/bin/python -m pytest tests/e2e/test_page_policy.py -v                    # stack must answer at http://localhost:8001
+```
+
 #### `tests/e2e/test_i18n.py`
 
 **What it checks:** Every page in English and Bangla shows no untranslated keys.
@@ -4212,7 +4852,7 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 
 **What it checks:** The post text writes the price the same way the ad does.
 
-**Tests:** 1 test functions, 1 runs with parameters. **Case IDs:** REG-004, UT-FMT-004.
+**Tests:** 3 test functions, 3 runs with parameters. **Case IDs:** REG-004, UT-FMT-004, REG-045, REG-047, UT-IMG-006.
 
 **Run it by hand:**
 
@@ -4225,6 +4865,8 @@ Manager downloads the matching chromedriver by itself. Other ports: `--base-url 
 <details><summary>Every test in this file</summary>
 
 - `test_the_post_text_writes_the_price_as_the_ad_does`: The post text writes the price as the ad does (REG-004, UT-FMT-004)
+- `test_a_hidden_added_text_is_there_after_a_reload`: A hidden added text is there after a reload (REG-045)
+- `test_a_small_photo_is_refused_or_remarked_and_the_form_stays`: A small photo is refused or remarked and the form stays (REG-047, UT-IMG-006)
 
 </details>
 

@@ -95,8 +95,9 @@ _SIZES = {
 }
 _BANGLA = re.compile(r"[\u0980-\u09e3]")  # letters and their signs; the taka sign and the digits say no language
 _AMOUNT = r"\d(?:[\d,]*\d)?(?:\.\d+)?"  # \d also means Bangla digits
+_PERCENT = r"(?:%|percent\b|ভাগ|শতাংশ)"
 _PRICE = re.compile(
-    rf"(?:৳|\b(?:tk|bdt|taka|price|was|now)\b\.?|দাম|মূল্য|[$€£₹])\s*:?\s*(?:৳|\btk\b\.?)?\s*({_AMOUNT})(?!\s*%)"
+    rf"(?:৳|\b(?:tk|bdt|taka|price|was|now)\b\.?|দাম|মূল্য|[$€£₹])\s*:?\s*(?:৳|\btk\b\.?)?\s*({_AMOUNT})(?![\d,.]*\d)(?!\s*{_PERCENT})"
     rf"|({_AMOUNT})\s*(?:৳|/-|(?:tk|bdt|taka)\b|টাকা)",
     re.I,
 )
@@ -116,6 +117,11 @@ def _says(text: str, phrase: str) -> bool:
     wanted = _plain(phrase)
     end = "" if _BANGLA.search(wanted) else r"(?!\w)"
     return re.search(rf"(?<![\w\u0980-\u09ff]){re.escape(wanted)}{end}", text) is not None
+
+
+def has_phrase(text: str, phrase: str) -> bool:
+    """Whether the text has the phrase as whole words, in any case; a Bangla one also with an ending."""
+    return _says(_plain(text), phrase)
 
 
 def _first(text: str, choices: Mapping[Choice, tuple[str, ...]]) -> Choice | None:

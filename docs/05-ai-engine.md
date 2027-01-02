@@ -64,17 +64,19 @@ settings. Decision record: [ADR 0021](adr/0021-ai-router-with-daily-budgets-and-
 
 | Setting | Default | Note |
 | --- | --- | --- |
-| `AI_COPY_CHAIN` | `gemini,groq,openrouter,cloudflare` | Ad words, and reading a brief |
+| `AI_COPY_CHAIN` | `gemini,groq,openrouter,cloudflare` | Ad words, reading a brief, and the planner |
 | `AI_VISION_CHAIN` | `cloudflare,gemini` | Photo check. Empty turns it off |
 | `AI_GEMINI_DAILY_BUDGET` | `500` | A guess: Google shows the project's real limit only in AI Studio |
 | `AI_GROQ_DAILY_BUDGET` | `100` | Groq's free limit for `gpt-oss-120b` (checked 2026-12-25) |
 | `AI_OPENROUTER_DAILY_BUDGET` | `50` | OpenRouter's free limit for an account that never bought credit |
 | `AI_CLOUDFLARE_DAILY_BUDGET` | `60` | About half of the free 10,000 Neurons; the rest is for backgrounds |
+| `AI_CLOUDFLARE_DAILY_PAINTINGS` | `60` | Paintings that fit in the other half, about 77 Neurons each ([prices](https://developers.cloudflare.com/workers-ai/platform/pricing/), checked 2026-12-31). Only the nightly job stops at it |
+| `AI_LIBRARY_FILL` | `true` | The nightly job that fills the library of backgrounds |
 
 ## Playbook
 
-`app/ai/playbook/v1.json` is the marketing and design knowledge the planner (P5-10) will choose from: segments of buyers, goals with button texts in English and
-Bangla, looks, occasions, font pairs, colour and copy rules, safe zones, and 8 arrangements with a layout for every ad size. Nothing uses it for an ad yet.
+`app/ai/playbook/v1.json` is the marketing and design knowledge the planner chooses from: segments of buyers, goals with button texts in English and
+Bangla, looks, occasions, font pairs, colour and copy rules, safe zones, and 8 arrangements with a layout for every ad size.
 Decision record: [ADR 0044](adr/0044-playbook-as-versioned-data.md).
 
 - `model.py` says what the file must contain and `loader.py` reads it; a mistake stops the start of the app and names the entry.
@@ -89,12 +91,66 @@ Decision record: [ADR 0044](adr/0044-playbook-as-versioned-data.md).
 - One call of the router (task `BRIEF`, schema `BriefReply`). `app/ai/briefs.py` writes the prompt; phone numbers, emails and links are taken out first.
 - `checked_draft` in `app/domain/briefs.py` keeps choices, but drops prices and offer words that are not in the text.
 - Without an AI, `basic_draft` looks for plain words and prices. `source` says who read the text.
+- `make evaluate` measures how much of 50 briefs the rules and the AI read correctly ([Evaluation](08-testing.md#evaluation)).
+
+## Planner
+
+`PlannerService.plan` (`app/services/planner.py`) turns a brief into a `DesignSpec`: three variants with texts in English and Bangla, layout, colours, fonts,
+background and the reasons. It is stored in `design_specs`. Decision record: [ADR 0049](adr/0049-planner-one-call-then-code.md).
+
+| File in `app/ai/planner/` | What it does |
+| --- | --- |
+| `inputs.py` | what the planner has to know: facts, goal, buyers, occasion, offer, brand |
+| `options.py` | the part of the playbook that fits, best first; an own audience gets the nearest group |
+| `prompt.py` | the one question to the AI, with facts as data and without contacts |
+| `plan.py` | checks the reply, adds what code decides, and has the rules for when no AI gives a good plan |
+| `spec.py` | what a design must contain |
+
+- **Refused, with the reason sent back once:** a choice that was not offered, two variants with one layout, a number or claim without support in the facts, a text
+  that is too long, a word the brand never uses, "Bangla" without Bangla letters.
+- **Replaced without asking again:** a reason or a background text that cannot be used.
+- **Never asked of the AI:** colours, the discount on the badge, the translation of the button.
+- `make evaluate ARGS="--real --ask plan"` measures it ([Evaluation](08-testing.md#evaluation)).
+
+## Suggested ads
+
+`VariantService` in `app/services/variants.py` makes three ads for a brief in one job: the planner, `BackgroundService`, then the compositor. The page `/briefs/<id>` shows them with their reasons; a
+pick becomes version 1 of a new ad. After 24 hours the others are gone. Decision record: [ADR 0054](adr/0054-suggestions-are-not-ads-until-picked.md).
+
+- `AI_VARIANTS_DAILY_LIMIT` (default 20) sets a day per person; one set is at most three calls for the plan and three paintings from the person's daily allowance.
+- Without any AI the rules plan and the app draws the backgrounds, and the page says so.
+
+## Designed ads
+
+`variant_scene` in `app/ai/planner/scene.py` turns a planned variant into a stored scene, and `app/rendering/compositor.py` draws it in its arrangement.
+Decision record: [ADR 0050](adr/0050-designed-ads-have-their-own-compositor.md).
+
+- **Pieces:** those the goal needs, then its optional ones until the reading level's limit. A piece without content is left out.
+- **Text:** smaller first, down to 55%, then broken or cut. The price only gets smaller.
+- **Scrim:** a soft patch behind words whose backdrop leaves less contrast than 4.5 to 1, measured on the pixels.
+- **Product:** a photo with a clear background is shown whole, with a soft edge and a shadow; other photos are cropped to their box.
+
+## Backgrounds of designed ads
+
+`BackgroundService` in `app/services/backgrounds.py` gives each variant of a plan a background. Decision record:
+[ADR 0052](adr/0052-backgrounds-library-painter-drawing.md).
+
+1. **Library:** a ready picture with the ad's tone, colours and occasion that shares its look or a tag (`app/domain/backdrops.py`).
+2. **Painter:** FLUX, within the person's daily allowance. The prompt asks for an empty surface where the product goes. A vision AI looks for writing; with writing, or with nobody to look, the
+   painting is not used.
+3. **Drawing:** a gradient, soft shapes and grain in the ad's colours (`app/rendering/backdrop.py`). It needs no service.
+
+## Price and post text
+
+`format_price` in `app/domain/money.py` writes every price on an ad; `web/src/shared/lib/money.ts` does the same for the editor and the post text: ৳1,000, or ৳১,০০০ in Bangla.
+The post text is made without an AI, from the ad's words and the seller's facts (`web/src/features/ads/postText.ts`). Each platform has a template and a limit; hashtags come from
+the product, the brand and short features. Decision record: [ADR 0051](adr/0051-one-price-format-and-post-text-rules.md).
 
 ## Palette engine
 
 `app/domain/palette.py` makes the colours of an ad from 1 to 5 swatches and, if there is one, an occasion: background, surface, text, accent and the words on the
 accent. Plain code, no AI. Whatever the swatches, text has a contrast of at least 4.5 to 1 and the accent 3 to 1 (WCAG); a colour that is too close only gets
-lighter or darker. Decision record: [ADR 0045](adr/0045-palettes-in-oklch.md). No ad uses it yet (P5-10, P5-11).
+lighter or darker. Decision record: [ADR 0045](adr/0045-palettes-in-oklch.md). The planner uses it, and designed ads are drawn with it.
 
 ## Photo check (vision)
 
@@ -121,6 +177,13 @@ photo and price are drawn on top by the renderer, unchanged. Off until `CLOUDFLA
 `app/services/quotas.py` ([ADR 0032](adr/0032-daily-ai-allowance-in-the-database.md)); a failed try does not
 count. The fallback is the plain template colour or a built-in picture. The moods and the prompt are in `app/domain/ai_background.py` (pure).
 
+## Library of backgrounds
+
+From 20:00 UTC the job worker paints backgrounds for the ads of everybody with what is left of the two Cloudflare budgets (`app/services/library_fill.py`,
+[ADR 0053](adr/0053-nightly-library-of-backgrounds.md)): six for each look and each occasion of the playbook. `app/ai/planner/library.py` has the themes, prompts and tags,
+`app/rendering/picture_facts.py` measures tone, colours and a fingerprint, and the router's vision task looks for writing. It leaves 10 paintings and 10 calls for people and stops
+as soon as a person's job waits.
+
 ## Free services and tools
 
 Rule for every tool: free with no card and no paid API, a licence that allows a public deployed product, and it runs in
@@ -131,7 +194,7 @@ the browser or on our free hosting.
 | Ad words | Gemini, Groq, OpenRouter (`:free` models) and Cloudflare Workers AI free tiers | Hosting our own model |
 | Render the ad | Pillow on the server, from the scene | |
 | Backgrounds | Template colours, built-in pictures, optional FLUX schnell | Licences that need a paid "extended" plan |
-| Background removal | BiRefNet-lite (MIT) in the browser; off unless the build sets `VITE_FEATURE_CUTOUT=true` (220 MB first download; hidden since P0-05) | RMBG 2.0 (non-commercial), IMG.LY (AGPL) |
+| Background removal | u2netp (Apache-2.0) with ONNX Runtime Web (MIT) in the browser, only to find the outline; the server cuts the stored photo ([ADR 0055](adr/0055-the-browser-finds-the-outline-the-server-cuts.md)) | RMBG 2.0 (non-commercial), IMG.LY (AGPL), BiRefNet-lite (MIT, but too big for phones) |
 | Fonts | SIL Open Font License fonts, bundled: DM Sans, Noto Sans Bengali, Hind Siliguri ([ADR 0043](adr/0043-one-text-two-fonts.md)) | |
 | Icons | Lucide (ISC), in the interface only | Baking icons into exported ads |
 | Reading text in the image (OCR) | Only in the tests (Tesseract with Bangla); Tesseract.js in the browser is P6-05 | Paid cloud OCR |
@@ -141,5 +204,4 @@ The full tool survey (licences checked, traps found) and the original options st
 
 ## Planned
 
-A structured planner that proposes a design spec
-with a rules fallback (P5-10); an advisory vision critic (P6-06).
+An advisory vision critic (P6-12). Objects in backgrounds drawn by code instead of painted (P6-11).

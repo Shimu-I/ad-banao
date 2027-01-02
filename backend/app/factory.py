@@ -10,7 +10,7 @@ every app in a test run shares one engine (an in-memory SQLite database lives on
 import logging
 import mimetypes
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from http import HTTPStatus
 from pathlib import Path
 from threading import Thread
@@ -21,6 +21,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Receive, Scope, Send
 
@@ -52,7 +53,9 @@ from app.rendering.render import shapes_complex_text
 from app.resources import AppResources, build_resources
 from app.services.ad_jobs import ad_job_handler
 from app.services.file_cleanup import FileCleanup, with_file_cleanup
+from app.services.library_fill import LibraryFill, with_library_fill
 from app.services.uow import UnitOfWork
+from app.services.variants import VariantDiscard, VariantService, with_variant_discard, with_variants
 
 log = logging.getLogger(__name__)
 
@@ -96,14 +99,33 @@ def _start_model_check(settings: Settings) -> None:
         Thread(target=log_missing_models, args=(settings,), name="model-check", daemon=True).start()
 
 
+def job_worker(resources: AppResources) -> JobWorker:
+    """The worker for the jobs of people and the app's own daily ones; it is not started."""
+
+    def units() -> UnitOfWork:
+        return UnitOfWork(resources.sessionmaker)
+
+    sessions, storage, settings = resources.sessionmaker, resources.storage, resources.settings
+    ads = ad_job_handler(sessions, storage, resources.providers, settings)
+    people = with_variants(sessions, lambda units: VariantService(units, storage, resources.ai_router, settings), ads)
+    cleanup = FileCleanup(units, storage)
+    fill = LibraryFill(units, storage, resources.ai_router, settings)
+    own = with_variant_discard(VariantDiscard(units), with_library_fill(fill, people))
+    handler = with_file_cleanup(cleanup, own, delete=settings.storage.gc_delete)
+    # The discard comes first, so that the clean-up of the files counts what it marked.
+    daily = [
+        SystemJobKind.VARIANTS_DISCARD,
+        SystemJobKind.FILES_GC,
+        *([SystemJobKind.LIBRARY_FILL] if fill.switched_on else []),
+    ]
+    return JobWorker(sessions, handler, daily=daily)
+
+
 def _start_job_worker(resources: AppResources) -> JobWorker | None:
     """Start the thread that runs queued jobs; None on SQLite or when switched off, where jobs run in the request."""
     if resources.engine.dialect.name != "postgresql" or not resources.settings.app.job_worker:
         return None
-    ads = ad_job_handler(resources.sessionmaker, resources.storage, resources.providers, resources.settings)
-    cleanup = FileCleanup(lambda: UnitOfWork(resources.sessionmaker), resources.storage)
-    handler = with_file_cleanup(cleanup, ads, delete=resources.settings.storage.gc_delete)
-    worker = JobWorker(resources.sessionmaker, handler, daily=[SystemJobKind.FILES_GC])
+    worker = job_worker(resources)
     worker.start()
     return worker
 
@@ -140,6 +162,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 mimetypes.add_type("application/manifest+json", ".webmanifest")  # Python does not know the type
 
 
+# Big files of the cutout (ADR 0055). The web build puts a compressed copy (.gz) next to each: compressing 15 MB for
+# each download would keep a small server busy for seconds.
+COMPRESSED_BY_THE_BUILD = {".wasm": "application/wasm", ".onnx": "application/octet-stream"}
+
+
 class SPAStaticFiles(StaticFiles):
     """Serves the built React app.
 
@@ -149,6 +176,12 @@ class SPAStaticFiles(StaticFiles):
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         """Serve the file, or index.html for a page route without a file so the app's router can handle it."""
+        kind = COMPRESSED_BY_THE_BUILD.get(Path(path).suffix)
+        if kind and "gzip" in Headers(scope=scope).get("accept-encoding", ""):
+            with suppress(StarletteHTTPException):  # not every build has the compressed copy
+                ready = await super().get_response(f"{path}.gz", scope)
+                ready.headers.update({"Content-Type": kind, "Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
+                return _page_headers(ready, path)
         try:
             response = await super().get_response(path, scope)
         except StarletteHTTPException as exc:

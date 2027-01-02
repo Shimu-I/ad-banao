@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, type CSSProperties, type ReactNode } from "rea
 import { useTranslation } from "react-i18next";
 
 import type { RenderSpec } from "../api";
-import { digits, isExtra, isText, SYM, percent, templateOf } from "../model";
+import { coloursOf, inkOf, isCentred, isExtra, isFixed, isText, percent, showPrice } from "../model";
 import type { Session } from "../session";
 
 const CORNERS = ["tl", "tr", "bl", "br"] as const;
@@ -21,7 +21,8 @@ function Canvas({ ed, spec }: CanvasProps) {
   const { s } = ed;
   const { design, selected } = s.doc;
   const z = spec.sizes.find((size) => size.key === design.size) ?? spec.sizes[0],
-    t = templateOf(spec, design.template),
+    t = coloursOf(spec, design),
+    centred = isCentred(spec, design.look),
     r = z.width / z.height;
   const style = {
     "--ar": `${String(z.width)} / ${String(z.height)}`,
@@ -54,25 +55,31 @@ function Canvas({ ed, spec }: CanvasProps) {
       picture = ed.picture(),
       selPhoto = selected === "photo",
       orig = s.form.orig.trim(),
-      oldPrice = orig && SYM[s.form.cur] + digits(orig, s.lang);
+      oldPrice = orig && showPrice(orig, s.form.cur, s.lang);
     /** What a screen reader says for a piece: its kind, the words on it, and the keys. */
     const named = (k: string) => {
       const kind = text(`editor.piece.${isExtra(k) ? "text" : k}`);
-      const words = k === "price" ? [oldPrice, ed.priceStr(), s.form.unit] : isText(k) ? [design.words[k]] : [];
+      const words =
+        k === "price" ? [oldPrice, ed.priceStr(), s.form.unit] : isText(k) || isFixed(k) ? [design.words[k]] : [];
       return text("editor.piece.keys", { what: [kind, words.filter(Boolean).join(" ")].filter(Boolean).join(", ") });
     };
     /** The colours of the words while someone types over the picture. */
-    const typing = (k: string, ink: string, ground: string) =>
-      ({ "--ink": els[k].color || ink, "--ground": els[k].fill || ground }) as CSSProperties;
+    const typing = (k: string) =>
+      ({
+        "--ink": els[k].color ?? inkOf(k, t, design.look),
+        "--ground": els[k].fill ?? (k === "button" || (k === "price" && !design.look) ? t.accent : paper),
+      }) as CSSProperties;
     const ed_ = (k: string, words: ReactNode) => (
       <span className="ed" data-ed={k} key={`${k}-${String(s.editGen)}`}>
         {words}
       </span>
     );
-    const box = (k: string, children: ReactNode, st: CSSProperties = {}) => {
+    const box = (k: string, children: ReactNode, st: () => CSSProperties = () => ({})) => {
+      if (!(k in els) || els[k].hidden) return null;
       const e = els[k],
-        on = selected === k;
-      if (e.hidden) return null;
+        on = selected === k,
+        // A designed piece fills its place, whatever the length of its words.
+        place: CSSProperties = e.h ? { height: percent(e.h), padding: 0, textAlign: centred ? "center" : "left" } : {};
       return (
         <div
           key={k}
@@ -85,13 +92,15 @@ function Canvas({ ed, spec }: CanvasProps) {
             left: percent(e.x),
             top: percent(e.y),
             width: e.w ? percent(e.w) : "max-content",
-            fontSize: `${String(e.fs)}cqw`,
-            ...st,
+            fontSize: e.fs ? `${String(e.fs)}cqw` : undefined,
+            ...st(),
+            ...place,
             ...(on ? { outline: `2px dashed ${t.accent}`, outlineOffset: "5px" } : {}),
           }}
         >
           {children}
           {on &&
+            e.fs &&
             CORNERS.map((c) => (
               <i
                 key={c}
@@ -152,20 +161,27 @@ function Canvas({ ed, spec }: CanvasProps) {
           </div>
         )}
         {s.logoUrl &&
+          "logo" in els &&
           box(
             "logo",
             <img
               src={s.logoUrl}
               alt={text("editor.piece.logo")}
-              style={{ opacity: 0, display: "block", height: "2.6em", maxWidth: "30cqw", objectFit: "contain" }}
+              style={
+                els.logo.h
+                  ? { opacity: 0, width: "100%", height: "100%" }
+                  : { opacity: 0, display: "block", height: "2.6em", maxWidth: "30cqw", objectFit: "contain" }
+              }
             />,
           )}
-        {box("headline", ed_("headline", design.words.headline), {
-          ...typing("headline", t.text, paper),
+        {box("headline", ed_("headline", design.words.headline), () => ({
+          ...typing("headline"),
           fontWeight: 700,
           lineHeight: 1.15,
-        })}
-        {box("tagline", ed_("tagline", design.words.tagline), { ...typing("tagline", t.text, paper), lineHeight: 1.3 })}
+        }))}
+        {box("tagline", ed_("tagline", design.words.tagline), () => ({ ...typing("tagline"), lineHeight: 1.3 }))}
+        {box("badge", null)}
+        {box("contact", null)}
         {box(
           "price",
           <>
@@ -173,18 +189,16 @@ function Canvas({ ed, spec }: CanvasProps) {
             {ed_("price", ed.priceStr())}
             <small style={{ fontSize: ".5em", marginLeft: ".4em", fontWeight: 500 }}>{s.form.unit}</small>
           </>,
-          { ...typing("price", t.background, t.accent), padding: ".3em .7em", fontWeight: 700 },
+          () => ({ ...typing("price"), padding: ".3em .7em", fontWeight: 700 }),
         )}
-        {box("button", ed_("button", design.words.button), {
-          ...typing("button", t.background, t.accent),
+        {box("button", ed_("button", design.words.button), () => ({
+          ...typing("button"),
           padding: ".5em 1.1em",
           fontWeight: 700,
-        })}
+        }))}
         {Object.keys(els)
           .filter(isExtra)
-          .map((k) =>
-            box(k, ed_(k, design.words[k]), { ...typing(k, t.text, paper), fontWeight: 500, lineHeight: 1.3 }),
-          )}
+          .map((k) => box(k, ed_(k, design.words[k]), () => ({ ...typing(k), fontWeight: 500, lineHeight: 1.3 })))}
       </>
     );
   }

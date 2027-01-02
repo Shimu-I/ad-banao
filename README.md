@@ -55,7 +55,7 @@ flowchart LR
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS, TanStack Router and Query, React Hook Form with Zod, i18next (English and Bangla). The app lives in `web/` |
 | Backend | Python, FastAPI, SQLAlchemy, Pydantic, Alembic (database migrations) |
 | Database | PostgreSQL (Docker locally, Supabase online). SQLite for a quick start without Docker |
-| AI / ML | Google Gemini and Groq for ad text. Pillow draws the ad images on the server. Optional: Cloudflare Workers AI (FLUX) for painted backgrounds, and in-browser background removal with BiRefNet through Transformers.js (turned off by default) |
+| AI / ML | Google Gemini and Groq for ad text. Pillow draws the ad images on the server. Optional: Cloudflare Workers AI (FLUX) for painted backgrounds, and in-browser background removal with u2netp through ONNX Runtime Web |
 | Tools & deployment | pytest, Ruff, mypy, Vitest, Selenium, Postman and Newman, GitHub Actions, SonarCloud, Docker, Render |
 
 Reasons for each choice are in [docs/02-architecture.md](docs/02-architecture.md#technology) and the [decision records](docs/adr/README.md).
@@ -68,7 +68,7 @@ Reasons for each choice are in [docs/02-architecture.md](docs/02-architecture.md
 - AI text in Bangla is weaker than in English, because it relies on free AI services.
 - The editor covers basic edits. It is not a full design tool.
 - Free AI services have daily limits and can change their models or terms. The app then falls back to plain text.
-- Background removal in the browser is experimental and turned off by default.
+- Background removal works in the browser with a small model. Thin parts such as straps can be lost, so look at the result before you keep it.
 - The live site runs on free hosting, so it sleeps when idle and starts slowly.
 - Sign in with Google is not available.
 - The Windows start scripts were written but have not been tested on Windows. The Linux steps are tested.

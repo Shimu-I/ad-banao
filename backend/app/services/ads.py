@@ -13,6 +13,8 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
+from pydantic import ValidationError
+
 from app.core.config import Settings
 from app.core.errors import (
     ConflictError,
@@ -39,30 +41,32 @@ from app.domain.ads import (
     TEXT_FIELDS,
     SceneError,
     build_scene,
-    content_hash,
+    cutout_of,
     edited_scene,
     rewritten_scene,
     scene_size,
     scene_text,
+    with_cutout,
     with_texts,
 )
 from app.domain.catalog import AdSize, CopySource, FileKind, Language, Template
 from app.domain.check_rules import RULESET_VERSION, rule_for
 from app.domain.events import AdEventKind, AdMoment, DomainEvent, Subject, SubjectType
 from app.domain.generation import Provider, generate_copy
-from app.domain.grounding import facts_from_product
+from app.domain.grounding import facts_from_product, offer_facts
 from app.domain.images import ImageRejected, inspect_image
 from app.domain.pagination import cut_page
 from app.domain.profile_checks import blocked_for, check_product
 from app.domain.quotas import QuotaKind
 from app.providers import backgrounds
-from app.rendering.drawing import check_choices, preview_scene, render_scene
+from app.rendering.drawing import check_choices, preview_scene
 from app.rendering.render import can_read_photo
-from app.rendering.scene import RENDERER_VERSION, SIZES
-from app.repositories import AdRepository, ProductRepository
+from app.rendering.scene import RENDERER_VERSION
+from app.repositories import AdRepository, DesignSpecRepository, ProductRepository
 from app.schemas.ads import (
     AdAiBackground,
     AdCreate,
+    AdDesign,
     AdListQuery,
     AdPage,
     AdPreview,
@@ -76,7 +80,9 @@ from app.schemas.ads import (
 )
 from app.schemas.pagination import CursorQuery
 from app.services.ad_versions import VersionContent, add_version
-from app.services.files import StorageService, StoredImage, register
+from app.services.drawings import Drawing, draw_scene
+from app.services.files import StorageService, register
+from app.services.paintings import paint
 from app.services.quotas import QuotaService
 from app.services.text_checks import reject_bad_words
 from app.services.uow import UnitOfWork
@@ -87,17 +93,8 @@ from app.verification.ads import Outcome, overall, verify_ad
 
 NOT_CHECKED = ["Reading the words back out of the finished picture (OCR) is not built yet."]
 NO_SCENE = "This ad has no saved design and cannot be edited"
+NO_CUTOUT = "The background of this photo was not removed yet."
 CHANGED_MEANWHILE = "This ad was changed while it was being drawn. Reload it and try again."
-
-
-@dataclass(frozen=True)
-class Drawing:
-    """A scene drawn and stored, ready to be saved on an ad."""
-
-    scene: dict[str, Any]
-    image: StoredImage
-    content_hash: str
-    background: StoredImage | None = None  # painted for this scene
 
 
 @dataclass(frozen=True)
@@ -219,6 +216,8 @@ class AdService:
                     details={"issues": [asdict(i) for i in issues if i.blocks in ("generation", "rendering")]},
                 )
             _check_choices(command.size, command.template, command.background)
+            if command.cutout and not product.has_cutout:
+                raise ValidationFailedError(NO_CUTOUT)
             reject_bad_words("ad text", *given.values())
             facts = facts_from_product(product, product.brand)
             blank = build_scene(
@@ -230,6 +229,7 @@ class AdService:
                 language=command.language,
                 texts=dict.fromkeys(TEXT_FIELDS, ""),
                 copy_source=CopySource.YOU,
+                cutout=command.cutout,
             )
             product_name = product.name
         texts, source = dict(given), str(CopySource.YOU)
@@ -257,7 +257,7 @@ class AdService:
             snapshot = _snapshot(ad)
             if not changes:
                 return ad_read(ad)
-            scene = edited_scene(snapshot.scene, changes, logo_key=ad.product.brand.logo_path)
+            scene = _edited(snapshot.scene, changes, ad.product)
         if command.post is not None:
             reject_bad_words("post text", command.post.texts, command.post.info)
         _check_choices(scene["size"], scene["template"], scene.get("background"))
@@ -270,7 +270,7 @@ class AdService:
         changes.pop("ad_id")
         with self._units() as uow:
             ad = _owned_ad(uow, scope(uow, user_id), command.ad_id)
-            scene = edited_scene(_snapshot(ad).scene, changes, logo_key=ad.product.brand.logo_path)
+            scene = _edited(_snapshot(ad).scene, changes, ad.product)
         try:
             with self._drawing_turn:
                 return Picture(preview_scene(scene, self._storage), "image/png")
@@ -311,11 +311,11 @@ class AdService:
         try:
             # Only a failed painting is given back: once there is a picture, the free allowance is used.
             with self._quotas.turn(user_id, QuotaKind.AI_BACKGROUND):
-                data = backgrounds.generate(self._settings, prompt)
+                data = paint(self._units, self._settings, prompt)
                 painted = StorageService(self._storage).save(data, inspect_image(data), FileKind.BACKGROUND)
         except (ai_background.AiBackgroundError, ImageRejected) as exc:
             raise UpstreamError(str(exc)) from exc
-        drawing = self._draw({**snapshot.scene, "background": "ai:" + painted.storage_key})
+        drawing = self._draw({**snapshot.scene, "background": ai_background.STORED_PREFIX + painted.storage_key})
         drawing = replace(drawing, background=painted)
         name, kind = snapshot.product_name, AdEventKind.BACKGROUND_PAINTED
         happened = _Happened(events.AD_AI_BACKGROUND, name, kind, {"mood": command.mood})
@@ -328,17 +328,22 @@ class AdService:
             ad = _owned_ad(uow, scope(uow, user_id), ad_id)
             if ad.scene is None:
                 raise ConflictError("This ad has no saved design and cannot be checked")
-            expected, photo_key = ad.current_version_id, ad.scene.get("photo_key")
-        photo = self._storage.get(photo_key) if photo_key else None
+            expected, scene = ad.current_version_id, ad.scene
+        photos = [self._storage.get(scene[name]) for name in ("photo_key", "cutout_key") if scene.get(name)]
+        stored = bool(photos) and None not in photos
         with self._drawing_turn:  # decoding a photo takes as much memory as drawing it
-            readable = photo is not None and can_read_photo(photo)
+            readable = stored and all(can_read_photo(photo) for photo in photos if photo is not None)
         with self._units() as uow:
             ad = _owned_ad(uow, scope(uow, user_id), ad_id, lock=True)
             if ad.current_version_id != expected or ad.scene is None:
                 raise ConflictError(CHANGED_MEANWHILE)
             product = ad.product
             outcomes = verify_ad(
-                ad.scene, product, product.brand, photo_is_stored=photo is not None, photo_is_readable=readable
+                {**ad.scene, "offer": _offer(uow, ad)},
+                product,
+                product.brand,
+                photo_is_stored=stored,
+                photo_is_readable=readable,
             )
             result = overall(outcomes)
             run = VerificationRun(
@@ -426,15 +431,7 @@ class AdService:
     # --- helpers -------------------------------------------------------------------------------------------------
 
     def _draw(self, scene: dict[str, Any]) -> Drawing:
-        """Render the scene and store the PNG; runs with no transaction open."""
-        try:
-            with self._drawing_turn:
-                png = render_scene(scene, self._storage)
-        except SceneError as exc:
-            raise ValidationFailedError(str(exc)) from exc
-        width, height, _ = SIZES[scene["size"]]
-        image = StorageService(self._storage).save_render(png, width, height)
-        return Drawing(scene, image, content_hash(scene, png))
+        return draw_scene(scene, self._storage, self._drawing_turn)
 
     def _save_edit(self, user_id: int, snapshot: _Snapshot, drawing: Drawing, happened: _Happened) -> AdRead:
         with self._units() as uow:
@@ -505,11 +502,30 @@ def _changes(command: AdUpdate | AdPreview) -> dict[str, Any]:
     changes = command.model_dump(exclude_unset=True)
     if "layout" in changes:
         changes["layout"] = command.layout.model_dump(exclude_none=True) if command.layout is not None else None
-    for name in (*TEXT_FIELDS, "size", "template", "language"):
+    for name in (*TEXT_FIELDS, "size", "template", "language", "cutout"):
         if name in changes and changes[name] is None:
             raise ValidationFailedError(f"{name} cannot be empty")
-    reject_bad_words("ad text", *[changes.get(name) for name in TEXT_FIELDS])
+    added = [extra.text for extra in command.layout.extras] if command.layout is not None else []
+    reject_bad_words("ad text", *[changes.get(name) for name in TEXT_FIELDS], added)
     return changes
+
+
+def _edited(scene: dict[str, Any], changes: dict[str, Any], product: Product) -> dict[str, Any]:
+    """The scene after an edit, with the cutout of its own photo when the seller wants that.
+
+    Raises:
+        ConflictError: The product has another photo by now, so its cutout is not of the photo in this ad.
+        ValidationFailedError: There is no cutout.
+    """
+    wanted = changes.pop("cutout", None)
+    edited = edited_scene(scene, changes, logo_key=product.brand.logo_path)
+    if wanted is None:
+        return edited
+    if wanted and scene.get("photo_key") != product.image_path:
+        raise ConflictError("The product has a new photo. Create the ad again to use it.")
+    if wanted and not product.has_cutout:
+        raise ValidationFailedError(NO_CUTOUT)
+    return with_cutout(edited, cutout_of(product) if wanted else None)
 
 
 def _check_choices(size: str, template: str, background: str | None) -> None:
@@ -528,6 +544,13 @@ def _save_drawing(uow: UnitOfWork, ad: Ad, user_id: int, drawing: Drawing) -> No
         register(uow, ad.workspace_id, user_id, drawing.background)
     picture: File = register(uow, ad.workspace_id, user_id, drawing.image)
     add_version(ad, user_id, VersionContent(drawing.scene, drawing.content_hash, picture, RENDERER_VERSION))
+
+
+def _offer(uow: UnitOfWork, ad: Ad) -> str:
+    """The offer of the brief the ad was made for, as it is now: the ad may speak of it. Empty for other ads."""
+    design_id = ad.current_version.design_spec_id if ad.current_version else None
+    brief = DesignSpecRepository(uow.session).brief_of(ad.workspace_id, design_id) if design_id else None
+    return offer_facts(brief.offer_text or "", brief.offer_ends_on) if brief else ""
 
 
 def _take_back_approval(ad: Ad) -> None:
@@ -568,7 +591,11 @@ def ad_read(ad: Ad) -> AdRead:
         size=scene.get("size", AdSize.FB),
         template=scene_text(scene, "template") or Template.FOREST,
         background=scene.get("background"),
+        cutout=bool(scene.get("cutout_key")),
         layout=scene.get("layout"),
+        design=_design_read(scene.get("design")),
+        badge=scene_text(scene, "badge") or None,
+        contact=scene_text(scene, "contact") or None,
         post=scene.get("post"),
         copy_source=scene.get("copy_source", CopySource.BASIC),
         image_url=f"/api/v1/ads/{ad.id}/image",
@@ -576,6 +603,14 @@ def ad_read(ad: Ad) -> AdRead:
         created_at=ad.created_at,
         updated_at=ad.updated_at,
     )
+
+
+def _design_read(stored: object) -> AdDesign | None:
+    """The design of a scene; None for older ads, and for a damaged one from a backup, which cannot be drawn either."""
+    try:
+        return AdDesign.model_validate(stored) if stored else None
+    except ValidationError:
+        return None
 
 
 def version_read(version: AdVersion, ad: Ad) -> AdVersionRead:

@@ -1,5 +1,6 @@
 """The built React app is served at /, with index.html for page routes. Addresses under /next/ lead to it."""
 
+import gzip
 import re
 from pathlib import Path
 
@@ -126,3 +127,28 @@ def test_the_manifest_has_its_own_type_so_browsers_offer_to_install_the_app(clie
     answer = client.get("/manifest.webmanifest")
     assert answer.status_code == 200
     assert answer.headers["content-type"].startswith("application/manifest+json")
+
+
+@pytest.mark.tc("IT-WEB-001")
+@pytest.mark.parametrize(
+    ("name", "kind"), [("run.wasm", "application/wasm"), ("model.onnx", "application/octet-stream")]
+)
+def test_the_big_files_of_the_cutout_are_sent_as_the_build_compressed_them(client, tmp_path, name, kind):
+    (tmp_path / "assets" / name).write_bytes(b"plain" * 1000)
+    ready = gzip.compress(b"from the build" * 1000)
+    (tmp_path / "assets" / f"{name}.gz").write_bytes(ready)
+    small = client.get(f"/assets/{name}", headers={"accept-encoding": "gzip"})
+    assert small.content == b"from the build" * 1000
+    assert small.headers["content-length"] == str(len(ready))
+    assert small.headers["content-type"] == kind
+    assert "Accept-Encoding" in small.headers["vary"]
+    assert small.headers["cache-control"] == "public, max-age=31536000, immutable"
+    plain = client.get(f"/assets/{name}", headers={"accept-encoding": "identity"})
+    assert (plain.content, plain.headers.get("content-encoding")) == (b"plain" * 1000, None)
+
+
+@pytest.mark.tc("IT-WEB-001")
+def test_a_big_file_without_a_compressed_copy_is_still_sent(client, tmp_path):
+    (tmp_path / "assets" / "run.wasm").write_bytes(b"plain")
+    assert client.get("/assets/run.wasm", headers={"accept-encoding": "gzip"}).content == b"plain"
+    assert client.get("/assets/gone.wasm", headers={"accept-encoding": "gzip"}).status_code == 404

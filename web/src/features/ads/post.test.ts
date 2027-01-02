@@ -24,6 +24,6 @@ describe("the post text of a saved ad", () => {
   });
 
   it("[UT-WEB-032] follows the language of the ad", () => {
-    expect(postOf({ ...AD, language: "bn" }, product, "", "facebook")).toContain("১,২৮৫৳");
+    expect(postOf({ ...AD, language: "bn" }, product, "", "facebook")).toContain("৳১,২৮৫");
   });
 });

@@ -23,6 +23,7 @@ FOLDERS = {
     FileKind.AVATAR: "avatars",
     FileKind.AD_RENDER: "ads",
     FileKind.BACKGROUND: "backgrounds",
+    FileKind.CUTOUT: "cutouts",
 }
 KIND_OF_FOLDER = {folder: kind for kind, folder in FOLDERS.items()}
 
