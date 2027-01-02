@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 APP = ROOT / "backend" / "app"
@@ -152,6 +153,19 @@ def test_installs_require_hashes_and_npm_ci():
         for line in workflow.read_text(encoding="utf-8").splitlines():
             if re.search(r"\bpip install\b.*-r\s", line):
                 assert "--require-hashes" in line, f"{workflow.name}: {line.strip()}"
+
+
+@pytest.mark.tc("REG-048")
+def test_every_workflow_is_valid_yaml_with_jobs():
+    workflows = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+
+    assert workflows
+    for workflow in workflows:
+        try:
+            content = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+        except yaml.YAMLError as error:
+            pytest.fail(f"{workflow.name}: {error}")
+        assert content["jobs"], workflow.name
 
 
 @pytest.mark.tc("SEC-DEP-001")
