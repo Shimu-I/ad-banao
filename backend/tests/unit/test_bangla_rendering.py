@@ -127,4 +127,4 @@ def test_words_drawn_without_shaping_are_not_read_back(name):
     """The read-back is worth something: it fails for what a computer without Raqm would draw."""
     unshaped = ImageFont.truetype(str(FONTS[BANGLA_FONT].files[400]), 48, layout_engine=ImageFont.Layout.BASIC)
 
-    assert likeness(_picture(CONJUNCTS[name], TextFont(48, unshaped, unshaped)), CONJUNCTS[name]) < READABLE
+    assert likeness(_picture(CONJUNCTS[name], TextFont(48, unshaped, unshaped, 400)), CONJUNCTS[name]) < READABLE

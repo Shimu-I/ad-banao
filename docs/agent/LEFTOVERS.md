@@ -14,7 +14,9 @@ One block per finished task. Remove a line when it is done; name the task that w
 From 2026-12-30 work is pushed once per phase, and the agent does not wait for CI while P5-P7 are built (the user's decision). Failed or stuck checks are listed here.
 - `osv-scanner` on 3ed2ea4 (P5-08) stays "queued": GitHub answered "Unknown Error" for the uploaded report. The scan itself passed
   in the `security` job, and the 18 other checks finished without a failure. It needs a run on a later commit, not a code change.
-- `verify` takes 20 to 22 minutes per database on GitHub: see whether it can be split.
+- `verify` takes 26 to 36 minutes per database on GitHub (P6): see whether it can be split. test_evaluate.py alone takes 4 of them.
+- Tests that skip on a computer without Tesseract's Bangla data, S3 or PostgreSQL run only in CI, so a fault in them shows late (P6: three cases of
+  UT-RND-005). With `TESSDATA_PREFIX` naming a folder with `ben` and `eng` of tessdata_fast 4.1.0 (what CI has; the "best" data reads more) they run here too.
 
 ## General (not tied to one task)
 - Render settings (GROQ_MODEL, GEMINI_MODEL, keys): P8-04. The keys in `.env` were seen in chat on 2026-12-16; rotate them
