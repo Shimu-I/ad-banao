@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
 from app.domain.catalog import Currency
+from app.domain.sentences import Said, say
 
 
 class NormalizationError(ValueError):
@@ -83,9 +84,9 @@ def _two_places(amount: Decimal) -> Decimal:
     try:
         rounded = amount.quantize(_CENT)
     except InvalidOperation:
-        raise PriceParseError("price is too large") from None
+        raise PriceParseError(say("price.too_large")) from None
     if rounded != amount:
-        raise PriceParseError("price has more than 2 decimal places")
+        raise PriceParseError(say("price.too_many_decimals"))
     return rounded
 
 
@@ -94,11 +95,11 @@ def _parse_number(value: "int | float | Decimal") -> ParsedPrice:
     try:
         amount = Decimal(str(value))  # str() avoids binary float noise
     except InvalidOperation:
-        raise PriceParseError("price is not a number") from None
+        raise PriceParseError(say("price.not_a_number")) from None
     if amount.is_nan():
-        raise PriceParseError("price is not a number (NaN)")
+        raise PriceParseError(say("price.nan"))
     if amount.is_infinite():
-        raise PriceParseError("price is infinite")
+        raise PriceParseError(say("price.infinite"))
     return ParsedPrice(_two_places(amount), None, None)
 
 
@@ -128,39 +129,36 @@ def parse_price(value: "str | int | float | Decimal") -> ParsedPrice:
     "12,99" (decimal comma or a typo?) raises PriceParseError.
     """
     if value is None:
-        raise PriceParseError("price is missing")
+        raise PriceParseError(say("price.missing"))
     if isinstance(value, bool):
-        raise PriceParseError("price must be a number or text, not true or false")
+        raise PriceParseError(say("price.not_true_or_false"))
 
     if isinstance(value, (int, float, Decimal)):
         return _parse_number(value)
 
     if not isinstance(value, str):
-        raise PriceParseError("price must be a number or text")
+        raise PriceParseError(say("price.wrong_type"))
 
     text = value.strip().lower().translate(_BANGLA_DIGITS)
     if not text:
-        raise PriceParseError("price is empty")
+        raise PriceParseError(say("price.empty"))
 
     found = [code for code, pattern in _CURRENCY_PATTERNS if pattern.search(text)]
     if len(found) > 1:
-        raise PriceParseError("more than one currency in the price")
+        raise PriceParseError(say("price.two_currencies"))
     for _, pattern in _CURRENCY_PATTERNS:
         text = pattern.sub(" ", text)
     text, qualifier = _strip_qualifier(text.strip())
 
     if not _NUMBER.fullmatch(text):
         if re.fullmatch(r"\d+,\d{1,2}", text):
-            raise PriceParseError(
-                f"{value!r} is ambiguous: a comma followed by 1-2 digits could be a "
-                "decimal comma. Write it with a dot, for example 12.99"
-            )
-        raise PriceParseError(f"cannot read a price from {value!r}")
+            raise PriceParseError(say("price.ambiguous_comma", written=value))
+        raise PriceParseError(say("price.unreadable", written=value))
 
     try:
         amount = Decimal(text.replace(",", ""))
     except InvalidOperation:
-        raise PriceParseError(f"cannot read a price from {value!r}") from None
+        raise PriceParseError(say("price.unreadable", written=value)) from None
     return ParsedPrice(_two_places(amount), found[0] if found else None, qualifier)
 
 
@@ -193,29 +191,29 @@ class ParsedPercent:
 def parse_percent(value: "str | int | float | Decimal") -> ParsedPercent:
     """Parse "50% off", "up to 50% off", "৫০%" or a bare number such as 12.5."""
     if value is None or isinstance(value, bool):
-        raise PercentParseError("percentage must be a number or text")
+        raise PercentParseError(say("percent.wrong_type"))
 
     qualifier = None
     if isinstance(value, (int, float, Decimal)):
         try:
             number = Decimal(str(value))
         except InvalidOperation:
-            raise PercentParseError("percentage is not a number") from None
+            raise PercentParseError(say("percent.not_a_number")) from None
     elif isinstance(value, str):
         text = value.strip().lower().translate(_BANGLA_DIGITS)
         matches = _percent_numbers(text)
         if not matches:
-            raise PercentParseError(f"no percentage found in {value!r}")
+            raise PercentParseError(say("percent.none", written=value))
         if len(matches) > 1:
-            raise PercentParseError(f"more than one percentage in {value!r}")
+            raise PercentParseError(say("percent.several", written=value))
         number = Decimal(matches[0])
         if re.search(r"\bup\s*to\b", text):
             qualifier = "up_to"
     else:
-        raise PercentParseError("percentage must be a number or text")
+        raise PercentParseError(say("percent.wrong_type"))
 
     if not number.is_finite() or number < 0 or number > _MAX_PERCENT:
-        raise PercentParseError("percentage must be between 0 and 100")
+        raise PercentParseError(say("percent.out_of_range"))
     return ParsedPercent(number, qualifier)
 
 
@@ -225,10 +223,10 @@ class DiscountCheck:
 
     consistent: bool
     actual_percent: Decimal | None
-    reason: str
+    reason: Said
 
 
-def price_pair_problem(price: Decimal | None, original: Decimal | None) -> str | None:
+def price_pair_problem(price: Decimal | None, original: Decimal | None) -> Said | None:
     """Say what is wrong with a sale price and an original price together, or None when they agree.
 
     Args:
@@ -241,7 +239,7 @@ def price_pair_problem(price: Decimal | None, original: Decimal | None) -> str |
     if price is None or original is None:
         return None
     if price == original:
-        return "the original price must be higher than the sale price"
+        return say("price.before_not_higher")
     check = check_discount(original, price)
     return None if check.consistent else check.reason
 
@@ -258,16 +256,16 @@ def check_discount(
     points, because marketing rounds ("33% off" for 33.33%).
     """
     if original <= 0:
-        return DiscountCheck(False, None, "original price must be greater than zero")
+        return DiscountCheck(False, None, say("price.before_zero"))
     if price > original:
-        return DiscountCheck(False, None, "sale price is higher than the original price")
+        return DiscountCheck(False, None, say("price.sale_higher"))
 
     actual = ((original - price) / original * 100).quantize(_CENT)
     if claimed_percent is None:
-        return DiscountCheck(True, actual, f"discount is {actual}%")
+        return DiscountCheck(True, actual, say("discount.real", real=actual))
     if abs(actual - claimed_percent) <= tolerance:
-        return DiscountCheck(True, actual, f"claimed {claimed_percent}% matches actual {actual}%")
-    return DiscountCheck(False, actual, f"claimed {claimed_percent}% off but the real discount is {actual}%")
+        return DiscountCheck(True, actual, say("discount.fits", claimed=claimed_percent, real=actual))
+    return DiscountCheck(False, actual, say("discount.wrong", claimed=claimed_percent, real=actual))
 
 
 # ------------------------------------------------------------------ units
@@ -322,22 +320,22 @@ class ParsedUnit:
 def parse_unit(text: str) -> ParsedUnit:
     """Parse "500g", "0.5 kg", "1L", "250 ml", "২৫০ গ্রাম", "6 pcs"."""
     if not isinstance(text, str) or not text.strip():
-        raise UnitParseError("unit is empty")
+        raise UnitParseError(say("unit.empty"))
     cleaned = text.strip().lower().translate(_BANGLA_DIGITS)
     if _MULTIPACK.search(cleaned):
-        raise UnitParseError(f"{text!r} looks like a multi-pack, which is not supported yet")
+        raise UnitParseError(say("unit.multipack", written=text))
     match = _UNIT_TEXT.fullmatch(cleaned)
     if not match:
-        raise UnitParseError(f"cannot read a unit from {text!r}; use a form like 500g or 1 L")
+        raise UnitParseError(say("unit.unreadable", written=text))
     number, name = match.groups()
     if name not in _UNITS:
-        raise UnitParseError(f"unknown unit {name!r} in {text!r}")
+        raise UnitParseError(say("unit.unknown", name=name, written=text))
     dimension, factor = _UNITS[name]
     quantity = Decimal(number) * factor
     if quantity <= 0:
-        raise UnitParseError("unit amount must be greater than zero")
+        raise UnitParseError(say("unit.zero"))
     if dimension == "count" and quantity != quantity.to_integral_value():
-        raise UnitParseError("a piece count must be a whole number")
+        raise UnitParseError(say("unit.not_whole"))
     return ParsedUnit(dimension, quantity)
 
 
@@ -370,7 +368,5 @@ def parse_whatsapp(value: str) -> str:
     if match := _BANGLADESH_MOBILE.fullmatch(number):
         return "+880" + match.group(1)
     if not _E164.fullmatch(number) or _BANGLADESH_MOBILE_START.match(number):
-        raise NormalizationError(
-            "Write the whole WhatsApp number, such as 01711-223344, or with + and the country code for another country."
-        )
+        raise NormalizationError(say("brand.whatsapp_incomplete"))
     return number

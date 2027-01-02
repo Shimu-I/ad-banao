@@ -276,6 +276,45 @@ describe("a saved ad", () => {
     expect(screen.getByTestId("approve")).toBeDisabled();
   });
 
+  it("[UT-WEB-025] shows every readability result, in Bangla when it passed", async () => {
+    const row = { module: "quality", result: "verified", severity: null, suggestion: null, evidence: null };
+    server["POST /ads/7/verify"] = {
+      ...check("verified"),
+      checks: [
+        { ...row, rule: "text_contrast", message: "Contrast in English" },
+        { ...row, rule: "text_size", message: "Size in English" },
+        { ...row, rule: "safe_zone", result: "issue_found", message: "Zone in English" },
+      ],
+    };
+    act(() => {
+      setLang("bn");
+    });
+    await openAd();
+    const checks = within(await screen.findByTestId("checks"));
+    expect(checks.getAllByRole("listitem")).toHaveLength(3);
+    expect(checks.getByText(/পেছনের রঙের ওপর লেখা স্পষ্ট দেখা যায়।/)).toBeInTheDocument();
+    expect(checks.getByText(/অক্ষরগুলো যথেষ্ট বড়।/)).toBeInTheDocument();
+    expect(checks.getByText("Zone in English")).toBeInTheDocument();
+    act(() => {
+      setLang("en");
+    });
+  });
+
+  it("[UT-WEB-025] marks what stops the ad apart from advice, and leads to where it can be repaired", async () => {
+    const row = { module: "quality", result: "issue_found", severity: null, suggestion: null, evidence: null };
+    server["POST /ads/7/verify"] = {
+      ...check("issue_found"),
+      checks: [
+        { ...row, rule: "text_contrast", message: "Too faint", blocking: true, fixable: true },
+        { ...row, rule: "text_size", message: "Too small", blocking: false, fixable: false },
+      ],
+    };
+    await openAd();
+    expect((await screen.findByText("Too faint")).closest("li")).toHaveClass("stop");
+    expect(screen.getByText("Too small").closest("li")).toHaveClass("warn");
+    expect(screen.getByRole("link", { name: "Repair it on the ad's page" })).toHaveAttribute("href", "/ads/7");
+  });
+
   it("[UT-WEB-025] finds a risky claim at once and takes it out when asked", async () => {
     await openAd();
     type("field-headline", "Number 1 oil");

@@ -11,23 +11,32 @@ and named in the result's warnings. Any other fault is raised.
 import io
 import logging
 import math
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
 from typing import cast
 
-from PIL import Image, ImageDraw, ImageFilter, ImageOps, features
+from PIL import Image, ImageDraw, ImageFilter, ImageOps, ImageStat, features
 
+from app.ai.playbook.loader import load_playbook
+from app.domain.catalog import AdSize
+from app.domain.palette import contrast
+from app.domain.readability import Area, MeasuredAd, TextSpot
 from app.rendering import fitting
-from app.rendering.cutout import cut_out
+from app.rendering.cutout import SHOWN_PART, cut_out
 from app.rendering.fonts import TextFont, text_font
 from app.rendering.layout import ExtraText, Overrides, apply_layout
+from app.rendering.product_pixels import Placement, placed
 from app.rendering.result import RenderResult, RenderWarning, WarningCode
 from app.rendering.scene import FONT_PCT, LAYOUTS, SIZES, TEMPLATES, AdScene
 
 SCALE = 2
 MIN_SHRINK = fitting.MIN_SHRINK
 PREVIEW_MAX_SIDE = 600  # pixels: sharp enough to edit on, and a tenth of the bytes of the finished picture
+_CELL = 16 * SCALE  # pixels: what is behind words is measured in squares of about the size of a letter
+_BOLD = 700
+_WHOLE = 100  # percent
 _PROBE_SIDE = 64  # pixels: large enough to decode the whole file, small enough to be quick
+_PLAIN_INKS = ("#ffffff", "#000000")
 _FULL_WIDTH = 100  # percent: a photo this wide leaves no room beside it for the panel
 _AIR = 0.08  # of the photo's box: a cutout without a frame of its own keeps this far from the box's edges
 _SHADOW_WIDTH, _SHADOW_HEIGHT = 0.86, 0.024  # of the product's width, and of the picture's
@@ -106,11 +115,14 @@ def _cover(photo: bytes, box_w: int, box_h: int, focus: tuple[float, float, floa
     if focus:  # the user chose which part shows: the same maths as the editor (object-position)
         left = round((img.width - box_w) * focus[0] / 100)
         top = round((img.height - box_h) * focus[1] / 100)
-        return img.crop((left, top, left + box_w, top + box_h))
-    horizontal = img.width > box_w
-    left = _focus_offset(img, img.width - box_w, True) if horizontal else 0
-    top = 0 if horizontal else _focus_offset(img, img.height - box_h, False)
-    return img.crop((left, top, left + box_w, top + box_h))
+    else:
+        horizontal = img.width > box_w
+        left = _focus_offset(img, img.width - box_w, True) if horizontal else 0
+        top = 0 if horizontal else _focus_offset(img, img.height - box_h, False)
+    shown = img.crop((left, top, left + box_w, top + box_h))
+    across, down = img.size
+    shown.info[SHOWN_PART] = left / across, top / down, (left + box_w) / across, (top + box_h) / down
+    return shown
 
 
 def _placeholder(box_w: int, box_h: int) -> Image.Image:
@@ -153,14 +165,21 @@ def render(scene: AdScene, max_side: int | None = None) -> RenderResult:
     Several pictures at once can use up a small server's memory: the caller decides how many run (see AdService).
     """
     page = Page.start(scene)
-    page.draw_background()
-    page.draw_photo()
-    page.draw_logo()
-    page.draw_headline_and_tagline()
-    page.draw_button(page.draw_price())
-    for extra in page.changes.extras:
-        page.draw_extra(extra)
+    page.draw_all()
     return RenderResult(page.png(max_side), tuple(page.warnings))
+
+
+def measure(scene: AdScene) -> MeasuredAd:
+    """Draw the scene like render() and say how its words can be read."""
+    return measured_page(scene).measured()
+
+
+def measured_page(scene: AdScene) -> "Page":
+    """The drawn page, with its words measured."""
+    page = Page.start(scene)
+    page.spots = []
+    page.draw_all()
+    return page
 
 
 def render_ad(scene: AdScene) -> bytes:
@@ -173,6 +192,13 @@ class Page:
     """One ad while it is drawn: the big canvas, where each piece goes, and what went wrong so far.
 
     app.rendering.compositor draws the arrangements of the playbook on the same page.
+
+    Attributes:
+        spots: The pieces with words as they are drawn; None when nobody asked for them.
+        product: Where the product was drawn.
+        shown_photo: The part of the photo that is shown and its box; None when there is no photo to see.
+        stands_free: Whether that photo is shown without its background.
+        covers: Where something was drawn after the product.
     """
 
     scene: AdScene
@@ -182,6 +208,11 @@ class Page:
     font_pct: dict[str, float]
     changes: Overrides
     warnings: list[RenderWarning]
+    spots: list[TextSpot] | None = field(default=None, kw_only=True)
+    product: Box | None = field(default=None, kw_only=True)
+    shown_photo: tuple[Box, Box] | None = field(default=None, kw_only=True)
+    stands_free: bool = field(default=False, kw_only=True)
+    covers: list[Box] = field(default_factory=list, kw_only=True)
 
     @classmethod
     def start(cls, scene: AdScene) -> "Page":
@@ -191,6 +222,108 @@ class Page:
         plain = changes.bg_color or TEMPLATES[scene.template][0]
         image = Image.new("RGB", (width * SCALE, height * SCALE), plain)
         return cls(scene, image, ImageDraw.Draw(image), layout, font_pct, changes, [])
+
+    def draw_all(self) -> None:
+        """Everything, from the back to the front."""
+        self.draw_background()
+        self.draw_photo()
+        self.draw_logo()
+        self.draw_headline_and_tagline()
+        self.draw_button(self.draw_price())
+        for number, extra in enumerate(self.changes.extras, start=1):
+            self.draw_extra(extra, number)
+
+    # --- measuring the words -------------------------------------------------------------------------------------
+
+    def note(
+        self, piece: str, box: Box, font: TextFont, ink: str, fill: str | None = None, main: Box | None = None
+    ) -> None:
+        """Keep how a piece can be read. Call it before its words are drawn, for the ground they will stand on.
+
+        Args:
+            piece: Its name.
+            box: The space of its words.
+            font: The font of its largest words.
+            ink: Their colour.
+            fill: The colour of the shape behind them; None when they stand on the picture.
+            main: The space of its largest words alone, when smaller ones stand beside them.
+        """
+        if self.spots is None:
+            return
+        ground = [] if fill else self.backdrop(box)
+        inks = {one: contrast(fill, one) if fill else lowest_contrast(ground, one) for one in (ink, *_PLAIN_INKS)}
+        better = max(_PLAIN_INKS, key=lambda one: inks[one])
+        self.spots.append(
+            TextSpot(
+                piece,
+                self.area(box),
+                pixels=font.size / SCALE,
+                bold=font.weight >= _BOLD,
+                contrast=inks[ink],
+                unevenness=0.0 if fill else self.unevenness(box),
+                on_shape=fill is not None,
+                better_ink=better,
+                better_contrast=inks[better],
+                at=self.place_of(piece),
+                main=self.area(main) if main else None,
+            )
+        )
+
+    def cover(self, box: Box, reach: float = 2 * SCALE) -> None:
+        """Keep that something is drawn here, and how far it may reach out of its box, in pixels."""
+        self.covers.append((box[0] - reach, box[1] - reach, box[2] + reach, box[3] + reach))
+
+    def placement(self) -> Placement | None:
+        """Where the finished picture shows which part of the photo; None when it shows none."""
+        if self.shown_photo is None:
+            return None
+        part, place = self.shown_photo
+        return placed(part, place, self.covers, SCALE, stands_free=self.stands_free)
+
+    def place_of(self, piece: str) -> tuple[float, float]:
+        """Where the layout puts a noted piece, in percent."""
+        if piece in self.layout:
+            left, top = self.layout[piece][:2]
+            return left, top
+        extra = self.changes.extras[int(piece.rsplit(" ", 1)[1]) - 1]
+        return extra["x"], extra["y"]
+
+    def measured(self) -> MeasuredAd:
+        """What was noted while the ad was drawn."""
+        size = AdSize(self.scene.size)
+        edges = load_playbook().safe_zones[size]
+        safe = Area(edges.left, edges.top, _WHOLE - edges.right, _WHOLE - edges.bottom)
+        return MeasuredAd(size, tuple(self.spots or ()), self.area(self.product) if self.product else None, safe)
+
+    def area(self, box: Box) -> Area:
+        """A box of the canvas in percent, cut at the edges of the picture."""
+        left, right = (min(max(one / self.width * _WHOLE, 0), _WHOLE) for one in (box[0], box[2]))
+        top, bottom = (min(max(one / self.height * _WHOLE, 0), _WHOLE) for one in (box[1], box[3]))
+        return Area(left, top, right, bottom)
+
+    def within(self, box: Box) -> tuple[int, int, int, int] | None:
+        """The whole pixels of a box that are on the canvas; None when there are none."""
+        left, top = max(math.floor(box[0]), 0), max(math.floor(box[1]), 0)
+        right, bottom = min(math.ceil(box[2]), self.width), min(math.ceil(box[3]), self.height)
+        return (left, top, right, bottom) if left < right and top < bottom else None
+
+    def backdrop(self, box: Box) -> set[tuple[int, int, int]]:
+        """The colours behind a box, one for each square of about a letter's size."""
+        inside = self.within(box)
+        if inside is None:
+            return set()
+        left, top, right, bottom = inside
+        grid = max(round((right - left) / _CELL), 1), max(round((bottom - top) / _CELL), 1)
+        small = self.image.resize(grid, Image.Resampling.BOX, box=inside)
+        found = small.getcolors(grid[0] * grid[1]) or []
+        return {(colour[0], colour[1], colour[2]) for _, colour in found if isinstance(colour, tuple)}
+
+    def unevenness(self, box: Box) -> float:
+        """How much the brightness behind a box varies, from 0 (one colour) to 0.5 (half black, half white)."""
+        inside = self.within(box)
+        if inside is None:
+            return 0.0
+        return float(ImageStat.Stat(self.image.crop(inside).convert("L")).stddev[0]) / 255
 
     # --- where things go -----------------------------------------------------------------------------------------
 
@@ -279,14 +412,23 @@ class Page:
             air_x, air_y = round(width * _AIR), round(height * _AIR)
             left, top, width, height = left + air_x, top + air_y, width - 2 * air_x, height - 2 * air_y
         picture = self.photo_or_stand_in(max(width, 1), max(height, 1))
+        self.show(picture, left, top)
         if picture.mode == "RGBA":
             self.stand(picture, left, top)
         else:
             self.image.paste(picture, (left, top))
+            self.product = left, top, left + picture.width, top + picture.height
+
+    def show(self, picture: Image.Image, left: int, top: int) -> None:
+        """Keep which part of the photo goes where; a stand-in shows none."""
+        if part := picture.info.get(SHOWN_PART):
+            self.shown_photo = part, (left, top, left + picture.width, top + picture.height)
+            self.stands_free = picture.mode == "RGBA"
 
     def stand(self, product: Image.Image, left: int, top: int) -> None:
         """Paint a cutout with its shadow under it."""
         if seen := product.getchannel("A").getbbox():
+            self.product = left + seen[0], top + seen[1], left + seen[2], top + seen[3]
             self.draw_shadow(left + seen[0], left + seen[2], top + seen[3])
         self.image.paste(product, (left, top), product)
 
@@ -330,7 +472,9 @@ class Page:
         ratio = min(max(round(self.font_size("logo") * 2.6), 8) / mark.height, self.width * 0.3 / mark.width)
         size = max(round(mark.width * ratio), 1), max(round(mark.height * ratio), 1)
         mark = mark.resize(size, Image.Resampling.LANCZOS)
-        self.image.paste(mark, self.position("logo"), mark)
+        left, top = self.position("logo")
+        self.cover((left, top, left + mark.width, top + mark.height))
+        self.image.paste(mark, (left, top), mark)
 
     def read_logo(self) -> Image.Image | None:
         """The logo in its own size; None when it is hidden, missing or cannot be read."""
@@ -360,6 +504,9 @@ class Page:
         text = getattr(self.scene, piece)
         font, lines, line_height = _fit(text, self.font_size(piece), weight, width, bottom - top, leading)
         ink = self.changes.colors.get(piece, TEMPLATES[self.scene.template][1])
+        words = _around(lines, font, left, top, line_height)
+        self.note(piece, words, font, ink)
+        self.cover(words, font.size / 2)
         for number, line in enumerate(lines):
             font.draw_below(self.draw, (left, top + number * line_height), line, ink)
 
@@ -367,7 +514,7 @@ class Page:
         """The price badge with the struck-through old price and the unit; returns where it is."""
         if not self.shown("price"):
             return None
-        paper, _, accent = TEMPLATES[self.scene.template]
+        paper = TEMPLATES[self.scene.template][0]
         em = self.font_size("price")
         font, unit_font, old_font = text_font(em, 700), text_font(round(em * 0.5), 500), text_font(round(em * 0.6), 400)
         amount, old, unit = self.scene.price.strip(), self.scene.original_price.strip(), self.scene.unit.strip()
@@ -379,8 +526,12 @@ class Page:
         left, top = self.position("price")
         x = min(left, self.width * 0.97 - width)  # keep the price inside the picture
         box = (x, top, x + width, top + height)
-        self.draw.rounded_rectangle(box, radius=em * 0.5, fill=self.changes.fills.get("price", accent))
+        self.cover(box)
+        self.draw.rounded_rectangle(box, radius=em * 0.5, fill=self.fill("price"))
         ink = self.changes.colors.get("price", paper)
+        start = x + side + old_width
+        amount_box = (start, top, start + font.getlength(amount), top + height) if old or unit else None
+        self.note("price", (x + side, top, x + width - side, top + height), font, ink, self.fill("price"), amount_box)
         x, middle = x + side, top + height / 2
         if old:
             old_font.draw_centred(self.draw, (x, middle), old, ink)
@@ -396,7 +547,7 @@ class Page:
         """The button; it moves under the price where the two would touch."""
         if not self.shown("button"):
             return
-        paper, _, accent = TEMPLATES[self.scene.template]
+        paper = TEMPLATES[self.scene.template][0]
         em = self.font_size("button")
         font, label = text_font(em, 700), self.scene.cta.strip()
         width, height = font.getlength(label) + em * 2.2, em * 2.0
@@ -406,31 +557,54 @@ class Page:
         if price is not None and _overlap((x, y, x + width, y + height), price, self.width * 0.015):
             x, y = price[0], price[3] + self.height * 0.02  # a long price pushes the button under it
         x = min(x, self.width * 0.97 - width)
-        fill = self.changes.fills.get("button", accent)
-        self.draw.rounded_rectangle((x, y, x + width, y + height), radius=em * 0.6, fill=fill)
+        self.cover((x, y, x + width, y + height))
+        self.draw.rounded_rectangle((x, y, x + width, y + height), radius=em * 0.6, fill=self.fill("button"))
         ink = self.changes.colors.get("button", paper)
+        words = (x + em * 1.1, y, x + width - em * 1.1, y + height)
+        self.note("button", words, font, ink, self.fill("button"))
         font.draw_centred(self.draw, (x + em * 1.1, y + em), label, ink)
 
-    def draw_extra(self, extra: ExtraText) -> None:
-        """One line of text the user added."""
+    def fill(self, piece: str) -> str:
+        """The colour of the shape behind the price or the button."""
+        return self.changes.fills.get(piece, TEMPLATES[self.scene.template][2])
+
+    def draw_extra(self, extra: ExtraText, number: int) -> None:
+        """One line of text the user added; the number names it in the checks."""
         left, top = round(extra["x"] / 100 * self.width), round(extra["y"] / 100 * self.height)
         size, width = round(extra["fs"] / 100 * self.width), extra["w"] / 100 * self.width
         font, lines, line_height = _fit(extra["text"], size, 500, width, self.height * 0.97 - top, 1.3)
         ink = extra["color"] or TEMPLATES[self.scene.template][1]
-        for number, line in enumerate(lines):
-            font.draw_below(self.draw, (left, top + number * line_height), line, ink)
+        words = _around(lines, font, left, top, line_height)
+        self.note(f"extra text {number}", words, font, ink)
+        self.cover(words, font.size / 2)
+        for row, line in enumerate(lines):
+            font.draw_below(self.draw, (left, top + row * line_height), line, ink)
 
-    def png(self, max_side: int | None = None) -> bytes:
+    def finished(self, max_side: int | None = None) -> Image.Image:
         """The canvas scaled down to the ad's real size, or further, until its longer side is max_side."""
         width, height, _ = SIZES[self.scene.size]
         if max_side is not None and max_side < max(width, height):
             ratio = max_side / max(width, height)
             width, height = round(width * ratio), round(height * ratio)
+        return self.image.resize((width, height), Image.Resampling.LANCZOS)
+
+    def png(self, max_side: int | None = None) -> bytes:
+        """The finished picture as PNG bytes."""
         out = io.BytesIO()
-        self.image.resize((width, height), Image.Resampling.LANCZOS).save(out, format="PNG")
+        self.finished(max_side).save(out, format="PNG")
         return out.getvalue()
 
 
 def _overlap(one: Box, other: Box, gap: float) -> bool:
     """Whether two boxes touch or come closer than the gap."""
     return one[0] < other[2] + gap and one[2] > other[0] - gap and one[1] < other[3] + gap and one[3] > other[1] - gap
+
+
+def lowest_contrast(cells: Iterable[tuple[int, int, int]], ink: str) -> float:
+    """The contrast of a colour with the one of the cells that is closest to it."""
+    return min((contrast("#{:02x}{:02x}{:02x}".format(*cell), ink) for cell in cells), default=math.inf)
+
+
+def _around(lines: list[str], font: TextFont, left: float, top: float, line_height: float) -> Box:
+    """The space of wrapped words."""
+    return left, top, left + max(map(font.getlength, lines), default=0), top + len(lines) * line_height

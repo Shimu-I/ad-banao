@@ -2,7 +2,7 @@
 
 Runner: pytest + httpx against the app (in-process for CI speed; `--base-url` for the deployed app). Base path `/api/v1`.
 Every response is also validated against the OpenAPI schema (Schemathesis `from_asgi` validation helper).
-Error bodies use the envelope `{error:{code,message,details,request_id}}` from P2-14; before that, FastAPI `detail`.
+Error bodies use the envelope `{error:{code,message,details,request_id,words}}` from P2-14 (`words` from P6-09); before that, FastAPI `detail`.
 Fixture `user_a` / `user_b`: verified users with one brand, one product (with photo) each. `admin`: admin-verified session.
 
 ## AUTH and session
@@ -86,7 +86,7 @@ Fixture `user_a` / `user_b`: verified users with one brand, one product (with ph
 | API-AD-007 | Rewrite | P1 | POST /ads/{id}/rewrite {field "headline"} with fake AI | 200 new headline; copy_source updated | P2 |
 | API-AD-008 | Rewrite unavailable | P1 | AI off | 409 and ad unchanged | P1 |
 | API-AD-009 | List pagination | P1 | 60 ads; GET /ads?limit=50; next page | 50 then 10; newest first | P1 |
-| API-VER-001 | Verify clean ad | P1 | POST /ads/{id}/verify | result verified; status verified; checks price/claims/brand/integrity | P1 |
+| API-VER-001 | Verify clean ad | P1 | POST /ads/{id}/verify | result verified; status verified; checks price/claims/brand/integrity/quality | P1 |
 | API-VER-002 | Verify after product price change | P1 | change price, verify | issue_found; status needs_fix; critical price check | P1 |
 | API-VER-003 | Stale report flagged | P1 | verify, edit, GET /verification | current false | P1 |
 | API-APPR-001 | Approve requires current verified report | P0 | approve without verify; after verify | 409 not_verified; 200 approved | P1 |

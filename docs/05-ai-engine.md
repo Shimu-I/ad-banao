@@ -51,7 +51,7 @@ At start-up the app asks each service that has a key for its list of models (`ap
 
 ## AI router
 
-`app/ai/router.py` decides which provider answers a task (ad words, brief, photo check) and `app/ai/setup.py` builds it from the
+`app/ai/router.py` decides which provider answers a task (ad words, brief, photo check, opinion) and `app/ai/setup.py` builds it from the
 settings. Decision record: [ADR 0021](adr/0021-ai-router-with-daily-budgets-and-health.md).
 
 - **Order:** the task's chain, from left to right; a provider without a key is left out.
@@ -65,7 +65,7 @@ settings. Decision record: [ADR 0021](adr/0021-ai-router-with-daily-budgets-and-
 | Setting | Default | Note |
 | --- | --- | --- |
 | `AI_COPY_CHAIN` | `gemini,groq,openrouter,cloudflare` | Ad words, reading a brief, and the planner |
-| `AI_VISION_CHAIN` | `cloudflare,gemini` | Photo check. Empty turns it off |
+| `AI_VISION_CHAIN` | `cloudflare,gemini` | Photo check and opinions on ads. Empty turns both off |
 | `AI_GEMINI_DAILY_BUDGET` | `500` | A guess: Google shows the project's real limit only in AI Studio |
 | `AI_GROQ_DAILY_BUDGET` | `100` | Groq's free limit for `gpt-oss-120b` (checked 2026-12-25) |
 | `AI_OPENROUTER_DAILY_BUDGET` | `50` | OpenRouter's free limit for an account that never bought credit |
@@ -163,6 +163,12 @@ and the upload carries on, with a note that the photo was not checked when it fa
 prompt `agree` ([steps](https://developers.cloudflare.com/workers-ai/guides/tutorials/llama-vision-tutorial/)). The app never
 does this. Until then Cloudflare refuses the check and Gemini is used, or the photo is marked "not checked".
 
+## Opinion on a finished ad
+
+When the seller asks, `app/ai/critic.py` shows a small copy of the finished ad to an AI and asks for scores from 1 to 5 with a short reason in English and Bangla: tone, focal point, clutter, buyers. The
+brief is the yardstick; without one only what is known is asked. The router's task `critique` uses the services of `AI_VISION_CHAIN` and leaves 20 calls a day of each for the other tasks. The answer is advice
+(rule `ai_opinion`): it never stops or allows an approval. Without an answer nothing is saved ([ADR 0065](adr/0065-an-ai-gives-its-opinion-when-asked.md)).
+
 ## Rude-word filter
 
 `app/domain/moderation.py`: a word list in English, Banglish and Bangla script, applied to names, descriptions and ad
@@ -181,8 +187,14 @@ count. The fallback is the plain template colour or a built-in picture. The mood
 
 From 20:00 UTC the job worker paints backgrounds for the ads of everybody with what is left of the two Cloudflare budgets (`app/services/library_fill.py`,
 [ADR 0053](adr/0053-nightly-library-of-backgrounds.md)): six for each look and each occasion of the playbook. `app/ai/planner/library.py` has the themes, prompts and tags,
-`app/rendering/picture_facts.py` measures tone, colours and a fingerprint, and the router's vision task looks for writing. It leaves 10 paintings and 10 calls for people and stops
+`app/rendering/picture_facts.py` measures tone, colours and a fingerprint, and the router's vision task looks for writing, objects, people and flags. Pictures that were only asked about writing are looked at again first. It leaves 10 paintings and 10 calls for people and stops
 as soon as a person's job waits.
+
+## Shapes
+
+The AI paints light, texture, colour and blur; objects are drawn by the app ([ADR 0064](adr/0064-the-app-draws-objects-the-ai-paints-light.md)). `app/rendering/shapes.py` draws lanterns, a moon, garlands, leaves,
+flowers, confetti, candles and pencils in the ad's colours, out of the way of the product and the words. `SHAPES` in `app/ai/planner/library.py` says which look or occasion has which; a new look or
+occasion needs an entry there and in `MOTIFS`, and a test says so. `names_object` in `app/domain/ai_background.py` finds prompts that ask for an object; they are replaced.
 
 ## Free services and tools
 
@@ -197,11 +209,7 @@ the browser or on our free hosting.
 | Background removal | u2netp (Apache-2.0) with ONNX Runtime Web (MIT) in the browser, only to find the outline; the server cuts the stored photo ([ADR 0055](adr/0055-the-browser-finds-the-outline-the-server-cuts.md)) | RMBG 2.0 (non-commercial), IMG.LY (AGPL), BiRefNet-lite (MIT, but too big for phones) |
 | Fonts | SIL Open Font License fonts, bundled: DM Sans, Noto Sans Bengali, Hind Siliguri ([ADR 0043](adr/0043-one-text-two-fonts.md)) | |
 | Icons | Lucide (ISC), in the interface only | Baking icons into exported ads |
-| Reading text in the image (OCR) | Only in the tests (Tesseract with Bangla); Tesseract.js in the browser is P6-05 | Paid cloud OCR |
+| Reading text in the image (OCR) | Tesseract.js (Apache-2.0) with English and Bangla in the browser, when the seller asks; the server compares ([ADR 0060](adr/0060-the-browser-reads-the-server-judges.md)). The tests also use the Tesseract program | Paid cloud OCR |
 
 The full tool survey (licences checked, traps found) and the original options study are in the archive:
 [33-ad-tools.md](archive/33-ad-tools.md), [25-ai-and-ad-engine-plan.md](archive/25-ai-and-ad-engine-plan.md).
-
-## Planned
-
-An advisory vision critic (P6-12). Objects in backgrounds drawn by code instead of painted (P6-11).

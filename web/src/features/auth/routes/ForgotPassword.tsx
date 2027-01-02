@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { useErrorText } from "@/shared/lib/useErrorText";
 import { Button, Input, Notice } from "@/shared/ui";
+import { serverText } from "@/shared/i18n/serverWords";
 
 import { useForgotPassword } from "../api";
 import { AuthLayout } from "../components/AuthLayout";
@@ -33,7 +34,7 @@ export function ForgotPassword() {
     return (
       <AuthLayout title={t("pw.forgot.sentTitle")} tabTitle={t("pw.forgot.sentTitle")}>
         <Notice tone="info" data-testid="forgot-sent">
-          {forgot.data.detail}
+          {serverText(forgot.data.detail, forgot.data.words)}
         </Notice>
         <p className="text-fg-soft">{t("pw.forgot.tips")}</p>
         <Button variant="secondary" onClick={forgot.reset}>

@@ -1,5 +1,7 @@
 """What the library of ready backgrounds should hold: its themes, and the prompt and tags of each picture (P5-14).
 
+The prompts ask for light, texture, colour and blur only. Objects such as lanterns are drawn by the app (P6-11, SHAPES).
+
 There is one theme for every look and one for every occasion of the playbook. An occasion needs no picture per look,
 because its own colours are the background of its ads whatever the look is.
 """
@@ -12,33 +14,57 @@ from app.ai.planner.options import FESTIVE_LOOK
 from app.ai.playbook.loader import load_playbook
 from app.domain.backdrops import ColourFamily, colour_family
 from app.domain.palette import Palette, derive_palette, from_hex
+from app.rendering.shapes import Shape
 
 Phrase = tuple[str, tuple[str, ...]]
 """Words for the painter, and the tags of a picture made with them."""
 
 MOTIFS: dict[str, Phrase] = {
-    "clean_minimal": ("a tidy bright studio with soft shadows", ("minimal", "clean", "studio", "bright", "modern")),
-    "bold_pop": ("large simple shapes in strong flat colours", ("bold", "bright", "pop", "colourful", "geometric")),
-    "warm_traditional": ("clay, jute and block print patterns", ("warm", "traditional", "clay", "jute", "rustic")),
-    "luxury_dark": ("deep shadows with fine gold accents", ("luxury", "elegant", "dark", "gold", "premium")),
-    "festive": ("fairy lights and small paper garlands", ("festive", "celebration", "garlands", "party")),
-    "natural": ("green leaves and dappled morning sun", ("natural", "nature", "leaves", "green", "fresh", "organic")),
-    "playful": ("round pastel shapes and confetti", ("playful", "pastel", "confetti", "fun", "cheerful")),
-    "eid": ("hanging lanterns and a thin crescent moon", ("eid", "festive", "lanterns", "moon", "crescent")),
-    "pohela_boishakh": ("folk art flowers and paper craft", ("festive", "folk", "flowers", "traditional", "craft")),
-    "victory_day": ("a green winter field under a red morning sky", ("victory", "field", "sunrise", "green", "red")),
-    "winter": ("morning mist and dewy mustard flowers", ("winter", "mist", "cold", "dew", "flowers")),
-    "wedding": ("marigold garlands and warm candles", ("wedding", "marigold", "garlands", "candles", "flowers")),
-    "back_to_school": ("a desk edge with pencils far behind", ("school", "desk", "pencils", "study")),
+    "clean_minimal": ("an even bright glow and soft shadows", ("minimal", "clean", "studio", "bright", "modern")),
+    "bold_pop": ("strong flat colours in broad areas", ("bold", "bright", "pop", "colourful")),
+    "warm_traditional": (
+        "a rough clay and jute texture in warm light",
+        ("warm", "traditional", "clay", "jute", "rustic"),
+    ),
+    "luxury_dark": ("deep shadows with a fine gold sheen", ("luxury", "elegant", "dark", "gold", "premium")),
+    "festive": ("a warm golden glow with soft sparkle", ("festive", "celebration", "party", "sparkle")),
+    "natural": ("dappled morning sun in fresh tones", ("natural", "nature", "green", "fresh", "organic")),
+    "playful": ("soft pastel areas that flow together", ("playful", "pastel", "fun", "cheerful")),
+    "eid": ("a calm evening glow with soft sparkle", ("eid", "festive", "evening", "sparkle")),
+    "pohela_boishakh": (
+        "a handmade paper texture in bright morning light",
+        ("festive", "folk", "traditional", "craft"),
+    ),
+    "victory_day": ("the first light of a clear winter morning", ("victory", "sunrise", "morning", "green", "red")),
+    "winter": ("cool morning mist with pale light", ("winter", "mist", "cold", "dew")),
+    "wedding": ("a warm amber glow on a silky texture", ("wedding", "silk", "glow", "warm")),
+    "back_to_school": ("a smooth matt texture in clear daylight", ("school", "study", "daylight")),
 }
-"""What a picture of a look or an occasion shows, by its id in the playbook."""
+"""The light and texture of a look or an occasion, by its id in the playbook."""
+
+SHAPES: dict[str, tuple[Shape, ...]] = {
+    "clean_minimal": (),
+    "bold_pop": (),
+    "warm_traditional": (Shape.GARLANDS,),
+    "luxury_dark": (),
+    "festive": (Shape.GARLANDS,),
+    "natural": (Shape.LEAVES,),
+    "playful": (Shape.CONFETTI,),
+    "eid": (Shape.LANTERNS, Shape.MOON),
+    "pohela_boishakh": (Shape.FLOWERS,),
+    "victory_day": (Shape.FLOWERS,),
+    "winter": (Shape.FLOWERS,),
+    "wedding": (Shape.GARLANDS, Shape.CANDLES),
+    "back_to_school": (Shape.PENCILS,),
+}
+"""The objects the app draws for a look or an occasion, the most important one first; empty for none."""
 
 _SETTINGS: tuple[Phrase, ...] = (
-    ("soft daylight on a smooth plaster wall", ("wall", "plaster", "daylight")),
-    ("a wooden table in front of a blurred room", ("wood", "wooden", "table")),
-    ("smooth paper in layers", ("paper", "layers", "shapes")),
+    ("soft daylight on smooth plaster", ("plaster", "daylight")),
+    ("fine pale wood grain, blurred", ("wood", "wooden", "grain")),
+    ("smooth paper texture in soft layers", ("paper", "layers")),
     ("flowing folds of fabric", ("fabric", "cloth", "silk")),
-    ("gentle bokeh lights far behind", ("bokeh", "lights", "glow")),
+    ("gentle bokeh far behind", ("bokeh", "lights", "glow")),
     ("a watercolour wash with fine brush strokes", ("watercolour", "watercolor", "wash")),
 )
 PER_THEME = len(_SETTINGS)
@@ -81,6 +107,11 @@ def themes() -> tuple[Theme, ...]:
         *(Theme(look.id, None, derive_palette(look.swatches, rules)) for look in playbook.looks),
         *(Theme(None, day.id, derive_palette(festive, rules, day.swatches)) for day in playbook.occasions),
     )
+
+
+def shapes_for(palette: str, occasion: str | None) -> tuple[Shape, ...]:
+    """The objects drawn on an ad: those of its occasion, else those of its look; none for a brand's own colours."""
+    return SHAPES[occasion] if occasion else SHAPES.get(palette, ())
 
 
 def library_prompt(theme: Theme, turn: int) -> str:

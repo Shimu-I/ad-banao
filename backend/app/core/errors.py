@@ -1,11 +1,13 @@
 """Application errors and the one error format for every failure.
 
-    {"error": {"code": "<stable name>", "message": "<for the user>", "details": <extra or null>, "request_id": "<id>"}}
+    {"error": {"code": "<stable name>", "message": "<for the user>", "details": <extra or null>, "request_id": "<id>",
+               "words": {"code": "<name of the sentence>", "values": {...}}}}
 
 Services and routers raise `AppError` subclasses (`NotFoundError`, `ConflictError`, ...), never an HTTP exception;
 one handler turns them into the body above with the class's status. `details` is an object with extra fields for the
 page (such as `issues`), or the list of field problems when a request does not fit its schema (422 `validation_error`).
-`request_id` is the same id as the X-Request-ID response header and the log lines.
+`request_id` is the same id as the X-Request-ID response header and the log lines. `words` lets a page say the message
+in its own language (ADR 0063); each problem of a form has its own.
 """
 
 import logging
@@ -21,6 +23,8 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.request_context import REQUEST_ID_HEADER, request_id_var
+from app.domain.sentences import SENTENCES, Said, Words, say, words_of
+from app.schemas.words import MessageWords
 
 log = logging.getLogger("app.errors")
 
@@ -37,8 +41,8 @@ _CODES = {
     429: "rate_limited",
     503: "unavailable",
 }
-INVALID_MESSAGE = "Some of what was sent is not valid."
-INTERNAL_MESSAGE = "Something went wrong on our side. If you ask for help, quote the request id."
+INVALID_MESSAGE = say("form.invalid")
+INTERNAL_MESSAGE = say("server.error")
 
 
 class AppError(Exception):
@@ -53,12 +57,17 @@ class AppError(Exception):
     status: ClassVar[int] = 500
     default_code: ClassVar[str] = "internal_error"
 
-    def __init__(self, message: str, *, code: str | None = None, details: Mapping[str, object] | None = None) -> None:
+    def __init__(self, message: Said, *, code: str | None = None, details: Mapping[str, object] | None = None) -> None:
         """Keep the message, the code (given or the class default) and the details."""
         super().__init__(message)
         self.message = message
         self.code = code or self.default_code
         self.details = dict(details) if details else None
+
+    @property
+    def words(self) -> Words | None:
+        """The code and values of the message."""
+        return words_of(self.message)
 
     def headers(self) -> dict[str, str] | None:
         """Extra response headers this error needs; none by default."""
@@ -129,7 +138,7 @@ class RateLimitedError(AppError):
 
     def __init__(
         self,
-        message: str,
+        message: Said,
         *,
         retry_after: int | None = None,
         code: str | None = None,
@@ -169,6 +178,7 @@ class ErrorInfo(BaseModel):
     message: str
     details: dict[str, Any] | list[Any] | None  # a list only for validation_error: the problems, field by field
     request_id: str
+    words: MessageWords | None = None
 
 
 class ErrorBody(BaseModel):
@@ -190,7 +200,8 @@ def _rid(request: Request) -> str:
 
 def error_body(request_id: str, code: str, message: str, details: object = None) -> dict[str, Any]:
     """Build the one error body; also used by the middlewares, which answer without a handler."""
-    return {"error": {"code": code, "message": message, "details": details, "request_id": request_id}}
+    error = {"code": code, "message": message, "details": details, "request_id": request_id, "words": words_of(message)}
+    return {"error": error}
 
 
 def _http_error_body(request: Request, exc: StarletteHTTPException) -> dict[str, Any]:
@@ -198,10 +209,39 @@ def _http_error_body(request: Request, exc: StarletteHTTPException) -> dict[str,
     detail: object = exc.detail
     code = _CODES.get(exc.status_code, f"http_{exc.status_code}")
     if not isinstance(detail, dict):
-        return error_body(_rid(request), code, str(detail))
+        known = SENTENCES.get(f"http.{exc.status_code}") == detail
+        return error_body(_rid(request), code, say(f"http.{exc.status_code}") if known else str(detail))
     rest = dict(detail)
     code, message = rest.pop("code", code), rest.pop("message", HTTPStatus(exc.status_code).phrase)
     return error_body(_rid(request), code, message, rest or None)
+
+
+_FORM_PROBLEMS = {
+    "enum": "choice",
+    "literal_error": "choice",
+    "extra_forbidden": "unknown_field",
+    "string_pattern_mismatch": "pattern",
+    "string_type": "text",
+    **dict.fromkeys(
+        ("int_type", "int_parsing", "int_from_float", "float_type", "float_parsing", "decimal_type", "decimal_parsing"),
+        "number",
+    ),
+    **dict.fromkeys(("date_type", "date_parsing", "date_from_datetime_parsing"), "date"),
+}
+"""Kinds of Pydantic problems that share a sentence; the others have one of their own name, or none."""
+
+
+def _problem_words(problem: Mapping[str, Any]) -> Words | None:
+    """The words for one problem of a form: those of our own validators, or of the kind that Pydantic names."""
+    context, kind = problem.get("ctx") or {}, problem["type"]
+    own = context.get("error")
+    if isinstance(own, Exception) and own.args:
+        return words_of(own.args[0])
+    code = f"invalid.{_FORM_PROBLEMS.get(kind, kind)}"
+    if code not in SENTENCES:
+        return words_of(problem.get("msg"))
+    template = SENTENCES[code]
+    return {"code": code, "values": {name: value for name, value in context.items() if f"{{{name}}}" in template}}
 
 
 def install_error_handlers(app: FastAPI) -> None:
@@ -222,7 +262,7 @@ def install_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
-        problems = jsonable_encoder(exc.errors())
+        problems = jsonable_encoder([{**one, "words": _problem_words(one)} for one in exc.errors()])
         body = error_body(_rid(request), "validation_error", INVALID_MESSAGE, problems)
         return JSONResponse(body, status_code=422)
 

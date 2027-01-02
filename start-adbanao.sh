@@ -3,6 +3,7 @@
 # then starts the API, which also serves the app. Press Ctrl+C to stop everything.
 cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 ROOT="$PWD"; PY="$ROOT/.venv/bin/python"; HOST=127.0.0.1
+[ -x "$PY" ] || PY="$ROOT/venv/bin/python"  # the Linux name when .venv belongs to Windows
 [ -x "$PY" ] || { echo "Run ./apply-fix.sh first."; exit 1; }
 mkdir -p .run-logs
 
@@ -34,7 +35,12 @@ fi
 
 (cd backend && exec "$PY" -m uvicorn app.main:app --host $HOST --port 8000 --reload >"$ROOT/.run-logs/api.log" 2>&1) &
 API=$!
-trap 'kill $API 2>/dev/null; free_port 8000; echo Stopped.; exit 0' INT TERM
+stop_api() {  # let the server close by itself first: a half-closed one looks like another program on the port
+  kill $API 2>/dev/null
+  for _ in $(seq 1 20); do kill -0 $API 2>/dev/null || break; sleep 0.5; done
+  free_port 8000
+}
+trap 'stop_api; echo Stopped.; exit 0' INT TERM HUP
 
 for _ in $(seq 1 30); do curl -fs "http://$HOST:8000/health" >/dev/null 2>&1 && break; sleep 1; done
 curl -fs "http://$HOST:8000/health" >/dev/null 2>&1 || { echo "API did not start. See .run-logs/api.log"; kill $API 2>/dev/null; exit 1; }
@@ -47,4 +53,5 @@ AdBanao is running. Use ONLY these links (127.0.0.1, typed or clicked here):
   Password and secret word: in .env (ADBANAO_ADMIN_PASSWORD, ADBANAO_ADMIN_SECRET)
 Logs: .run-logs/api.log      Stop: Ctrl+C
 MSG
+if [ -n "${ADBANAO_OPEN_BROWSER:-}" ] && command -v xdg-open >/dev/null; then xdg-open "http://$HOST:8000/" >/dev/null 2>&1 & fi
 wait

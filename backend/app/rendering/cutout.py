@@ -8,8 +8,13 @@ import io
 
 from PIL import Image, ImageChops, ImageFilter, ImageOps
 
+from app.domain.sentences import Said, say
+
 FEATHER = 1.2
 """How far the edge is softened, in pixels of the big canvas: one to two pixels of the finished ad."""
+SHOWN_PART = "shown_part"
+"""In the `info` of a picture made ready for its box: the part of the upright photo it shows, as shares of its sides.
+The check of the finished picture compares that part (app.rendering.product_pixels)."""
 _EDGE = 3  # pixels: this window takes one pixel off the edge, where the old surroundings still shine through
 _OPAQUE = 255
 MAX_SIDE = 1600
@@ -21,7 +26,7 @@ _LEAST, _MOST = 0.01, 0.99  # how much of the photo a product covers
 class CutoutError(Exception):
     """The outline cannot be used. The message is safe to show."""
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: Said) -> None:
         """Keep a code for the page and a sentence for the person."""
         super().__init__(message)
         self.code = code
@@ -40,17 +45,17 @@ def make_cutout(photo: bytes, outline: bytes) -> bytes:
     """
     with Image.open(io.BytesIO(outline)) as src:
         if not src.has_transparency_data:
-            raise CutoutError("no_outline", "This picture has no clear background.")
+            raise CutoutError("no_outline", say("cutout.no_clear_background"))
         kept = src.convert("RGBA").getchannel("A")
     img = _upright(photo)
     if abs(kept.width * img.height / (kept.height * img.width) - 1) > _SAME_SHAPE:
-        raise CutoutError("wrong_shape", "This cut-out was made from another photo.")
+        raise CutoutError("wrong_shape", say("cutout.wrong_shape"))
     alpha = ImageChops.multiply(kept.resize(img.size, Image.Resampling.BILINEAR), img.getchannel("A"))
     covered = sum(alpha.histogram()[_OPAQUE // 2 :]) / (alpha.width * alpha.height)
     if covered < _LEAST:
-        raise CutoutError("no_product", "No product was found in this photo.")
+        raise CutoutError("no_product", say("cutout.no_product"))
     if covered > _MOST:
-        raise CutoutError("nothing_removed", "No background was found in this photo.")
+        raise CutoutError("nothing_removed", say("cutout.nothing_removed"))
     img.putalpha(alpha)
     clear = Image.new("RGBA", img.size)
     clear.paste(img, mask=alpha.point(lambda level: _OPAQUE if level else 0))
@@ -98,6 +103,7 @@ def cut_out(photo: bytes, box_w: int, box_h: int, focus: tuple[float, float, flo
     product = alpha.getbbox()
     if product is None or alpha.getextrema()[0] == _OPAQUE:
         return None
+    whole = img.size
     img = img.crop(product)
     x, y, zoom = focus or (50.0, 100.0, 1.0)
     ratio = min(box_w / img.width, box_h / img.height) * zoom
@@ -107,4 +113,11 @@ def cut_out(photo: bytes, box_w: int, box_h: int, focus: tuple[float, float, flo
     placed = img.crop((left, top, left + box_w, top + box_h))
     edge = placed.getchannel("A").filter(ImageFilter.MinFilter(_EDGE)).filter(ImageFilter.GaussianBlur(FEATHER))
     placed.putalpha(edge)
+    shares = (product[2] - product[0]) / img.width, (product[3] - product[1]) / img.height
+    placed.info[SHOWN_PART] = (
+        (product[0] + left * shares[0]) / whole[0],
+        (product[1] + top * shares[1]) / whole[1],
+        (product[0] + (left + box_w) * shares[0]) / whole[0],
+        (product[1] + (top + box_h) * shares[1]) / whole[1],
+    )
     return placed

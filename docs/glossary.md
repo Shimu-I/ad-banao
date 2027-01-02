@@ -30,9 +30,12 @@ abbreviations except id, url, api, ai, db).
 | --- | --- |
 | Grounded | Generated only from the facts, and checked against them |
 | Fact checker | Code that finds numbers, currencies, contacts and claims in AI text that the seller never entered |
-| Check | One verification of one aspect of an ad (`price`, `claims`, `brand`, `integrity`; `ocr` and `quality` reserved) |
+| Rule | One thing an ad is checked for (`price_matches`, ...); the table `check_rules` says how serious a problem is and whether it stops the approval |
+| Repair, fix | Changing an ad so that a rule no longer finds a problem. It makes a new version that still needs approval |
+| Check | One verification of one aspect of an ad (`price`, `claims`, `brand`, `integrity`, `quality` for readability, `ocr` for words read back, `opinion` for what an AI thinks) |
 | Result | The outcome of a check: `verified`, `issue_found` or `cannot_verify` ("not enough evidence"). An empty run is never `verified` |
 | Severity | How serious an issue is: `critical`, `warning`, `suggestion` |
+| Words (of a sentence) | The code and values the API sends beside an English sentence, so that a page can say it in Bangla |
 | Check run | One run of all checks on one ad version; each finding names the check rule it comes from |
 | Check rule | One thing an ad is checked for, with a code such as `price_matches` |
 | Content hash | SHA-256 of a version's scene and render |
@@ -85,6 +88,6 @@ abbreviations except id, url, api, ai, db).
 | Catalogue case | A test case written by the team with an id such as `UT-NORM-004` |
 | Migration | A versioned change to the database structure (Alembic) |
 | CI | Continuous integration: the checks GitHub Actions runs on every pull request |
-| OCR | Reading text from an image (not built yet) |
+| OCR | Reading text from an image; here the browser reads the words of a finished ad back (P6-05) |
 | Raqm | The text layout engine Pillow needs to shape Bangla correctly |
 | venv | A Python virtual environment for this project's packages |

@@ -21,7 +21,7 @@ from app.domain.images import ImageInfo, ImageRejected, inspect_image
 from app.domain.palette import Palette
 from app.domain.quotas import QuotaKind
 from app.providers import backgrounds as painter
-from app.providers.vision import shows_text
+from app.providers.vision import shows_unwanted
 from app.rendering.backdrop import draw_backdrop
 from app.rendering.backgrounds import LIBRARY
 from app.repositories import LibraryRepository
@@ -116,7 +116,7 @@ class BackgroundService:
         return sorted(pictures, key=lambda one: zlib.crc32(f"{words} {one.key}".encode()))
 
     def _painted(self, user_id: int, prompt: str) -> Backdrop | None:
-        """A painted picture without text; None when it has some.
+        """A painted picture without writing and objects; None when it has some.
 
         A failed painting is given back to the person's allowance. One with text is not: the free service was used.
 
@@ -131,11 +131,11 @@ class BackgroundService:
             raise _NoPaintingError("the person's allowance for today is used up") from exc
         except (AiBackgroundError, ImageRejected) as exc:
             raise _NoPaintingError(str(exc)) from exc
-        has_text = shows_text(self._ai_router, data)
-        if has_text is None:
-            raise _NoPaintingError("nobody could look for text in the picture")
-        if has_text:
-            logger.info("a painted background had text in it and was not used")
+        unwanted = shows_unwanted(self._ai_router, data)
+        if unwanted is None:
+            raise _NoPaintingError("nobody could say whether the picture is an empty background")
+        if unwanted:
+            logger.info("a painted background had writing or objects in it and was not used")
             return None
         return self._stored(data, info, BackgroundSource.GENERATED)
 

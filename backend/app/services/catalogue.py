@@ -33,7 +33,8 @@ from app.domain.images import (
 from app.domain.logo_colors import logo_colors
 from app.domain.normalize import price_pair_problem
 from app.domain.pagination import cut_page
-from app.domain.profile_checks import blocked_for, check_product
+from app.domain.profile_checks import blocked_for, check_product, issue_fields
+from app.domain.sentences import Said, say
 from app.repositories import BrandRepository, ProductRepository
 from app.schemas.profiles import (
     BrandCreate,
@@ -55,6 +56,7 @@ from app.schemas.profiles import (
     Readiness,
     ReadinessIssue,
 )
+from app.schemas.words import MessageWords
 from app.services.files import StorageService, StoredImage, register, replaced
 from app.services.text_checks import reject_bad_words
 from app.services.uow import UnitOfWork
@@ -62,11 +64,11 @@ from app.services.uploads import NOT_CHECKED_MESSAGE, Picture, image_error, scre
 from app.services.workspaces import scope
 from app.storage import Storage
 
-BRAND_NAME_TAKEN = "A brand with this name already exists"
-NO_LOGO = "This brand has no logo"
-PRODUCT_NAME_TAKEN = "This brand already has a product with this name"
-BRAND_ARCHIVED = "Brand is archived; restore it first"
-PRODUCT_ARCHIVED = "Product is archived; restore it first"
+BRAND_NAME_TAKEN = say("brand.name_taken")
+NO_LOGO = say("brand.no_logo")
+PRODUCT_NAME_TAKEN = say("product.name_taken")
+BRAND_ARCHIVED = say("brand.archived")
+PRODUCT_ARCHIVED = say("product.archived")
 
 
 @dataclass(frozen=True)
@@ -282,7 +284,7 @@ class CatalogueService:
         """The original photo exactly as it was uploaded; with direct its bytes, never a link to the bucket."""
         with self._units() as uow:
             key = owned_product(uow, scope(uow, user_id), product_id).image_path
-        return stored_picture(self._storage, key, "This product has no photo", direct=direct)
+        return stored_picture(self._storage, key, say("product.no_photo"), direct=direct)
 
     def upload_product_photo(self, user_id: int, product_id: int, data: bytes) -> ProductImageResult:
         """Check the photo, store the original bytes untouched and put them on the product.
@@ -302,8 +304,8 @@ class CatalogueService:
                 product.workspace_id, product.brand_id, upload.info.sha256, exclude_id=product.id
             )
             if duplicate is not None:
-                message = f"The same photo is already used by product #{duplicate.id} ({duplicate.name})."
-                warnings.insert(len(upload.info.warnings), ImageWarningRead(code="duplicate_image", message=message))
+                message = say("image.duplicate", id=duplicate.id, name=duplicate.name)
+                warnings.insert(len(upload.info.warnings), _remark("duplicate_image", message))
             old, cutout = product.photo, product.cutout
             product.photo = register(uow, product.workspace_id, user_id, upload.image)
             replaced(uow, old, product.photo)
@@ -320,7 +322,7 @@ class CatalogueService:
         return Readiness(
             can_generate=not blocked_for(issues, "generation"),
             can_render=not blocked_for(issues, "rendering"),
-            issues=[ReadinessIssue(**asdict(issue)) for issue in issues],
+            issues=[ReadinessIssue(**issue_fields(issue)) for issue in issues],
         )
 
     def generate_copy(self, user_id: int, product_id: int, language: str) -> GeneratedCopyRead:
@@ -333,8 +335,8 @@ class CatalogueService:
             issues = check_product(product, product.brand)
             if blocked_for(issues, "generation"):
                 raise ValidationFailedError(
-                    "The product is not ready for text generation.",
-                    details={"issues": [asdict(i) for i in issues if i.blocks == "generation"]},
+                    say("product.not_ready_for_text"),
+                    details={"issues": [issue_fields(i) for i in issues if i.blocks == "generation"]},
                 )
             facts, name = facts_from_product(product, product.brand), product.name
             home, subject = product.workspace_id, Subject(SubjectType.PRODUCT, product.public_id)
@@ -351,7 +353,7 @@ class CatalogueService:
             source=copy.source,
             language=copy.language,
             warnings=copy.warnings,
-            issues=[GroundingIssueRead(**asdict(i)) for i in copy.issues],
+            issues=[GroundingIssueRead(**asdict(i), words=MessageWords.of(i.message)) for i in copy.issues],
         )
 
     # --- helpers -------------------------------------------------------------------------------------------------
@@ -362,9 +364,9 @@ class CatalogueService:
             info = inspect_image(data, min_side=min_side, reject_below=reject_below)
         except ImageRejected as exc:
             raise image_error(exc) from exc
-        warnings = [ImageWarningRead(code=w.code, message=w.message) for w in info.warnings]
+        warnings = [_remark(w.code, w.message) for w in info.warnings]
         if screen_photo(self._photo_checkers, data) == "failed":
-            warnings.append(ImageWarningRead(code="photo_not_checked", message=NOT_CHECKED_MESSAGE))
+            warnings.append(_remark("photo_not_checked", NOT_CHECKED_MESSAGE))
         return _Upload(StorageService(self._storage).save(data, info, kind), info, warnings)
 
 
@@ -372,7 +374,7 @@ def _owned_brand(uow: UnitOfWork, workspace_id: int, brand_id: int, *, lock: boo
     """Another workspace's brand looks exactly like a missing one (404), so ids reveal nothing."""
     brand = BrandRepository(uow.session).get(workspace_id, brand_id, lock=lock)
     if brand is None:
-        raise NotFoundError("Brand not found")
+        raise NotFoundError(say("missing.brand"))
     return brand
 
 
@@ -387,7 +389,7 @@ def owned_product(uow: UnitOfWork, workspace_id: int, product_id: int, *, lock: 
     """A product belongs to a workspace; from any other it is a 404."""
     product = ProductRepository(uow.session).get(workspace_id, product_id, lock=lock)
     if product is None:
-        raise NotFoundError("Product not found")
+        raise NotFoundError(say("missing.product"))
     return product
 
 
@@ -416,7 +418,7 @@ def _check_word_rules(always: list[str], never: list[str]) -> None:
     forbidden = {phrase.casefold() for phrase in never}
     for phrase in always:
         if phrase.casefold() in forbidden:
-            raise ValidationFailedError(f"{phrase!r} cannot be both a word to use and a word to avoid.")
+            raise ValidationFailedError(say("brand.word_in_both_lists", phrase=phrase))
 
 
 def _check_product_words(fields: dict[str, Any]) -> None:
@@ -434,7 +436,7 @@ def _check_product_words(fields: dict[str, Any]) -> None:
 
 
 @contextmanager
-def unique_name(taken: str) -> Iterator[None]:
+def unique_name(taken: Said) -> Iterator[None]:
     """A duplicate the database itself refuses is the same Conflict the code check raises.
 
     The name is the only value a person chooses that must be unique. Any other broken rule is a bug and stays an error.
@@ -470,3 +472,7 @@ def commit_product(uow: UnitOfWork, product: Product, user_id: int, event: str) 
         uow.commit()
     uow.session.refresh(product)
     return ProductRead.model_validate(product)
+
+
+def _remark(code: str, message: Said) -> ImageWarningRead:
+    return ImageWarningRead(code=code, message=message, words=MessageWords.of(message))

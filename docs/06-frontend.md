@@ -105,6 +105,20 @@ Decision record: [ADR 0042](adr/0042-editor-reducer.md).
 - The runtime and the model are lazy chunks: nothing is loaded before the button is pressed. A build without the feature: `VITE_FEATURE_CUTOUT=false npm run build`.
 - A photo that is not saved yet is cut when the ad is made; if the server refuses, the ad shows the original photo and the page says so.
 
+### Taps during a page change
+
+`app/taps.ts` passes a tap on to the page when it comes while the change between two pages is animated; the browser itself would lose it.
+
+### The scorecard
+
+- `features/ads/components/Scorecard.tsx` shows the results by category; `levels.ts` turns `result` and `blocking` into red, amber and green ([ADR 0061](adr/0061-the-scorecard-three-colours-and-fix.md)).
+- `useFix` puts the new version and its check into the cache, so the page does not check again. `useIsFixing` closes Approve, Download and Share meanwhile.
+
+### Read the words back
+
+- `features/ads/readPicture.ts` reads each piece of a finished ad with Tesseract.js; `useReadBack` sends the text to the server, which compares it ([ADR 0060](adr/0060-the-browser-reads-the-server-judges.md)).
+- `readBackFiles` in `vite.config.ts` puts the worker, its WebAssembly and the language files into `assets/reader-<fingerprint>/`, and serves them in development. They are loaded when the button is pressed.
+
 ### Briefs and audiences
 
 - `features/briefs` uses the same `CollectionPage` in two tabs. The price in the brief form belongs to the product: a changed one is saved there first.
@@ -202,6 +216,7 @@ Component tests end with `expect(await accessibilityProblems()).toEqual([])` fro
 ## Code rules
 
 - TypeScript strict; no `any`, no `@ts-nocheck`, no `innerHTML`.
+- Sentences of the server are shown with `serverText(message, words)` or `findingText(check)` (`shared/i18n/serverWords.ts`, [ADR 0063](adr/0063-a-sentence-of-the-server-has-a-code-and-values.md)), never as they come; their texts are in `locales/server.en.ts` and `server.bn.ts`.
 - Server data through TanStack Query; forms through React Hook Form + Zod; all text through i18n (en and bn).
 - No business logic in components: it lives in hooks or `lib/`.
 - A feature never imports another feature's internals; see [Import rules](#import-rules).

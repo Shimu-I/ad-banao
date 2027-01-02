@@ -6,6 +6,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import asdict, replace
 
 from app.ai.planner.inputs import PlanInput, reading_level
+from app.ai.planner.library import MOTIFS
 from app.ai.planner.options import Options, options_for
 from app.ai.planner.prompt import plan_prompt
 from app.ai.planner.spec import (
@@ -25,10 +26,11 @@ from app.ai.playbook.loader import load_playbook
 from app.ai.playbook.model import Words
 from app.ai.router import AiRequest, AiRouter, AiTask
 from app.ai.schemas import BackgroundReply, PlanCopyReply, PlanReply, VariantReply
-from app.domain.briefs import has_phrase
+from app.domain.ai_background import names_object
 from app.domain.catalog import VARIANTS, AdSize, BackgroundSource, CopySource, GoalId, Language, OccasionId, SegmentId
 from app.domain.generation import ProviderError, basic_copy
 from app.domain.grounding import Facts, check_generated_text
+from app.domain.phrases import has_phrase
 
 MAX_PROBLEMS = 8  # told to the AI at once
 BADGE_LENGTH = 20
@@ -104,15 +106,12 @@ def _copy_problems(copy: PlanCopyReply, language: Language, wanted: PlanInput, o
         f"{issue.field}: {issue.code}" + (f" ({issue.found})" if issue.code in _NAMED else "")
         for issue in check_generated_text(texts, facts)
     ]
-    source = facts.source_text()
-    claims = [claim for claim in rules.banned_claims.bn if not has_phrase(source, claim)]
     word_limits = {"headline": options.reading.headline_words, "tagline": options.reading.tagline_words}
     for name, text in texts.items():
         if len(text) > rules.max_characters[name]:
             problems.append(f"{name}: {len(text)} characters, at most {rules.max_characters[name]}")
         if name in word_limits and (count := _words_in(text)) > word_limits[name]:
             problems.append(f"{name}: {count} words, at most {word_limits[name]}")
-        problems += [f"{name}: risky_claim ({claim})" for claim in claims if has_phrase(text, claim)]
         if any(has_phrase(text, word) for word in wanted.brand.words_never):
             problems.append(f"{name}: a word the brand never uses")
         if language == Language.BN and name != "tagline" and not _BANGLA_LETTER.search(text):
@@ -212,7 +211,11 @@ def _background(reply: VariantReply, options: Options) -> Background:
     known = tuple(dict.fromkeys(tag for tag in tags if 0 < len(tag) <= MAX_TAG))[:MAX_TAGS]
     prompt = " ".join(reply.background.prompt.split())
     nothing = Facts(name="", price=None, original_price=None, currency="BDT", unit=None)
-    usable = 0 < len(prompt) <= MAX_BACKGROUND_PROMPT and not check_generated_text({"prompt": prompt}, nothing)
+    usable = (
+        0 < len(prompt) <= MAX_BACKGROUND_PROMPT
+        and not names_object(prompt)
+        and not check_generated_text({"prompt": prompt}, nothing)
+    )
     return Background(
         source=reply.background.source, tags=known or usual.tags, prompt=prompt if usable else usual.prompt
     )
@@ -222,7 +225,8 @@ def _usual_background(palette: str, options: Options, source: BackgroundSource) 
     look = next((one for one in options.looks if one.id == palette), None)
     names = [options.occasion.label.en if options.occasion else "", look.label.en if look else "", "plain"]
     words = [name.lower() for name in names if name]
-    return Background(source=source, tags=tuple(words), prompt=f"Calm empty backdrop, {', '.join(words)}, soft light")
+    mood = MOTIFS.get(options.occasion.id if options.occasion else palette, ("soft even light", ()))[0]
+    return Background(source=source, tags=tuple(words), prompt=f"Calm empty backdrop, {mood}")
 
 
 def _rationale(reply: VariantReply, background: Background, wanted: PlanInput, options: Options) -> Rationale:

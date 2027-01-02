@@ -9,6 +9,7 @@ from app.domain import events
 from app.domain.catalog import FileKind
 from app.domain.events import DomainEvent
 from app.domain.images import MIN_SIDE_LOGO, ImageRejected, inspect_image
+from app.domain.sentences import say
 from app.repositories import UserRepository
 from app.schemas.auth import UserRead, UserUpdate
 from app.services.accounts import read_account
@@ -62,7 +63,7 @@ class ProfileService:
         """The profile photo as stored."""
         with self._units() as uow:
             key = _account(uow, user_id).avatar_path
-        return stored_picture(self._storage, key, "No profile photo")
+        return stored_picture(self._storage, key, say("account.no_photo"))
 
     def upload_photo(self, user_id: int, data: bytes) -> UserRead:
         """Check a new profile photo, store it, then put it on the account."""
@@ -90,5 +91,5 @@ class ProfileService:
 def _account(uow: UnitOfWork, user_id: int) -> User:
     user = UserRepository(uow.session).get(user_id)
     if user is None:
-        raise NotFoundError("User not found")
+        raise NotFoundError(say("missing.user"))
     return user

@@ -5,7 +5,6 @@ understood from the words. Facts (prices, the words of an offer) must be in the 
 """
 
 import re
-import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, fields
 from decimal import Decimal
@@ -15,6 +14,8 @@ from typing import Any, TypeVar
 from app.domain.catalog import AdSize, Currency, GoalId, Language, OccasionId, SegmentId
 from app.domain.grounding import numbers_in, wrong_currency_marks
 from app.domain.normalize import NormalizationError, parse_price, price_pair_problem
+from app.domain.phrases import BANGLA, plain, says
+from app.domain.sentences import Said, say
 
 MAX_QUESTIONS = 2
 OFFER_LENGTH = 200
@@ -93,7 +94,6 @@ _SIZES = {
     AdSize.IG: ("instagram", "ইনস্টাগ্রাম"),
     AdSize.FB: ("facebook", "ফেসবুক"),
 }
-_BANGLA = re.compile(r"[\u0980-\u09e3]")  # letters and their signs; the taka sign and the digits say no language
 _AMOUNT = r"\d(?:[\d,]*\d)?(?:\.\d+)?"  # \d also means Bangla digits
 _PERCENT = r"(?:%|percent\b|ভাগ|শতাংশ)"
 _PRICE = re.compile(
@@ -107,31 +107,14 @@ _OFFER = re.compile(
 )
 
 
-def _plain(text: str) -> str:
-    """The text for comparing: one form for each letter, no capitals, single spaces."""
-    return " ".join(unicodedata.normalize("NFC", text).casefold().split())
-
-
-def _says(text: str, phrase: str) -> bool:
-    """Whether the plain text has the phrase as whole words. Bangla words take endings, so only their start counts."""
-    wanted = _plain(phrase)
-    end = "" if _BANGLA.search(wanted) else r"(?!\w)"
-    return re.search(rf"(?<![\w\u0980-\u09ff]){re.escape(wanted)}{end}", text) is not None
-
-
-def has_phrase(text: str, phrase: str) -> bool:
-    """Whether the text has the phrase as whole words, in any case; a Bangla one also with an ending."""
-    return _says(_plain(text), phrase)
-
-
 def _first(text: str, choices: Mapping[Choice, tuple[str, ...]]) -> Choice | None:
-    return next((choice for choice, phrases in choices.items() if any(_says(text, one) for one in phrases)), None)
+    return next((choice for choice, phrases in choices.items() if any(says(text, one) for one in phrases)), None)
 
 
 def mentioned(text: str, names: Iterable[tuple[int, str]]) -> int | None:
     """The id of the longest name that the text contains, in any case; None when two names fit equally well."""
-    plain = _plain(text)
-    found = sorted(((len(_plain(name)), row_id) for row_id, name in names if _says(plain, name)), reverse=True)
+    words = plain(text)
+    found = sorted(((len(plain(name)), row_id) for row_id, name in names if says(words, name)), reverse=True)
     if not found or (len(found) > 1 and found[0][0] == found[1][0]):
         return None
     return found[0][1]
@@ -139,18 +122,18 @@ def mentioned(text: str, names: Iterable[tuple[int, str]]) -> int | None:
 
 def basic_draft(text: str, currency: str = Currency.BDT) -> BriefDraft:
     """Read the words with plain rules, for when no AI can. It finds less than an AI, but nothing that is not there."""
-    plain = _plain(text)
+    words = plain(text)
     amounts = [first or second for first, second in _PRICE.findall(text)]
     prices = sorted({price for amount in amounts if (price := _exact(amount)) is not None})
     offer = _OFFER.search(text)
-    language = _first(plain, _LANGUAGES) or (Language.BN if _BANGLA.search(text) else None)
+    language = _first(words, _LANGUAGES) or (Language.BN if BANGLA.search(text) else None)
     return checked_draft(
         {
-            "goal": GoalId.OFFER if offer else _first(plain, _GOALS),
-            "segment": _first(plain, _SEGMENTS),
-            "occasion": _first(plain, _OCCASIONS),
+            "goal": GoalId.OFFER if offer else _first(words, _GOALS),
+            "segment": _first(words, _SEGMENTS),
+            "occasion": _first(words, _OCCASIONS),
             "language": language,
-            "size": _first(plain, _SIZES),
+            "size": _first(words, _SIZES),
             "price": prices[0] if len(prices) in (1, 2) else None,
             "original_price": prices[1] if len(prices) == 2 else None,  # noqa: PLR2004  (now and before)
             "offer_text": offer.group(0) if offer else None,
@@ -203,12 +186,12 @@ def questions_for(draft: BriefDraft, *, product_has_price: bool, product_has_dis
     return [field for field, is_missing in missing.items() if is_missing][:MAX_QUESTIONS]
 
 
-def brief_problem(goal: str, segment: str | None, occasion: str | None, *, has_offer: bool) -> str | None:
+def brief_problem(goal: str, segment: str | None, occasion: str | None, *, has_offer: bool) -> Said | None:
     """Why no ad can be planned from these choices, or None."""
     if goal == GoalId.OFFER and not has_offer:
-        return "Say what the offer is: give the product an old price, or describe the offer in words."
+        return say("brief.offer_missing")
     if segment == SegmentId.FESTIVE_SHOPPERS and occasion is None:
-        return "Festival shoppers need a festival: choose the occasion."
+        return say("brief.festival_missing")
     return None
 
 

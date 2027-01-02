@@ -14,8 +14,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.domain.catalog import BrandTrait, TypePairId
 from app.domain.normalize import NormalizationError, parse_price, parse_unit, parse_whatsapp, price_pair_problem
+from app.domain.sentences import say
 from app.schemas.pagination import CursorPage, CursorQuery
 from app.schemas.types import DbId, UtcDateTime
+from app.schemas.words import MessageWords
 
 SUPPORTED_CURRENCIES = ("BDT", "USD", "EUR", "GBP", "INR")
 DEFAULT_CURRENCY = "BDT"
@@ -41,7 +43,7 @@ def normalize_hex_color(value: str) -> str:
     """Return the colour as #RRGGBB in upper case, or raise ValueError."""
     match = _HEX_COLOR.match(value.strip())
     if not match:
-        raise ValueError(f"{value!r} is not a hex color such as #1A2B3C")
+        raise ValueError(say("form.not_a_colour", written=value))
     digits = match.group(1).upper()
     if len(digits) == _SHORT_HEX_DIGITS:
         digits = "".join(ch * 2 for ch in digits)
@@ -57,13 +59,13 @@ def clean_texts(values: list[str], *, max_items: int, max_length: int, label: st
         if not item:
             continue
         if len(item) > max_length:
-            raise ValueError(f"each {label} must be at most {max_length} characters")
+            raise ValueError(say("form.item_too_long", label=label, most=max_length))
         key = item.casefold()
         if key not in seen:
             seen.add(key)
             cleaned.append(item)
     if len(cleaned) > max_items:
-        raise ValueError(f"at most {max_items} {label}s are allowed")
+        raise ValueError(say("form.too_many_items", most=max_items, label=label))
     return cleaned
 
 
@@ -74,7 +76,7 @@ def _normalize_money(data: object, default_currency: str | None) -> object:
     data = dict(data)
     explicit = data.get("currency")
     if explicit is not None and not isinstance(explicit, str):
-        raise ValueError("currency must be text, such as BDT")  # REG-015: a list here used to crash the set below
+        raise ValueError(say("form.currency_not_text"))  # REG-015: a list here used to crash the set below
     if isinstance(explicit, str):
         explicit = explicit.strip().upper() or None
 
@@ -86,10 +88,10 @@ def _normalize_money(data: object, default_currency: str | None) -> object:
         try:
             parsed = parse_price(value)
         except NormalizationError as exc:
-            raise ValueError(f"{key}: {exc}") from exc
+            raise ValueError(say("form.field_problem", field=key, problem=str(exc))) from exc
         if not parsed.is_exact:
             label = (parsed.qualifier or "").replace("_", " ")
-            raise ValueError(f"{key} must be an exact amount, not a '{label}' price")
+            raise ValueError(say("form.price_not_exact", field=key, label=label))
         if parsed.currency:
             currencies.add(parsed.currency)
         data[key] = parsed.amount
@@ -97,7 +99,7 @@ def _normalize_money(data: object, default_currency: str | None) -> object:
         currencies.add(explicit)
 
     if len(currencies) > 1:
-        raise ValueError(f"currency conflict: {', '.join(sorted(currencies))}")
+        raise ValueError(say("form.currency_conflict", names=", ".join(sorted(currencies))))
     if currencies:
         data["currency"] = next(iter(currencies))
     elif default_currency:
@@ -130,27 +132,27 @@ class _BrandFields(BaseModel):
     @classmethod
     def _name(cls, value: str | None) -> str:
         if value is None or not value.strip():
-            raise ValueError("name cannot be blank")
+            raise ValueError(say("form.name_blank"))
         value = value.strip()
         if len(value) > MAX_BRAND_NAME:
-            raise ValueError(f"name must be at most {MAX_BRAND_NAME} characters")
+            raise ValueError(say("form.name_too_long", most=MAX_BRAND_NAME))
         return value
 
     @field_validator("primary_colors", "secondary_colors")
     @classmethod
     def _colors(cls, value: list[str] | None) -> list[str]:
         if value is None:
-            raise ValueError("cannot be null; send an empty list to clear")
+            raise ValueError(say("form.null_list"))
         colors = list(dict.fromkeys(normalize_hex_color(item) for item in value))
         if len(colors) > MAX_COLORS:
-            raise ValueError(f"at most {MAX_COLORS} colors are allowed")
+            raise ValueError(say("form.too_many_colours", most=MAX_COLORS))
         return colors
 
     @field_validator("fonts")
     @classmethod
     def _fonts(cls, value: list[str] | None) -> list[str]:
         if value is None:
-            raise ValueError("cannot be null; send an empty list to clear")
+            raise ValueError(say("form.null_list"))
         return clean_texts(value, max_items=10, max_length=100, label="font")
 
     @field_validator("tone_notes", "vision", "style_text", "page_name", "delivery_area")
@@ -162,17 +164,17 @@ class _BrandFields(BaseModel):
     @classmethod
     def _traits(cls, value: list[BrandTrait] | None) -> list[BrandTrait]:
         if value is None:
-            raise ValueError("cannot be null; send an empty list to clear")
+            raise ValueError(say("form.null_list"))
         traits = list(dict.fromkeys(value))
         if len(traits) > MAX_TRAITS:
-            raise ValueError(f"at most {MAX_TRAITS} traits are allowed")
+            raise ValueError(say("form.too_many_traits", most=MAX_TRAITS))
         return traits
 
     @field_validator("words_always", "words_never")
     @classmethod
     def _phrases(cls, value: list[str] | None) -> list[str]:
         if value is None:
-            raise ValueError("cannot be null; send an empty list to clear")
+            raise ValueError(say("form.null_list"))
         in_one_line = [" ".join(phrase.split()) for phrase in value]
         return clean_texts(in_one_line, max_items=MAX_PHRASES, max_length=MAX_PHRASE, label="phrase")
 
@@ -250,10 +252,10 @@ class _ProductFields(BaseModel):
     @classmethod
     def _name(cls, value: str | None) -> str:
         if value is None or not value.strip():
-            raise ValueError("name cannot be blank")
+            raise ValueError(say("form.name_blank"))
         value = value.strip()
         if len(value) > MAX_PRODUCT_NAME:
-            raise ValueError(f"name must be at most {MAX_PRODUCT_NAME} characters")
+            raise ValueError(say("form.name_too_long", most=MAX_PRODUCT_NAME))
         return value
 
     @field_validator("description")
@@ -265,17 +267,17 @@ class _ProductFields(BaseModel):
     @classmethod
     def _amount(cls, value: Decimal | None) -> Decimal | None:
         if value is not None and not (0 < value <= MAX_PRICE):
-            raise ValueError("must be greater than zero")
+            raise ValueError(say("form.not_above_zero"))
         return value
 
     @field_validator("currency")
     @classmethod
     def _currency(cls, value: str | None) -> str:
         if value is None:
-            raise ValueError("currency cannot be null")
+            raise ValueError(say("form.currency_null"))
         value = value.strip().upper()
         if value not in SUPPORTED_CURRENCIES:
-            raise ValueError(f"unsupported currency; use one of {', '.join(SUPPORTED_CURRENCIES)}")
+            raise ValueError(say("form.currency_unknown", choices=", ".join(SUPPORTED_CURRENCIES)))
         return value
 
     @field_validator("unit")
@@ -292,28 +294,28 @@ class _ProductFields(BaseModel):
     @classmethod
     def _specs(cls, value: dict[str, Any] | None) -> dict[str, Any]:
         if value is None:
-            raise ValueError("cannot be null; send an empty object to clear")
+            raise ValueError(say("form.null_object"))
         if len(value) > MAX_SPECS:
-            raise ValueError(f"at most {MAX_SPECS} specs are allowed")
+            raise ValueError(say("form.too_many_specs", most=MAX_SPECS))
         for key, item in value.items():
             if not key.strip() or len(key) > MAX_SPEC_NAME:
-                raise ValueError(f"spec names must be 1-{MAX_SPEC_NAME} characters")
+                raise ValueError(say("form.spec_name_length", most=MAX_SPEC_NAME))
             if isinstance(item, str) and len(item) > MAX_SPEC_VALUE:
-                raise ValueError(f"spec values must be at most {MAX_SPEC_VALUE} characters")
+                raise ValueError(say("form.spec_value_too_long", most=MAX_SPEC_VALUE))
         return value
 
     @field_validator("allowed_claims")
     @classmethod
     def _claims(cls, value: list[str] | None) -> list[str]:
         if value is None:
-            raise ValueError("cannot be null; send an empty list to clear")
+            raise ValueError(say("form.null_list"))
         return clean_texts(value, max_items=50, max_length=300, label="claim")
 
     @field_validator("key_features")
     @classmethod
     def _features(cls, value: list[str] | None) -> list[str]:
         if value is None:
-            raise ValueError("cannot be null; send an empty list to clear")
+            raise ValueError(say("form.null_list"))
         return clean_texts(value, max_items=20, max_length=200, label="feature")
 
     @model_validator(mode="after")
@@ -384,6 +386,7 @@ class ImageWarningRead(BaseModel):
 
     code: str
     message: str
+    words: MessageWords | None = None
 
 
 class ProductImageResult(BaseModel):
@@ -414,6 +417,7 @@ class ReadinessIssue(BaseModel):
     message: str
     severity: str
     blocks: str | None
+    words: MessageWords | None = None
 
 
 class Readiness(BaseModel):
@@ -431,6 +435,7 @@ class GroundingIssueRead(BaseModel):
     field: str
     message: str
     found: str
+    words: MessageWords | None = None
 
 
 class GeneratedCopyRead(BaseModel):
@@ -457,7 +462,7 @@ class GenerateCopyRequest(BaseModel):
     @classmethod
     def _language(cls, value: str) -> str:
         if value not in ("en", "bn"):
-            raise ValueError("language must be en or bn")
+            raise ValueError(say("form.language_unknown"))
         return value
 
 

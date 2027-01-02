@@ -37,7 +37,7 @@ def draw_scene(
         with drawing_turn:
             png = render_scene(scene, storage)
     except SceneError as exc:
-        raise ValidationFailedError(str(exc)) from exc
+        raise ValidationFailedError(exc.message) from exc
     width, height, _ = SIZES[scene["size"]]
     image = StorageService(storage).save_render(png, width, height)
     return Drawing(scene, image, content_hash(scene, png), background)

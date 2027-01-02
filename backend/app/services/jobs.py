@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from app.core.errors import NotFoundError
 from app.domain.jobs import MAX_ATTEMPTS, JobKind, JobStatus
+from app.domain.sentences import say
 from app.jobs.queue import JobQueue
 from app.jobs.worker import JobWorker
 from app.repositories import AdRepository, BriefRepository, ProductRepository
@@ -39,14 +40,14 @@ class JobService:
         """Queue the making of a draft ad."""
         with self._units() as uow:
             if ProductRepository(uow.session).get(scope(uow, user_id), product_id) is None:
-                raise NotFoundError("Product not found")
+                raise NotFoundError(say("missing.product"))
         return self._enqueue(user_id, JobKind.AD_GENERATE_COPY, {"product_id": product_id}, command)
 
     def create_variants(self, user_id: int, brief_id: int) -> JobAccepted:
         """Queue the making of three suggested ads for a brief."""
         with self._units() as uow:
             if BriefRepository(uow.session).get(scope(uow, user_id), brief_id) is None:
-                raise NotFoundError("Brief not found")
+                raise NotFoundError(say("missing.brief"))
         return self._enqueue(user_id, JobKind.AD_VARIANTS, {"brief_id": brief_id})
 
     def edit(self, user_id: int, ad_id: int, command: AdUpdate) -> JobAccepted:
@@ -61,19 +62,27 @@ class JobService:
         """Queue the painting of an AI background."""
         return self._change(user_id, JobKind.AD_AI_BACKGROUND, ad_id, command)
 
+    def give_opinion(self, user_id: int, ad_id: int, version_no: int) -> JobAccepted:
+        """Queue an AI's look at the finished ad."""
+        self._find_ad(user_id, ad_id)
+        return self._enqueue(user_id, JobKind.AD_OPINION, {"ad_id": ad_id, "version_no": version_no})
+
     def read(self, user_id: int, job_id: int) -> JobRead:
         """A job's state; another person's job looks exactly like a missing one."""
         with self._units() as uow:
             job = JobQueue(uow.session).get_owned(user_id, job_id)
             if job is None:
-                raise NotFoundError("Job not found")
+                raise NotFoundError(say("missing.job"))
             return JobRead.model_validate(job)
 
     def _change(self, user_id: int, kind: JobKind, ad_id: int, command: BaseModel) -> JobAccepted:
+        self._find_ad(user_id, ad_id)
+        return self._enqueue(user_id, kind, {"ad_id": ad_id}, command)
+
+    def _find_ad(self, user_id: int, ad_id: int) -> None:
         with self._units() as uow:
             if AdRepository(uow.session).get(scope(uow, user_id), ad_id) is None:
-                raise NotFoundError("Ad not found")
-        return self._enqueue(user_id, kind, {"ad_id": ad_id}, command)
+                raise NotFoundError(say("missing.ad"))
 
     def _enqueue(
         self, user_id: int, kind: JobKind, target: dict[str, Any], command: BaseModel | None = None

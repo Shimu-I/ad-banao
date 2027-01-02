@@ -18,7 +18,7 @@ from app.ai.router import AiRouter, AiTask
 from app.domain.backdrops import ColourFamily, LibraryPicture, WantedBackdrop, best_match, colour_family
 from app.domain.catalog import AdSize, OccasionId
 from app.domain.palette import contrast, derive_palette
-from app.providers.vision import shows_text
+from app.providers.vision import shows_unwanted
 from app.rendering.backdrop import draw_backdrop
 from app.rendering.backgrounds import BACKGROUNDS, LIBRARY, load_background
 from app.rendering.drawing import render_scene
@@ -183,6 +183,10 @@ def test_words_can_be_read_anywhere_on_a_drawn_background(name):
 # --- UT-BG-005: text in a painted picture ----------------------------------------------------------------------------
 
 
+CLEAR = '{"text": false, "objects": false, "people": false, "flags": false}'
+TEXT = CLEAR.replace("false", "true", 1)
+
+
 class Looker:
     name = "looker"
 
@@ -196,12 +200,12 @@ class Looker:
 
 @pytest.mark.parametrize(
     ("reply", "seen"),
-    [('{"text": true}', True), ('{"text": false}', False), ('{"text": "maybe"}', None), ("I see a wall", None)],
+    [(TEXT, True), (CLEAR, False), (CLEAR.replace("false", '"maybe"', 1), None), ("I see a wall", None)],
 )
 def test_an_ai_says_whether_a_picture_has_text_and_a_vague_answer_is_none(reply, seen):
     looker = Looker(reply)
 
-    assert shows_text(AiRouter({AiTask.VISION: [looker]}, {}), _picture()) is seen
+    assert shows_unwanted(AiRouter({AiTask.VISION: [looker]}, {}), _picture()) is seen
 
     prompt, image = looker.asked[0]
     assert "text" in prompt
@@ -209,8 +213,8 @@ def test_an_ai_says_whether_a_picture_has_text_and_a_vague_answer_is_none(reply,
 
 
 def test_nobody_to_look_or_a_broken_picture_is_no_answer():
-    assert shows_text(AiRouter({}, {}), _picture()) is None
-    assert shows_text(AiRouter({AiTask.VISION: [Looker('{"text": false}')]}, {}), b"no picture") is None
+    assert shows_unwanted(AiRouter({}, {}), _picture()) is None
+    assert shows_unwanted(AiRouter({AiTask.VISION: [Looker(CLEAR)]}, {}), b"no picture") is None
 
 
 # --- UT-BG-006: on the ad --------------------------------------------------------------------------------------------

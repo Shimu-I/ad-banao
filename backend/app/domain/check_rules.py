@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-RULESET_VERSION = 4
+RULESET_VERSION = 9
 """Raise it whenever a rule is added, removed or decides differently (test_version_numbers.py sees most such changes).
 0 marks runs from before it was recorded."""
 
@@ -44,12 +44,37 @@ RULES = (
     RuleDefinition(
         "photo_unchanged", "integrity", 1, "critical", True, "The ad shows the product's own photo, stored unchanged."
     ),
+    RuleDefinition(
+        "text_contrast", "quality", 1, "critical", True, "The words stand out from what is behind them (WCAG 2.2)."
+    ),
+    RuleDefinition("text_size", "quality", 1, "suggestion", False, "The letters are big enough for the format."),
+    RuleDefinition("calm_background", "quality", 1, "suggestion", False, "The background behind the words is calm."),
+    RuleDefinition("text_off_product", "quality", 1, "warning", False, "No words cover the product."),
+    RuleDefinition(
+        "safe_zone", "quality", 1, "warning", False, "No words where the platform covers or cuts the picture."
+    ),
+    RuleDefinition("text_share", "quality", 1, "suggestion", False, "Words fill at most a fifth of the picture."),
+    RuleDefinition(
+        "offer_maths", "price", 1, "critical", True, "A discount in the words is the one between the two prices."
+    ),
+    RuleDefinition("offer_running", "price", 1, "critical", True, "The offer the ad was made for is not over."),
+    RuleDefinition(
+        "logo_matches", "brand", 1, "warning", False, "The logo on the ad is the brand's logo, stored unchanged."
+    ),
+    RuleDefinition(
+        "words_read_back", "ocr", 2, "suggestion", False, "A reader finds the ad's words in the finished picture."
+    ),
+    RuleDefinition(
+        "product_pixels",
+        "integrity",
+        1,
+        "critical",
+        True,
+        "The product in the finished picture looks like the product's photo.",
+    ),
+    RuleDefinition(
+        "ai_opinion", "opinion", 3, "suggestion", False, "An AI that looked at the finished ad finds that it works."
+    ),
 )
-"""Every rule that is built. A new one also needs a migration that adds its row to check_rules."""
-
-_BY_MODULE = {rule.module: rule for rule in RULES}
-
-
-def rule_for(module: str) -> RuleDefinition:
-    """The rule of a module; each module has one until the rule engine (P6-01)."""
-    return _BY_MODULE[module]
+"""Every rule that is built. A new one also needs its code in app/verification/rules, and a migration that adds
+its row to check_rules."""

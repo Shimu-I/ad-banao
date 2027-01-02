@@ -5,6 +5,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, StrictBool, StringConstraints
 
 from app.domain.catalog import VARIANTS, AdSize, BackgroundSource, GoalId, Language, OccasionId, SegmentId
+from app.domain.opinion import BEST, WORST
 
 Words = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -43,9 +44,12 @@ class PhotoVerdict(BaseModel):
 
 
 class TextVerdict(BaseModel):
-    """Whether a painted picture has writing in it."""
+    """What a painted background shows that it must not. All four have to be answered, or it is no answer."""
 
     text: StrictBool
+    objects: StrictBool
+    people: StrictBool
+    flags: StrictBool
 
 
 class PlanCopyReply(BaseModel):
@@ -98,3 +102,20 @@ class PlanReply(BaseModel):
 
     strategy: StrategyReply = Field(default_factory=StrategyReply)
     variants: Annotated[list[VariantReply], Field(min_length=VARIANTS, max_length=VARIANTS)]
+
+
+class JudgementReply(BaseModel):
+    """One score of a critic and why, in both languages."""
+
+    score: int = Field(ge=WORST, le=BEST)
+    note_en: str | None = None
+    note_bn: str | None = None
+
+
+class CriticReply(BaseModel):
+    """What a critic thinks of an ad. app.ai.critic checks that everything that was asked is there."""
+
+    tone_fit: JudgementReply | None = None
+    focal_point: JudgementReply | None = None
+    clutter: JudgementReply | None = None
+    audience_fit: JudgementReply | None = None

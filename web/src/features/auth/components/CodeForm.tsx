@@ -44,7 +44,7 @@ export function CodeForm({ confirm, resend, onConfirmed, onGone, submitLabel, wa
   }, [setFocus]);
 
   const failed = (error: Error) => {
-    if (error instanceof ApiError && error.status === 404) onGone?.(error.message);
+    if (error instanceof ApiError && error.status === 404) onGone?.(errorText(error));
     const seconds = error instanceof ApiError && error.status === 429 ? SERVER_WAIT.exec(error.message)?.[1] : null;
     if (seconds) startWait(Number(seconds));
   };

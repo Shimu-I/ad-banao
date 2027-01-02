@@ -14,9 +14,9 @@ One block per finished task. Remove a line when it is done; name the task that w
 From 2026-12-30 work is pushed once per phase, and the agent does not wait for CI while P5-P7 are built (the user's decision). Failed or stuck checks are listed here.
 - `osv-scanner` on 3ed2ea4 (P5-08) stays "queued": GitHub answered "Unknown Error" for the uploaded report. The scan itself passed
   in the `security` job, and the 18 other checks finished without a failure. It needs a run on a later commit, not a code change.
-- blocklist.yml and backup.yml are not valid YAML: line 31 has `:all:` in a `run:` command without quotes. GitHub shows a failed run of
-  0 seconds for each on every push, and neither the blocklist refresh nor the backup can start. Fix before go-live (P8-11).
-- `verify` takes 20 to 22 minutes per database on GitHub: see whether it can be split.
+- `verify` takes 26 to 36 minutes per database on GitHub (P6): see whether it can be split. test_evaluate.py alone takes 4 of them.
+- Tests that skip on a computer without Tesseract's Bangla data, S3 or PostgreSQL run only in CI, so a fault in them shows late (P6: three cases of
+  UT-RND-005). With `TESSDATA_PREFIX` naming a folder with `ben` and `eng` of tessdata_fast 4.1.0 (what CI has; the "best" data reads more) they run here too.
 
 ## General (not tied to one task)
 - Render settings (GROQ_MODEL, GEMINI_MODEL, keys): P8-04. The keys in `.env` were seen in chat on 2026-12-16; rotate them
@@ -78,7 +78,6 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
 - A person has to review playbook v1 (P8-15, point 4): the segments, the layouts and the Bangla. The agent wrote what the plan does not give: font pairs, all
   colour values, places and sizes of the layouts, limits for reading levels, and most Bangla labels.
 - The plan's Bangla button for "restock" had a typing mistake; the playbook says "এসেছে".
-- `banned_claims` has Bangla claims ("সেরা"), but `check_generated_text` finds only English ones. Owner: P6-03.
 
 ## P5-06 Brand profile (done 2026-12-30)
 - Vision, traits, style, font pair, and words to use or avoid are only stored. Suggested ads follow them (P5-10, P5-15), the texts of today's create page do not.
@@ -103,7 +102,6 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
   95 of 100 ads took less than 11.8 s. The AI read 182 facts correctly, missed 2 and got 19 wrong (11 of them offer words). By hand: `make evaluate ARGS=--real`.
 - On the 50 briefs the plain rules read 128 facts correctly, miss 55 and get 8 wrong. Wrong ones: "cover" of a phone, laptop or video is taken for the banner
   format, "for the family at home" for family buyers, "new mums" for a new product. No task owns better rules; a person sees every value before it is saved.
-- P6-10 adds the rules, the fixes and the rating sheet.
 - Today's copy step does not use the goal, the buyers or the offer words of a brief. Suggested ads do (P5-15); the create page still works without a brief.
 
 ## P5-10 Planner (done 2026-12-31)
@@ -111,8 +109,7 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
   answer from any service (the rules planned them). That is 46 of 47 answered briefs, 97.9%; counted over all 50 it is 92%. 95 of 100 ads took less than 15.1 s, the
   longest 22.8 s. The first run reached 89.4%: the prompt showed only part of the banned claims, and the repair did not name the phrase. The checks did not change.
 - Read by the agent, not caught by any check: numbers written as words ("ত্রিশ পিসেরও বেশি" for a set of 32), brand names spelled in another way when they change
-  script ("Khanti Ghaani", "Olka"), and soft claims without a fact ("fresh", "keeps your sleep peaceful"). Owner: P6-03. People rate the texts in P8-15.
-- The word "treat" for sweets counts as a health claim (RISKY_PHRASES); it cost brief-15 a repair of the copy step. Owner: P6-03.
+  script ("Khanti Ghaani", "Olka"), and soft claims without a fact ("fresh", "keeps your sleep peaceful"). P6-03 left them out (ADR 0058: too many false alarms); P6-12 (AI opinion) can advise. People rate the texts in P8-15.
 - Edited existing tests, allowed by the user (2026-12-31): test_tenancy.py lists the new table and repository, test_evaluate.py the new step. No expected result
   changed for what was there. Both go into the text of PR #203 with the push of P5.
 
@@ -152,14 +149,15 @@ From 2026-12-30 work is pushed once per phase, and the agent does not wait for C
   they nested about 15,000 deep in the fuzz run, and with four more routes PostgreSQL had no room for their locks. No expected result of a case changed. They go into the text of PR #203 with the push of P5.
 
 ## P5-14 Library fill (done 2026-12-31)
-- Never run with the real painter: this computer has no Cloudflare key. The limits for tone and strong colours (app/rendering/picture_facts.py) are tried on drawn pictures only. Read `painted` and
+- Two paintings were made for real on 2027-01-02 (see P6-11): one within the limits, one too bright for its dark theme. No whole night was run. The limits for tone and strong colours (app/rendering/picture_facts.py) were set with drawn pictures. Read `painted` and
   `kept` in the log of the first nights; if few are kept, the limits or the prompts need a change. Owner: P8-15, point 1.
 - When a person's job waits, the job ends for that night and goes on the next evening.
 - No page shows the library or takes a picture out; docs/07-operations.md has the SQL line.
 - A new look or occasion in the playbook needs a motif in app/ai/planner/library.py; a test says so.
 
 ## P5-13 Backgrounds (done 2026-12-31)
-- Painting for real was not tried: this computer has no Cloudflare key. The look for writing was, with Gemini on four pictures (two with small English and Bangla words): all right, 2 to 7 s
+- Painting for real works since 2027-01-02 (see P6-11 for what the paintings look like). Cloudflare's look at a picture answers 403 until the owner accepts Meta's licence; Gemini looks
+  until then. The look for writing was tried, with Gemini on four pictures (two with small English and Bangla words): all right, 2 to 7 s
   each. Owner: P8-15, point 1.
 - With plans made by rules, 8 of 150 backgrounds came from the library; it has three pictures, all light and for no occasion. P5-14 fills it.
 - The create page's painter (moods) does not look for writing. Refusing there would need a decision for the case that no AI can look.
@@ -641,7 +639,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The view `v_ad_state`, CHECK rules and indexes are not in it.
 
 ## P3-13 Genuine email policy
-- The workflow blocklist.yml has never run on GitHub: its YAML must be fixed first ("CI to settle"); then it starts once it is on the default branch, and the owner must first allow Actions to create
+- The workflow blocklist.yml has never run on GitHub: it starts once it is on the default branch, and the owner must first allow Actions to create
   pull requests (docs/07-operations.md).
 - The rules apply at sign-up only. There is no email change and no OAuth sign-up (cut by the owner); either one must call `EmailPolicy` when it is built.
 
@@ -660,7 +658,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 
 ## P7-04 Backups
 - The drill used the S3 test server moto, not MinIO (ADR 0035), and test data. Production is P8-05; the first nightly backup restored is P8-11.
-- backup.yml has never run on GitHub: its YAML must be fixed first ("CI to settle"); then it starts once it is on the default branch and BACKUP_ENABLED is true.
+- backup.yml has never run on GitHub: it starts once it is on the default branch and BACKUP_ENABLED is true.
 - Pictures in the bucket have no second copy. Decide in P8-04 whether they need one.
 - A dump with the photos in it can pass the 50 MB limit of a free Supabase bucket: P8-05 and P8-06 use BACKUP_DIR.
 
@@ -760,10 +758,101 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
   `AI models: ... offers ...` in P8-07. Cloudflare's documents do not name the field with the model's id; the code reads `name`.
 - A picture that changes by less than the golden limit, or in a part no golden shows, does not ask for a higher `RENDERER_VERSION`.
 
+## P6-01 Rule engine (done 2027-01-01)
+- Edited existing tests, set-up only: test_ad_state.py names the rule `price_matches` directly, because `rule_for` is gone; `check` in features/ads/testing/records.ts has the three new fields.
+- Edited existing tests, allowed by the user (2027-01-01): two in test_migrations_verification.py add the columns of 0062 by hand before today's models read the old schema. Their ads have no saved
+  design, so 0053 stops them on the way to head. No expected result changed.
+
+## P6-02 Readability rules (done 2027-01-01)
+- Our own ads that get advice: the old story arrangement (button at 90% of the height, which the platform covers) and long Bangla words in `text_led` (20 to 27% words). Contrast of price and
+  button in the colours "sunrise" is 3.54: enough for bold words, not for thin ones.
+- The browser test helper `checks()` in tests/e2e/pages/ad.py keeps one result per part of the ad.
+- Edited existing tests, allowed by the user (2027-01-01): test_designed_ad_rules.py expects `RULESET_VERSION` 5; tests/e2e/test_ad_page.py expects the part `quality` too; API-VER-001 (catalogue and
+  test_ads_api.py) the same; PM-AD-004 (catalogue and collection) 10 checks instead of 4; test_migrations_verification.py the 4 rules of the older revision it stops at.
+
+## P6-03 Fact rules (done 2027-01-01)
+- Edited existing tests, allowed by the user (2027-01-01): test_designed_ad_rules.py expects `RULESET_VERSION` 6, and may be raised again with each later P6 task that changes the rules;
+  test_api_ad_versions.py names the 10 rules that apply to its ad, because rules with nothing to check give no result.
+- The editor's own list of risky phrases (UNSUP in features/editor/model.ts) is shorter than the server's; the server's check finds the rest after saving.
+- "Save ৳300" is not worked out from the prices: the claims rule reports 300 as a number nobody entered, also when it is right.
+- Bytes of the product photo are compared with their fingerprint in P6-08; for the logo it is done here.
+
+## P6-04 Auto-fix (done 2027-01-01)
+- Edited existing tests, allowed by the user (2027-01-01): the list of limited routes in test_api_rate_limits.py has `/ads/{ad_id}/fix`; the helper in test_migrations_verification.py adds
+  the column `fixed_by` of 0065 as well.
+- The rate of repaired problems on the 50 briefs is under P6-10.
+- The repair answers inside the request, also when an AI writes. With two slow AI services it can take long; `Prefer: respond-async` as for the other AI routes is not built (P6-07 shows a busy button); look at it when P8-04 measures real AI services.
+- Added on 2027-01-02 ("Fix everything", the user): Fix takes the product's new photo, and draws a missing or wrong picture again (ADR 0059). Existing tests changed for it, name them in the PR: the rules without Fix in
+  test_repair.py (`photo_unchanged` and `product_pixels` left the list), and "a problem nobody can repair" in test_api_repair.py, which now uses an offer that is over instead of a new photo.
+- A damaged or missing photo shows a Fix button that answers "could not be fixed", like a damaged logo: `fixable` is known per rule, not per problem.
+- A picture of an older renderer that differs (`picture_old`) has no Fix; saving the ad again helps.
+- New places keep off other words but not the order of the pieces: in the old story arrangement the button goes above the price.
+
+## P6-05 Reading the words back (done 2027-01-01)
+- The address is `/ads/{id}/versions/{version_no}/findings`, not `/ad-versions/{id}/findings` as in the plan (ADR 0060).
+- `RULESET_VERSION` 7; test_designed_ad_rules.py expects it, as the user allowed for P6 on 2027-01-01.
+- Edited existing test, allowed by the user (2027-01-01): the list of bodies in test_tenancy.py has `add_ad_findings`.
+- The button is only on the ad's page; P6-07 left it there, because the editor has unsaved edits.
+- Words printed over other words are often still read (5 of 16 noticed). P6-12 (AI opinion) can look for them.
+- Tried in Chrome on the development computer only, also in phone size. A real phone with 2 GB, Safari and Firefox: P8-13.
+
+## P6-07 Scorecard (done 2027-01-01)
+- The address of the plan, `/ad-versions/{id}/fixes/{rule}`, became `/ads/{id}/fix` with a list of rules in P6-04 (ADR 0061).
+- No existing test was changed. New: a test of the editor's colours in adFlow.test.tsx, two in test_api_repair.py.
+
+## P6-08 Product integrity (done 2027-01-01)
+- The plan's "pixel hash" became a comparison of small squares (ADR 0062): a hash changes with every scaling.
+- Words that hide more than nine tenths of the product now stop the approval ("cannot verify"); `text_off_product` alone was advice. It happens only when the seller moves or zooms the product under the words.
+- P7-02 (WebP pictures) has to keep this check passing: measure the largest difference again, the limit is 24 and PNG reaches 18.
+- Existing tests changed with the user's yes (name them in the PR): test_repair.py (rules without Fix), test_api_ad_versions.py (checks of a clean ad), PM-AD-004 (collection and catalogue) 11 checks instead of 10.
+- E2E-AD-005 and E2E-AD-009 each failed once in a full run ("Skip" of the guide was pressed and nothing happened). Cause: while a page change is animated, Chrome gives every tap to the root element, also on the first page.
+  Fixed in web/src/app/taps.ts; tests/e2e/test_page_change.py holds the animation still and fails without it. A CSS rule (`pointer-events: none` on `::view-transition`) does not help.
+- The project drive was slow on 2027-01-01 (93 ms for each write to disk), so a local test stack could take over 60 seconds to start.
+
+## P6-09 The server's words in Bangla (done 2027-01-02)
+- Existing test changed with the user's yes (name it in the PR): test_api_error_envelope.py (SEC-ERR-001) and the sentence in docs/testing/api.md also allow `words` in an error.
+- A person who reads Bangla daily should look over `web/src/shared/i18n/locales/server.bn.ts` once (about 330 short texts, written by the agent): put it to P8-15.
+- Still English on purpose: what an admin writes, the activity log, emails, notes in `GeneratedCopyRead.warnings` (no page shows them), and check results and notifications from before.
+- A sentence about wrong contact details in a check is a little more general on the page than in the API: one code stands for a link, an email address and a phone number.
+- The first JavaScript file is now 224 KB compressed; the budget of P7-10 is 250 KB. Loading each language on its own would save most of it.
+- New rules for sentences: `say(...)` with a code; `make messages`; a text in both `server.*.ts` files. mypy, test_sentences.py and serverWords.test.ts catch each step that is left out.
+
+## P6-12 Vision critic (done 2027-01-02)
+- One real look on 2027-01-02, at a picture of P6-10 with another product's brief: Cloudflare did not answer, Gemini did in 3.2 s in all. Usable scores and natural Bangla notes; it noticed that the product is an unclear brown block. One
+  picture is no proof: P8-15, point 1.
+- The button shows only where a service of `AI_VISION_CHAIN` has a key. The browser tests run without an AI, so only the unit, API and web tests cover it.
+- Nobody checks the notes for truth; the page calls them an AI's opinion. The editor shows an opinion that is there, but has no button, like the reading of the words (P6-05).
+- The notes that the evaluation of P6-10 could use (scores beside those of people) are not built; it would cost 150 free calls.
+- Edited existing tests, as the user allowed for P5 to P8 (2026-12-30) and for the rules of P6 (2027-01-01): the new address in test_api_rate_limits.py (API-RATE-001), `RULESET_VERSION` 9 in test_designed_ad_rules.py, and the new field in
+  features/ads/testing/records.ts. With the user's yes (2027-01-02): test_repair.py (rules without Fix) names `ai_opinion`. Name them in the PR.
+- Found and repaired: since P6-09 the image could not be built, because `npm run build` type-checks a test that reads tests/contract/messages.json, and the Dockerfile did not copy that file. The web stage was built in
+  a clean folder (2027-01-02); CI builds the whole image after the push.
+- Found, not changed: Docker on this computer has no buildx. The old builder does not read backend/Dockerfile.dockerignore and copies the Windows `web/node_modules` into the image, so an image build in the working folder
+  fails with TypeScript errors. Installing buildx (`docker-buildx` on Arch) solves it; until then verify-e2e uses throw-away local APIs.
+
+## P6-11 Clean shapes (done 2027-01-02)
+- Built without a Cloudflare key. On 2027-01-02 the user added one (P6-06) and two library paintings were made for real (3 to 4 s each): a plastered wall with light, and a white wall with the shadow
+  of a window. No objects, people, flags or writing; Gemini said the same. The green wall of Eid has long cracks, which is no object but not pretty.
+- Found, not changed: the library asks for "Soft daylight" and "Deep and dark all over" in one prompt for a dark theme. The Eid painting came out bright, so the library would not keep it
+  (`is_as_asked`). One picture is no proof; if the first nights keep few dark ones, give dark themes settings without daylight. Owner: P8-15, point 1.
+- Existing tests changed with the user's yes (2027-01-02; name them in the PR): an AI that leaves one of the four questions about a painting out has given no answer (test_backdrops.py,
+  test_backgrounds.py; test_library_fill.py takes its answers from there), and the prompt of the create page no longer names the product (test_ai_background.py, and one line of test_ads_api.py). `shows_text` is now `shows_unwanted`.
+- Paintings of the create page are still not looked at (see P5-13).
+- The four ready pictures of the app stay: the team supplied them and their flowers and leaves are tidy.
+- The seller cannot switch the shapes of an ad off or move them.
+- In the wide sizes there is little room, so shapes are small there, and a full arrangement gets hardly any.
+
+## P6-10 Evaluation, second part (done 2027-01-02)
+- The exit gate of P6 (80% of the blocking problems repaired) is met: 91.6% over all kinds of errors. It was 75% until the user asked to fix it (2027-01-02); see "P6-04 Auto-fix". An offer that is over still has no repair.
+- All products of the set have the same drawn photo, a brown box. Before people rate (P8-15) the pictures need real product photos, or the raters must be told; the user has to supply photos with a clear licence.
+- The ads come from the plans of 2026-12-31, so no AI quota was used. Made again after P6-11 (2027-01-02, reports/evaluation/checked/rating); to repeat: `make evaluate ARGS="--plans reports/evaluation/plan/results.json --jobs 4 --raters 8"`.
+  That file is not in git; without it, `ARGS="--real --ask plan --raters 8"` makes new plans.
+- The questions on the sheet are bilingual and written by the agent; a person who reads Bangla daily should look at them (P8-15).
+- No existing test was changed; 11 test functions were added to test_evaluate.py. The full run in the gate takes about a minute longer.
+
 ## P5-18 Small photos
 - Photos under 320 px that are stored already stay as they are, and ads can still be made with them; only a new upload is refused.
 - Restoring an account does not look at the size of its photos, so an old small photo comes back.
-- Other refusals of a picture (damaged file, wrong kind) and those of logos are still in the server's English on the Bangla pages.
 - An existing test was changed as approved with the case: test_small_product_image_is_accepted_with_a_warning sends 400 px instead of 300 px.
 
 ## P5-19 No inline styles in the page policy
@@ -774,6 +863,6 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The page object of the editor waits until a piece stands still before it drags it: the page was still scrolling after typing, and about half of such drags missed the piece.
 - Found, not changed: on a phone the first tap on a piece of the ad scrolls the page down to its tools (more than 1,000 px), so a quick second tap, which should start typing, misses it.
   Once the piece is selected, two taps work. The user decides whether the page should stay where it is.
-- Found, not changed: test_library_fill.py::test_a_painting_for_a_plan_is_counted_for_the_site (P5-14) expects that the whole test database has no audit event. It failed once in `make verify-fast`,
+- Found, not changed: test_library_fill.py::test_a_painting_for_a_plan_is_counted_for_the_site (P5-14) expects that the whole test database has no audit event. It failed in `make verify-fast` (also on 2027-01-02, P6-12, the only failure of that run),
   where 146 events of other tests were there, and passed on the rerun; `make verify` and the PostgreSQL run pass. It should compare the count before and after. Changing an existing test needs the user's yes.
 - Chrome closed by itself once during E2E-AD-009 (`invalid session id`); the rerun, eight repeats and the next full run passed. Cause not found.

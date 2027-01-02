@@ -6,7 +6,8 @@ import { pictureName, saveFile } from "@/shared/lib/saveFile";
 import { useErrorText } from "@/shared/lib/useErrorText";
 import { Button, useToast } from "@/shared/ui";
 
-import { type Ad, fetchApproved, useApprove, type useCheck } from "../api";
+import { type Ad, fetchApproved, useApprove, type useCheck, useIsFixing } from "../api";
+import { levelOf } from "../levels";
 import { saveAndCopy, share, type ShareOutcome } from "../share";
 
 /** Props of {@link ExportButtons}. */
@@ -24,7 +25,8 @@ function hintOf({ approved }: Ad, { isFetching, data: found }: ReturnType<typeof
   if (isFetching) return "ads.checking";
   if (approved) return "ads.hint.approved";
   if (!found?.current) return "ads.hint.unchecked";
-  if (found.result === "verified") return "ads.hint.verified";
+  if (found.result === "verified")
+    return found.checks.some((one) => levelOf(one) === "advice") ? "ads.hint.advice" : "ads.hint.verified";
   return found.result === "issue_found" ? "ads.hint.issue_found" : "ads.hint.cannot_verify";
 }
 
@@ -45,8 +47,9 @@ export function ExportButtons({ ad, check, text, heading }: ExportButtonsProps) 
   /** A picture the browser would not share without another click, and the version it belongs to. */
   const waiting = useRef<{ version: string; picture: File } | null>(null);
 
-  const hint = hintOf(ad, check);
-  const ready = ad.approved && !check.isFetching;
+  const fixing = useIsFixing(ad.id);
+  const hint = fixing ? "ads.fixing" : hintOf(ad, check);
+  const ready = ad.approved && !check.isFetching && !fixing;
 
   const onApprove = () => {
     approve.mutate(undefined, {
@@ -101,7 +104,7 @@ export function ExportButtons({ ad, check, text, heading }: ExportButtonsProps) 
       <div className="flex flex-wrap gap-2">
         <Button
           variant={ready ? "secondary" : "primary"}
-          disabled={hint !== "ads.hint.verified"}
+          disabled={hint !== "ads.hint.verified" && hint !== "ads.hint.advice"}
           loading={approve.isPending}
           onClick={onApprove}
           aria-describedby="export-hint"

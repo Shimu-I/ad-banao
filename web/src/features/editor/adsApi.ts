@@ -6,6 +6,7 @@ draws the picture and saves the draft. */
 import i18n from "@/shared/i18n";
 import { apiFetch } from "@/shared/api/client";
 import { readServerError, type ServerError } from "@/shared/api/apiError";
+import { serverText } from "@/shared/i18n/serverWords";
 import { allPages, type Page } from "@/shared/api/pages";
 import type { components } from "@/shared/api/schema";
 
@@ -77,11 +78,16 @@ export type AdText = { headline?: string; tagline?: string; cta?: string; descri
 export type CheckResult = "verified" | "issue_found" | "cannot_verify";
 export type Check = {
   module: string;
+  rule?: string;
+  blocking?: boolean; // a problem stops the approval; else it is advice
+  fixable?: boolean; // the ad's page can repair it
   result: CheckResult;
   severity: string | null;
   message: string;
   suggestion: string | null;
   evidence: Record<string, unknown> | null;
+  code?: string | null; // names the message, and what it mentions
+  values?: Record<string, unknown> | null;
 };
 /** The server's latest check of an ad. `current` is false once the ad changed after the check. */
 export type Verification = {
@@ -98,7 +104,7 @@ type Job = {
   id: number;
   status: "queued" | "running" | "succeeded" | "failed";
   result: { ad_id: number; content_hash: string | null } | null;
-  error: { status: number; code: string; message: string; details: Record<string, unknown> | null } | null;
+  error: (Pick<ServerError, "message" | "details"> & { status: number; code: string; words?: unknown }) | null;
 };
 const POLL_MS = 1000;
 const MAX_POLLS = 300; // about five minutes
@@ -122,10 +128,12 @@ export class ApiError extends Error {
   }
 }
 
+type Said = Pick<ServerError, "message" | "details"> & { words?: unknown };
+
 /** The `detail` of an ApiError: the field problems of a refused form, the message with its extra fields, or the message. */
-export function detailOf({ message, details }: Pick<ServerError, "message" | "details">): unknown {
+export function detailOf({ message, details, words }: Said): unknown {
   if (Array.isArray(details)) return details;
-  return details ? { message, ...details } : message;
+  return details || words ? { message, ...details, ...(words ? { words } : {}) } : message;
 }
 
 /** Same rule as the dashboard: the page's own host, or port 8000 when the page runs on the Vite dev port. */
@@ -148,16 +156,18 @@ export function errorText(error: unknown): string {
   const d = error.detail;
   if (typeof d === "string" && d) return d;
   if (Array.isArray(d)) {
-    const first = d[0] as { msg?: string; loc?: unknown[] } | undefined;
+    const first = d[0] as { msg?: string; loc?: unknown[]; words?: unknown } | undefined;
     if (first?.msg) {
       const field = first.loc?.length ? String(first.loc[first.loc.length - 1]) : "";
-      return field && field !== "body" ? `${field}: ${first.msg}` : first.msg;
+      const text = serverText(first.msg, first.words);
+      return field && field !== "body" ? `${serverText(field, { code: `part.${field}`, values: {} })}: ${text}` : text;
     }
   }
   if (d && typeof d === "object") {
-    const o = d as { message?: string; issues?: { message?: string }[] };
-    const issues = (o.issues ?? []).map((i) => i.message).filter(Boolean);
-    if (o.message) return issues.length ? `${o.message} ${issues.join(" ")}` : o.message;
+    const o = d as { message?: string; words?: unknown; issues?: { message?: string; words?: unknown }[] };
+    const issues = (o.issues ?? []).map((i) => serverText(i.message ?? "", i.words)).filter(Boolean);
+    const message = o.message && serverText(o.message, o.words);
+    if (message) return issues.length ? `${message} ${issues.join(" ")}` : message;
   }
   if (error.status === 401) return t("editor.error.signedOut");
   return t("editor.error.server", { status: error.status });

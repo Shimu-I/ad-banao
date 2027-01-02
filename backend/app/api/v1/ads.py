@@ -10,7 +10,7 @@ from fastapi import APIRouter, Query, Response
 from fastapi.responses import JSONResponse
 
 from app.api.v1.common import UPLOADED_IMAGE, PathId, binary_route, picture_response
-from app.api.v1.deps import Ads, Background, SignedIn, Verified
+from app.api.v1.deps import Ads, Background, Opinions, SignedIn, Verified
 from app.api.v1.job_answers import JOB_ANSWER, accepted
 from app.api.v1.limits import by_user, limit
 from app.db.models import User
@@ -18,12 +18,16 @@ from app.domain.rate_limits import AI
 from app.schemas.ads import (
     AdAiBackground,
     AdCreate,
+    AdFix,
+    AdFixRead,
     AdListQuery,
     AdPage,
     AdRead,
     AdRewrite,
     AdUpdate,
     AdVersionPage,
+    AdWordsRead,
+    PictureReading,
     VerificationRead,
 )
 from app.schemas.pagination import CursorQuery
@@ -143,10 +147,58 @@ def verify_ad_route(ad_id: PathId, ads: Ads, user: User = SignedIn) -> Verificat
     return ads.verify(user.id, ad_id)
 
 
+@router.post("/ads/{ad_id}/fix", operation_id="fix_ad", response_model=AdFixRead, dependencies=[limit(AI, by_user)])
+def fix_ad(ad_id: PathId, ads: Ads, payload: AdFix | None = None, user: User = Verified) -> AdFixRead:
+    """Repair what the checks find, in at most two rounds: prices, discount, brand, unsupported claims, colours, places.
+
+    A repaired ad is a new version, checked and not approved. Words that have to change are written by an AI when one
+    is set up, else from the product's details; the price always comes from the product.
+    """
+    return ads.fix(user.id, ad_id, payload or AdFix())
+
+
 @router.get("/ads/{ad_id}/verification", operation_id="get_ad_verification", response_model=VerificationRead)
 def get_verification(ad_id: PathId, ads: Ads, user: User = SignedIn) -> VerificationRead:
     """The latest check of this ad. "current" is False once the ad has been edited since."""
     return ads.latest_verification(user.id, ad_id)
+
+
+@router.get("/ads/{ad_id}/words", operation_id="get_ad_words", response_model=AdWordsRead)
+def get_ad_words(ad_id: PathId, ads: Ads, user: User = SignedIn) -> AdWordsRead:
+    """Where the ad's picture has words, for a browser that reads them back (POST .../findings)."""
+    return ads.words(user.id, ad_id)
+
+
+@router.post(
+    "/ads/{ad_id}/versions/{version_no}/findings", operation_id="add_ad_findings", response_model=VerificationRead
+)
+def add_ad_findings(
+    ad_id: PathId, version_no: PathId, payload: PictureReading, ads: Ads, user: User = SignedIn
+) -> VerificationRead:
+    """Add to the latest check what a browser read in the picture. The server compares it with the ad's words.
+
+    It is advice only: it changes neither the result of the check nor an approval.
+    """
+    return ads.read_back(user.id, ad_id, version_no, payload)
+
+
+@router.post(
+    "/ads/{ad_id}/versions/{version_no}/opinion",
+    operation_id="ask_ad_opinion",
+    response_model=VerificationRead,
+    responses=JOB_ANSWER,
+    dependencies=[limit(AI, by_user)],
+)
+def ask_ad_opinion(
+    ad_id: PathId, version_no: PathId, opinions: Opinions, background: Background, user: User = Verified
+) -> VerificationRead | JSONResponse:
+    """Have an AI look at the finished picture and add its opinion to the latest check: tone, focus, tidiness, buyers.
+
+    It is advice only. 503 when no AI can answer now; nothing changes then. A version is asked about once.
+    """
+    if background is not None:
+        return accepted(background.give_opinion(user.id, ad_id, version_no))
+    return opinions.give(user.id, ad_id, version_no)
 
 
 @router.post("/ads/{ad_id}/approve", operation_id="approve_ad", response_model=AdRead)
@@ -183,9 +235,15 @@ def list_ad_versions(
     operation_id="get_ad_version_image",
     **binary_route("image/png", description="The picture of this version.", linked=True),
 )
-def get_ad_version_image(ad_id: PathId, version_no: PathId, ads: Ads, user: User = SignedIn) -> Response:
+def get_ad_version_image(
+    ad_id: PathId,
+    version_no: PathId,
+    ads: Ads,
+    direct: Annotated[bool, Query(description="Always send the bytes, never a link to the bucket.")] = False,
+    user: User = SignedIn,
+) -> Response:
     """Return the picture of one version of the ad."""
-    picture = ads.version_image(user.id, ad_id, version_no)
+    picture = ads.version_image(user.id, ad_id, version_no, direct=direct)
     return picture_response(picture, "private, max-age=3600")
 
 

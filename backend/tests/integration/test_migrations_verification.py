@@ -96,6 +96,14 @@ def _five_ads(conn):
     _report(conn, 1, *good, version=False)  # of content that is gone
 
 
+def _add_later_columns(engine):
+    """The models also read columns of 0062 and 0065, which these ads cannot reach: they have no saved design (0053)."""
+    with engine.begin() as conn:
+        conn.execute(text("alter table verification_findings add column message_code varchar(50)"))
+        conn.execute(text("alter table verification_findings add column message_values json"))
+        conn.execute(text("alter table verification_findings add column fixed_by varchar(20)"))
+
+
 @pytest.mark.tc("IT-DB-003", "IT-DB-007", "LINT-DB-012")
 def test_old_reports_become_runs_and_go_back(db_url):  # noqa: F811
     config, engine = _config(db_url), make_engine(db_url)
@@ -110,11 +118,12 @@ def test_old_reports_become_runs_and_go_back(db_url):  # noqa: F811
         assert _old_rows(engine) == before, revision
         command.upgrade(config, revision)
     command.upgrade(config, LAST_WITH_OLD_COLUMNS)
+    _add_later_columns(engine)
 
     with make_sessionmaker(engine)() as session:
         ads = session.scalars(select(Ad).order_by(Ad.id)).all()
         assert [ad.status.value for ad in ads] == list(STATUSES)
-        assert session.scalar(select(func.count()).select_from(CheckRule)) == len(RULES)
+        assert session.scalar(select(func.count()).select_from(CheckRule)) == 4  # the rules of that revision
         runs = session.scalars(select(VerificationRun).order_by(VerificationRun.id)).all()
         assert [(run.ad_version_id, run.outcome.value, len(run.findings)) for run in runs] == [
             (2, "verified", 4), (2, "issue_found", 4), (3, "verified", 4), (4, "verified", 4),
@@ -141,6 +150,7 @@ def test_the_downgrade_gives_the_old_code_the_new_runs_and_statuses(db_url):  # 
         _five_ads(conn)
     command.upgrade(config, LAST_WITH_OLD_COLUMNS)
     before = _old_rows(engine)
+    _add_later_columns(engine)
     with make_sessionmaker(engine)() as session:
         for version_id, outcome in ((1, "verified"), (3, "issue_found"), (4, "issue_found")):
             finding = VerificationFinding(rule_code=RULES[0].code, result=outcome, message="new")

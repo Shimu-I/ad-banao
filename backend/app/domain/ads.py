@@ -13,12 +13,13 @@ from typing import Any
 from app.domain.catalog import AdSize, CopySource, PostPlatform
 from app.domain.money import format_price
 from app.domain.records import BlobStore, BrandRecord, ProductRecord
+from app.domain.sentences import SaidError, say
 
 SCENE_VERSION = 1
 TEXT_FIELDS = ("headline", "tagline", "cta", "description")
 
 
-class SceneError(Exception):
+class SceneError(SaidError):
     """The scene cannot be drawn (for example, the photo is gone). The message is safe to show."""
 
 
@@ -45,7 +46,7 @@ def build_scene(
         SceneError: The product has no price (the readiness check blocks this before an ad is made).
     """
     if product.price is None:
-        raise SceneError("The product has no price. Add the price first.")
+        raise SceneError(say("ad.no_price"))
     scene = {
         "version": SCENE_VERSION,
         "product_id": product.id,
@@ -159,8 +160,8 @@ def content_hash(scene: dict[str, Any], png: bytes) -> str:
 
 
 def store_png(storage: BlobStore, png: bytes) -> str:
-    """Keep the picture under a key made from its own hash, and return the key."""
+    """Keep the picture under a key made from its own hash, and return the key. A damaged file there is replaced."""
     key = f"ads/{hashlib.sha256(png).hexdigest()}.png"
-    if not storage.exists(key):
+    if storage.get(key) != png:
         storage.put(key, png, "image/png")
     return key

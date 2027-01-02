@@ -34,14 +34,12 @@ def answer(monkeypatch):
 
 
 @pytest.mark.tc("API-QUOTA-001")
-def test_the_prompt_asks_for_no_text_and_only_hints_at_the_product():
-    prompt = ai_background.build_prompt("luxury", "Oil <b>50%</b> " + "x" * 80)
+def test_the_prompt_asks_for_no_text_and_says_nothing_about_the_product():
+    prompt = ai_background.build_prompt("luxury")
 
     assert prompt.startswith(ai_background.MOODS["luxury"][1])
     assert "no text, no letters, no logos, no people, no products" in prompt
-    assert "<" not in prompt
-    assert "x" * 50 not in prompt
-    assert "Mood suited" not in ai_background.build_prompt("luxury", "!!!")
+    assert "suited" not in prompt
     with pytest.raises(AiBackgroundError, match="listed moods"):
         ai_background.build_prompt("nope")
 

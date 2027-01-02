@@ -34,6 +34,7 @@ from app.domain.email_policy import canonical_email
 from app.domain.events import DomainEvent
 from app.domain.roles import bootstrap_secret_word, is_bootstrap_admin
 from app.domain.security import DUMMY_HASH, hash_password, hash_token, new_session_token, verify_password
+from app.domain.sentences import say
 from app.domain.sessions import LIFETIME, Browser, has_ended, should_mark_seen
 from app.providers.mail import MailError, send_mail
 from app.repositories import SessionRepository, UserRepository, WorkspaceRepository
@@ -52,24 +53,24 @@ from app.services import one_time_links, pending_signups
 from app.services.accounts import read_account
 from app.services.uow import UnitOfWork
 
-EMAIL_TAKEN = "An account with this email already exists."
-SIGNUP_GONE = "This sign-up has expired. Fill in the form again."
-SUSPENDED = "This account has been suspended. Contact support."
-RESET_LINK_INVALID = "This reset link has expired or was already used. Ask for a new one."
-NOT_SENT = "We could not send the email. Try again in a minute."
+EMAIL_TAKEN = say("auth.email_taken")
+SIGNUP_GONE = say("auth.signup_expired")
+SUSPENDED = say("auth.suspended")
+RESET_LINK_INVALID = say("auth.reset_link_invalid")
+NOT_SENT = say("auth.email_not_sent")
 
 _EMAIL_REFUSALS = {
     email_policy.DISPOSABLE_DOMAIN: (
         "disposable_email",
-        "Use a permanent email address; temporary inboxes cannot sign up.",
+        say("auth.disposable_email"),
     ),
     email_policy.UNDELIVERABLE_DOMAIN: (
         "undeliverable_domain",
-        "This email domain cannot receive mail. Check the address.",
+        say("auth.undeliverable_domain"),
     ),
-    email_policy.SPECIAL_USE_DOMAIN: ("special_use_domain", "This email domain is reserved and cannot receive mail."),
-    email_policy.TYPO_SUSPECTED: ("email_typo", "Check the email domain: did you mean the suggested one?"),
-    email_policy.INVALID_SYNTAX: ("invalid_email", "Enter a valid email address."),
+    email_policy.SPECIAL_USE_DOMAIN: ("special_use_domain", say("auth.special_use_domain")),
+    email_policy.TYPO_SUSPECTED: ("email_typo", say("auth.email_typo")),
+    email_policy.INVALID_SYNTAX: ("invalid_email", say("auth.invalid_email")),
 }
 
 log = logging.getLogger(__name__)
@@ -158,7 +159,7 @@ class AuthService:
             password_ok = verify_password(command.password, (user and user.password_hash) or DUMMY_HASH)
             if user is None or not password_ok:
                 # Logged without the typed email, so the log never stores strangers' addresses.
-                _refuse(uow, events.LOGIN_FAILED, user, UnauthorizedError("Incorrect email or password."))
+                _refuse(uow, events.LOGIN_FAILED, user, UnauthorizedError(say("auth.wrong_sign_in")))
             if not user.is_active:
                 # Only said after a correct password, so this does not reveal which emails exist.
                 _refuse(uow, events.LOGIN_BLOCKED, user, ForbiddenError(SUSPENDED))
@@ -181,7 +182,7 @@ class AuthService:
             secret_ok = verify_password(command.secret_word.strip(), secret_hash or DUMMY_HASH)
             allowed = bool(user and password_ok and secret_ok and secret_hash and user.role == Role.ADMIN)
             if user is None or not allowed:
-                error = UnauthorizedError("Incorrect email, password or secret word.")
+                error = UnauthorizedError(say("auth.wrong_admin_sign_in"))
                 _refuse(uow, events.ADMIN_LOGIN_FAILED, user, error)
             if not user.is_active:
                 _refuse(uow, events.LOGIN_BLOCKED, user, ForbiddenError(SUSPENDED))
@@ -201,13 +202,13 @@ class AuthService:
             sessions = SessionRepository(uow.session)
             row = sessions.by_token_hash(hash_token(token))
             if row is None:
-                raise UnauthorizedError("Not signed in")
+                raise UnauthorizedError(say("auth.not_signed_in"))
             now, last_seen = datetime.now(UTC), _aware(row.last_seen_at)
             created, expires = _aware(row.created_at), _aware(row.expires_at)
             if has_ended(created_at=created, last_seen_at=last_seen, expires_at=expires, now=now):
                 sessions.delete(row)
                 uow.commit()
-                raise UnauthorizedError("Session expired. Sign in again.")
+                raise UnauthorizedError(say("auth.session_expired"))
             if should_mark_seen(last_seen, now):
                 sessions.mark_seen(row.id, now)
                 uow.commit()
@@ -231,12 +232,12 @@ class AuthService:
     def send_email_code(self, user_id: int, base_url: str) -> None:
         """Email a new 6-digit code and one-time link (one a minute, five a day); only their hashes are kept."""
         if not self._settings.email_enabled:
-            raise UnavailableError("Email is not set up on this server yet.")
+            raise UnavailableError(say("auth.email_not_set_up"))
         now = datetime.now(UTC)
         with self._units() as uow:
             user = _account(uow, user_id)
             if user.email_verified_at is not None:
-                raise ConflictError("This email is already confirmed.")
+                raise ConflictError(say("auth.already_confirmed"))
             sent_today, first_today, last = one_time_links.sends_in_last_day(
                 uow.session, user.id, otc.EMAIL_VERIFY, now
             )
@@ -265,7 +266,7 @@ class AuthService:
         with self._units() as uow:
             user = _account(uow, user_id)
             if user.email_verified_at is not None:
-                raise BadRequestError("This email is already confirmed.")
+                raise BadRequestError(say("auth.already_confirmed"))
             result, before = one_time_links.check_code(uow.session, user.id, code, now)
             if not result.accepted:
                 uow.commit()
@@ -296,10 +297,10 @@ class AuthService:
             sessions = SessionRepository(uow.session)
             row = sessions.get(session_id)
             if row is None:
-                raise UnauthorizedError("Not signed in")
+                raise UnauthorizedError(say("auth.not_signed_in"))
             user = row.user
             if not verify_password(command.current_password, user.password_hash or DUMMY_HASH):
-                raise BadRequestError("Current password is incorrect.")
+                raise BadRequestError(say("auth.wrong_current_password"))
             user.password_hash = hash_password(command.new_password)
             sessions.end_for_user(user.id, keep_id=row.id)
             uow.record(DomainEvent(events.PASSWORD_CHANGED, user.id))
@@ -381,8 +382,8 @@ class AuthService:
         except IntegrityError:  # two sign-ups with the same email at the same moment
             raise ConflictError(EMAIL_TAKEN) from None
         WorkspaceRepository(uow.session).open(user)
-        joined = f"{user.display_name} ({user.email}) just joined."
-        notes.notify_admins(uow.session, "New sign-up", joined, notes.KIND_SIGNUP)
+        joined = say("notice.signup_body", name=user.display_name, email=user.email)
+        notes.notify_admins(uow.session, say("notice.new_signup"), joined, notes.KIND_SIGNUP)
         uow.record(DomainEvent(events.SIGNUP, user.id))
         if verified:
             uow.record(DomainEvent(events.EMAIL_VERIFIED, user.id))
@@ -445,7 +446,7 @@ class AuthService:
 def _account(uow: UnitOfWork, user_id: int) -> User:
     user = UserRepository(uow.session).get(user_id)
     if user is None:
-        raise UnauthorizedError("Not signed in")
+        raise UnauthorizedError(say("auth.not_signed_in"))
     return user
 
 
@@ -474,10 +475,10 @@ def _email_refused(verdict: email_policy.EmailVerdict) -> AppError:
 def _code_refused(result: otc.CodeCheck, tries_before: int) -> AppError:
     """Why a typed code was not accepted. The try that locks the code still reads as a wrong code."""
     if result.status is otc.CodeStatus.EXPIRED:
-        return BadRequestError("This code has expired. Ask for a new one.")
+        return BadRequestError(say("auth.code_expired"))
     if result.status is otc.CodeStatus.LOCKED and tries_before >= otc.MAX_ATTEMPTS:
-        return RateLimitedError("Too many wrong tries. Ask for a new code.")
-    return BadRequestError("That code is not right.")
+        return RateLimitedError(say("auth.code_locked"))
+    return BadRequestError(say("auth.code_wrong"))
 
 
 def _check_sign_up_wait(uow: UnitOfWork, email: str, now: datetime) -> None:
@@ -487,9 +488,5 @@ def _check_sign_up_wait(uow: UnitOfWork, email: str, now: datetime) -> None:
 
 
 def _too_soon(wait: int, *, daily_limit: bool) -> RateLimitedError:
-    message = (
-        "You asked for five codes today. Try again tomorrow."
-        if daily_limit
-        else f"Please wait {wait} seconds before asking for another code."
-    )
+    message = say("auth.codes_used_up") if daily_limit else say("auth.code_wait", seconds=wait)
     return RateLimitedError(message, retry_after=wait)

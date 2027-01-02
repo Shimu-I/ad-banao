@@ -75,6 +75,28 @@ describe("checking and approving", () => {
     expect(await accessibilityProblems()).toEqual([]);
   });
 
+  it("[UT-WEB-031] says in Bangla what each readability rule found in order, and shows advice beside it", async () => {
+    setLang("bn");
+    const quality = (rule: string, result = "verified") => ({
+      module: "quality",
+      rule,
+      result,
+      severity: null,
+      message: `${rule} in English`,
+      suggestion: null,
+      evidence: null,
+      code: null,
+      values: null,
+    });
+    const checks = [quality("text_contrast"), quality("text_size"), quality("safe_zone", "issue_found")];
+    await openAd({ "POST /ads/5/verify": [[200, { ...PASSED, checks }]] });
+    const rows = within(await screen.findByTestId("checks")).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("পেছনের রঙের ওপর লেখা স্পষ্ট দেখা যায়।");
+    expect(rows[1]).toHaveTextContent("অক্ষরগুলো যথেষ্ট বড়।");
+    expect(rows[2]).toHaveTextContent("safe_zone in English");
+  });
+
   it("[UT-WEB-031] allows approving only after the checks passed, and leaving the app only after approving", async () => {
     let finish: (answer: Answer) => void = () => undefined;
     const checked = new Promise<Answer>((done) => (finish = done));

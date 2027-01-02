@@ -20,7 +20,7 @@ in [testing/all-tests.md](testing/all-tests.md).
 | Browser (E2E) | Selenium 4 + pytest, page objects, desktop and mobile profiles, axe-core, Allure | `tests/e2e/` | `make verify-e2e`, `make demo-tests` |
 | Postman (PM) | Postman collection + Newman (cli, junit, htmlextra) | `tests/postman/` | `make verify-e2e`; `cd web && npm run test:api` (API on :8000) |
 | Live scripts | Python scripts against a running stack | `scripts/smoke_test.py`, `e2e_admin.py`; `page_shots.py` (Selenium screenshot tool) | see `scripts/README.md` |
-| Evaluation | 50 briefs through the ad steps: valid AI replies, facts read, time. Ads with injected errors: planned (P6-10) | `backend/tests/evaluation/`, `scripts/evaluate.py` | `make evaluate` (see [Evaluation](#evaluation)) |
+| Evaluation | 50 briefs through the ad steps: valid AI replies, facts read, time. Checks and repairs on those ads, and on ads with errors put in | `backend/tests/evaluation/`, `scripts/evaluate.py` | `make evaluate` (see [Evaluation](#evaluation)) |
 
 ## Case IDs in tests
 
@@ -279,13 +279,15 @@ killed; results in `reports/mutation/` (`summary.json`, `survivors.txt`; `mutmut
 ## Evaluation
 
 `scripts/evaluate.py` sends the 50 briefs of `backend/tests/evaluation/briefs.jsonl` through the app's own code: the plain rules and an AI read the
-seller's words, an AI writes the texts, an AI plans three variants, and all three are drawn in their arrangements. The checks and their
-fixes join with P6-10.
+seller's words, an AI writes the texts, an AI plans three variants, and all three are drawn in their arrangements. Then the rules check
+the three ads and the app repairs what they find, first as the ads are, then with ten kinds of errors put in (`scripts/evaluation_checks.py`).
 
 | Command | What it does |
 | --- | --- |
-| `make evaluate` | a stand-in AI, no network, about 20 seconds; shows that every step runs. `make verify` runs it as a test |
+| `make evaluate` | a stand-in AI, no network, about two minutes, with `ARGS="--jobs 4"` under one; shows that every step runs. `make verify` runs it as a test |
 | `make evaluate ARGS=--real` | the AI services with a key in `.env`, by hand; 5 seconds between briefs. `--limit 5` takes only the first five, `--ask plan` only that AI step |
+| `make evaluate ARGS="--plans FILE --jobs 4"` | the plans in the `results.json` of an earlier run (under `reports/evaluation/`) again, without asking an AI: for a change of the renderer or the rules |
+| `... --raters 8` | also pictures and sheets for 8 people, in `reports/evaluation/rating/` |
 
 It writes `reports/evaluation/summary.md` and `results.json`. How to read them:
 
@@ -294,8 +296,32 @@ It writes `reports/evaluation/summary.md` and `results.json`. How to read them:
 - Every brief starts with all services in good health. In the app, a service with two bad replies in a row is left out for the rest of the day.
 - The targets are those of the exit gate of P5: 95% valid, and 95 of 100 ads in less than 20 seconds. The stand-in never meets a target ("cannot say").
 - `results.json` has every plan as a whole and the reasons why replies were sent back.
+- "Blocking rate" is the share of ads that cannot be approved as they were made. An error that no rule finds ends the run with exit code 1.
+- A problem counts as repaired when it is gone after the app's own repair. One error can be several problems (a lower price also makes the discount wrong).
+- `--jobs` works on several briefs at once, so the drawing times of such a run are a little too long.
 - A real run uses 3 to 8 calls per brief of the free daily quota, up to 6 more for each further service it has to try. The run keeps the daily budgets of the
   settings, but it does not know the calls the app made that day, and the app does not see those of the run.
+
+### Results of the checks (P6-10, 2027-01-02)
+
+The plans that Gemini and Groq made on 2026-12-31 (4 of the 50 came from the rules), drawn and checked with `RULESET_VERSION` 9 and the two repairs added on 2027-01-02 (new photo, new drawing):
+
+| | |
+| --- | --- |
+| ads as they were made | 150; none is stopped (blocking rate 0%); 7 get advice, 5 of them for too many words |
+| ads with an error put in | 461; the right rule found every one, and none of them can be approved |
+| errors with a repair (price, brand, claim, number, phone number, contrast, discount, new product photo, picture of another product) | 411 ads with 544 problems: all repaired, all can be approved afterwards |
+| error without a repair (offer over) | 50 ads with 50 problems: none repaired; only the seller knows whether the offer goes on |
+| exit gate of P6, at least 80% of the blocking problems repaired | **met: 91.6% over all kinds** (75% before the two repairs), 100% over the kinds that have a repair |
+
+The total depends on how often each kind is put in (here each once per brief where it fits), not on how often sellers make it. The errors are clear ones, chosen
+by the agent; subtle ones, such as numbers written as words, are not in the set.
+
+### Rating by people
+
+`--raters 8` writes `pictures/ad-01.png` and so on, one ad per brief, a sheet for each person (`rater-01.csv`, each in another order) and `key.csv`, which says who planned
+which ad and is **not given to the raters**. Each person gets the pictures and one sheet, looks at the ads alone, and gives 1 to 5 points (5 is best) for focus,
+tidiness, tone and buyers, says whether they would post it, and may add a note. No ratings exist yet: the pictures were made again with the shapes of P6-11 on 2027-01-02 (same results of the checks), and people rate them in P8-15.
 
 ## Evidence for evaluators
 

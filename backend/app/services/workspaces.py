@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 from app.core.errors import BadRequestError, ForbiddenError, NotFoundError
 from app.domain import workspaces
+from app.domain.sentences import say
 from app.domain.workspaces import WorkspaceContext
 from app.repositories import WorkspaceRepository
 from app.services.uow import UnitOfWork
@@ -44,7 +45,7 @@ class WorkspaceService:
                 uow.commit()
         found = _pick(memberships, wanted)
         if change and not found.may_change:
-            raise ForbiddenError("You can look at this workspace, but not change it.")
+            raise ForbiddenError(say("workspace.read_only"))
         return found
 
 
@@ -52,12 +53,10 @@ def _pick(memberships: list[WorkspaceContext], wanted: str | None) -> WorkspaceC
     if wanted is not None:
         found = workspaces.named(memberships, wanted)
         if found is None:
-            raise NotFoundError("Workspace not found")
+            raise NotFoundError(say("missing.workspace"))
         return found
     if len(memberships) > 1:
-        raise BadRequestError(
-            "You belong to several workspaces. Name one in the X-Workspace header.", code="workspace_required"
-        )
+        raise BadRequestError(say("workspace.name_one"), code="workspace_required")
     return memberships[0]
 
 

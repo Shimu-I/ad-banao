@@ -69,6 +69,7 @@ BODIES = {
     "update_ad": {"json": {"headline": "Changed"}},
     "create_ai_background": {"json": {"mood": "festive"}},
     "rewrite_ad_text": {"json": {"field": "headline"}},
+    "add_ad_findings": {"json": {"words": []}},
     "generate_product_copy": {"json": {}},
     "upload_brand_logo": {"files": {"file": ("l.jpg", photo_bytes(), "image/jpeg")}},
     "find_logo_colors": {"files": {"file": ("l.jpg", photo_bytes(), "image/jpeg")}},

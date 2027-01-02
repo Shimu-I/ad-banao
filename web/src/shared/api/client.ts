@@ -27,14 +27,24 @@ export class ApiError extends Error {
   requestId: string | null;
   /** Extra fields of the refusal, or the list of field problems of a "validation_error". */
   details: unknown;
+  /** Names the sentence, for a page in another language (serverText). */
+  words: unknown;
 
-  constructor(message: string, status: number, code: string, requestId: string | null, details: unknown = null) {
+  constructor(
+    message: string,
+    status: number,
+    code: string,
+    requestId: string | null,
+    details: unknown = null,
+    words: unknown = null,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.requestId = requestId;
     this.details = details;
+    this.words = words;
   }
 }
 
@@ -46,13 +56,14 @@ function toApiError(response: Response, text: string): ApiError {
   } catch {
     // not JSON: the status and the header's request id still say something
   }
-  const { code, message, details, requestId } = readServerError(body);
+  const { code, message, details, requestId, words } = readServerError(body);
   return new ApiError(
     message ?? `Request failed (${String(response.status)}).`,
     response.status,
     code ?? "error",
     requestId ?? response.headers.get("X-Request-ID"),
     details,
+    words,
   );
 }
 

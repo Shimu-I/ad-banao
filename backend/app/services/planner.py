@@ -65,7 +65,7 @@ class PlannerService:
             brief = open_brief(uow, workspace_id, brief_id)
             check_ready(brief.product)
             check_wishes(brief)
-            wanted = _plan_input(uow, workspace_id, user_id, brief)
+            wanted = plan_input(uow, workspace_id, user_id, brief)
         spec, source = make_plan(self._ai_router, wanted)
         with self._units() as uow:
             brief = open_brief(uow, scope(uow, user_id), brief_id)
@@ -86,7 +86,7 @@ def design_row(brief_id: int, user_id: int, source: str, spec: DesignSpec) -> De
     )
 
 
-def _plan_input(uow: UnitOfWork, workspace_id: int, user_id: int, brief: Brief) -> PlanInput:
+def plan_input(uow: UnitOfWork, workspace_id: int, user_id: int, brief: Brief) -> PlanInput:
     """Everything the planner needs, as plain values."""
     audience = AudienceRepository(uow.session).get(workspace_id, brief.audience_id) if brief.audience_id else None
     user, brand = UserRepository(uow.session).get(user_id), brief.product.brand
@@ -100,7 +100,7 @@ def _plan_input(uow: UnitOfWork, workspace_id: int, user_id: int, brief: Brief) 
         notes=brief.notes or "",
         language=brief.language,
         size=brief.size,
-        brand=_voice(brand),
+        brand=brand_voice(brand),
         reader_language=user.language if user else brief.language,
     )
 
@@ -117,7 +117,8 @@ def _buyers(audience: Audience) -> Buyers:
     )
 
 
-def _voice(brand: Brand) -> BrandVoice:
+def brand_voice(brand: Brand) -> BrandVoice:
+    """How the brand looks and speaks, as plain values."""
     return BrandVoice(
         swatches=tuple(colour.lower() for colour in (*brand.primary_colors, *brand.secondary_colors)),
         type_pair=brand.type_pair,

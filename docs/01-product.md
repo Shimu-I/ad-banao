@@ -29,7 +29,7 @@ person approves the ad before it can be downloaded. Everything runs on free tier
 | Ad words | Written by Gemini, Groq, OpenRouter or Cloudflare from the entered facts only, checked by the fact checker; labelled basic text when no AI is available |
 | Ad image | Server-rendered in four sizes (Facebook post, Instagram square, story, banner) and five colour templates; the user can move and resize the parts |
 | AI background | Optional painted backdrop (Cloudflare FLUX), off until its key is set, limited per person per day |
-| Checks | Price, claims, brand and photo integrity, each with a reason. Reading the words back out of the image (OCR) is not built |
+| Checks | Price, claims, brand, photo integrity and readability, each with a reason. When asked, the browser also reads the words back out of the picture (advice) |
 | Approval and download | A person approves; download is refused unless the approval matches the current content |
 | Safety | Rude-word filter on names, descriptions and ad text; uploaded photos checked by a vision model (Cloudflare or Gemini) when a key is set |
 | Admin | Separate sign-in with a secret word, user list, suspend, roles, activity log, CSV export |

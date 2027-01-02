@@ -12,6 +12,7 @@ from app.db.models import Product
 from app.domain import events
 from app.domain.catalog import FileKind
 from app.domain.images import ImageRejected, inspect_image
+from app.domain.sentences import say
 from app.rendering.cutout import CutoutError, make_cutout
 from app.schemas.profiles import ProductRead
 from app.services.catalogue import commit_product, editable_product, owned_product
@@ -21,8 +22,8 @@ from app.services.uploads import Picture, image_error, stored_picture
 from app.services.workspaces import scope
 from app.storage import Storage
 
-OTHER_PHOTO = "The product has another photo now. Remove the background again."
-NO_PHOTO = "The product photo is missing. Add the photo again."
+OTHER_PHOTO = say("cutout.other_photo")
+NO_PHOTO = say("ad.photo_missing")
 
 
 class CutoutService:
@@ -82,7 +83,7 @@ class CutoutService:
         """The photo without its background."""
         with self._units() as uow:
             key = owned_product(uow, scope(uow, user_id), product_id).cutout_path
-        return stored_picture(self._storage, key, "The background of this photo was not removed")
+        return stored_picture(self._storage, key, say("cutout.none"))
 
 
 def _with_photo(

@@ -152,3 +152,17 @@ def test_a_big_file_without_a_compressed_copy_is_still_sent(client, tmp_path):
     (tmp_path / "assets" / "run.wasm").write_bytes(b"plain")
     assert client.get("/assets/run.wasm", headers={"accept-encoding": "gzip"}).content == b"plain"
     assert client.get("/assets/gone.wasm", headers={"accept-encoding": "gzip"}).status_code == 404
+
+
+@pytest.mark.tc("IT-WEB-001")
+def test_the_language_files_of_the_reader_are_sent_as_the_build_compressed_them(client, tmp_path):
+    folder = tmp_path / "assets" / "reader-1"
+    folder.mkdir()
+    (folder / "ben.traineddata").write_bytes(b"plain")
+    (folder / "ben.traineddata.gz").write_bytes(gzip.compress(b"letters" * 1000))
+
+    answer = client.get("/assets/reader-1/ben.traineddata", headers={"accept-encoding": "gzip"})
+
+    assert answer.content == b"letters" * 1000
+    assert answer.headers["content-type"] == "application/octet-stream"
+    assert answer.headers["content-encoding"] == "gzip"

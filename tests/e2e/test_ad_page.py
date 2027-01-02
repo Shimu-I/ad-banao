@@ -36,7 +36,7 @@ def test_approve_download_and_share_from_the_gallery(driver, base_url, seller, s
     page = AdPage(driver, base_url).wait_checked()
     assert driver.current_url.endswith(f"/ads/{ad_id}")
     page.wait_status("verified")
-    assert page.checks() == dict.fromkeys(("price", "claims", "brand", "integrity"), "verified")
+    assert page.checks() == dict.fromkeys(("price", "claims", "brand", "integrity", "quality"), "verified")
     assert not page.is_enabled("download")
     assert not page.is_enabled("share")
     page.wait_pictures()

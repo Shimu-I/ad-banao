@@ -18,7 +18,7 @@ def chosen_days(period: str, start: date | None, end: date | None) -> tuple[date
     try:
         return resolve_range(period, datetime.now(UTC).date(), start, end)
     except RangeError as exc:
-        raise ValidationFailedError(str(exc)) from None
+        raise ValidationFailedError(exc.message) from None
 
 
 def user_brief(user: User) -> UserBrief:

@@ -6,6 +6,8 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
+# The build also type-checks the tests, and one of them reads this list (P6-09).
+COPY tests/contract/messages.json /tests/contract/messages.json
 RUN npm run build
 
 # Stage 2: the API image.

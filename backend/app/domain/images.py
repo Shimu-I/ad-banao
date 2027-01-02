@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from PIL import Image, UnidentifiedImageError
 
 from app.domain.records import BlobStore
+from app.domain.sentences import Said, say
 
 # "MPO" is what many phone cameras write for ordinary JPEG photos.
 ALLOWED_FORMATS = {"JPEG": ".jpg", "MPO": ".jpg", "PNG": ".png", "WEBP": ".webp"}
@@ -31,7 +32,7 @@ _QUARTER_TURNS = frozenset({5, 6, 7, 8})  # EXIF orientations that display the s
 class ImageRejected(ValueError):
     """The upload cannot be accepted. ``code`` is stable for clients and tests."""
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: Said) -> None:
         """Keep a stable code for programs and a message for people."""
         super().__init__(message)
         self.code = code
@@ -43,7 +44,7 @@ class ImageWarning:
     """Something about an accepted image that the person may want to fix (for example a small size)."""
 
     code: str
-    message: str
+    message: Said
 
 
 @dataclass(frozen=True)
@@ -65,30 +66,29 @@ def _open(data: bytes) -> Image.Image:
     try:
         return Image.open(io.BytesIO(data))
     except Image.DecompressionBombError:
-        raise ImageRejected("too_many_pixels", "The image has too many pixels.") from None
+        raise ImageRejected("too_many_pixels", say("image.too_many_pixels")) from None
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError):
-        raise ImageRejected("not_an_image", "The file is not a readable image.") from None
+        raise ImageRejected("not_an_image", say("image.not_readable")) from None
 
 
 def _validate(image: Image.Image, reject_below: int) -> None:
     """Refuse an unsupported format, too many pixels, a damaged file or an image below reject_below."""
     fmt = image.format or ""
     if fmt not in ALLOWED_FORMATS:
-        raise ImageRejected("unsupported_format", f"{fmt or 'This'} images are not supported. Use JPEG, PNG or WebP.")
+        reason = say("image.unsupported", format=fmt) if fmt else say("image.unsupported_unnamed")
+        raise ImageRejected("unsupported_format", reason)
     width, height = image.size
     if width * height > MAX_PIXELS:
         raise ImageRejected(
             "too_many_pixels",
-            f"The image is {width}x{height}; the limit is {MAX_PIXELS // 1_000_000} megapixels.",
+            say("image.too_many_pixels_of", width=width, height=height, most=MAX_PIXELS // 1000000),
         )
     try:
         image.load()  # decode fully so truncated or corrupt files are caught now
     except (OSError, SyntaxError, ValueError):
-        raise ImageRejected("corrupt", "The image file is damaged or incomplete.") from None
+        raise ImageRejected("corrupt", say("image.damaged")) from None
     if min(width, height) < reject_below:
-        raise ImageRejected(
-            "too_small", f"The image is {width}x{height}; it must be at least {reject_below}px on the short side."
-        )
+        raise ImageRejected("too_small", say("image.too_small", width=width, height=height, least=reject_below))
 
 
 def _size_warnings(width: int, height: int, min_side: int) -> list[ImageWarning]:
@@ -98,14 +98,14 @@ def _size_warnings(width: int, height: int, min_side: int) -> list[ImageWarning]
         warnings.append(
             ImageWarning(
                 "low_resolution",
-                f"The image is {width}x{height}; at least {min_side}px on the short side is recommended.",
+                say("image.low_resolution", width=width, height=height, least=min_side),
             )
         )
     if max(width, height) / min(width, height) > EXTREME_ASPECT:
         warnings.append(
             ImageWarning(
                 "extreme_aspect",
-                "The image is very wide or very tall and may be cropped by ad templates.",
+                say("image.extreme_shape"),
             )
         )
     return warnings
@@ -134,18 +134,18 @@ def _content_warnings(image: Image.Image) -> list[ImageWarning]:
         warnings.append(
             ImageWarning(
                 "transparency",
-                "The image has a transparent background; the template background will show through.",
+                say("image.transparent"),
             )
         )
     if mode == "CMYK":
-        warnings.append(ImageWarning("cmyk", "CMYK image: colors may shift when shown on screen."))
+        warnings.append(ImageWarning("cmyk", say("image.cmyk")))
     if getattr(image, "n_frames", 1) > 1:
-        warnings.append(ImageWarning("animated", "The image is animated; only the first frame is used."))
+        warnings.append(ImageWarning("animated", say("image.animated")))
     if _orientation(image) != 1:
         warnings.append(
             ImageWarning(
                 "exif_rotated",
-                "The photo carries a rotation flag; check it appears the right way up.",
+                say("image.turned"),
             )
         )
     return warnings
@@ -159,9 +159,9 @@ def inspect_image(
     Below ``min_side`` an image only gets a low-resolution warning; below ``reject_below`` it is refused.
     """
     if not data:
-        raise ImageRejected("empty", "The uploaded file is empty.")
+        raise ImageRejected("empty", say("image.empty"))
     if len(data) > max_bytes:
-        raise ImageRejected("too_large", f"The image is larger than {max_bytes // (1024 * 1024)} MB.")
+        raise ImageRejected("too_large", say("image.too_large", most=max_bytes // (1024 * 1024)))
     sha256 = hashlib.sha256(data).hexdigest()
 
     with _open(data) as image:

@@ -2,7 +2,8 @@
 
 It runs in the job worker, late in the UTC day. The worker does one job at a time, so between two pictures it looks
 whether a person waits. A picture is kept only when it has the tone and colours it was asked for, looks like no other
-one, and an AI that looked at it found no writing.
+one, and an AI that looked at it found no writing, object, person or flag. Pictures from before all of
+that was asked are looked at again first.
 """
 
 import logging
@@ -25,7 +26,7 @@ from app.domain.jobs import SystemJobKind, may_start
 from app.jobs.queue import ClaimedJob, JobQueue
 from app.jobs.worker import Handler
 from app.providers import backgrounds as painter
-from app.providers.vision import shows_text
+from app.providers.vision import shows_unwanted
 from app.rendering.picture_facts import picture_facts
 from app.repositories import LibraryRepository
 from app.services.files import StorageService
@@ -80,6 +81,7 @@ class LibraryFill:
     ) -> None:
         """Keep the resources."""
         self._units = units
+        self._storage = storage
         self._files = StorageService(storage)
         self._ai_router = ai_router
         self._settings = settings
@@ -91,7 +93,10 @@ class LibraryFill:
         return ai.library_fill and painter.available(self._settings) and self._ai_router.is_set_up(AiTask.VISION)
 
     def run(self) -> FillReport:
-        """Paint one picture after the other until something says stop; the numbers are logged."""
+        """Look at older pictures again, then paint new ones until something says stop; the numbers are logged."""
+        if stopped := self._look_again():
+            log.info("background library: painted=0 kept=0 stopped=%s", stopped)
+            return FillReport(0, 0, stopped)
         with self._units() as uow:
             stored = LibraryRepository(uow.session).in_use()
             uow.session.expunge_all()  # they are read after the transaction
@@ -123,6 +128,23 @@ class LibraryFill:
         log.info("background library: painted=%d kept=%d stopped=%s", painted, kept, stopped)
         return FillReport(painted, kept, stopped)
 
+    def _look_again(self) -> Stopped | None:
+        """Ask about the pictures that were asked about less than today; None when all are done."""
+        with self._units() as uow:
+            older = LibraryRepository(uow.session).to_look_at_again()
+        for file_id, key in older:
+            if stopped := self._reason_to_stop():
+                return stopped
+            data = self._storage.get(key)
+            unwanted = shows_unwanted(self._ai_router, data) if data else True
+            if unwanted is None:
+                log.warning("background library: nobody could look at an older picture again")
+                return Stopped.FAILED
+            with self._units() as uow:
+                LibraryRepository(uow.session).looked_at(file_id, taken_out=datetime.now(UTC) if unwanted else None)
+                uow.commit()
+        return None
+
     def _reason_to_stop(self) -> Stopped | None:
         if not may_start(SystemJobKind.LIBRARY_FILL, datetime.now(UTC)):
             return Stopped.TIME
@@ -145,10 +167,10 @@ class LibraryFill:
             return None
         if any(alike(facts.fingerprint, one.fingerprint) for one in stored):
             return None
-        has_text = shows_text(self._ai_router, data)
-        if has_text is None:
-            raise _CannotGoOnError("nobody could look for writing in the picture")
-        if has_text:
+        unwanted = shows_unwanted(self._ai_router, data)
+        if unwanted is None:
+            raise _CannotGoOnError("nobody could say whether the picture is an empty background")
+        if unwanted:
             return None
         image = replace(self._files.save(data, info, FileKind.BACKGROUND), kind=FileKind.BACKGROUND_LIBRARY)
         picture = LibraryBackground(

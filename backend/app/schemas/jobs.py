@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.domain.jobs import JobKind, JobStatus
 from app.schemas.types import UtcDateTime
+from app.schemas.words import MessageWords
 
 
 class JobAccepted(BaseModel):
@@ -30,6 +31,7 @@ class JobError(BaseModel):
     code: str
     message: str
     details: dict[str, Any] | None
+    words: MessageWords | None = None
 
 
 class JobRead(BaseModel):

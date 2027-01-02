@@ -30,7 +30,10 @@ export async function finishedJob(job_id: number): Promise<JobResult> {
       if (!mayPass || ++lost >= MAX_LOST_POLLS) throw problem;
       continue;
     }
-    if (job.error) throw new ApiError(job.error.message, job.error.status, job.error.code, null, job.error.details);
+    if (job.error) {
+      const { message, status, code, details, words } = job.error;
+      throw new ApiError(message, status, code, null, details, words);
+    }
     if (job.result) return job.result;
   }
   throw new ApiError("This takes longer than usual. Look again in a few minutes.", 504, "job_slow", null);

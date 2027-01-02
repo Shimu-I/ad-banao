@@ -27,7 +27,8 @@ _HUES = (
 
 CALM_AND_EMPTY = (
     "Calm and out of focus, with little detail, seen from the front. "
-    "It is only a background: no text, no letters, no numbers, no logos, no people, no products."
+    "It is only light, texture and colour, without any objects: "
+    "no text, no letters, no numbers, no logos, no people, no products."
 )
 
 

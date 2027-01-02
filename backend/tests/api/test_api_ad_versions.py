@@ -188,8 +188,23 @@ def test_a_check_is_kept_as_a_run_that_names_its_rules(user_a, db_session):
     assert (run.ad_version_id, run.outcome.value) == (db_session.get_one(Ad, ad_id).current_version_id, "verified")
     assert run.ruleset_version == RULESET_VERSION
     assert run.started_at <= run.finished_at
-    assert [finding.rule_code for finding in run.findings] == [rule.code for rule in RULES]
-    assert [check["module"] for check in answer["checks"]] == [rule.module for rule in RULES]
+    # This ad has no price before, no offer with a last day and no logo, so the three rules about those say nothing.
+    expected = [
+        "price_matches",
+        "claims_supported",
+        "brand_name_matches",
+        "photo_unchanged",
+        "text_contrast",
+        "text_size",
+        "calm_background",
+        "text_off_product",
+        "safe_zone",
+        "text_share",
+        "product_pixels",
+    ]
+    modules = {rule.code: rule.module for rule in RULES}
+    assert [finding.rule_code for finding in run.findings] == expected
+    assert [check["module"] for check in answer["checks"]] == [modules[code] for code in expected]
 
 
 @pytest.mark.tc("API-VER-002")

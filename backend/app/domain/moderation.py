@@ -10,6 +10,8 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+from app.domain.sentences import Said, say
+
 # Latin-letter words. Matched as whole words, with a trailing s/es/ed/ing allowed.
 LATIN_WORDS = frozenset(
     [
@@ -159,10 +161,6 @@ def find_bad_words(*texts: str | None) -> list[str]:
     return found
 
 
-def bad_words_message(words: list[str], where: str = "text") -> str:
+def bad_words_message(words: list[str], where: str = "text") -> Said:
     """Return a plain message naming the rude words found and where."""
-    shown = ", ".join(f"“{w}”" for w in words[:3])
-    return (
-        f"Please remove the rude or inappropriate word(s) {shown} from the {where}. "
-        "AdBanao ads must be suitable for everyone."
-    )
+    return say("text.inappropriate", found=[f"“{w}”" for w in words[:3]], where=where)

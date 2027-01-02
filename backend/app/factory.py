@@ -54,6 +54,7 @@ from app.resources import AppResources, build_resources
 from app.services.ad_jobs import ad_job_handler
 from app.services.file_cleanup import FileCleanup, with_file_cleanup
 from app.services.library_fill import LibraryFill, with_library_fill
+from app.services.opinions import OpinionService, with_opinions
 from app.services.uow import UnitOfWork
 from app.services.variants import VariantDiscard, VariantService, with_variant_discard, with_variants
 
@@ -108,6 +109,7 @@ def job_worker(resources: AppResources) -> JobWorker:
     sessions, storage, settings = resources.sessionmaker, resources.storage, resources.settings
     ads = ad_job_handler(sessions, storage, resources.providers, settings)
     people = with_variants(sessions, lambda units: VariantService(units, storage, resources.ai_router, settings), ads)
+    people = with_opinions(sessions, lambda units: OpinionService(units, storage, resources.ai_router), people)
     cleanup = FileCleanup(units, storage)
     fill = LibraryFill(units, storage, resources.ai_router, settings)
     own = with_variant_discard(VariantDiscard(units), with_library_fill(fill, people))
@@ -162,9 +164,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 mimetypes.add_type("application/manifest+json", ".webmanifest")  # Python does not know the type
 
 
-# Big files of the cutout (ADR 0055). The web build puts a compressed copy (.gz) next to each: compressing 15 MB for
-# each download would keep a small server busy for seconds.
-COMPRESSED_BY_THE_BUILD = {".wasm": "application/wasm", ".onnx": "application/octet-stream"}
+# Big files of the cutout (ADR 0055) and of the reader (ADR 0060). The web build puts a compressed copy (.gz) next to
+# each: compressing 15 MB for each download would keep a small server busy for seconds.
+COMPRESSED_BY_THE_BUILD = {
+    ".wasm": "application/wasm",
+    ".onnx": "application/octet-stream",
+    ".traineddata": "application/octet-stream",
+}
 
 
 class SPAStaticFiles(StaticFiles):

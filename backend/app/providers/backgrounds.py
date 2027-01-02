@@ -7,6 +7,7 @@ import httpx
 
 from app.core.config import Settings
 from app.domain.ai_background import AiBackgroundError
+from app.domain.sentences import say
 
 
 def available(settings: Settings) -> bool:
@@ -29,13 +30,13 @@ def generate(settings: Settings, prompt: str) -> bytes:
             timeout=60,
         )
     except httpx.HTTPError as exc:
-        raise AiBackgroundError("The AI picture service did not answer. Please try again.") from exc
+        raise AiBackgroundError(say("painter.no_answer")) from exc
     _raise_for_status(response)
     try:
         body = response.json()
         return base64.b64decode((body.get("result") or {}).get("image") or body.get("image"))
     except (ValueError, TypeError, AttributeError) as exc:
-        raise AiBackgroundError("The AI picture service sent something unexpected. Please try again.") from exc
+        raise AiBackgroundError(say("painter.unexpected")) from exc
 
 
 def _raise_for_status(response: httpx.Response) -> None:
@@ -43,7 +44,7 @@ def _raise_for_status(response: httpx.Response) -> None:
     if status < HTTPStatus.BAD_REQUEST:
         return
     if status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
-        raise AiBackgroundError("The AI picture service refused the key. The site owner needs to check it.")
+        raise AiBackgroundError(say("painter.key_refused"))
     if status == HTTPStatus.TOO_MANY_REQUESTS or "limit" in response.text.lower():
-        raise AiBackgroundError("The free AI allowance for today is used up. Please try again tomorrow.")
-    raise AiBackgroundError(f"The AI picture service could not make it (error {status}).")
+        raise AiBackgroundError(say("painter.used_up"))
+    raise AiBackgroundError(say("painter.failed", status=status))

@@ -24,6 +24,7 @@ class JobKind(StrEnum):
     AD_AI_BACKGROUND = "ad.ai_background"
     AD_RENDER = "ad.render"
     AD_VARIANTS = "ad.variants"
+    AD_OPINION = "ad.opinion"
 
 
 class SystemJobKind(StrEnum):

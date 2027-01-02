@@ -396,11 +396,12 @@ def test_a_painting_for_a_plan_is_counted_for_the_site(night, model_factories):
     made.session.commit()
     generated, plain = BackgroundSource.GENERATED, BackgroundSource.PROCEDURAL
     service = BackgroundService(made.units, made.storage, made.router, made.settings, library=())
+    before = made.session.scalar(select(func.count(AuditEvent.id)))  # on PostgreSQL other tests leave some
 
     service.choose(person, _plan(generated, plain, plain))
 
     assert made.painted_today() == 1
-    assert made.session.scalar(select(func.count(AuditEvent.id))) == 0
+    assert made.session.scalar(select(func.count(AuditEvent.id))) == before
 
 
 def test_a_background_painted_in_the_editor_is_counted_for_the_site(people, monkeypatch):  # noqa: F811

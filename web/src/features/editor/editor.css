@@ -569,6 +569,10 @@
     background: var(--ui-warning-bg);
     color: var(--ui-warning-fg);
   }
+  .st-check.stop {
+    background: var(--ui-error-bg);
+    color: var(--ui-error-fg);
+  }
   .st-sug {
     display: block;
     opacity: 0.85;

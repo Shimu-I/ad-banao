@@ -66,6 +66,11 @@ const check = (
   message,
   suggestion,
   evidence: null,
+  rule: `${module}_rule`,
+  blocking: true,
+  fixable: false,
+  code: null,
+  values: null,
 });
 
 /** A check run that found nothing. */
@@ -76,6 +81,7 @@ export const PASSED: Verification = {
   checked_at: "2026-12-02T06:00:00Z",
   checks: ["price", "claims", "brand", "integrity"].map((module) => check(module)),
   not_checked: ["Reading the words back is not built yet."],
+  can_ask_ai: false,
 };
 
 /** A check run after the price of the product changed. */

@@ -51,6 +51,7 @@ every ad looks. Libraries such as scikit-image and imageio read images but do no
 | lucide-react, clsx, class-variance-authority, tailwind-merge | Icons and class handling | Small, tree-shaken |
 | Browser View Transition API | Slide and fade between pages | No library, no delay; skipped when "reduce motion" is set |
 | ONNX Runtime Web with the u2netp model (served by the app, run in the browser) | Finds the product in a photo for "Remove background" | Runs on the person's own device, so photos are not sent to an AI service |
+| Tesseract.js with English and Bangla (served by the app, run in the browser) | Reads the words of a finished ad back | Free, knows Bangla, and the picture stays on the person's device |
 | DM Sans, Noto Sans Bengali (Fontsource packages) | Page fonts | Served by the app, so no other company sees the visitors |
 
 ## AI and image services (all free tiers)

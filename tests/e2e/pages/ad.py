@@ -24,6 +24,11 @@ class AdPage(Page):
         self.wait().until(lambda d: d.find_element(*tid("check-again")).get_attribute("aria-busy") is None)
         return self
 
+    def read_back(self) -> None:
+        """Have the browser read the words in the picture; the reader and its language files are loaded for it."""
+        self.click("read-back")
+        self.wait(120).until(lambda d: "ocr" in self.checks())
+
     def status(self) -> str:
         """The status under the picture's title: draft, needs_fix, verified or approved."""
         return str(self.present("ad-status").get_attribute("data-status"))
@@ -36,6 +41,17 @@ class AdPage(Page):
         """The result of each check, by its name."""
         rows = self.present("checks").find_elements("css selector", "li[data-check]")
         return {str(row.get_attribute("data-check")): str(row.get_attribute("data-result")) for row in rows}
+
+    def levels(self) -> dict[str, str]:
+        """How much the result of each rule matters, by the code of the rule: stop, advice or passed."""
+        rows = self.present("checks").find_elements("css selector", "li[data-rule]")
+        return {str(row.get_attribute("data-rule")): str(row.get_attribute("data-level")) for row in rows}
+
+    def fix(self, rule: str) -> None:
+        """Press Fix on the result of one rule and wait until it passes."""
+        row = self.present("checks").find_element("css selector", f'li[data-rule="{rule}"]')
+        self.into_view(row.find_element(*tid("fix"))).click()
+        self.wait(60).until(lambda d: self.levels().get(rule) == "passed")
 
     def is_enabled(self, name: str) -> bool:
         """Whether a button can be pressed."""

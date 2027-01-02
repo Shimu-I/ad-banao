@@ -6,6 +6,10 @@ from enum import StrEnum
 
 from app.domain.palette import from_hex
 
+LOOK_VERSION = 2
+"""Which questions an AI answers about a painting before ads may use it. Raise it when more is asked: the nightly job
+then looks at the older pictures of the library again. 1 was writing only, 2 is also objects, people and flags."""
+
 _COLOURED = 0.04  # below this chroma a colour is a grey or a tint and goes with everything
 _FAMILY_ENDS = ((115.0, "warm"), (215.0, "green"), (330.0, "cool"), (360.0, "warm"))  # degrees of hue in OKLCH
 _SAME_BITS = 8  # of the 128 of a fingerprint that may differ
