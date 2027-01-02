@@ -23,7 +23,8 @@ Writes reports/evaluation/summary.md (rates and times) and results.json (every b
 first reply was valid), `repaired` (the second reply of the same service), `later` (more replies, or another service
 after a bad reply), `basic` (no reply was valid, the app used its plain text or rules) or `no_reply` (no service
 answered). Validity is counted over the briefs that got a reply. Exit code: 0, 1 when an ad could not be drawn
-or an error that was put in was not found, 2 when --real finds no key or --plans no plans.
+or an error that was put in was not found, 2 when --real finds no key, or --plans no plans or a file
+that is not under reports/evaluation/.
 
 Every brief starts with all services in good health, so two bad replies do not shut a service out for the rest of the
 run. The daily budgets of the settings hold for the run, but a run does not see the calls the app made that day.
@@ -422,6 +423,15 @@ def run_case(
     return CaseResult(case.id, steps, checks)
 
 
+def earlier_run(asked: Path) -> Path | None:
+    """The report of an earlier run that the person names, or None; only files under REPORTS can be one.
+
+    The answer comes from the folder's own list, so a wrong or hostile argument never opens another file.
+    """
+    wanted = asked.resolve()
+    return next((found for found in REPORTS.rglob("*.json") if found.resolve() == wanted), None)
+
+
 def earlier_plans(path: Path) -> tuple[bool, list[str], dict[str, StepResult]]:
     """Whether a real AI made the plans of an earlier run, which services did, and the plans by brief."""
     report = json.loads(path.read_text(encoding="utf-8"))
@@ -611,7 +621,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return NO_KEY
     real, names, plans = options.real, [provider.name for provider in providers], dict[str, StepResult]()
     if options.plans:
-        real, names, plans = earlier_plans(options.plans)
+        report_file = earlier_run(options.plans)
+        if report_file is None:
+            print(f"evaluate: --plans takes the results.json of an earlier run under {REPORTS}", file=sys.stderr)
+            return NO_KEY
+        real, names, plans = earlier_plans(report_file)
         providers = []  # the repairs use the app's basic words
         if not plans:
             print(f"evaluate: no plans in {options.plans}; nothing was measured", file=sys.stderr)

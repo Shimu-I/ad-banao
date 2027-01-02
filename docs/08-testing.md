@@ -286,7 +286,7 @@ the three ads and the app repairs what they find, first as the ads are, then wit
 | --- | --- |
 | `make evaluate` | a stand-in AI, no network, about two minutes, with `ARGS="--jobs 4"` under one; shows that every step runs. `make verify` runs it as a test |
 | `make evaluate ARGS=--real` | the AI services with a key in `.env`, by hand; 5 seconds between briefs. `--limit 5` takes only the first five, `--ask plan` only that AI step |
-| `make evaluate ARGS="--plans FILE --jobs 4"` | the plans in the `results.json` of an earlier run again, without asking an AI: for a change of the renderer or the rules |
+| `make evaluate ARGS="--plans FILE --jobs 4"` | the plans in the `results.json` of an earlier run (under `reports/evaluation/`) again, without asking an AI: for a change of the renderer or the rules |
 | `... --raters 8` | also pictures and sheets for 8 people, in `reports/evaluation/rating/` |
 
 It writes `reports/evaluation/summary.md` and `results.json`. How to read them:

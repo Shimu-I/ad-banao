@@ -14,11 +14,7 @@ One block per finished task. Remove a line when it is done; name the task that w
 From 2026-12-30 work is pushed once per phase, and the agent does not wait for CI while P5-P7 are built (the user's decision). Failed or stuck checks are listed here.
 - `osv-scanner` on 3ed2ea4 (P5-08) stays "queued": GitHub answered "Unknown Error" for the uploaded report. The scan itself passed
   in the `security` job, and the 18 other checks finished without a failure. It needs a run on a later commit, not a code change.
-- blocklist.yml and backup.yml are not valid YAML: line 31 has `:all:` in a `run:` command without quotes. GitHub shows a failed run of
-  0 seconds for each on every push, and neither the blocklist refresh nor the backup can start. Fix before go-live (P8-11).
 - `verify` takes 20 to 22 minutes per database on GitHub: see whether it can be split.
-- SonarCloud on PR #205 (5165e21, P5): one "bug", python:S5863 at backend/tests/unit/test_designed_ads.py:334. The test draws the same scene twice and compares the two; putting both in
-  variables settles it, which edits an existing test without changing what it expects.
 
 ## General (not tied to one task)
 - Render settings (GROQ_MODEL, GEMINI_MODEL, keys): P8-04. The keys in `.env` were seen in chat on 2026-12-16; rotate them
@@ -641,7 +637,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 - The view `v_ad_state`, CHECK rules and indexes are not in it.
 
 ## P3-13 Genuine email policy
-- The workflow blocklist.yml has never run on GitHub: its YAML must be fixed first ("CI to settle"); then it starts once it is on the default branch, and the owner must first allow Actions to create
+- The workflow blocklist.yml has never run on GitHub: it starts once it is on the default branch, and the owner must first allow Actions to create
   pull requests (docs/07-operations.md).
 - The rules apply at sign-up only. There is no email change and no OAuth sign-up (cut by the owner); either one must call `EmailPolicy` when it is built.
 
@@ -660,7 +656,7 @@ Much work merged under the label "P4-12" (39 PRs) or ahead of its dependencies. 
 
 ## P7-04 Backups
 - The drill used the S3 test server moto, not MinIO (ADR 0035), and test data. Production is P8-05; the first nightly backup restored is P8-11.
-- backup.yml has never run on GitHub: its YAML must be fixed first ("CI to settle"); then it starts once it is on the default branch and BACKUP_ENABLED is true.
+- backup.yml has never run on GitHub: it starts once it is on the default branch and BACKUP_ENABLED is true.
 - Pictures in the bucket have no second copy. Decide in P8-04 whether they need one.
 - A dump with the photos in it can pass the 50 MB limit of a free Supabase bucket: P8-05 and P8-06 use BACKUP_DIR.
 

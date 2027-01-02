@@ -331,7 +331,8 @@ def test_damaged_pictures_are_named_and_the_ad_is_drawn():
 def test_the_same_scene_gives_the_same_bytes_and_a_preview_is_smaller():
     scene = _scene(photo=_cutout(), background=_solid("#777777"))
 
-    assert render_design(scene).png == render_design(scene).png
+    first, second = render_design(scene), render_design(scene)
+    assert first.png == second.png
     assert max(Image.open(io.BytesIO(render_design(scene, max_side=600).png)).size) == 600
 
 

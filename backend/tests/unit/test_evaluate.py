@@ -317,7 +317,8 @@ def test_a_repair_gets_words_from_the_facts_of_that_moment():
     assert "123" in provider.prompts[1]
 
 
-def test_the_plans_of_an_earlier_run_are_used_again_without_an_ai(tmp_path):
+def test_the_plans_of_an_earlier_run_are_used_again_without_an_ai(tmp_path, monkeypatch):
+    monkeypatch.setattr(evaluate, "REPORTS", tmp_path)
     assert evaluate.main(["--out", str(tmp_path / "one"), "--limit", "2", "--ask", "plan"]) == 0
     earlier = tmp_path / "one" / "results.json"
 
@@ -331,7 +332,20 @@ def test_the_plans_of_an_earlier_run_are_used_again_without_an_ai(tmp_path):
     assert two["real"] is False
 
 
-def test_an_earlier_run_without_plans_is_refused(tmp_path, capsys):
+def test_plans_are_read_only_from_the_folder_of_the_reports(tmp_path, monkeypatch, capsys):
+    (tmp_path / "reports").mkdir()
+    monkeypatch.setattr(evaluate, "REPORTS", tmp_path / "reports")
+    outside = tmp_path / "results.json"
+    outside.write_text(json.dumps({"real": True, "services": [], "briefs": []}), encoding="utf-8")
+
+    for asked in (outside, tmp_path / "reports" / ".." / "results.json", tmp_path / "reports" / "missing.json"):
+        assert evaluate.main(["--plans", str(asked), "--out", str(tmp_path / "new")]) == 2
+        assert "earlier run under" in capsys.readouterr().err
+    assert not (tmp_path / "new").exists()
+
+
+def test_an_earlier_run_without_plans_is_refused(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(evaluate, "REPORTS", tmp_path)
     earlier = tmp_path / "results.json"
     earlier.write_text(json.dumps({"real": True, "services": [], "briefs": []}), encoding="utf-8")
 

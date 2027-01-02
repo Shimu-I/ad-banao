@@ -28,7 +28,7 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - name: Install the app's packages (the script uses the app's bucket code)
-        run: pip install --only-binary :all: --require-hashes -r backend/requirements.txt  # wheels only: no setup script runs
+        run: "pip install --only-binary :all: --require-hashes -r backend/requirements.txt"  # wheels only: no setup script runs
       - name: PostgreSQL 19 client tools
         run: sh scripts/install_pg_client.sh
       - name: make backup

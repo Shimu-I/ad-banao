@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Fixed (P7-04)
+- The workflows for the nightly backup and the weekly list of disposable email domains were not valid YAML and could never start; every push showed them as failed.
+
+### Security (P6-10)
+- `make evaluate ARGS="--plans FILE"` reads only reports of earlier runs under `reports/evaluation/`, not any file of the computer.
+
 ### Added
 - `run-adbanao.sh`: double-click it on Linux to run the app. It opens a terminal window, starts Docker when the database needs it, and opens the browser. `start-adbanao.sh` and `stop-adbanao.sh` also work with a Python folder named `venv`.
 
